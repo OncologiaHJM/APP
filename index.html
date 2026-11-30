@@ -337,7 +337,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="10.61">
+<meta name="application-version" content="10.62">
 <link rel="icon" type="image/png" sizes="32x32" href="data:," data-logo-link="hjm">
 <link rel="icon" type="image/png" sizes="64x64" href="data:," data-logo-link="hjm">
 <link rel="apple-touch-icon" sizes="180x180" href="data:," data-logo-link="hjm">
@@ -2769,7 +2769,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 10.61 · Fecha de publicación: 30.11.26</div>
+  <div class="app-footer-version">Versión 10.62 · Fecha de publicación: 30.11.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -3332,6 +3332,8 @@ html body #cenWrap .cen-scroll::-webkit-scrollbar-thumb{background:#9fb3c8;borde
 .cen-hbar[hidden]{display:none!important}.cen-hbar>div{height:1px}
 .cen-hbar::-webkit-scrollbar{height:14px}.cen-hbar::-webkit-scrollbar-thumb{background:#7f97b0;border-radius:8px;border:3px solid transparent;background-clip:padding-box}
 @media print{.cen-hbar{display:none!important}}
+/* v10.62 · Quirófano y Comité: el botón del encabezado «Agregar Paciente» sustituye al de la vista */
+html body.qx-on #qxView [data-qa="add"]{display:none!important}
 /* Agenda (Quirófano y Comité): mismos colores de acción */
 html body .qx-c-act .qx-btn.bad{color:#B42318;border-color:#F4C7C2;background:#FEF3F2}
 html body .qx-c-act .qx-btn.bad:hover{background:#FDE4E1}
@@ -12266,7 +12268,7 @@ function ppSrvFix(f,changes){ try{ if(!changes||changes.cama===undefined||change
   return String(cur==null?"":cur).trim()?changes:Object.assign({},changes,{servicio:"ONCOLOGÍA"}); }catch(_){ return changes; } }
 try{ document.addEventListener("click",()=>setTimeout(()=>{ try{ ppBandSync(); }catch(_){} },0),true); }catch(_){}
 try{ (function(){ const b=$("bandNew"); if(!b||typeof MutationObserver!=="function") return; let busy=false; new MutationObserver(()=>{ if(busy) return; busy=true; try{ ppBandSync(); }catch(_){} busy=false; }).observe(b,{childList:true,characterData:true,subtree:true}); new MutationObserver(()=>{ try{ ppBandSync(); }catch(_){} }).observe(document.body,{attributes:true,attributeFilter:["class"]}); setInterval(()=>{ try{ ppBandSync(); }catch(_){} },1500); })(); }catch(_){}
-function ppBandSync(){ try{ const b=$("bandNew"); if(!b) return; const on=!document.body.classList.contains("qx-on")&&(PP_VIEW==="cama"||PP_VIEW==="censoActual"), lbl=on?"Agregar Paciente":"Nuevo Paciente", t=[...b.childNodes].reverse().find(n=>n.nodeType===3); if(t&&t.textContent!==lbl) t.textContent=lbl; b.title=lbl; }catch(_){} }
+function ppBandSync(){ try{ const b=$("bandNew"); if(!b) return; const on=document.body.classList.contains("qx-on")||PP_VIEW==="cama"||PP_VIEW==="censoActual", lbl=on?"Agregar Paciente":"Nuevo Paciente", t=[...b.childNodes].reverse().find(n=>n.nodeType===3); if(t&&t.textContent!==lbl) t.textContent=lbl; b.title=lbl; }catch(_){} }
 try{ document.addEventListener("change",e=>{ const t=e.target; if(!t||(t.id!=="cama"&&t.id!=="hospOncoChk")) return; setTimeout(()=>{ try{ const c=$("cama"),sv=$("servicio"); if(!c||!sv||String(sv.value||"").trim()) return; if(camaHosp(c.value,($("hospOnco")||{}).value)){ sv.value="ONCOLOGÍA"; sv.dispatchEvent(new Event("input",{bubbles:true})); sv.dispatchEvent(new Event("change",{bubbles:true})); } }catch(_){} },0); },true); }catch(_){}
 function cenFreezeRow(f,sec,ts,camaPrev){
   (async()=>{ try{
@@ -15207,7 +15209,7 @@ function cenListDraw(d){
 
 /* Encabezado: en la página Censo, «Nuevo Paciente» pasa a «Agregar Paciente» y abre la ventana de identificación */
 function cenBandSync(on){ const b=$("bandNew"); if(!b) return; const t=[...b.childNodes].reverse().find(n=>n.nodeType===3); const lbl=on?"Agregar Paciente":"Nuevo Paciente"; if(t) t.textContent=lbl; b.title=lbl; b.dataset.cen=on?"1":""; }
-window.addEventListener("click",e=>{ try{ const b=e.target.closest&&e.target.closest("#bandNew"); if(!b) return; if(document.body.classList.contains("qx-on")) return; if(document.body.classList.contains("pp-browse")&&typeof PP_VIEW!=="undefined"&&PP_VIEW==="censoActual"){ e.stopImmediatePropagation(); e.preventDefault(); cenAddOpen(); } else if(document.body.classList.contains("pp-browse")&&typeof PP_VIEW!=="undefined"&&PP_VIEW==="cama"){ e.stopImmediatePropagation(); e.preventDefault(); hospAddOpen(); } }catch(_){} },true);
+window.addEventListener("click",e=>{ try{ const b=e.target.closest&&e.target.closest("#bandNew"); if(!b) return; if(document.body.classList.contains("qx-on")){ const a=document.querySelector('#qxView [data-qa="add"]'); if(a){ e.stopImmediatePropagation(); e.preventDefault(); a.click(); } return; } if(document.body.classList.contains("pp-browse")&&typeof PP_VIEW!=="undefined"&&PP_VIEW==="censoActual"){ e.stopImmediatePropagation(); e.preventDefault(); cenAddOpen(); } else if(document.body.classList.contains("pp-browse")&&typeof PP_VIEW!=="undefined"&&PP_VIEW==="cama"){ e.stopImmediatePropagation(); e.preventDefault(); hospAddOpen(); } }catch(_){} },true);
 try{$("bandNew").addEventListener("click",e=>{ if(!document.body.classList.contains("qx-on")&&document.body.classList.contains("pp-browse")&&PP_VIEW==="censoActual"&&$("bandNew").dataset.cen==="1"){ e.stopImmediatePropagation(); e.preventDefault(); cenAddOpen(); } },true);
 }catch(e){try{console.error(e);}catch(_){}}
 
