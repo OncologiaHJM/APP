@@ -337,7 +337,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="10.68">
+<meta name="application-version" content="10.69">
 <link rel="icon" type="image/png" sizes="32x32" href="data:," data-logo-link="hjm">
 <link rel="icon" type="image/png" sizes="64x64" href="data:," data-logo-link="hjm">
 <link rel="apple-touch-icon" sizes="180x180" href="data:," data-logo-link="hjm">
@@ -2769,7 +2769,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 10.68 · Fecha de publicación: 30.11.26</div>
+  <div class="app-footer-version">Versión 10.69 · Fecha de publicación: 30.11.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -18396,8 +18396,12 @@ function applyHomeFilters(force){
     const r=cfgRec(); if(!r||homePref()==="nuevo"||r.tipo==="administrativo") return;   /* v3.61 · sólo el administrativo (administrador o no) no tiene filtros; el administrador médico sí */
     const clin=Array.isArray(r.fclin)?r.fclin.slice():[], ads=Array.isArray(r.fads)?r.fads.slice():[];
     if(!force&&!clin.length&&!ads.length) return;
-    const hv=homePref()==="todos"?"recientes":homePref()==="censo"?"censoActual":"cama";
-    PP_FILTS[hv]={ads,clin}; if(PP_FILT_VIEW===hv) PP_FILT=PP_FILTS[hv]; try{ ppMsClose(); }catch(_){}
+    /* v10.69 · el filtro de Ajustes se enlaza a Hospitalizados, Quirófano y Comité; el Censo arranca sin filtros */
+    const hv="cama";
+    PP_FILTS[hv]={ads,clin}; if(PP_FILT_VIEW===hv) PP_FILT=PP_FILTS[hv];
+    if(PP_FILTS.censoActual&&!force){} else delete PP_FILTS.censoActual; if(PP_FILT_VIEW==="censoActual") PP_FILT={ads:[],clin:[]};
+    window.__agFiltDef=(clin.length||ads.length)?{ads,clin}:null; try{ window.__agSetDef&&window.__agSetDef(window.__agFiltDef); }catch(_){}
+    try{ ppMsClose(); }catch(_){}
     renderPP();
   }catch(_){}
 }
@@ -18442,6 +18446,7 @@ function cfgSave(patch){
 function cfgMsg(t,warn){ const e=document.getElementById("cfgState"); if(!e) return; e.textContent=t||""; e.classList.toggle("warn",!!warn); }
 /* v3.13 · Selectores «Clínica» y «Adscrito» bajo Página de inicio (solo con Hospitalizados o Todos): selección múltiple; sin elegir = Todas / Todos */
 const CFG_HF={clin:[],ads:[],open:""};   /* estado del selector de Configuración; el editor de usuarios usa otro objeto igual */
+window.__ppAdsKey=n=>{ try{ return ppAdsInfo(n).key; }catch(_){ try{ return normalizeStaffName(n); }catch(__){ return String(n||'').toUpperCase(); } } };
 function ppFiltCatalog(selClin){
   const seen=new Map(); HJM_USERS.forEach(u=>{ if(u.tipo!=="adscrito"||!u.servicio) return; const i=ppAdsInfo(u.usuario); if(i.ok&&!seen.has(i.key)) seen.set(i.key,i); });
   const all=[...seen.values()], cm=new Map(); PP_CLIN_NAMES.concat(all.map(x=>x.clin)).forEach(c=>{ const k=normalizeStaffName(c); if(!cm.has(k)) cm.set(k,c); });
@@ -20949,11 +20954,16 @@ const T=k=>k==='qx'?'quirofano':'comite';
 function monthOf(st){ if(!st.m){ const d=pDMY(st.sel)||new Date(); st.m={y:d.getFullYear(),m:d.getMonth()}; } return st.m; }
 /* Filtros Adscrito y Clínica de Quirófano y Comité: aplican al día, a la semana y a la vista de mes */
 const adsK=e=>String(e&&e.ads||'').replace(/\s+/g,' ').trim().toUpperCase();
-function agF(st,es){ const terms=nz(st.query||'').split(/\s+/).filter(Boolean); return es.filter(e=>terms.every(word=>nz([e.nombre,e.exp].join(' ')).includes(word))&&(!st.fad||adsK(e)===st.fad)&&(!st.fcl||clinOf(e.clin).k===st.fcl)); }
+function agDefOk(st,e){ const d=st.fdef; if(!d||st.fad||st.fcl) return true; let ok=true;
+  if(d.ads&&d.ads.length){ let k=''; try{ k=window.__ppAdsKey?window.__ppAdsKey(e.ads):adsK(e); }catch(_){ k=adsK(e); } ok=d.ads.includes(k); }
+  if(ok&&d.clin&&d.clin.length){ const ck=clinOf(e.clin).k; ok=d.clin.some(c=>clinOf(c).k===ck); } return ok; }
+window.__agSetDef=f=>{ ['qx','cm'].forEach(k=>{ const st=V[k]; if(!st) return; st.fdef=f&&(f.ads.length||f.clin.length)?{ads:f.ads.slice(),clin:f.clin.slice()}:null; st.fad=''; st.fcl=''; st.cur=null; }); try{ renderAll(); }catch(_){} };
+try{ if(window.__agFiltDef) window.__agSetDef(window.__agFiltDef); }catch(_){}
+function agF(st,es){ const terms=nz(st.query||'').split(/\s+/).filter(Boolean); return es.filter(e=>terms.every(word=>nz([e.nombre,e.exp].join(' ')).includes(word))&&(!st.fad||adsK(e)===st.fad)&&(!st.fcl||clinOf(e.clin).k===st.fcl)&&agDefOk(st,e)); }
 function filtHTML(k){ const st=V[k], t=T(k), ads=[...new Set(list(t).map(adsK).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
   if(st.fad&&!ads.includes(st.fad)) ads.unshift(st.fad);
-  const on=!!(st.fad||st.fcl);
-  return `<div class="qx-filt${on?' on':''}" role="group" aria-label="Filtros"><input type="text" data-ag-search aria-label="Buscar paciente o expediente" placeholder="Buscar paciente o expediente" value="${H(st.query||'')}"><label class="qx-fsel"><span>Adscrito</span><select data-qfa><option value="">Todos</option>${ads.map(a=>`<option value="${H(a)}"${a===st.fad?' selected':''}>${H(a)}</option>`).join('')}</select></label><label class="qx-fsel"><span>Clínica</span><select data-qfcl><option value="">Todas</option>${CLIN.map(c=>`<option value="${H(c.k)}"${c.k===st.fcl?' selected':''}>${H(c.n)}</option>`).join('')}</select></label>${on?'<button type="button" class="qx-fclr" data-qfclr>Quitar filtros</button>':''}</div>`; }
+  const def=!!(st.fdef&&!st.fad&&!st.fcl), on=!!(st.fad||st.fcl||def);
+  return `<div class="qx-filt${on?' on':''}" role="group" aria-label="Filtros"><input type="text" data-ag-search aria-label="Buscar paciente o expediente" placeholder="Buscar paciente o expediente" value="${H(st.query||'')}"><label class="qx-fsel"><span>Adscrito</span><select data-qfa>${st.fdef?`<option value="__def"${def?' selected':''}>Mi filtro (Ajustes)</option>`:''}<option value=""${def?'':''}>Todos</option>${ads.map(a=>`<option value="${H(a)}"${a===st.fad?' selected':''}>${H(a)}</option>`).join('')}</select></label><label class="qx-fsel"><span>Clínica</span><select data-qfcl>${st.fdef?`<option value="__def"${def?' selected':''}>Mi filtro (Ajustes)</option>`:''}<option value="">Todas</option>${CLIN.map(c=>`<option value="${H(c.k)}"${c.k===st.fcl?' selected':''}>${H(c.n)}</option>`).join('')}</select></label>${on?'<button type="button" class="qx-fclr" data-qfclr>Quitar filtros</button>':''}</div>`; }
 function calHTML(k){ const st=V[k], t=T(k), M=monthOf(st), first=new Date(M.y,M.m,1,12), start=new Date(first); start.setDate(1-((first.getDay()+6)%7));
   const all=agF(st,list(t)).filter(e=>!offE(e)), by=new Map(); all.forEach(e=>{ if(!e.fecha) return; (by.get(e.fecha)||by.set(e.fecha,[]).get(e.fecha)).push(e); });
   let cells=''; for(let i=0;i<42;i++){ const d=new Date(start); d.setDate(start.getDate()+i); const s=dDMY(d), es=by.get(s)||[]; if(i>=35&&d.getMonth()!==M.m) break;
@@ -21171,7 +21181,7 @@ document.addEventListener('input',event=>{
     renderView();
   }
 });
-function viewChange(e){ const s=e.target.closest('[data-qper]'); if(s){ V[V.view].per=s.value; renderView(); return; } const st=V[V.view]; if(!st) return; if(e.target.matches('[data-qfa]')){ st.fad=e.target.value; st.cur=null; renderView(); return; } if(e.target.matches('[data-qfcl]')){ st.fcl=e.target.value; st.fc=''; st.cur=null; renderView(); } }
+function viewChange(e){ const s=e.target.closest('[data-qper]'); if(s){ V[V.view].per=s.value; renderView(); return; } const st=V[V.view]; if(!st) return; if(e.target.matches('[data-qfa]')){ const v=e.target.value; if(v==='__def'){ st.fad=''; st.fcl=''; st.fdef=window.__agFiltDef||st.fdef; } else { st.fad=v; if(!v&&st.fdef) st.fdef=null; } st.cur=null; renderView(); return; } if(e.target.matches('[data-qfcl]')){ const v=e.target.value; if(v==='__def'){ st.fad=''; st.fcl=''; st.fdef=window.__agFiltDef||st.fdef; } else { st.fcl=v; if(!v&&st.fdef) st.fdef=null; } st.fc=''; st.cur=null; renderView(); } }
 function viewClick(e){ const t=e.target.closest('button'); if(!t) return; const k=V.view, st=V[k];
   if(t.dataset.qsel){ if(t.closest('[data-surgery-pending]'))st.pendingExpanded=true; st.cur=t.dataset.qsel; st.cal=false; renderView(); return; }
   if(t.dataset.qwk){ const d=pDMY(st.sel)||new Date(); const n=new Date(d.getFullYear(),d.getMonth(),d.getDate()+7*(+t.dataset.qwk),12); st.sel=dDMY(n); st.m={y:n.getFullYear(),m:n.getMonth()}; renderView(); return; }
@@ -21179,7 +21189,7 @@ function viewClick(e){ const t=e.target.closest('button'); if(!t) return; const 
   if('qmes' in t.dataset){ st.allDates=false; st.cal=!st.cal; renderView(); return; }
   if(t.dataset.qtog){ const id=t.dataset.qtog; if(V.open.has(id)) V.open.delete(id); else V.open.add(id); renderView(); return; }
   if('qfc' in t.dataset){ st.fc=t.dataset.qfc; renderView(); return; }
-  if('qfclr' in t.dataset){ st.fad=''; st.fcl=''; st.fc=''; renderView(); return; }
+  if('qfclr' in t.dataset){ st.fad=''; st.fcl=''; st.fc=''; st.fdef=null; renderView(); return; }
   if(t.dataset.qlist){ openList(t.dataset.qlist); return; }
   if(t.dataset.qst){ statExport(k,t.dataset.qst); return; }
   if(t.dataset.qday){ st.sel=t.dataset.qday; const d=pDMY(st.sel), M0=monthOf(st); if(d&&(d.getMonth()!==M0.m||d.getFullYear()!==M0.y)) st.m={y:d.getFullYear(),m:d.getMonth()}; renderView(); if(matchMedia('(max-width:760px)').matches){ const h=document.querySelector('#qxView .qx-dayh'); if(h) setTimeout(()=>{ try{ h.scrollIntoView({behavior:'smooth',block:'start'}); }catch(_){} },60); } return; }
