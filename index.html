@@ -337,7 +337,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="10.70">
+<meta name="application-version" content="10.71">
 <link rel="icon" type="image/png" sizes="32x32" href="data:," data-logo-link="hjm">
 <link rel="icon" type="image/png" sizes="64x64" href="data:," data-logo-link="hjm">
 <link rel="apple-touch-icon" sizes="180x180" href="data:," data-logo-link="hjm">
@@ -2769,7 +2769,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 10.70 · Fecha de publicación: 30.11.26</div>
+  <div class="app-footer-version">Versión 10.71 · Fecha de publicación: 30.11.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -3408,6 +3408,16 @@ dialog#dlgQxAdd .qd-exp .qd-vpo-sg button[data-v="no"][aria-pressed="true"]{back
 html body .qx-card .qx-c-act>.qx-cancel-actions{grid-column:1/-1!important;display:flex!important;gap:10px;align-items:stretch;width:100%}
 html body .qx-card .qx-c-act>.qx-cancel-actions>.qx-btn.bad:not(.qx-delete-icon){flex:1 1 auto;justify-content:center}
 html body .qx-card .qx-c-act>.qx-cancel-actions>.qx-delete-icon{flex:0 0 auto}
+/* v10.71 · «Revisar datos del censo»: una tarjeta por paciente, frases cortas */
+html body .cen-rv .cen-rv-pt{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:15px}
+html body .cen-rv .cen-rv-pt .cen-rv-bed{display:inline-grid;place-items:center;min-width:42px;padding:2px 8px;border-radius:8px;background:#eef2f6;font-weight:800}
+html body .cen-rv .cen-rv-pt small{font-weight:500;opacity:.65;font-size:12.5px}
+html body .cen-rv .cen-rv-pl{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
+html body .cen-rv .cen-rv-pl>li{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:13.5px}
+html body .cen-rv .cen-rv-pl>li>em{font-style:normal;font-weight:700;font-size:12px;padding:2px 9px;border-radius:999px;background:#fdf1e4;color:#9a5a12;white-space:nowrap}
+html body .cen-rv .cen-rv-pl>li>em.cen-rv-e3{background:#fdebea;color:#b4382c}
+html body .cen-rv .cen-rv-pl>li>span{color:#4a5b6d}
+@media (prefers-color-scheme:dark){html:not([data-theme="light"]) body .cen-rv .cen-rv-pt .cen-rv-bed{background:#1f2a38}html:not([data-theme="light"]) body .cen-rv .cen-rv-pl>li>em{background:#3a2a1d;color:#f0c58a}html:not([data-theme="light"]) body .cen-rv .cen-rv-pl>li>em.cen-rv-e3{background:#3a1f1d;color:#f3a198}html:not([data-theme="light"]) body .cen-rv .cen-rv-pl>li>span{color:#b7c4d2}}
 /* Agenda (Quirófano y Comité): mismos colores de acción */
 html body .qx-c-act .qx-btn.bad{color:#B42318;border-color:#F4C7C2;background:#FEF3F2}
 html body .qx-c-act .qx-btn.bad:hover{background:#FDE4E1}
@@ -13650,23 +13660,23 @@ function cenRevisa(per,cen){
   const hoy=cenIngDay(cenDot(per.next)), byId=new Map(uniqueFiles(DRIVE_FILES).map(f=>[f.id,f]));
   const cm=new Map(); H.forEach(r=>{ const c=String(r.cama||"").trim().toUpperCase(); if(c&&/^\d{3}$|^UCI|^URG|^CORON/i.test(c)) (cm.get(c)||cm.set(c,[]).get(c)).push(r); });
   const egK=new Set(rows.filter(r=>r.sec==="E"||r.sec==="D").map(r=>r.k));
-  cm.forEach((a,c)=>{ a=a.filter(r=>!egK.has(r.k)); if(a.length<2) return; a.forEach(r=>add(3,"Cama repetida",who(r)+`: comparte la cama ${c} con ${a.filter(x=>x!==r).map(x=>x.nombre||x.exp).join(" y ")}.`,"Cambia su cama o, si ya se fue, registra su alta.",r,"alta")); });
+  cm.forEach((a,c)=>{ a=a.filter(r=>!egK.has(r.k)); if(a.length<2) return; a.forEach(r=>add(3,"Cama repetida",who(r)+`: también está ${a.filter(x=>x!==r).map(x=>x.nombre||x.exp).join(" y ")} en la ${c}`,"",r,"alta")); });
   const em=new Map(); rows.forEach(r=>{ const e=String(r.exp||"").trim(); if(e) (em.get(e+"|"+(r.sec||"H"))||em.set(e+"|"+(r.sec||"H"),[]).get(e+"|"+(r.sec||"H"))).push(r); });
   em.forEach((a,e)=>{ e=e.split("|")[0]; if(a.length>1) add(3,"Paciente repetido",`El expediente ${e} (${a[0].nombre||""}) aparece ${a.length} veces en el censo.`,"Se unifican solos en un archivo; si sigue, revisa Panel › Pacientes.",a[0]); });
   H.forEach(r=>{ if(!r.ok) return; const tok=cenEstToks(r.est), ing=cenIngDay(r.ing), dias=Number.isFinite(ing)&&Number.isFinite(hoy)?Math.round((hoy-ing)/864e5):null, f=byId.get(r.k), m=(f&&f.meta)||{};
-    if(!String(r.cama||"").trim()) add(3,"Sin cama",who(r)+": está hospitalizado pero no tiene cama.","Captura la cama.",r);
-    if(String(m.def||"").trim()) add(3,"Defunción sin egreso",who(r)+": tiene defunción registrada pero sigue en hospitalizados.","Si falleció, pasa su cama a RIP; si no, borra la defunción.",r,"rip");
-    if(!r.exp) add(2,"Sin expediente",who(r)+": no tiene número de expediente.","Captúralo.",r);
-    if(!String(r.clin||"").trim()) add(2,"Sin clínica",who(r)+": no tiene clínica; no se cuenta en ingresos y egresos por clínica.","Asigna el adscrito o la clínica.",r);
-    if(!String(r.adsRaw||"").trim()) add(2,"Sin adscrito",who(r)+": no tiene médico adscrito.","Captúralo.",r);
-    if(!String(r.dx||"").trim()) add(2,"Sin diagnóstico",who(r)+": no tiene diagnóstico.","Captúralo.",r);
-    if(!String(r.ing||"").trim()) add(2,"Sin fecha de ingreso",who(r)+": no tiene fecha de ingreso; no se puede saber si es ingreso nuevo ni sus días de estancia.","Captura la fecha de ingreso.",r);
-    else if(!Number.isFinite(ing)) add(2,"Fecha de ingreso inválida",who(r)+`: la fecha de ingreso «${r.ing}» no es válida.`,"Escríbela como DD.MM.AA.",r);
-    else if(dias!=null&&dias<-1) add(3,"Fecha de ingreso futura",who(r)+`: la fecha de ingreso (${r.ing}) es posterior a este censo.`,"Corrige la fecha de ingreso.",r);
-    if(tok.some(t=>t==="ALTA")) add(2,"Marcado ALTA",who(r)+": tiene estatus ALTA pero sigue en hospitalizados.","Si ya se fue, registra el alta; si no, cambia el estatus a VAL ALTA o PRE ALTA.",r,"alta");
-    if(cenIngresoMarcado(r)&&!r.nu&&dias!=null&&dias>2) add(2,"INGRESO antiguo",who(r)+`: está marcado INGRESO pero ingresó hace ${dias} días (${r.ing}).`,"Quita INGRESO del estatus o corrige la fecha.",r);
+    if(!String(r.cama||"").trim()) add(3,"Sin cama",who(r)+": falta la cama","",r);
+    if(String(m.def||"").trim()) add(3,"Defunción sin egreso",who(r)+": tiene defunción pero sigue hospitalizado","",r,"rip");
+    if(!r.exp) add(2,"Sin expediente",who(r)+": falta el expediente","",r);
+    if(!String(r.clin||"").trim()) add(2,"Sin clínica",who(r)+": falta la clínica","",r);
+    if(!String(r.adsRaw||"").trim()) add(2,"Sin adscrito",who(r)+": falta el adscrito","",r);
+    if(!String(r.dx||"").trim()) add(2,"Sin diagnóstico",who(r)+": falta el diagnóstico","",r);
+    if(!String(r.ing||"").trim()) add(2,"Sin fecha de ingreso",who(r)+": falta la fecha de ingreso","",r);
+    else if(!Number.isFinite(ing)) add(2,"Fecha de ingreso inválida",who(r)+`: «${r.ing}» no es una fecha (usa DD.MM.AA)`,"",r);
+    else if(dias!=null&&dias<-1) add(3,"Fecha de ingreso futura",who(r)+`: ${r.ing} es después de este censo`,"",r);
+    if(tok.some(t=>t==="ALTA")) add(2,"Marcado ALTA",who(r)+": dice ALTA pero sigue hospitalizado","",r,"alta");
+    if(cenIngresoMarcado(r)&&!r.nu&&dias!=null&&dias>2) add(2,"INGRESO antiguo",who(r)+`: dice INGRESO pero llegó hace ${dias} días`,"",r);
   });
-  rows.filter(r=>(r.sec==="E"||r.sec==="D")&&r.ok).forEach(r=>{ const f=byId.get(r.k); if(f&&metaHosp(f.meta||{})) add(3,"Egreso con cama ocupada",who(r)+`: ya está en ${r.sec==="D"?"DEFUNCIONES":"ALTAS"}, pero su cama sigue ocupada${H.some(h=>h.k===r.k)?" y por eso también sale en hospitalizados":""}.`,"Libera la cama para que quede solo en "+(r.sec==="D"?"defunciones":"altas")+".",r,r.sec==="D"?"rip":"ce"); });
+  rows.filter(r=>(r.sec==="E"||r.sec==="D")&&r.ok).forEach(r=>{ const f=byId.get(r.k); if(f&&metaHosp(f.meta||{})) add(3,"Egreso con cama ocupada",who(r)+`: está en ${r.sec==="D"?"defunciones":"altas"} pero su cama sigue ocupada`,"",r,r.sec==="D"?"rip":"ce"); });
   return out.sort((a,b)=>b.lv-a.lv);
 }
 const CENRV={cat:"",lv:0,q:"",hid:false,arm:""};
@@ -13684,12 +13694,14 @@ function cenRevisaHTML(per,cen,extra){
   /* v8.16 · un renglón por paciente: todos sus problemas juntos y un botón por cada cosa que le falta */
   const G=[], byK=new Map(); show.forEach(x=>{ const k=x.r&&x.r.k; if(k&&byK.has(k)) byK.get(k).push(x); else { const a=[x]; G.push(a); if(k) byK.set(k,a); } });
   const head=r=>(r.cama?r.cama+" · ":"")+(r.nombre||"Sin nombre")+(r.exp?" · Exp. "+r.exp:"");
+  const headH=r=>`${r.cama?`<span class="cen-rv-bed">${esc(r.cama)}</span>`:""}<span class="cen-rv-nm">${esc(r.nombre||"Sin nombre")}</span>${r.exp?`<small>Exp. ${esc(r.exp)}</small>`:""}`;
   const strip=(x)=>{ const h=x.r?head(x.r)+": ":""; return h&&x.txt.indexOf(h)===0?x.txt.slice(h.length):x.txt; };
   const items=G.map(a=>{ const lv=Math.max(...a.map(x=>x.lv)), x0=a[0];
     if(a.length===1&&!x0.r) return `<li class="cen-rv${lv}"><div class="cen-rv-tx"><em>${esc(x0.cat)}</em><span>${esc(x0.txt)}</span>${x0.act?`<small>${esc(x0.act)}</small>`:""}</div><div class="cen-rv-b">${btns(x0,L.indexOf(x0))}</div></li>`;
     const seen=new Set(), bt=a.map(x=>{ const h=btns(x,L.indexOf(x)); return h.split(/(?=<button)/).filter(b=>{ const t=b.replace(/<[^>]+>/g,"").trim(); if(!t||seen.has(t)) return false; seen.add(t); return true; }).join(""); }).join("");
-    return `<li class="cen-rv${lv}"><div class="cen-rv-tx"><b class="cen-rv-pt">${esc(head(x0.r))}</b><ul class="cen-rv-pl">${a.map(x=>`<li><em class="${x.lv===3?"cen-rv-e3":""}">${esc(x.cat)}</em><span>${esc(strip(x))}</span></li>`).join("")}</ul></div><div class="cen-rv-b">${bt}</div></li>`; }).join("");
-  return `<details class="cen-rv" data-rvbox${CEN._rvOpen?" open":""}><summary><b>Revisar datos del censo</b><span class="cen-rv-sum">${chip(3,n3,n3===1?"error":"errores")}${chip(2,n2,n2===1?"dato incompleto":"datos incompletos")}</span><small class="cen-rv-hint">Toca para ver cada paciente y corregirlo con su botón</small></summary><ul class="cen-rv-l">${items}</ul></details>`;
+    const aa=a;
+    return `<li class="cen-rv${lv}"><div class="cen-rv-tx"><b class="cen-rv-pt">${headH(x0.r)}</b><ul class="cen-rv-pl">${aa.map(x=>`<li><em class="${x.lv===3?"cen-rv-e3":""}">${esc(x.cat)}</em>${/^falta /.test(strip(x))?"":`<span>${esc(strip(x))}</span>`}</li>`).join("")}</ul></div><div class="cen-rv-b">${bt}</div></li>`; }).join("");
+  return `<details class="cen-rv" data-rvbox${CEN._rvOpen?" open":""}><summary><b>Revisar datos del censo</b><span class="cen-rv-sum">${chip(3,n3,n3===1?"error":"errores")}${chip(2,n2,n2===1?"dato incompleto":"datos incompletos")}</span><small class="cen-rv-hint">Toca para ver y corregir</small></summary><ul class="cen-rv-l">${items}</ul></details>`;
 }
 try{(function(){
   const rr=()=>{ try{ cenRender(); }catch(_){} }, get=i=>(CEN._rv||[])[+i];
@@ -13721,15 +13733,15 @@ function cenContHTML(per,cen){
   CEN._rvReady=fecha;
   const pv=cenDot(cenDay(per.next.y,per.next.m,per.next.d,-1)), w=accessCensusWrite(), extra=[];
   const C=cenContinuidad(per,cen); CEN._cont=C;
-  if(typeof isTechnicalAdmin!=="function"||isTechnicalAdmin()) C.forEach((x,i)=>extra.push({lv:3,cat:"Salió sin alta",r:null,qa:"",
-    txt:`${(x.p.cama?x.p.cama+" · ":"")+x.p.nombre} · Exp. ${x.p.exp}: estaba en el censo del ${pv} y ya no aparece; no tiene alta ni defunción.`,
-    act:x.f?"Si ya se fue, registra su alta (saldrá en ALTAS). Si sigue internado, corrige su cama en Hospitalizados.":"No tiene expediente en la app: créalo con los datos del censo anterior.",
+  if(typeof isTechnicalAdmin!=="function"||isTechnicalAdmin()) C.forEach((x,i)=>extra.push({lv:3,cat:"Salió sin alta",r:{k:(x.f&&x.f.id)||("p"+i),cama:x.p.cama,nombre:x.p.nombre,exp:x.p.exp},qa:"",
+    txt:`estaba ayer (${pv}) y hoy no aparece, sin alta${x.f?"":" · no tiene expediente en la app"}`,
+    act:"",
     bh:x.f?`<button type="button" class="cen-rv-btn cen-rv-q" data-contalta="${i}">Registrar alta</button>`:(x.p.exp&&x.p.nombre?`<button type="button" class="cen-rv-btn" data-contnew="${i}">Crear paciente</button>`:"")}));
   const P=cenSinPrevio(per,cen); CEN._sinp=P;
-  P.forEach((x,i)=>extra.push({lv:2,cat:"Ingreso sin registrar",r:null,qa:"",
-    txt:`${(x.r.cama?x.r.cama+" · ":"")+(x.r.nombre||"")} · Exp. ${x.r.exp}: está hospitalizado, pero no estaba en el censo del ${pv} y ${x.r.ing?"su ingreso ("+x.r.ing+") no cae en esta guardia":"no tiene fecha de ingreso"}.`,
-    act:"Si es ingreso nuevo, captura su fecha de ingreso o marca INGRESO en estatus. Si ya no está, libera su cama.",
-    bh:(x.f?`<button type="button" class="cen-rv-btn cen-rv-q" data-sinpalta="${i}">No está · liberar cama</button>`:"")+`<button type="button" class="cen-rv-btn" data-sinpok="${i}">Sí está hospitalizado</button>`}));
+  P.forEach((x,i)=>extra.push({lv:2,cat:"¿Ingreso nuevo?",r:x.r,qa:"",
+    txt:`no estaba en el censo de ayer (${pv})${x.r.ing?" y su ingreso es del "+x.r.ing:""}`,
+    act:"",
+    bh:`<button type="button" class="cen-rv-btn" data-sinpok="${i}">Sí sigue internado</button>`+(x.f?`<button type="button" class="cen-rv-btn cen-rv-q" data-sinpalta="${i}">Ya no está</button>`:"")}));
   return cenRevisaHTML(per,cen,extra);
 }
 try{document.addEventListener("click",e=>{ const b=e.target&&e.target.closest&&e.target.closest("[data-contalta]"); if(!b) return; const x=(CEN._cont||[])[+b.dataset.contalta]; if(!x||!x.f||!accessCensusWrite()) return;
