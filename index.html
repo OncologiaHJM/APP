@@ -337,7 +337,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="10.71">
+<meta name="application-version" content="10.72">
 <link rel="icon" type="image/png" sizes="32x32" href="data:," data-logo-link="hjm">
 <link rel="icon" type="image/png" sizes="64x64" href="data:," data-logo-link="hjm">
 <link rel="apple-touch-icon" sizes="180x180" href="data:," data-logo-link="hjm">
@@ -2769,7 +2769,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 10.71 · Fecha de publicación: 30.11.26</div>
+  <div class="app-footer-version">Versión 10.72 · Fecha de publicación: 30.11.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -11255,6 +11255,7 @@ function driveSaveNow(opt={}){
 
   const d=data();
   if(warnMissing(d)) return Promise.resolve(false);
+  { const a=adsStrict(d.medico); if(!a.ok){ const prev=(LOADED_BASE&&LOADED_BASE.datos&&adsStrict(LOADED_BASE.datos.medico).v)||""; d.medico=prev; try{ const el=$("medico"); if(el){ el.value=prev; } }catch(_){} try{ notify("El adscrito escrito no está en la lista de usuarios: se guardó "+(prev?"el anterior ("+prev+")":"sin adscrito")+".","warn"); }catch(_){} } else if(a.v!==String(d.medico||"").trim()){ d.medico=a.v; try{ const el=$("medico"); if(el) el.value=a.v; }catch(_){} } }
   if(opt.silent&&(!apiUrl()||!apiKey())){ notify("No se guardó en Drive: falta conectar con la clave de acceso.","warn"); return Promise.resolve(false); }
   const key=expKey(d.expediente);
   const job=Object.assign({},opt,{__d:d,__c:collect(),__mine:!!LOADED_EXP&&expKey(LOADED_EXP)===key,__base:LOADED_BASE&&LOADED_BASE.k===key?jclone(LOADED_BASE):null,__in:LAST_INPUT});
@@ -12291,8 +12292,12 @@ function clinNormalizeRecord(v,medico){
   return [...new Set(parts.map((x,i)=>mapped[i]||x))].join("/");
 }
 
+/* v10.72 · Adscrito: solo se guarda un nombre de la lista de usuarios (adscritos registrados). Lo que no se reconoce no se guarda. */
+function adsStrict(v){ const raw=String(v||"").trim(); if(!raw) return {ok:true,v:""}; try{ if(!(HJM_STAFF&&HJM_STAFF.adscritos&&HJM_STAFF.adscritos.length)) return {ok:true,v:raw}; }catch(_){ return {ok:true,v:raw}; } const c=adsClean(raw); return c?{ok:true,v:c}:{ok:false,v:""}; }
+window.__adsStrict=adsStrict;
 function ppApply(f,changes,opt){
  if(!accessRequire("editar_pacientes"))return;
+ if(changes&&changes.medico!==undefined){ const a=adsStrict(changes.medico); if(!a.ok){ changes=Object.assign({},changes); delete changes.medico; if(!(opt&&(opt.auto||opt.quiet))){ try{ notify("Ese adscrito no está en la lista de usuarios: no se guardó. Elige uno registrado.","warn"); }catch(_){} } if(!Object.keys(changes).length){ try{ opt&&opt.done&&opt.done(); }catch(_){} return; } } else changes=Object.assign({},changes,{medico:a.v}); }
  changes=ppSrvFix(f,changes);
  const quiet=!!(opt&&opt.quiet);
   const exp=ppExp(f);
