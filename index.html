@@ -337,7 +337,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="10.72">
+<meta name="application-version" content="10.73">
 <link rel="icon" type="image/png" sizes="32x32" href="data:," data-logo-link="hjm">
 <link rel="icon" type="image/png" sizes="64x64" href="data:," data-logo-link="hjm">
 <link rel="apple-touch-icon" sizes="180x180" href="data:," data-logo-link="hjm">
@@ -2769,7 +2769,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 10.72 · Fecha de publicación: 30.11.26</div>
+  <div class="app-footer-version">Versión 10.73 · Fecha de publicación: 30.11.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -18107,7 +18107,7 @@ function bakCardHTML(){
   const warn=n?`<div class="bk-warn"><b>⚠ Posible pérdida de archivos</b> entre la copia del ${esc(R.previo)} y la del ${esc(R.nuevo)} (revisado ${new Date(R.fecha).toLocaleString("es-MX",{dateStyle:"short",timeStyle:"short"})}).${bakDifTable(d,pendingTechnicalSession())}</div>`
     :(R?`<div class="st-msg">✓ Última revisión (copia del ${esc(R.previo)} → ${esc(R.nuevo)}): sin alertas pendientes.</div>`:"");
   const G0=bakGroups(), part=(x,t)=>x?`<span class="bk-pt" title="${esc(x.name)} · ${(x.size/1048576).toFixed(1)} MB">✓ ${t}</span>`:`<span class="bk-pt bk-no">— ${t}</span>`;
-  const tbl=BAKLIST===null?`<div class="st-msg">Cargando copias…</div>`:G0.length?`<div class="st-scroll"><table class="st-act"><thead><tr><th>Copia</th><th>Contiene</th><th></th></tr></thead><tbody>${G0.map(g=>`<tr><td class="nm">${bakDLbl(g.k)}</td><td>${part(g.pac,"Pacientes")} ${part(g.cen,"Censos")} ${part(g.ag,"Comité y Quirófano")} ${part(g.est,"Estadísticas")}</td><td style="white-space:nowrap"><button type="button" class="st-btn st-sm" data-bkv="${g.k}">Ver</button>${adm?` <button type="button" class="st-btn st-sm" data-bkr="${g.k}">Restaurar</button>`:""}</td></tr>`).join("")}</tbody></table></div>`:`<div class="st-msg">Aún no hay copias semanales.</div>`;
+  const tbl=BAKLIST===null?`<div class="st-msg">Cargando copias…</div>`:G0.length?`<div class="st-scroll"><table class="st-act"><thead><tr><th>Copia</th><th>Contiene</th><th></th></tr></thead><tbody>${G0.map(g=>`<tr><td class="nm">${bakDLbl(g.k)}</td><td>${part(g.pac,"Pacientes")} ${part(g.cen,"Censos")} ${part(g.ag,"Comité y Quirófano")} ${part(g.est,"Estadísticas")}</td><td style="white-space:nowrap"><button type="button" class="st-btn st-sm" data-bkv="${g.k}">Ver</button> <button type="button" class="st-btn st-sm" data-bkd="${g.k}" title="Descargar esta copia completa (un .zip)">Descargar</button>${adm?` <button type="button" class="st-btn st-sm" data-bkr="${g.k}">Restaurar</button>`:""}</td></tr>`).join("")}</tbody></table></div>`:`<div class="st-msg">Aún no hay copias semanales.</div>`;
   const V=BAKVIEW, view=V?`<div class="bk-view"><b>Copia del ${esc(bakDLbl(V.k))} contra lo guardado hoy</b> ${V.msg?`<span class="st-sub">${esc(V.msg)}</span>`:""}${V.dif?(bakNLost(V.dif)?bakDifTable(V.dif):`<div class="st-msg">✓ Nada de esa copia se ha perdido: pacientes, censos y estadísticas siguen completos.</div>`):""}</div>`:"";
   return `<div class="st-card bk-card" id="bkCard"><h3>Copias de seguridad semanales</h3>${warn}${tbl}${view}<div class="st-msg" id="bkMsg" aria-live="polite"></div></div>`;
 }
@@ -18127,6 +18127,13 @@ function bakCardWire(host){
   const grp=k=>bakGroups().find(g=>g.k===k);
   box.querySelectorAll("[data-bkv]").forEach(b=>b.onclick=async()=>{ const g=grp(b.dataset.bkv); if(!g) return; BAKVIEW={k:g.k,msg:"Comparando…"}; redraw(); const say=t=>{ BAKVIEW.msg=t; const s2=host.querySelector(".bk-view .st-sub"); if(s2) s2.textContent=t; };
     try{ const r=await bg(async()=>{ const old=await bakLoadSet(g,say), cur=await bakCurrent(say); return bakCompare(old,cur); }); BAKVIEW={k:g.k,dif:r}; }catch(e){ BAKVIEW={k:g.k,msg:"No se pudo comparar: "+friendly(e)}; } redraw(); });
+  /* v10.73 · Descargar una copia semanal completa en un solo .zip (pacientes, censos, agenda y estadísticas) */
+  box.querySelectorAll("[data-bkd]").forEach(b=>b.onclick=async()=>{ if(typeof accessRequire==="function"&&!accessRequire("descargar_bases")) return; const g=grp(b.dataset.bkd); if(!g) return; const lb=b.textContent; b.disabled=true;
+    try{ const files=[]; for(const [t,x] of [["pac",g.pac],["cen",g.cen],["ag",g.ag],["est",g.est]]){ if(!x) continue; b.textContent="Descargando "+(files.length+1)+"…"; msg("Descargando "+x.name+"…"); const u=await bg(()=>bakDownload(x.id,msg)); files.push({name:x.name,bytes:u}); }
+      if(!files.length){ msg("Esa copia no tiene archivos."); return; }
+      const blob=window.__zipStore(files), a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="Copia_HJM_"+String(bakDLbl(g.k)).replace(/\D/g,"")+".zip"; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },4000);
+      msg("✓ Copia del "+bakDLbl(g.k)+" descargada ("+files.length+" archivo(s)).");
+    }catch(e){ msg("No se pudo descargar: "+(typeof friendly==="function"?friendly(e):e.message)); } finally{ b.disabled=false; b.textContent=lb; } });
   box.querySelectorAll("[data-bkr]").forEach(b=>b.onclick=async()=>{ if(!isAdmin()) return; if(!b.dataset.ok){ b.dataset.ok="1"; b.textContent="¿Seguro? toca otra vez"; b.classList.add("st-danger"); setTimeout(()=>{ if(b.isConnected){ delete b.dataset.ok; b.textContent="Restaurar"; b.classList.remove("st-danger"); } },6000); return; }
     const g=grp(b.dataset.bkr); if(!g) return; b.disabled=true;
     try{ await bg(async()=>{ const old=await bakLoadSet(g,msg), cur=await bakCurrent(msg), dif=bakCompare(old,cur); if(!bakNLost(dif)){ msg("✓ No hay nada que restaurar: no se perdió ningún dato de esa copia."); return; }
@@ -18331,7 +18338,7 @@ await Promise.all([
     const enc=new TextEncoder(),parts=[],cen=[];let off=0;const d=new Date();
     const dt=((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1))&0xFFFF,dd=(((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate())&0xFFFF;
     for(const f of files){
-      const nm=enc.encode(f.name),data=enc.encode(f.text),crc=crc32(data);
+      const nm=enc.encode(f.name),data=f.bytes instanceof Uint8Array?f.bytes:enc.encode(f.text),crc=crc32(data);
       const lh=new DataView(new ArrayBuffer(30));lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);lh.setUint16(8,0,true);lh.setUint16(10,dt,true);lh.setUint16(12,dd,true);lh.setUint32(14,crc,true);lh.setUint32(18,data.length,true);lh.setUint32(22,data.length,true);lh.setUint16(26,nm.length,true);lh.setUint16(28,0,true);
       parts.push(lh.buffer,nm,data);
       const ch=new DataView(new ArrayBuffer(46));ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);ch.setUint16(8,0x0800,true);ch.setUint16(10,0,true);ch.setUint16(12,dt,true);ch.setUint16(14,dd,true);ch.setUint32(16,crc,true);ch.setUint32(20,data.length,true);ch.setUint32(24,data.length,true);ch.setUint16(28,nm.length,true);ch.setUint32(42,off,true);
