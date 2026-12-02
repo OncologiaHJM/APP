@@ -337,7 +337,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="10.87">
+<meta name="application-version" content="10.88">
 <link rel="icon" type="image/png" sizes="32x32" href="data:," data-logo-link="hjm">
 <link rel="icon" type="image/png" sizes="64x64" href="data:," data-logo-link="hjm">
 <link rel="apple-touch-icon" sizes="180x180" href="data:," data-logo-link="hjm">
@@ -2769,7 +2769,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 10.87 · Fecha de publicación: 02.12.26</div>
+  <div class="app-footer-version">Versión 10.88 · Fecha de publicación: 02.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -19144,6 +19144,7 @@ try{(function(){let frame=0;addEventListener("resize",()=>{if(frame)return;frame
 /* hjm-v392-isolated-windows */
 /* La ventana contiene otra instancia del mismo HTML; no selecciona pacientes en el padre. */
 const PPIW={active:false,busy:false,frame:null,template:null,token:0};
+try{ const warm=()=>{ try{ if(!PPIW.template&&!window.__hjmChildFormat&&!PPIW.active) ppIsolatedTemplate(); }catch(_){} }; setTimeout(()=>{ if('requestIdleCallback' in window) requestIdleCallback(warm,{timeout:8000}); else warm(); },6000); }catch(_){}   /* 10.88 · plantilla lista antes del primer uso */
 function ppIsolatedTemplate(){
   if(PPIW.template)return PPIW.template;
   const root=document.documentElement.cloneNode(true);
@@ -19260,7 +19261,7 @@ function ppIsolatedChildBoot(){
       }
       chrome();window.scrollTo(0,0);return true;
     };
-    window.__hjmChildNavigate=async key=>{if(!(['notas','indicaciones'].includes(key)||FORMATS[key])||!await window.__hjmChildCanClose())return false;cfg.key=key;if(['notas','indicaciones'].includes(key))openClinical(key);else openFormat(key);return true;};
+    window.__hjmChildNavigate=async key=>{if(!(['notas','indicaciones'].includes(key)||FORMATS[key])||!await window.__hjmChildCanClose({nav:true}))return false;cfg.key=key;if(['notas','indicaciones'].includes(key))openClinical(key);else openFormat(key);return true;};
     window.__hjmChildOpen=async(patient,next)=>{
       const openingToken=next.token;Object.assign(cfg,next);window.__hjmChildReady=false;try{document.querySelectorAll('dialog[open]').forEach(x=>x.close());}catch(_){}
       document.documentElement.setAttribute('data-format-pending','');
@@ -19298,7 +19299,7 @@ function ppIsolatedChildBoot(){
       document.documentElement.classList.add('hjm-rdy');window.__hjmChildReady=true;
       parent.postMessage({type:'hjm-window-ready',token:cfg.token},'*');
     };
-    window.__hjmChildCanClose=async()=>{if(cfg.personalRecord&&cfg.personalRecord.action!=='view')return true;
+    window.__hjmChildCanClose=async(opt)=>{const nav=!!(opt&&opt.nav);if(cfg.personalRecord&&cfg.personalRecord.action!=='view')return true;
       document.activeElement&&document.activeElement.blur();
       if(cfg.key==='postop'){
         const record=(HIST.notas||[]).find(r=>r.id===cfg.noteId);
@@ -19312,7 +19313,7 @@ function ppIsolatedChildBoot(){
         else{try{window.__hjmDraftDrop&&window.__hjmDraftDrop(tp);}catch(_){}}}}
       if(current&&!PRINT_ONLY_FORMATS.has(current))captureCurrentRecent();
       if(hasSelectedPatient()&&DIRTY){
-        if(STORE==='drive'&&CAN_DRIVE){if(!await driveSaveNow({silent:true}))return false;}
+        if(STORE==='drive'&&CAN_DRIVE){if(nav){try{driveSaveNow({silent:true}).catch(()=>{});}catch(_){}}else if(!await driveSaveNow({silent:true}))return false;}
         else await savePatient();
       }
       return true;
@@ -19347,7 +19348,8 @@ async function ppIsolatedOpen(id,key,options={}){
   ppIsolatedChrome(key);d.showModal();
   try{
     if(key==='notas'||key==='indicaciones'){try{await Promise.race([pendPrioritize(id),sleep(5000)]);}catch(_){}if(!PPIW.active||token!==PPIW.token)return;}
-    const blankD=key==='datos'&&!id,read=key==='postop'||blankD?null:await gcall('hjmReadFull',id),patient=blankD?null:key==='postop'?JSON.parse(JSON.stringify(collect())):JSON.parse(read&&read.content||'');
+    let same=false; try{ const f0=DRIVE_FILES.find(x=>x&&x.id===id); same=!!(id&&f0&&LOADED_EXP&&expKey(LOADED_EXP)===expKey(expOf(f0))&&typeof hasSelectedPatient==='function'&&hasSelectedPatient()&&expKey(data().expediente)===expKey(LOADED_EXP)); }catch(_){ same=false; }   /* 10.88 · mismo paciente ya abierto: sin lectura extra */
+    const blankD=key==='datos'&&!id,read=key==='postop'||blankD||same?null:await gcall('hjmReadFull',id),patient=blankD?null:key==='postop'||same?JSON.parse(JSON.stringify(collect())):JSON.parse(read&&read.content||'');
     if(!blankD&&(!patient||patient.app!=='solicitudes-hjm'||!patient.datos||!patient.datos.expediente))throw new Error('El archivo no contiene un paciente válido');
     if(!PPIW.active||token!==PPIW.token)return;
     $('ppFormatWindowPatient').textContent=blankD?'Paciente nuevo':patient.datos.nombreCompleto||[patient.datos.nombres,patient.datos.apPaterno,patient.datos.apMaterno].filter(Boolean).join(' ');
@@ -20732,9 +20734,19 @@ function staffLockAll(){ try{ document.querySelectorAll('#medico,#residente,#cli
 document.addEventListener('focusin',e=>{ try{ staffLockEl(e.target); }catch(_){} },true);
 try{ new MutationObserver(()=>{ clearTimeout(staffLockAll._t); staffLockAll._t=setTimeout(staffLockAll,120); }).observe(document.documentElement,{childList:true,subtree:true}); }catch(_){}
 const CMP={part:[],otros:[]};
-function cmpAdd(k,names){ let ch=false; names.forEach(n=>{ n=k==='part'?partCanon(String(n).trim()):up(n); if(n&&!CMP[k].some(x=>up(x)===up(n))){ CMP[k].push(n); ch=true; } }); return ch; }
+/* 10.88 · Participantes: al agregar solo entran usuarios registrados; un nombre parcial se completa si corresponde a un solo usuario. Lo ya guardado no se toca. */
+function partResolve(n0){ const n=String(n0||'').trim(); if(!n) return '';
+  const nm=x=>{ try{ return normalizeStaffName(x); }catch(_){ return up(x); } }, out=r=>{ try{ return r.tipo==='residente'?printName(r):r.nombre; }catch(_){ return r.nombre; } };
+  let U=[]; try{ U=(HJM_USERS||[]).filter(u=>u&&u.nombre&&u.tipo!=='administrativo'); }catch(_){}
+  const k=nm(n); let r=U.find(u=>nm(u.nombre)===k||nm(u.usuario)===k||nm(out(u))===k); if(r) return out(r);
+  const terms=k.split(' ').filter(t=>t&&!/^DRA?\.?$/.test(t)&&!/^R\d/.test(t)); if(!terms.length) return '';
+  const hits=U.filter(u=>{ const w=nm(u.nombre+' '+u.usuario).split(' '); return terms.every(t=>w.some(x=>x.startsWith(t))); });
+  return hits.length===1?out(hits[0]):''; }
+function cmpAdd(k,names,strict){ let ch=false; const bad=[]; names.forEach(n0=>{ let n; if(k==='part'){ n=strict?partResolve(n0):partCanon(String(n0).trim()); if(strict&&!n){ const t=String(n0||'').trim(); if(t) bad.push(t); return; } } else n=up(n0); if(n&&!CMP[k].some(x=>up(x)===up(n))){ CMP[k].push(n); ch=true; } }); cmpAdd.bad=bad; return ch; }
 function cmpAbsorb(k,all){ const el=$i(k==='part'?'cl-cm-part':'cl-cm-otros'); if(!el) return; const v=String(el.value||'');
-  if(k==='part'){ if(all){ cmpAdd(k,partList(v)); el.value=''; } else if(v.includes('/')){ const sg=v.split('/'), last=sg.pop(); cmpAdd(k,sg); el.value=last.replace(/^\s+/,''); } }
+  if(k==='part'){ const warn=b=>{ if(b.length){ try{ notify('No se reconoció «'+b.join('», «')+'» en la lista de usuarios. Elige el nombre de la lista que aparece al escribir.','warn'); }catch(_){} } };
+    if(all){ cmpAdd(k,partList(v),true); const b=cmpAdd.bad||[]; el.value=b.join(' / '); warn(b); }
+    else if(v.includes('/')){ const sg=v.split('/'), last=sg.pop(); cmpAdd(k,sg,true); const b=cmpAdd.bad||[]; el.value=b.concat([last.replace(/^\s+/,'')]).filter(Boolean).join(' / '); warn(b); } }
   else if(all){ const S=$i('cl-cm-otrosS'), sv=up(String(S&&S.value||'').trim()), nv=up(v.trim()); if(sv){ cmpAdd(k,[nv?nv+' ('+sv+')':sv]); S.value=''; } else cmpAdd(k,otrosList(v)); el.value=''; } }
 function comitePreview(){ const a=$i('cl-cm-part'), b=$i('cl-cm-otros'), pa=$i('cl-cm-part-pv'), pb=$i('cl-cm-otros-pv');
   if(a&&a.dataset.abs!=='1'){ a.dataset.abs='1'; CMP.part=[]; cmpAdd('part',partList(a.value)); a.value=''; }
@@ -20774,7 +20786,7 @@ window.HJM_EXT=Object.assign(window.HJM_EXT||{},{
         if(!f.dataset.qxw){ f.dataset.qxw='1';
         f.addEventListener('change',e=>{ if(e.target&&e.target.id==='cl-tipo') setTimeout(comiteSync,0); });
         f.addEventListener('input',e=>{ if(e.target&&(e.target.id==='cl-cm-part'||e.target.id==='cl-cm-otros')) comitePreview(); });
-        f.addEventListener('focusout',e=>{ const t=e.target; if(!t) return; if(t.id==='cl-cm-otros'||t.id==='cl-cm-otrosS'){ setTimeout(()=>{ const a=document.activeElement; if(a&&(a.id==='cl-cm-otros'||a.id==='cl-cm-otrosS'||(a.dataset&&a.dataset.cmadd==='otros'))) return; cmpAbsorb('otros',true); comitePreview(); },120); } else if(t.id==='cl-cm-part') setTimeout(()=>{ try{ if(document.activeElement!==t&&!String(t.value).trim().length) return; if(String(t.value).includes('/')||document.activeElement!==t){ if(document.activeElement!==t&&clinStaffCanon(String(t.value).trim(),false)) cmpAbsorb('part',true); comitePreview(); } }catch(_){ comitePreview(); } },250); });
+        f.addEventListener('focusout',e=>{ const t=e.target; if(!t) return; if(t.id==='cl-cm-otros'||t.id==='cl-cm-otrosS'){ setTimeout(()=>{ const a=document.activeElement; if(a&&(a.id==='cl-cm-otros'||a.id==='cl-cm-otrosS'||(a.dataset&&a.dataset.cmadd==='otros'))) return; cmpAbsorb('otros',true); comitePreview(); },120); } else if(t.id==='cl-cm-part') setTimeout(()=>{ try{ if(document.activeElement!==t&&!String(t.value).trim().length) return; if(String(t.value).includes('/')||document.activeElement!==t){ if(document.activeElement!==t&&!String(t.value).includes('/')&&partResolve(String(t.value).trim())) cmpAbsorb('part',true); comitePreview(); } }catch(_){ comitePreview(); } },250); });
         f.addEventListener('keydown',e=>{ const t=e.target; if(t&&e.key==='Enter'&&t.id==='cl-cm-otrosS'){ e.preventDefault(); cmpAbsorb('otros',true); comitePreview(); try{ $i('cl-cm-otros').focus(); }catch(_){} return; } if(!t||e.key!=='Enter'||(t.id!=='cl-cm-part'&&t.id!=='cl-cm-otros')) return; const lst=$i('cl-cm-part-list'); if(t.id==='cl-cm-part'&&lst&&!lst.hidden&&lst.querySelector('[aria-selected="true"]')) return; e.preventDefault(); cmpAbsorb(t.id==='cl-cm-part'?'part':'otros',true); comitePreview(); });
         f.addEventListener('click',e=>{ const x=e.target.closest&&e.target.closest('[data-cmx]'); if(x){ e.preventDefault(); CMP[x.dataset.cmx].splice(+x.dataset.i,1); comitePreview(); return; } const ad=e.target.closest&&e.target.closest('[data-cmadd]'); if(ad){ e.preventDefault(); cmpAbsorb(ad.dataset.cmadd,true); comitePreview(); } }); }
       } comiteSync(); } }catch(e){ try{ console.error(e); }catch(_){} }
