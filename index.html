@@ -337,7 +337,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="10.90">
+<meta name="application-version" content="10.91">
 <link rel="icon" type="image/png" sizes="32x32" href="data:," data-logo-link="hjm">
 <link rel="icon" type="image/png" sizes="64x64" href="data:," data-logo-link="hjm">
 <link rel="apple-touch-icon" sizes="180x180" href="data:," data-logo-link="hjm">
@@ -2769,7 +2769,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 10.90 · Fecha de publicación: 02.12.26</div>
+  <div class="app-footer-version">Versión 10.91 · Fecha de publicación: 02.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -11887,7 +11887,8 @@ function ppFileClins(f){
 }
 function ppFiltMatch(f){
   const A=PP_FILT.ads,C=PP_FILT.clin; if(!A.length&&!C.length) return true;
-  if(A.length){ const a=String((f.meta&&f.meta.adscrito)||"").split("/")[0].trim(); if(!a) return false; let i=ppAdsInfo(a); if(!i.ok){ const c=adsComplete(a); if(c) i=ppAdsInfo(c.nombre); } return i.ok&&A.includes(i.key); }
+  let byA=false; if(A.length){ const a=String((f.meta&&f.meta.adscrito)||"").split("/")[0].trim(); if(a){ let i=ppAdsInfo(a); if(!i.ok){ const c=adsComplete(a); if(c) i=ppAdsInfo(c.nombre); } byA=i.ok&&A.includes(i.key); } }
+  if(byA) return true; if(!C.length) return false;   /* 10.91 · clínica O adscrito */
   const fc=ppFileClins(f); return C.some(c=>fc.includes(normalizeStaffName(c)));
 }
 /* v3.01 · Adscrito y Clínica: selección múltiple (casillas en un desplegable) */
@@ -11930,10 +11931,10 @@ function ppFiltDraw(){
   const all=[...seen.values()], cm=new Map(); PP_CLIN_NAMES.concat(all.map(x=>x.clin)).forEach(c=>{ const k=normalizeStaffName(c); if(!cm.has(k)) cm.set(k,c); });
   const clins=[...cm.values()].sort(ppClinCmp);
   PP_FILT.clin=PP_FILT.clin.filter(c=>clins.includes(c));
-  const list=(PP_FILT.clin.length?all.filter(x=>PP_FILT.clin.some(c=>ppU(c)===ppU(x.clin))):all);
+  const list=all, selFirst=(a,b)=>{ const sa=PP_FILT.clin.some(c=>ppU(c)===ppU(a)), sb=PP_FILT.clin.some(c=>ppU(c)===ppU(b)); return sa===sb?ppClinCmp(a,b):(sa?-1:1); };
   PP_FILT.ads=PP_FILT.ads.filter(k=>list.some(x=>x.key===k));
   const groups=new Map(); list.forEach(x=>{ (groups.get(x.clin)||groups.set(x.clin,[]).get(x.clin)).push(x); });
-  const adsGroups=[...groups.keys()].sort(ppClinCmp).map(c=>({label:c,items:groups.get(c).sort(ppAdsCmp(c)).map(x=>({v:x.key,t:x.nombre}))}));
+  const adsGroups=[...groups.keys()].sort(selFirst).map(c=>({label:c,items:groups.get(c).sort(ppAdsCmp(c)).map(x=>({v:x.key,t:x.nombre}))}));
   ppMsDraw(A,"Todos","ads",adsGroups);
   ppMsDraw(C,"Todas","clin",[{label:"",items:clins.map(c=>({v:c,t:c}))}]);
   const b=$("ppFClr"); if(b) b.hidden=!(PP_FILT.ads.length||PP_FILT.clin.length);
@@ -17722,7 +17723,7 @@ async function scanBad(msg,force){
   for(let k=0;PEND_RUN&&k<400;k++) await new Promise(r=>setTimeout(r,300));
   if(pendData) pendData.out.forEach(p=>p.items.forEach(it=>{ const inf=pendInfo(it); const why=inf.bad; if(why) bad.push({where:"Pendientes",id:it.id,name:it.name,why}); }));
   /* v2.154 · Archivos de PendientesJCF que no son notas (.error, .integrada, otros): los lista Codigo.gs v8 */
-  try{ const ex=await G("hjmPendientesExtra"); (Array.isArray(ex)?ex:[]).forEach(x=>bad.push({where:"Pendientes",id:x.id,name:x.name,extra:true,why:"archivo en Pendientes que no es una nota ("+((/\.([^.]+)$/.exec(String(x.name||""))||[])[1]||"sin extensión")+")"})); }
+  try{ const ex=await G("hjmPendientesExtra"); (Array.isArray(ex)?ex:[]).filter(x=>!/^AGENDA\..*\.aplicado$/i.test(String(x&&x.name||""))).forEach(x=>bad.push({where:"Pendientes",id:x.id,name:x.name,extra:true,why:"archivo en Pendientes que no es una nota ("+((/\.([^.]+)$/.exec(String(x.name||""))||[])[1]||"sin extensión")+")"})); }
   catch(e){ if(noAccion(e)) BADERR="Para ver los archivos .error de PendientesJCF falta actualizar Codigo.gs a la versión 8."; }
   return bad;
 }
@@ -18383,7 +18384,8 @@ if(!accessPanelTab(tab))tab=['stats','cmt','err','idx','usr','pend','cfg'].find(
 const run=++STATS_RUN;STATS_ISSUES=[];PROG={};
 TASK={stats:!driveOK(),pac:!driveOK()||!canPerm('ver_estadisticas'),pend:!driveOK()||!canPerm('administrar_sistema'),err:!driveOK()||!canPerm('ver_errores')};
 setTimeout(()=>{try{cenAutoImport(true);}catch(_){}},1500);
-if(!dlg.open)dlg.showModal();await render();updStatus();
+if(!dlg.open)dlg.showModal();try{updStatus();}catch(_){} await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));   /* 10.91 · la ventana se pinta antes de calcular */
+if(run!==STATS_RUN)return; await render();updStatus();
 const task=async(key,label,fn)=>{if(TASK[key])return;try{await statsWait(Promise.resolve().then(fn),key==='pac'||key==='err'?240000:90000);}catch(error){if(run===STATS_RUN)STATS_ISSUES.push(label+': '+friendly(error));}finally{if(run===STATS_RUN){taskDone(key);if(['stats','pac','err','pend'].includes(tab))render();}}};
 await Promise.all([
  task('stats','Estadísticas',async()=>{await loadRemote();if(syncMsg)throw Error(syncMsg);}),
@@ -18559,9 +18561,9 @@ function ppFiltCatalog(selClin){
   const seen=new Map(); HJM_USERS.forEach(u=>{ if(u.tipo!=="adscrito"||!u.servicio) return; const i=ppAdsInfo(u.usuario); if(i.ok&&!seen.has(i.key)) seen.set(i.key,i); });
   const all=[...seen.values()], cm=new Map(); PP_CLIN_NAMES.concat(all.map(x=>x.clin)).forEach(c=>{ const k=normalizeStaffName(c); if(!cm.has(k)) cm.set(k,c); });
   const clins=[...cm.values()].sort(ppClinCmp);
-  const list=selClin.length?all.filter(x=>selClin.some(c=>ppU(c)===ppU(x.clin))):all;
+  const list=all, selFirst=(a,b)=>{ const sa=selClin.some(c=>ppU(c)===ppU(a)), sb=selClin.some(c=>ppU(c)===ppU(b)); return sa===sb?ppClinCmp(a,b):(sa?-1:1); };   /* 10.91 · clínica y adscrito independientes */
   const groups=new Map(); list.forEach(x=>{ (groups.get(x.clin)||groups.set(x.clin,[]).get(x.clin)).push(x); });
-  return {clins,ads:new Set(list.map(x=>x.key)),adsGroups:[...groups.keys()].sort(ppClinCmp).map(c=>({label:c,items:groups.get(c).sort(ppAdsCmp(c)).map(x=>({v:x.key,t:x.nombre}))}))};
+  return {clins,ads:new Set(list.map(x=>x.key)),adsGroups:[...groups.keys()].sort(selFirst).map(c=>({label:c,items:groups.get(c).sort(ppAdsCmp(c)).map(x=>({v:x.key,t:x.nombre}))}))};
 }
 /* Dibuja los dos selectores (Clínica y Adscrito) dentro de h con el estado st = {clin,ads,open}. El menú flota encima del contenido (no lo empuja). */
 function hfRender(h,st){
@@ -18583,13 +18585,12 @@ function hfWire(h,st,done){
   if(!h||h._w) return; h._w=1;
   h.addEventListener("click",e=>{
     const b=e.target.closest&&e.target.closest("[data-hf]"); if(b){ st.open=st.open===b.dataset.hf?"":b.dataset.hf; hfRender(h,st); return; }
-    const k=e.target.closest&&e.target.closest("[data-hfclear]"); if(k){ const key=k.dataset.hfclear; if(!st[key].length) return; st[key]=[]; if(key==="clin"){ const ok=ppFiltCatalog([]).ads; st.ads=st.ads.filter(x=>ok.has(x)); } hfRender(h,st); done&&done(); }
+    const k=e.target.closest&&e.target.closest("[data-hfclear]"); if(k){ const key=k.dataset.hfclear; if(!st[key].length) return; st[key]=[]; hfRender(h,st); done&&done(); }
   });
   h.addEventListener("change",e=>{
     const cb=e.target; if(!cb||!cb.matches||!cb.matches("input[data-hfv]")) return;
     const key=cb.dataset.hfv, set=st[key], v=cb.value;
     st[key]=cb.checked?(set.includes(v)?set:set.concat([v])):set.filter(x=>x!==v);
-    if(key==="clin"){ const ok=ppFiltCatalog(st.clin).ads; st.ads=st.ads.filter(x=>ok.has(x)); }   /* al cambiar las clínicas, los adscritos que ya no pertenecen se quitan */
     hfRender(h,st); done&&done();
   });
 }
@@ -21076,9 +21077,9 @@ const T=k=>k==='qx'?'quirofano':'comite';
 function monthOf(st){ if(!st.m){ const d=pDMY(st.sel)||new Date(); st.m={y:d.getFullYear(),m:d.getMonth()}; } return st.m; }
 /* Filtros Adscrito y Clínica de Quirófano y Comité: aplican al día, a la semana y a la vista de mes */
 const adsK=e=>String(e&&e.ads||'').replace(/\s+/g,' ').trim().toUpperCase();
-function agDefOk(st,e){ const d=st.fdef; if(!d||st.fad||st.fcl) return true; let ok=true;
-  if(d.ads&&d.ads.length){ let k=''; try{ k=window.__ppAdsKey?window.__ppAdsKey(e.ads):adsK(e); }catch(_){ k=adsK(e); } ok=d.ads.includes(k); }
-  if(ok&&d.clin&&d.clin.length){ const ck=clinOf(e.clin).k; ok=d.clin.some(c=>clinOf(c).k===ck); } return ok; }
+function agDefOk(st,e){ const d=st.fdef; if(!d||st.fad||st.fcl) return true; const hA=!!(d.ads&&d.ads.length), hC=!!(d.clin&&d.clin.length); if(!hA&&!hC) return true;
+  if(hA){ let k=''; try{ k=window.__ppAdsKey?window.__ppAdsKey(e.ads):adsK(e); }catch(_){ k=adsK(e); } if(d.ads.includes(k)) return true; }
+  if(hC){ const ck=clinOf(e.clin).k; if(d.clin.some(c=>clinOf(c).k===ck)) return true; } return false; }   /* 10.91 · clínica O adscrito */
 window.__agSetDef=f=>{ ['qx','cm'].forEach(k=>{ const st=V[k]; if(!st) return; st.fdef=f&&(f.ads.length||f.clin.length)?{ads:f.ads.slice(),clin:f.clin.slice()}:null; st.fad=''; st.fcl=''; st.cur=null; }); try{ renderAll(); }catch(_){} };
 try{ if(window.__agFiltDef) window.__agSetDef(window.__agFiltDef); }catch(_){}
 function agF(st,es){ const terms=nz(st.query||'').split(/\s+/).filter(Boolean); return es.filter(e=>terms.every(word=>nz([e.nombre,e.exp].join(' ')).includes(word))&&(!st.fad||adsK(e)===st.fad)&&(!st.fcl||clinOf(e.clin).k===st.fcl)&&agDefOk(st,e)); }
