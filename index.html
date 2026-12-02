@@ -337,7 +337,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="10.89">
+<meta name="application-version" content="10.90">
 <link rel="icon" type="image/png" sizes="32x32" href="data:," data-logo-link="hjm">
 <link rel="icon" type="image/png" sizes="64x64" href="data:," data-logo-link="hjm">
 <link rel="apple-touch-icon" sizes="180x180" href="data:," data-logo-link="hjm">
@@ -2769,7 +2769,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 10.89 · Fecha de publicación: 02.12.26</div>
+  <div class="app-footer-version">Versión 10.90 · Fecha de publicación: 02.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -10887,7 +10887,7 @@ function renderSync(){
     const pend=n?(n===1?" · 1 cambio pendiente":" · "+n+" cambios pendientes"):"";
     if(STORE!=="drive"){ cls="conn"; txt="Conectar"; tip="Trabajando sin conexión. Toca para conectar con Google Drive"+pend; }
     else if(CONNECTING){ cls="busy"; txt="Conectando…"; tip="Conectando con el Drive compartido"; }
-    else if(SAVING||FLUSHING||PPQ_N>0||DSN_N>0||(typeof window.__ppBgSaving==='function'&&window.__ppBgSaving()>0)||(typeof CEN!=="undefined"&&((CEN.act&&CEN.act.busy)||(CEN.hist&&CEN.hist.busy)))){ cls="busy"; txt="Guardando…"; tip="Guardando en Google Drive"+(bgN>1?" · "+bgN+" en cola":""); }
+    else if(SAVING||FLUSHING||PPQ_N>0||DSN_N>0||(typeof window.__ppBgSaving==='function'&&window.__ppBgSaving()>0)||(typeof CEN!=="undefined"&&((CEN.act&&CEN.act.busy)||(CEN.hist&&CEN.hist.busy)))){ cls="busy"; txt="Guardando…"; tip="Guardando en Google Drive"+(bgN>1?" · "+bgN+" en cola":"")+(()=>{ try{ const w=[]; if(SAVING) w.push("paciente en pantalla"); if(FLUSHING) w.push("subiendo cambios guardados en este equipo"); if(PPQ_N>0) w.push(PPQ_N+" guardado(s) en cola"); if(DSN_N>0) w.push(DSN_N+" guardado(s) encadenado(s)"); const bg=typeof window.__ppBgSaving==='function'?window.__ppBgSaving():0; if(bg>0) w.push(bg+" ventana(s) terminando de guardar"); if(typeof CEN!=="undefined"&&((CEN.act&&CEN.act.busy)||(CEN.hist&&CEN.hist.busy))) w.push("censo"); return w.length?"\nQué se guarda: "+w.join(" · "):""; }catch(_){ return ""; } })(); }
     else if(!apiKey()||CONNECT_FAIL||!USER||NET_FAIL||navigator.onLine===false){ cls="conn"; txt="Conectar"; tip="Sin conexión con Google Drive. Toca para conectar"+pend; }
     else if(n){ cls="warn"; txt=n===1?"1 pendiente":n+" pendientes"; tip="Guardado en este navegador; se sube solo a Drive en cuanto vuelva la conexión"; }
     else if(!hasSelectedPatient()){ cls="ok"; txt=(Date.now()-PPQ_DONE_AT<4000)?"Guardado":"Conectado"; tip="Conectado con Google Drive"; }
@@ -19401,7 +19401,7 @@ function ppIsolatedReveal(token){
 }
 /* v8.24 · la ventana se cierra al instante; el guardado pendiente (p. ej. después de imprimir) sigue en segundo plano.
    Si ese guardado falla, la ventana se vuelve a abrir con los cambios intactos para no perderlos. */
-function ppChildBusy(w){ try{ return !!(w&&w.eval&&w.eval('(typeof SAVING!=="undefined"&&SAVING)||(typeof FLUSHING!=="undefined"&&FLUSHING)||(typeof PPQ_N!=="undefined"&&PPQ_N>0)||(typeof DSN_N!=="undefined"&&DSN_N>0)||(typeof outboxCount==="function"&&outboxCount()>0)')); }catch(_){ return false; } }
+function ppChildBusy(w){ try{ return !!(w&&w.eval&&w.eval('(typeof SAVING!=="undefined"&&SAVING)||(typeof FLUSHING!=="undefined"&&FLUSHING)||(typeof PPQ_N!=="undefined"&&PPQ_N>0)||(typeof DSN_N!=="undefined"&&DSN_N>0)||(typeof outboxGet==="function"&&Object.values(outboxGet()).filter(x=>{ try{ return HJM_BETA.mine(x); }catch(_){ return true; } }).length>0)')); }catch(_){ return false; } }   /* 10.90 · solo cuenta lo que este usuario sí sube; lo de otro usuario en el mismo navegador dejaba «Guardando…» fijo */
 function ppKeepSaving(fr){ if(!fr) return; window.__ppBgFrames=window.__ppBgFrames||new Set(); window.__ppBgFrames.add(fr); fr.style.visibility='hidden'; fr.style.display='none'; const t0=Date.now();
   const tick=()=>{ if(!fr.isConnected){ window.__ppBgFrames.delete(fr); return; } if(ppChildBusy(fr.contentWindow)&&Date.now()-t0<15*60e3){ try{ window.renderSync&&renderSync(); }catch(_){} setTimeout(tick,1500); return; } window.__ppBgFrames.delete(fr); if(fr!==PPIW.frame&&fr!==PPIW.saving){ try{ fr.remove(); }catch(_){} } try{ window.renderSync&&renderSync(); }catch(_){} };
   setTimeout(tick,1500); }
