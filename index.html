@@ -337,7 +337,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="10.75">
+<meta name="application-version" content="10.76">
 <link rel="icon" type="image/png" sizes="32x32" href="data:," data-logo-link="hjm">
 <link rel="icon" type="image/png" sizes="64x64" href="data:," data-logo-link="hjm">
 <link rel="apple-touch-icon" sizes="180x180" href="data:," data-logo-link="hjm">
@@ -2769,7 +2769,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 10.75 · Fecha de publicación: 01.12.26</div>
+  <div class="app-footer-version">Versión 10.76 · Fecha de publicación: 01.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -11390,10 +11390,11 @@ const UNIFY_LOG=[]; let UNIFY_AUTO_RUN=false, UNIFY_AUTO_AT=0;
 function dupGruposTodos(){ const g=new Map(); (DRIVE_FILES||[]).forEach(f=>{ if(!f||/^_/.test(String(f.name||""))) return; const k=dupKey(expOf(f)); if(!k) return; if(!g.has(k)) g.set(k,[]); g.get(k).push(f); }); return [...g.values()].filter(a=>a.length>1); }
 async function unificarDuplicadosAuto(opt){
   opt=opt||{};
+  if(UNIFY_AUTO_RUN&&Date.now()-(window.__unifT0||0)>10*60000) UNIFY_AUTO_RUN=false;   /* v10.76 */
   if(UNIFY_AUTO_RUN) return {n:0,busy:true}; if(!opt.force&&Date.now()-UNIFY_AUTO_AT<3*60000) return {n:0};
   try{ if(window.__hjmChildFormat) return {n:0}; if(typeof canPerm==="function"&&!canPerm("editar_pacientes")) return {n:0}; if(!apiUrl()||!apiKey()) return {n:0}; if(typeof OFF!=="undefined"&&OFF.on) return {n:0}; }catch(_){ return {n:0}; }
   const gs=dupGruposTodos(); UNIFY_AUTO_AT=Date.now(); if(!gs.length&&!(typeof dupProbables==='function'&&dupProbables().length)) return {n:0};
-  UNIFY_AUTO_RUN=true; let n=0, arch=0, omit=0;
+  UNIFY_AUTO_RUN=true; window.__unifT0=Date.now(); let n=0, arch=0, omit=0;
   try{
     const abierto=(()=>{ try{ return hasSelectedPatient()?expKey(($("expediente")||{}).value||""):""; }catch(_){ return ""; } })();
     for(const g of gs){
@@ -12300,8 +12301,10 @@ function clinNormalizeRecord(v,medico){
 /* v10.72 · Adscrito: solo se guarda un nombre de la lista de usuarios (adscritos registrados). Lo que no se reconoce no se guarda. */
 function adsStrict(v){ const raw=String(v||"").trim(); if(!raw) return {ok:true,v:""}; try{ if(!(HJM_STAFF&&HJM_STAFF.adscritos&&HJM_STAFF.adscritos.length)) return {ok:true,v:raw}; }catch(_){ return {ok:true,v:raw}; } const c=adsClean(raw); return c?{ok:true,v:c}:{ok:false,v:""}; }
 window.__adsStrict=adsStrict;
+/* v10.76 · tareas de fondo con tiempo límite: una llamada a Drive colgada ya no deja una tarea «ocupada» para siempre */
+window.__hjmTO=(p,ms,lbl)=>{ let t; return Promise.race([Promise.resolve(p),new Promise((_,rej)=>{ t=setTimeout(()=>rej(new Error((lbl||'Drive')+' no respondió a tiempo')),ms); })]).finally(()=>clearTimeout(t)); };
 function ppApply(f,changes,opt){
- if(!accessRequire("editar_pacientes"))return;
+ if(!accessRequire("editar_pacientes")){ try{ opt&&opt.done&&opt.done(new Error("Sin permiso para editar pacientes")); }catch(_){} return; }
  if(changes&&changes.medico!==undefined){ const a=adsStrict(changes.medico); if(!a.ok){ changes=Object.assign({},changes); delete changes.medico; if(!(opt&&(opt.auto||opt.quiet))){ try{ notify("Ese adscrito no está en la lista de usuarios: no se guardó. Elige uno registrado.","warn"); }catch(_){} } if(!Object.keys(changes).length){ try{ opt&&opt.done&&opt.done(); }catch(_){} return; } } else changes=Object.assign({},changes,{medico:a.v}); }
  changes=ppSrvFix(f,changes);
  const quiet=!!(opt&&opt.quiet);
@@ -12322,10 +12325,10 @@ function ppApply(f,changes,opt){
       const cur=DRIVE_FILES.find(x=>x&&x.id===id)||f;
       const meta=Object.assign({},cur.meta,metaNew); let res=null;
       for(let i=0;i<4;i++){   /* si alguien guardó entre la lectura y la subida, se vuelve a leer y aplicar */
-        const r=await gcall("hjmReadFull",id), mod=(r&&r.modified)||""; let d=null; try{ d=JSON.parse(r&&r.content); }catch(_){}
+        const r=await window.__hjmTO(gcall("hjmReadFull",id),90000,"La lectura del paciente"), mod=(r&&r.modified)||""; let d=null; try{ d=JSON.parse(r&&r.content); }catch(_){}
         if(!d||d.app!=="solicitudes-hjm"||!d.datos) throw new Error("Archivo no reconocido");
         Object.entries(changes).forEach(([k,v])=>{ d.datos[k]=v; }); if(!(opt&&opt.auto)){ d.datos.modPor=stampBy; d.datos.modEn=stampIso; }
-        res=await gcall("hjmSave",FOLDER.id,cur.name,JSON.stringify(d),JSON.stringify(meta),JSON.stringify({forzar:true,base:mod}));
+        res=await window.__hjmTO(gcall("hjmSave",FOLDER.id,cur.name,JSON.stringify(d),JSON.stringify(meta),JSON.stringify({forzar:true,base:mod})),120000,"El guardado");
         if(!(res&&res.conflicto)) break; await new Promise(z=>setTimeout(z,400*(i+1)));
       }
       if(res&&res.conflicto) throw new Error("Lo editaron mientras tanto");
@@ -12394,9 +12397,10 @@ async function ppDefuncion(id){ const f=DRIVE_FILES.find(x=>x.id===id); if(!f) r
   const prev=String(p.cama||"").trim().toUpperCase();
   ppApply(f,{cama:"RIP",defEn:new Date(t).toISOString(),camaPrevia:prev,altaEn:"",hospOnco:""}); cenFreezeRow(f,"D",t,prev); }
 async function loadPatients(opt){
+  if(PP_LOADING&&Date.now()-(window.__ppLoadT0||0)>120000) PP_LOADING=false;   /* v10.76 · una carga colgada no bloquea las siguientes */
   if(!ppOn()||PP_LOADING) return;
-  PP_LOADING=true; $("pPanel").classList.add("busy");
-  try{ DRIVE_FILES=onlyJsonFiles(await call("hjmList",null,opt&&opt.fresco?{fresco:true}:{})); PP_LAST=Date.now(); LIST_FULL=Date.now(); renderPP(); try{ cenSnapSoon(); }catch(_){} if($("dlgDrive").open) renderDriveList(); setTimeout(()=>{ try{ unificarDuplicadosAuto(); }catch(_){} },2500+Math.random()*2500); }
+  PP_LOADING=true; window.__ppLoadT0=Date.now(); $("pPanel").classList.add("busy");
+  try{ DRIVE_FILES=onlyJsonFiles(await window.__hjmTO(call("hjmList",null,opt&&opt.fresco?{fresco:true}:{}),90000,"La lista de pacientes")); PP_LAST=Date.now(); LIST_FULL=Date.now(); renderPP(); try{ cenSnapSoon(); }catch(_){} if($("dlgDrive").open) renderDriveList(); setTimeout(()=>{ try{ unificarDuplicadosAuto(); }catch(_){} },2500+Math.random()*2500); }
   catch(e){
     if(e.code==="clave"){ hjmClaveFallo(); }
     else $("ppList").innerHTML='<div class="dlg-empty">No se pudo cargar la lista. Toca ⟳ para reintentar.</div>';
@@ -14473,7 +14477,7 @@ function cenIntegrarTexto(g){
 function cenIntegrarAuto(){
   if(CEN._intBusy||Date.now()-(CEN._intAt||0)<60000) return; if(typeof accessCensusWrite==="function"&&!accessCensusWrite()) return;
   CEN._intBusy=true; CEN._intAt=Date.now();
-  cenIntegrarActual().then(g=>{ if(g&&g.estado==="ok"&&g.pacs){ try{ notify(cenIntegrarTexto(g),"ok"); }catch(_){} } },()=>{}).finally(()=>{ CEN._intBusy=false; });
+  window.__hjmTO(cenIntegrarActual(),10*60000,'La integración del censo').then(g=>{ if(g&&g.estado==="ok"&&g.pacs){ try{ notify(cenIntegrarTexto(g),"ok"); }catch(_){} } },()=>{}).finally(()=>{ CEN._intBusy=false; });
 }
 try{window.cenIntegrarActual=cenIntegrarActual;
 }catch(e){try{console.error(e);}catch(_){}} try{window.cenIntegrarTexto=cenIntegrarTexto;
@@ -17417,7 +17421,8 @@ function getEntry(f){ if(fresh(f)) return Promise.resolve(PCACHE[f.id]); if(INFL
 let ANA_RUN=false;
 /* Una sola vuelta: cada archivo se lee una vez y de esa lectura salen las estadísticas Y la revisión de archivos no viables */
 async function analyzeAll(onTick,force){
-  if(ANA_RUN){ while(ANA_RUN) await new Promise(r=>setTimeout(r,250)); return; } ANA_RUN=true;
+  if(ANA_RUN&&Date.now()-(window.__anaT0||0)>20*60000) ANA_RUN=false;   /* v10.76 */
+  if(ANA_RUN){ const w0=Date.now(); while(ANA_RUN&&Date.now()-w0<20*60000) await new Promise(r=>setTimeout(r,250)); return; } ANA_RUN=true; window.__anaT0=Date.now();
   try{ if(force) Object.values(PCACHE).forEach(e=>e.m="");
     const fs=DRIVE_FILES; fs.forEach(f=>{ const c=PCACHE[f.id]; if(c&&c.m===String(f.modified||"")) DET[f.id]={size:c.sz,ed:c.ed,edTs:0}; });
     const todo=fs.filter(f=>!fresh(f)); let i=0,done=0; if(onTick) onTick(0,todo.length);
@@ -18279,10 +18284,11 @@ async function render(){
 let autoBusy=false, autoLast=0;
 async function autoLiberar(){
  if(window.__hjmChildFormat)return;
+  if(autoBusy&&Date.now()-(window.__autoLibT0||0)>6*60000) autoBusy=false;   /* v10.76 */
   if(autoBusy||!driveOK()) return; if($("dlgResidentGate").open||typeof IDLE_LOCKED!=="undefined"&&IDLE_LOCKED) return;
   if(!userName()||Date.now()-autoLast<30*60000) return;
-  if(!DRIVE_FILES.length||Date.now()-PP_LAST>10*60000){ if(!autoBusy){ autoBusy=true; try{ await loadPatients({fresco:true}); }catch(_){} autoBusy=false; } if(!DRIVE_FILES.length) return; }
-  autoBusy=true; autoLast=Date.now();
+  if(!DRIVE_FILES.length||Date.now()-PP_LAST>10*60000){ if(!autoBusy){ autoBusy=true; window.__autoLibT0=Date.now(); try{ await window.__hjmTO(loadPatients({fresco:true}),100000); }catch(_){} autoBusy=false; } if(!DRIVE_FILES.length) return; }
+  autoBusy=true; autoLast=Date.now(); window.__autoLibT0=Date.now();
   try{ const cons=candidatosConsulta().slice(0,60); if(cons.length) await liberar(cons,{textContent:""},0,true);
     const ids=new Set(cons.map(f=>f.id)), all=candidates().filter(f=>!ids.has(f.id)); if(!all.length) return; const c=all.slice(0,60); if(all.length>60) autoLast=Date.now()-28*60000; const r=await liberar(c,{textContent:""},INACT_H,true); }
   catch(_){} finally{ autoBusy=false; }
@@ -18293,19 +18299,20 @@ setInterval(()=>{ try{ autoLiberar(); }catch(_){} },5000);
 let autoPendBusy=false, autoPendUser="",autoPendLast=0;
 async function autoIntegrarPend(){
  if(window.__hjmChildFormat)return;
+  if(autoPendBusy&&Date.now()-(window.__autoPendT0||0)>12*60000) autoPendBusy=false;   /* v10.76 · una integración colgada se suelta sola */
   const u=userName(); if(!u||autoPendBusy||(autoPendUser===u&&Date.now()-autoPendLast<90000)) return;
   if(!driveOK()||$("dlgResidentGate").open||(typeof IDLE_LOCKED!=="undefined"&&IDLE_LOCKED)||!DRIVE_FILES.length) return;
-  autoPendBusy=true;autoPendLast=Date.now();autoPendUser=u; let reint=false; const mini=window.__hjmOffMini||(()=>{});
+  autoPendBusy=true;autoPendLast=Date.now();autoPendUser=u;window.__autoPendT0=Date.now(); let reint=false; const mini=window.__hjmOffMini||(()=>{});
   try{
     mini("Revisando pendientes…","",0);
     const sink={ set textContent(v){ mini(v,"",0); } };
-    const data=await scanPend(sink); pendData=data;
+    const data=await window.__hjmTO(scanPend(sink),180000,"La revisión de pendientes"); pendData=data;
     if(data.unsupported){ mini(""); return; }
     const quieto=!hasSelectedPatient()&&!document.querySelector("dialog[open]")&&(document.hidden||Date.now()-(window.__hjmLastInput||0)>120000);
     const todo=data.out.filter(p=>!/^\(sin/.test(p.exp)&&!p.items.some(it=>{ const i=pendInfo(it); return i.bad||(i.hasAltas&&!quieto&&typeof window.__ppAltaBg!=="function"); }));
     if(!todo.length){ mini(""); autoPendUser=u; return; }
     let i=0, ok=0, skip=0;
-    for(const p of todo){ i++; mini("Integrando pendientes "+i+" de "+todo.length+"…","",0); const r=String(await integrarExp(p.exp)); if(/^ok:[1-9]/.test(r)) ok++; else { skip++; reint=true; } }
+    for(const p of todo){ i++; mini("Integrando pendientes "+i+" de "+todo.length+"…","",0); let r=''; try{ r=String(await window.__hjmTO(integrarExp(p.exp),5*60000,'La integración')); }catch(e){ r='error: '+(e&&e.message); } if(/^ok:[1-9]/.test(r)) ok++; else { skip++; reint=true; } }
     autoPendUser=u; if(reint) autoPendLast=Date.now()-60000;   /* lo que no entró se reintenta en ~30 s, no hasta el siguiente ciclo largo */
     mini(ok?"Pendientes integrados: "+ok+(skip?" · "+skip+" por revisar":""):"Sin pendientes por integrar","ok",4500);
   }catch(_){ try{ mini(""); }catch(__){} }
@@ -19354,7 +19361,7 @@ window.__ppAltaBg=async(id)=>{
     const ready=new Promise((res,rej)=>{ const t0=Date.now(); const chk=()=>{ try{ const w=fr.contentWindow; if(w&&w.__hjmChildError) return rej(Error(w.__hjmChildError)); if(w&&w.__hjmChildReady&&typeof w.openDriveFile==='function') return res(w); }catch(_){} if(Date.now()-t0>60000) return rej(Error('la copia oculta no cargó')); setTimeout(chk,250); }; chk(); });
     fr.srcdoc=ppIsolatedDocument(template,null,cfg); document.body.appendChild(fr);
     const w=await ready; await w.openDriveFile(id);
-    const t1=Date.now(); await sleep(800); while(ppChildBusy(w)&&Date.now()-t1<10*60e3) await sleep(1000);
+    const t1=Date.now(); await sleep(800); while(ppChildBusy(w)&&Date.now()-t1<4*60e3) await sleep(1000);
     return true;
   } finally { window.__ppBgFrames.delete(fr); try{ fr.remove(); }catch(_){} }
 };
