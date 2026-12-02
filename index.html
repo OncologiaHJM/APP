@@ -337,7 +337,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="10.80">
+<meta name="application-version" content="10.81">
 <link rel="icon" type="image/png" sizes="32x32" href="data:," data-logo-link="hjm">
 <link rel="icon" type="image/png" sizes="64x64" href="data:," data-logo-link="hjm">
 <link rel="apple-touch-icon" sizes="180x180" href="data:," data-logo-link="hjm">
@@ -2769,7 +2769,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 10.80 · Fecha de publicación: 01.12.26</div>
+  <div class="app-footer-version">Versión 10.81 · Fecha de publicación: 01.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -21795,7 +21795,7 @@ try{(function(){
   const ico=()=>{ const g='gm'+(++GN); return '<svg class="gm-ico" viewBox="0 0 24 24" aria-hidden="true"><defs><clipPath id="'+g+'c"><path d="M12 0C12.6 6.4 17.6 11.4 24 12 17.6 12.6 12.6 17.6 12 24 11.4 17.6 6.4 12.6 0 12 6.4 11.4 11.4 6.4 12 0Z"/></clipPath><filter id="'+g+'f" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.7"/></filter></defs><g clip-path="url(#'+g+'c)"><rect width="24" height="24" fill="#3388FF"/><g filter="url(#'+g+'f)"><circle cx="9.5" cy="4.5" r="5" fill="#F04A4E"/><circle cx="11.5" cy="0.5" r="2" fill="#E88FA8"/><circle cx="5.5" cy="9.5" r="2.6" fill="#E9852F"/><circle cx="2.5" cy="12.5" r="4.2" fill="#D6C72E"/><circle cx="6" cy="16" r="2.8" fill="#A6D24F"/><circle cx="11" cy="20" r="4.6" fill="#33B871"/><circle cx="12" cy="23.5" r="1.8" fill="#6FD3A0"/><circle cx="17.5" cy="12" r="5.5" fill="#3388FF"/><circle cx="23.5" cy="12" r="1.8" fill="#9CC4FF"/></g></g></svg>'; };
   const E=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const can=()=>{ try{ return typeof canPerm==='function'&&canPerm('generar_gemini'); }catch(_){ return false; } };
-  const GM_TIPOS=['Consulta Externa','Nota de Evolución','Nota Agregada','Nota de Gravedad','Reingreso a piso','Nota de Diferimiento'];
+  const GM_TIPOS=['Nota de Ingreso','Nota de Interconsulta','Consulta Externa','Nota de Evolución','Nota Agregada','Nota de Gravedad','Reingreso a piso','Nota de Diferimiento'];
   const tipoNota=()=>{ const t=document.getElementById('cl-tipo'); try{ return t?normalizedNoteType(t.value):''; }catch(_){ return ''; } };
   const isEvo=()=>GM_TIPOS.includes(tipoNota());
   const html=txt=>String(txt||'').replace(/\r/g,'').replace(/^\s*```\w*\s*|\s*```\s*$/g,'').split('\n').map(l=>{ const t=E(l.replace(/^\s*>\s?/,'')).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/^#{1,4}\s*/,''); return '<div>'+(t.trim()?t:'<br>')+'</div>'; }).join('');
@@ -21826,7 +21826,7 @@ try{(function(){
     });
   }
   async function run(gen){
-    const tp=gen.dataset.gmTipo, ed=document.getElementById(gen.dataset.gmEd); if(!ed||gen.classList.contains('busy')) return;
+    const tn0=tipoNota(), tp=gen.dataset.gmTipo==='alta'?'alta':(tn0==='Nota de Ingreso'?'ingreso':tn0==='Nota de Interconsulta'?'interconsulta':'evolucion'), ed=document.getElementById(gen.dataset.gmEd); if(!ed||gen.classList.contains('busy')) return;
     if(!can()){ say('Tu usuario no tiene el permiso «Generar nota con Gemini».','warn'); return; }
     if(typeof window.hjmLongCall!=='function'){ say('Sin conexión con el servidor.','warn'); return; }
     const und=gen.parentElement.querySelector('.gm-undo');
@@ -21848,7 +21848,7 @@ try{(function(){
         const m=txt.match(/RESUMEN CL[IÍ]NICO:?\**\s*([\s\S]*?)\s*\**\s*INDICACIONES DE EGRESO:?\**\s*([\s\S]*)$/i);
         if(m){ put(ed2,html(m[1].replace(/^\**\s*/,''))); put(ind,html(m[2].replace(/^\**\s*/,'').replace(/\*\*\s*MEDICAMENTOS:?\s*\*\*/i,'**MEDICAMENTOS:**'))); }
         else put(ed2,html(txt));
-      } else put(ed2,html(txt.replace(/^\s*(\*\*)?\s*(Nota de Evoluci[oó]n|Nota Agregada|Nota de Gravedad|Reingreso a piso|Nota de Diferimiento|Consulta Externa|Nota de Consulta Externa)\s*[—–-][^\n]*\n+/i,'')));
+      } else put(ed2,html(txt.replace(/^\s*(\*\*)?\s*(Nota de Evoluci[oó]n|Nota de Ingreso|Nota de Interconsulta|Nota Agregada|Nota de Gravedad|Reingreso a piso|Nota de Diferimiento|Consulta Externa|Nota de Consulta Externa)\s*[—–-][^\n]*\n+/i,'')));
       if(und) und.hidden=false; say('Nota generada con Gemini. Revísala antes de guardar.');
     }catch(e){ say('No se pudo generar la nota: '+String(e&&e.message||e),'warn'); }
     finally{ gen.classList.remove('busy'); gen.disabled=false; lbl.textContent=LBL; }
