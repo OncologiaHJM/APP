@@ -337,7 +337,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="10.98">
+<meta name="application-version" content="11.00">
 <link rel="icon" type="image/png" sizes="32x32" href="data:," data-logo-link="hjm">
 <link rel="icon" type="image/png" sizes="64x64" href="data:," data-logo-link="hjm">
 <link rel="apple-touch-icon" sizes="180x180" href="data:," data-logo-link="hjm">
@@ -2769,7 +2769,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 10.98 · Fecha de publicación: 02.12.26</div>
+  <div class="app-footer-version">Versión 11.00 · Fecha de publicación: 02.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -9950,7 +9950,9 @@ function vjOne(el){
 }
 /* Reduce la letra (sin cambiar alineación) hasta que el texto quepa en el alto de su celda */
 function fitDownOne(el){const sp=el.firstElementChild;if(!sp)return;let f=+el.dataset.fs0||parseFloat(el.style.fontSize)||11;el.style.fontSize=f+"pt";let g=0;while(sp.scrollHeight>el.clientHeight+0.5&&f>7.5&&g++<30){f-=0.25;el.style.fontSize=f.toFixed(2)+"pt";}}
-function shrink(root){ root.querySelectorAll("[data-surgical-font-base]").forEach(fitSurgicalValue); fitSurgicalRiskRows(root); root.querySelectorAll(".c.bsfit,.c.fitdown").forEach(fitDownOne); root.querySelectorAll(".c.s,.c.vfit").forEach(shrinkOne); root.querySelectorAll(".c.spl").forEach(renderSplit); root.querySelectorAll(".c.fit").forEach(fitOne); root.querySelectorAll(".c.vj").forEach(vjOne); altaFitText(root); root.querySelectorAll(".frontal-bounded").forEach(fitFrontalCell); fitHcSignatures(root); }
+function shrink(root){ root.querySelectorAll("[data-surgical-font-base]").forEach(fitSurgicalValue); fitSurgicalRiskRows(root); root.querySelectorAll(".c.bsfit,.c.fitdown").forEach(fitDownOne); root.querySelectorAll(".c.s,.c.vfit").forEach(shrinkOne); root.querySelectorAll(".c.spl").forEach(renderSplit); root.querySelectorAll(".c.fit").forEach(fitOne); root.querySelectorAll(".c.vj").forEach(vjOne); altaFitText(root); root.querySelectorAll(".frontal-bounded").forEach(fitFrontalCell); fitHcSignatures(root); try{ if(current==="hc") hcUniform(root); }catch(_){} }
+/* 10.99 · Historia clínica: texto llenado homogéneo. Renglones = 8 pt; cuadros grandes (antecedentes, exploración, padecimiento) = un mismo tamaño, el menor de ellos (máx. 10 pt). Solo reduce, nunca agranda. */
+function hcUniform(root){ const pt=e=>parseFloat(e.style.fontSize)||0; const cells=[...root.querySelectorAll(".c.fit")].filter(e=>e.textContent.trim()&&pt(e)); const big=cells.filter(e=>(parseFloat(e.style.height)||0)>=40), small=cells.filter(e=>!big.includes(e)); small.forEach(e=>{ if(pt(e)>8) e.style.fontSize="8pt"; }); if(big.length){ const t=Math.min(10,...big.map(pt)); big.forEach(e=>{ if(pt(e)>t) e.style.fontSize=t+"pt"; }); } }
 /* v2.59 · Alta: Arial 10 pt en campos de llenado; reducción individual por desbordamiento. */
 function applyAltaPrintTypography(root){
   const scale=FORMATS.alta.k;root.style.setProperty('--alta-body-font',(10/scale)+'pt');root.style.setProperty('--alta-date-font',(10/scale)+'pt');
@@ -21958,7 +21960,9 @@ try{(function(){
 <script>
 /* 10.95 · Llenado automático con Gemini en los formatos de Ingreso: llena solo los campos VACÍOS de la Hoja de Datos con lo que dice el JSON del paciente (reglas F17.2/F17.2b de notion-hjm). */
 try{(function(){
-  const GRUPO=new Set(["informe","hFrontal","hCaritas","hc","medicamentos","consInf","consEspecial","marcaje","cxSegura","prequx","bj","cj","transfusion","consTransf"]);
+  const GRUPO=new Set(["informe","hFrontal","hCaritas","hc","medicamentos","consInf","consEspecial","marcaje","cxSegura","prequx","bj","cj","transfusion","consTransf","rx"]);
+  const RESUMEN=new Set(["rx","bj","cj"]), TRANSF=new Set(["transfusion","consTransf"]);
+  const CAMPOS_TRANSF=["hb","hto","plt","tp","inr","tpt","indicacion","peso","grupoRh","gestas","partos","cesareas","abortos"];
   const CAMPOS=["resumen","cirugia","tipoCx","fPlan","indicacion","hb","hto","plt","tp","inr","tpt","peso","gestas","partos","cesareas","abortos","fIngreso","f1vez","grupoRh","alergias","otrasEnfHF","otrasEnfHC","edoCivil","religion","ocupacion","escolaridad","lugarNac","bjPato","internamiento","hta","dm","tumores","qtrt","app","efCabeza","efTorax","efAbdomen"];
   const can=()=>{ try{ return typeof canPerm==='function'&&canPerm('generar_gemini'); }catch(_){ return false; } };
   const ico=()=>{ try{ return window.__gmIco?window.__gmIco():''; }catch(_){ return ''; } };
@@ -21972,9 +21976,11 @@ try{(function(){
     if(b.classList.contains('busy')) return;
     if(!can()){ say('Tu usuario no tiene el permiso «Generar nota con Gemini».','warn'); return; }
     if(typeof window.hjmLongCall!=='function'){ say('Sin conexión con el servidor.','warn'); return; }
-    const fem=String(($('genero')||{}).value||'')!=='MASCULINO';
-    const pedir=CAMPOS.filter(k=>vacio(k)&&(fem||!['gestas','partos','cesareas','abortos'].includes(k)));
-    if(!pedir.length){ say('No hay campos vacíos en la Hoja de Datos. Solo se llenan los vacíos; lo escrito no se cambia.','info'); return; }
+    const fem=String(($('genero')||{}).value||'')!=='MASCULINO', modoRes=typeof current==='string'&&RESUMEN.has(current);
+    const celdasRes=()=>[...($('paper')||document).querySelectorAll('.c[data-sync="resumen"]')].filter(c=>c.firstElementChild);
+    if(modoRes&&!celdasRes().length){ say('Este formato no tiene apartado de resumen.','warn'); return; }
+    const pedir=modoRes?['resumenCorto']:(typeof current==='string'&&TRANSF.has(current)?CAMPOS_TRANSF:CAMPOS).filter(k=>vacio(k)&&(fem||!['gestas','partos','cesareas','abortos'].includes(k)));
+    if(!pedir.length){ say(TRANSF.has(current)?'Los datos de la transfusión ya están llenos. Solo se llenan los vacíos; lo escrito no se cambia.':'No hay campos vacíos en la Hoja de Datos. Solo se llenan los vacíos; lo escrito no se cambia.','info'); return; }
     let pac={}, exp0='', ed0='';
     try{ const c=collect(); pac={datos:c.datos,historial:c.historial}; exp0=String(c.datos.expediente||''); ed0=edad(c.datos.fnac,todayStr()); }catch(_){}
     if(!pac.historial||!Object.keys(pac.historial).some(k=>Array.isArray(pac.historial[k])&&pac.historial[k].length)){ say('El paciente no tiene notas guardadas en su expediente: no hay de dónde llenar los campos.','warn'); return; }
@@ -21983,6 +21989,13 @@ try{(function(){
       const r=await window.hjmLongCall('hjmLlenadoIngreso',{campos:pedir,edad:ed0?ed0+' años':'',paciente:pac},{step:()=>{ if(sp) sp.textContent='Reintentando'; if(ui&&ui.step) ui.step('Reintentando'); }});
       if(String(($('expediente')||{}).value||'')!==exp0){ say('Se descartó el llenado porque cambiaste de paciente.','warn'); return; }
       const got=(r&&r.campos)||{}, prev={};
+      if(modoRes){ const txt=String(got.resumenCorto||'').trim(); if(!txt){ say('Gemini no encontró en el expediente información suficiente para el resumen corto.','info'); return; }
+        const cs=celdasRes(), old=cs.map(c=>({c,t:c.firstElementChild.textContent,ov:c.hasAttribute('data-ov')}));
+        const poner=(c,t)=>{ setCellText(c,t); try{ if(c.classList.contains('fit')) fitOne(c); if(c.classList.contains('vj')) vjOne(c); }catch(_){} };
+        cs.forEach(c=>poner(c,txt)); try{ refreshMirror(current); }catch(_){}
+        say('Resumen corto escrito con Gemini en este formato ('+txt.split(/\s+/).length+' palabras). Revísalo antes de imprimir.','warn',{ms:15000,actions:[{label:'Deshacer',fn:()=>{ old.forEach(o=>{ poner(o.c,o.t); if(!o.ov) o.c.removeAttribute('data-ov'); }); try{ refreshMirror(current); }catch(_){} }},{label:'Aceptar',fn:()=>{}}]});
+        try{ window.__hjmStatsBump&&window.__hjmStatsBump('ia'); }catch(_){}
+        return; }
       Object.keys(got).forEach(k=>{ const el=$(k); if(!el||!vacio(k)) return; const v=String(got[k]); if(el.tagName==='SELECT'&&![...el.options].some(o=>o.value===v||o.text===v)) return; prev[k]=el.value; el.value=v; el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true})); });
       const n=Object.keys(prev).length;
       try{ if(typeof current==='string'&&current){ renderFormat(current); fitPaper(); } }catch(_){}
