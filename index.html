@@ -337,7 +337,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="10.92">
+<meta name="application-version" content="10.95">
 <link rel="icon" type="image/png" sizes="32x32" href="data:," data-logo-link="hjm">
 <link rel="icon" type="image/png" sizes="64x64" href="data:," data-logo-link="hjm">
 <link rel="apple-touch-icon" sizes="180x180" href="data:," data-logo-link="hjm">
@@ -2769,7 +2769,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 10.92 · Fecha de publicación: 02.12.26</div>
+  <div class="app-footer-version">Versión 10.95 · Fecha de publicación: 02.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -3472,6 +3472,10 @@ html body .mo-mk.mk-ce{background:#FFF3D9;color:#7A5A12;border-color:#EFD48A}
 @media (prefers-color-scheme:dark){html:not([data-theme="light"]) body .mo-btn{background:#1B2A40;border-color:#33496B;color:#D8E5F7}html:not([data-theme="light"]) body .mo-n{color:#A9B9D0}}
 html[data-theme="dark"] body .mo-btn{background:#1B2A40;border-color:#33496B;color:#D8E5F7}
 html[data-theme="dark"] body .mo-n{color:#A9B9D0}
+#view-format .gm-fill[hidden],#dlgPatientFormat .gm-fill[hidden]{display:none!important}
+#view-format .gm-fill,#dlgPatientFormat .gm-fill{display:inline-flex;align-items:center;gap:6px;font-weight:700;cursor:pointer;background:linear-gradient(var(--rd-surface,#fff),var(--rd-surface,#fff)) padding-box,linear-gradient(110deg,#33B76C,#E2C028,#F0464A,#3186FF) border-box!important;border:1.5px solid transparent!important}
+#dlgPatientFormat .gm-fill{height:36px;padding:0 12px;border-radius:999px;font:700 12px var(--rd-sans,system-ui);color:inherit}
+.gm-fill .gm-ico{width:16px;height:16px;flex:none}.gm-fill.busy{opacity:.8;cursor:progress}
 /* Agenda (Quirófano y Comité): mismos colores de acción */
 html body .qx-c-act .qx-btn.bad{color:#B42318;border-color:#F4C7C2;background:#FEF3F2}
 html body .qx-c-act .qx-btn.bad:hover{background:#FDE4E1}
@@ -11603,7 +11607,9 @@ async function integrarPendientes(id,obj){
     ["notas","indicaciones"].forEach(k=>{ if(o[k]===undefined) return; if(!Array.isArray(o[k])){ delete o[k]; return; }
       o[k]=o[k].filter(r=>r&&r.p&&typeof r.p==="object"&&!Array.isArray(r.p)&&typeof r.p.fecha==="string"&&r.p.fecha.trim()).map(r=>{ if(typeof r.p.hora!=="string"||!/^(?:|(?:[01]\d|2[0-3]):[0-5]\d)$/.test(r.p.hora)){ const m=/^(\d{1,2}):(\d{2})/.exec(String(r.p.hora||"")); r.p.hora=m&&+m[1]<24&&+m[2]<60?m[1].padStart(2,"0")+":"+m[2]:""; } return r; });
       if(!o[k].length) delete o[k]; });
-    if(!Array.isArray(o.notas)&&!Array.isArray(o.indicaciones)&&!(o.datos&&typeof o.datos==="object")){ if(!mixto){ listos.push(f.id); descartados++; } continue; }   // nada útil: se descarta y se borra
+    /* v10.93 · labsCenso: líneas de laboratorio (skill) que se agregan al principio de Labs del censo, sin borrar lo que hay */
+    if(o.labsCenso!==undefined){ const ls=(Array.isArray(o.labsCenso)?o.labsCenso:[o.labsCenso]).map(x=>typeof x==="string"?x.replace(/<[^>]*>/g,"").replace(/\*\*/g,"").replace(/\s+/g," ").trim():"").filter(Boolean); if(ls.length) o.labsCenso=ls; else delete o.labsCenso; }
+    if(!Array.isArray(o.notas)&&!Array.isArray(o.indicaciones)&&!(o.datos&&typeof o.datos==="object")&&!o.labsCenso){ if(!mixto){ listos.push(f.id); descartados++; } continue; }   // nada útil: se descarta y se borra
     // Validar el paquete completo antes de aplicar o darlo por integrado.
     const badData=o.datos!==undefined&&(!o.datos||Array.isArray(o.datos)||typeof o.datos!=="object"||Object.values(o.datos).some(v=>typeof v!=="string")||("expediente" in o.datos&&expKey(o.datos.expediente)!==expKey(exp)));
     const badRecords=["notas","indicaciones"].some(k=>o[k]!==undefined&&(!Array.isArray(o[k])||o[k].some(r=>!r||!r.p||typeof r.p!=="object"||Array.isArray(r.p)||typeof r.p.fecha!=="string"||!r.p.fecha.trim()||typeof r.p.hora!=="string"||!(/^(?:|(?:[01]\d|2[0-3]):[0-5]\d)$/.test(r.p.hora)))));
@@ -11638,6 +11644,7 @@ async function integrarPendientes(id,obj){
     for(const {x,r} of variantes){ if(!x||!x.id) continue; const vs=x.variantes=Array.isArray(x.variantes)?x.variantes:[]; const sig=pendTexto(r.p); if(!vs.some(v=>pendTexto(v&&v.p)===sig)){ vs.push({p:JSON.parse(JSON.stringify(r.p)),archivo:f.name||"",ts:Date.now()}); if(vs.length>5) vs.splice(0,vs.length-5); nd++; } }
     /* v2.54 · datos de la hoja de datos que cambiaron (Ingreso/Solicitud con archivo grande): se aplican campo por campo */
     if(o.datos&&typeof o.datos==="object"){ base.datos=base.datos||{}; for(const [k,v0] of Object.entries(o.datos)){ let v=v0; if(k==="medico"&&typeof v==="string"&&v.trim()){ try{ if(HJM_STAFF.adscritos.length){ v=adsClean(v); if(!v) continue; } }catch(_){} } if(typeof v==="string"&&base.datos[k]!==v){ base.datos[k]=v; nd++; } } }
+    if(Array.isArray(o.labsCenso)){ base.datos=base.datos||{}; const cur=String(base.datos.censoLabs||""), key=t=>String(t).normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/[^A-Z0-9.]+/g,""), ya=new Set(cur.split(/\n+/).map(key).filter(Boolean)); const nuevos=o.labsCenso.filter(t=>!ya.has(key(t))); if(nuevos.length){ base.datos.censoLabs=nuevos.join("\n")+(cur.trim()?"\n"+cur:""); nd++; } }
     for(const clase of ["notas","indicaciones"]){                    // v2.54 · también indicaciones
       if(!Array.isArray(o[clase])) continue;
       const lista=h[clase]=Array.isArray(h[clase])?h[clase]:[]; const ya=new Set(lista.map(clave));
@@ -12938,6 +12945,15 @@ function renderClinicalForm(tp,v=clinicalDefaults(tp),v2=null){
     if(e.target.matches&&e.target.matches("[data-link-field]")){const f=$(e.target.dataset.linkField);if(f){f.dispatchEvent(new Event("change",{bubbles:true}));if(f.value!==e.target.value)e.target.value=f.value;}return;}
     if(e.target.id==="cl-tabla"){syncClinicalNoteVitals();return;}
     if(e.target.id!=="cl-tipo")return;
+    /* 10.95 · Editando una nota guardada: cambiar el tipo = empezar una nota nueva. Si el cuadro tiene texto, se pregunta Guardar / Continuar. */
+    if(isNote&&clinicalEditing.notas&&e.target.value!==draftNoteType){
+      const sel=e.target,nextType=sel.value,prevType=draftNoteType,ed0=$("cl-contenido");
+      const startNew=()=>{clinicalEditing.notas=null;clinicalEditingSecond.notas=null;clinicalSnap.notas="";const tpl=clinicalNoteTemplate(nextType);renderClinicalForm("notas",{...clinicalDefaults("notas"),tipo:nextType,contenido:tpl?clinicalRichHTML(tpl):""});renderClinicalRecents("notas");syncClinicalSaveButtons();};
+      if(!(ed0&&ed0.textContent.trim())){startNew();return;}
+      sel.value=prevType;
+      notify("Cambiar a «"+nextType+"» empieza una nota nueva. ¿Guardar la nota que estás editando antes de continuar?","warn",{center:true,ms:60000,actions:[{label:"Guardar",fn:()=>{const r=saveClinicalRecord("notas",false,false,"edit");if(r)startNew();}},{label:"Continuar sin guardar",fn:startNew},{label:"Cancelar",fn:()=>{}}]});
+      return;
+    }
     { const tb=$("cl-tabla"); if(tb) tb.checked=false; }   /* v8.34 · al cambiar de tipo vuelve a la forma de fábrica de ese tipo */
     const editor=$("cl-contenido"),nextType=e.target.value;
     noteDrafts.set(draftNoteType,editor.innerHTML);
@@ -19367,7 +19383,7 @@ async function ppIsolatedOpen(id,key,options={}){
   const host=$('ppFormatWindowBody');if(PPIW.frame)PPIW.frame.style.visibility='hidden';
   $('ppFormatWindowTitle').textContent={rx:'Rayos X',folio:'Folio A',interconsulta:'Interconsulta',archive:'Expediente',postop:'Nota Postoperatoria',notas:'Notas Médicas',indicaciones:'Indicaciones',datos:'Hoja de datos'}[key]||CAT[key]?.tt||FORMATS[key]?.title||'Formato';
   $('ppFormatWindowPatient').textContent='';$('ppFormatWindowStatus').textContent='Cargando paciente…';
-  d.querySelector('.pfw-actions').hidden=key==='archive'||key==='datos';d.dataset.pfwKey=key;const actionButtons=[...d.querySelectorAll('[data-frame-action]')];actionButtons[0].hidden=key==='postop';actionButtons[0].dataset.frameAction='btnReset';actionButtons[1].dataset.frameAction=key==='postop'?'clinicalPrintTop':'btnPrint';actionButtons[2].dataset.frameAction=key==='postop'?'clinicalEditTop':'btnSaveFmt';actionButtons.forEach(b=>b.disabled=true);{const bb=d.querySelector('[data-frame-blank]');if(bb){bb.hidden=!BLANKS[key];bb.disabled=true;}}
+  d.querySelector('.pfw-actions').hidden=key==='archive'||key==='datos';d.dataset.pfwKey=key;d.classList.toggle('pfw-datos',key==='datos');const actionButtons=[...d.querySelectorAll('[data-frame-action]')];actionButtons[0].hidden=key==='postop';actionButtons[0].dataset.frameAction='btnReset';actionButtons[1].dataset.frameAction=key==='postop'?'clinicalPrintTop':'btnPrint';actionButtons[2].dataset.frameAction=key==='postop'?'clinicalEditTop':'btnSaveFmt';actionButtons.forEach(b=>b.disabled=true);{const bb=d.querySelector('[data-frame-blank]');if(bb){bb.hidden=!BLANKS[key];bb.disabled=true;}}
   ppIsolatedChrome(key);d.showModal();
   try{
     if(key==='notas'||key==='indicaciones'){try{await Promise.race([pendPrioritize(id),sleep(5000)]);}catch(_){}if(!PPIW.active||token!==PPIW.token)return;}
@@ -19482,7 +19498,7 @@ function dwTop(w){ const ea=$('ppEditorActions'); if(!ea) return; const cb=id=>w
   ea.querySelectorAll('[data-dw]').forEach(b=>b.onclick=()=>{ try{ const t=cb(b.dataset.dw); if(t) t.click(); }catch(_){} }); ea.hidden=false;
   try{ if(!w.document.getElementById('dwTopCss')){ const st=w.document.createElement('style'); st.id='dwTopCss'; st.textContent='body.child-datos #btnSave,body.child-datos #btnClear{display:none!important}body.child-datos .idx-actions:not(:has(> :not(.acts):not([hidden]))):not(:has(.acts > :not(#btnSave):not(#btnClear):not([hidden]))){display:none!important}'; w.document.head.appendChild(st); } }catch(_){} }
 function dwSync(){ try{ const w0=dwChild(); dwKeys(w0); if(w0&&w0.__hjmChildReady) dwShare(w0); dwSt(w0); }catch(_){}
-  if(!dwOn()){ clearInterval(DW.t); DW.t=0; DW.sig=''; return; } const w=dwChild(); if(!w||!w.__hjmChildReady) return; const m=dwMode(w), d=$('dlgPatientFormat');
+  if(!dwOn()){ clearInterval(DW.t); DW.t=0; DW.sig=''; try{ const dd=$('dlgPatientFormat'); if(dd&&dd.dataset.pfwKey!=='datos') dd.classList.remove('pfw-datos'); }catch(_){} return; } const w=dwChild(); if(!w||!w.__hjmChildReady) return; const m=dwMode(w), d=$('dlgPatientFormat');
   let nm=''; try{ const q=id=>String((w.document.getElementById(id)||{}).value||'').trim(); nm=q('nombreCompleto')||[q('apPaterno'),q('apMaterno'),q('nombres')].filter(Boolean).join(' '); }catch(_){}
   const sig=m+'|'+nm; if(sig===DW.sig) return; DW.sig=sig;
   if(m==='datos'){ $('ppFormatWindowTitle').textContent='Hoja de datos'; const bar=d.querySelector('.pfw-actions'); if(bar) bar.hidden=true; const sel=$('ppEditorSelector'); if(sel) sel.hidden=true; dwTop(w); const tb=$('ppWindowTabs'); if(tb) tb.hidden=true; d.classList.add('pfw-datos'); }
@@ -21902,22 +21918,84 @@ try{(function(){
         const m=txt.match(/RESUMEN CL[IÍ]NICO:?\**\s*([\s\S]*?)\s*\**\s*INDICACIONES DE EGRESO:?\**\s*([\s\S]*)$/i);
         if(m){ put(ed2,html(m[1].replace(/^\**\s*/,''))); put(ind,html(m[2].replace(/^\**\s*/,'').replace(/\*\*\s*MEDICAMENTOS:?\s*\*\*/i,'**MEDICAMENTOS:**'))); }
         else put(ed2,html(txt));
+        try{ altaChecks(gen,(m?m[1]:txt)+'\n'+mensaje); }catch(_){}
       } else put(ed2,html(txt.replace(/^\s*(\*\*)?\s*(Nota de Evoluci[oó]n|Nota de Ingreso|Nota de Interconsulta|Nota Agregada|Nota de Gravedad|Reingreso a piso|Nota de Diferimiento|Consulta Externa|Nota de Consulta Externa)\s*[—–-][^\n]*\n+/i,'').replace(/^\s*(\*\*)?\s*NOTA (PRE|POST)OPERATORIA\s*(\*\*)?\s*\n+/i,'')));
       if(und) und.hidden=false; say(tp==='preop'||tp==='postop'?'Nota completada con Gemini. Revísala antes de guardar.':'Nota generada con Gemini. Revísala antes de guardar.');
       try{ window.__hjmStatsBump&&window.__hjmStatsBump('ia'); const nm=['apPaterno','apMaterno','nombres'].map(i=>String((document.getElementById(i)||{}).value||'').trim()).filter(Boolean).join(' '); window.__hjmStatsBumpLog&&window.__hjmStatsBumpLog('ia',{e:(typeof expKey==='function'?expKey(exp0):exp0),n:nm,t:tp==='alta'?'Nota de Alta':tp==='comite'?'Comité Multidisciplinario':tipoNota()}); }catch(_){}
     }catch(e){ say('No se pudo generar la nota: '+String(e&&e.message||e),'warn'); }
     finally{ gen.classList.remove('busy'); gen.disabled=false; lbl.textContent=lblFor(gen.dataset.gmTipo); }
   }
+  /* 10.94 · Nota de alta: Tratamiento y Tipo de egreso se marcan según el resumen generado (Deshacer los restaura). */
+  const chk=k=>document.querySelector('#altaCapture [data-alta-checkbox="'+k+'"]');
+  const setChk=(k,v)=>{ const c=chk(k); if(c&&c.checked!==!!v){ c.checked=!!v; c.dispatchEvent(new Event('input',{bubbles:true})); } };
+  function altaChecks(gen,t){
+    const all=[...document.querySelectorAll('#altaCapture [data-alta-checkbox]')]; if(!all.length) return;
+    gen._prevChk={}; all.forEach(c=>gen._prevChk[c.dataset.altaCheckbox]=c.checked);
+    const x=String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    const quir=/postquir|posquir|\bpop\b|ectomia|otomia|ostomia|plastia|reseccion|intervenid|operad[oa]|tratamiento quirurgico|cirugia realizada|se realizo (cirugia|procedimiento|laparo)|laparotomia|laparoscopia/.test(x);
+    const qt=/quimioterapia|\bqt\b|ciclo (de|\d)|aplicacion de quimio/.test(x);
+    const med=(!quir&&!qt)||/manejo medico|tratamiento medico/.test(x);
+    const vol=/alta voluntaria|egreso voluntario|voluntaria/.test(x), max=/maximo beneficio/.test(x);
+    setChk('tratamiento:quirurgico',quir); setChk('tratamiento:medico',med); setChk('tratamiento:quimio',qt);
+    setChk('tipoEgreso:mejoria',!vol&&!max); setChk('tipoEgreso:maximoBeneficio',max&&!vol); setChk('tipoEgreso:voluntaria',vol);
+  }
   function undo(und){
     const gen=und.parentElement.querySelector('.gm-gen'), p=gen&&gen._prev; if(!p) return;
     Object.keys(p).forEach(id=>{ const el=document.getElementById(id); if(el) put(el,p[id]); });
+    if(gen._prevChk){ Object.entries(gen._prevChk).forEach(([k,v])=>setChk(k,v)); gen._prevChk=null; }
     gen._prev=null; und.hidden=true; say('Se recuperó el texto anterior.');
   }
   document.addEventListener('click',e=>{ const g=e.target.closest&&e.target.closest('.rich-tools .gm-gen,.rich-tools .gm-undo'); if(!g) return; e.preventDefault(); e.stopPropagation(); if(g.classList.contains('gm-gen')) run(g); else undo(g); },true);
   document.addEventListener('change',e=>{ if(e.target&&e.target.id==='cl-tipo') sync(); },true);
   let raf=0; new MutationObserver(()=>{ if(raf) return; raf=requestAnimationFrame(()=>{ raf=0; sync(); }); }).observe(document.body,{childList:true,subtree:true});
   setInterval(sync,2000); sync();
-  window.__gmSync=sync;
+  window.__gmSync=sync; window.__gmIco=ico;
+})();}catch(e){try{console.error(e);}catch(_){}}
+</script>
+<script>
+/* 10.95 · Llenado automático con Gemini en los formatos de Ingreso: llena solo los campos VACÍOS de la Hoja de Datos con lo que dice el JSON del paciente (reglas F17.2/F17.2b de notion-hjm). */
+try{(function(){
+  const GRUPO=new Set(["informe","hFrontal","hCaritas","hc","medicamentos","consInf","consEspecial","marcaje","cxSegura","prequx","bj","cj","transfusion","consTransf"]);
+  const CAMPOS=["resumen","cirugia","tipoCx","fPlan","indicacion","hb","hto","plt","tp","inr","tpt","peso","gestas","partos","cesareas","abortos","fIngreso","f1vez","grupoRh","alergias","otrasEnfHF","otrasEnfHC","edoCivil","religion","ocupacion","escolaridad","lugarNac","bjPato","internamiento","hta","dm","tumores","qtrt","app","efCabeza","efTorax","efAbdomen"];
+  const can=()=>{ try{ return typeof canPerm==='function'&&canPerm('generar_gemini'); }catch(_){ return false; } };
+  const ico=()=>{ try{ return window.__gmIco?window.__gmIco():''; }catch(_){ return ''; } };
+  const say=(m,k,o)=>{ try{ notify(m,k||'ok',o||{}); }catch(_){} };
+  const LBL='Llenado automático';
+  function mkBtn(){ const b=document.createElement('button'); b.type='button'; b.className='btn gm-fill'; b.title='Llena con Gemini los campos vacíos de la Hoja de Datos a partir del expediente (sin nombre, expediente ni fecha de nacimiento)'; b.innerHTML=ico()+'<span>'+LBL+'</span>'; return b; }
+  function syncMain(){ const r=$('btnReset'); if(!r) return; let b=$('btnGemFill'); if(!b){ b=mkBtn(); b.id='btnGemFill'; r.after(b); b.addEventListener('click',()=>run(b)); } b.hidden=!(typeof current==='string'&&GRUPO.has(current)&&can()); }
+  const vacio=id=>{ const el=$(id); return !!el&&!String(el.value||'').trim(); };
+  async function run(b){
+    if(b.classList.contains('busy')) return;
+    if(!can()){ say('Tu usuario no tiene el permiso «Generar nota con Gemini».','warn'); return; }
+    if(typeof window.hjmLongCall!=='function'){ say('Sin conexión con el servidor.','warn'); return; }
+    const fem=String(($('genero')||{}).value||'')!=='MASCULINO';
+    const pedir=CAMPOS.filter(k=>vacio(k)&&(fem||!['gestas','partos','cesareas','abortos'].includes(k)));
+    if(!pedir.length){ say('No hay campos vacíos en la Hoja de Datos. Solo se llenan los vacíos; lo escrito no se cambia.','info'); return; }
+    let pac={}, exp0='', ed0='';
+    try{ const c=collect(); pac={datos:c.datos,historial:c.historial}; exp0=String(c.datos.expediente||''); ed0=edad(c.datos.fnac,todayStr()); }catch(_){}
+    if(!pac.historial||!Object.keys(pac.historial).some(k=>Array.isArray(pac.historial[k])&&pac.historial[k].length)){ say('El paciente no tiene notas guardadas en su expediente: no hay de dónde llenar los campos.','warn'); return; }
+    const sp=b.querySelector('span'); b.classList.add('busy'); b.disabled=true; if(sp) sp.textContent='Llenando…';
+    try{
+      const r=await window.hjmLongCall('hjmLlenadoIngreso',{campos:pedir,edad:ed0?ed0+' años':'',paciente:pac},{step:()=>{ if(sp) sp.textContent='Reintentando…'; }});
+      if(String(($('expediente')||{}).value||'')!==exp0){ say('Se descartó el llenado porque cambiaste de paciente.','warn'); return; }
+      const got=(r&&r.campos)||{}, prev={};
+      Object.keys(got).forEach(k=>{ const el=$(k); if(!el||!vacio(k)) return; const v=String(got[k]); if(el.tagName==='SELECT'&&![...el.options].some(o=>o.value===v||o.text===v)) return; prev[k]=el.value; el.value=v; el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true})); });
+      const n=Object.keys(prev).length;
+      try{ if(typeof current==='string'&&current){ renderFormat(current); fitPaper(); } }catch(_){}
+      if(!n){ say('Gemini no encontró en el expediente datos para los campos vacíos.','info'); return; }
+      say('Se llenaron '+n+' de '+pedir.length+' campos vacíos con Gemini. Revísalos antes de imprimir.','warn',{ms:15000,actions:[{label:'Deshacer',fn:()=>{ Object.keys(prev).forEach(k=>{ const el=$(k); if(!el) return; el.value=prev[k]; el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true})); }); try{ renderFormat(current); fitPaper(); }catch(_){} }},{label:'Aceptar',fn:()=>{}}]});
+      try{ window.__hjmStatsBump&&window.__hjmStatsBump('ia'); }catch(_){}
+    }catch(e){ say('No se pudo hacer el llenado automático: '+String(e&&e.message||e),'warn'); }
+    finally{ b.classList.remove('busy'); b.disabled=false; if(sp) sp.textContent=LBL; }
+  }
+  const t=$('fmtTitle'); if(t) new MutationObserver(syncMain).observe(t,{childList:true,characterData:true,subtree:true});
+  syncMain();
+  /* Ventana flotante: botón junto a «Restablecer» que acciona el de la página interna */
+  function syncWin(key){ const d=$('dlgPatientFormat'); if(!d) return; const bar=d.querySelector('.pfw-actions'); if(!bar) return; let b=bar.querySelector('[data-frame-gem]');
+    if(!b){ b=mkBtn(); b.className='gm-fill'; b.setAttribute('data-frame-gem',''); const r=bar.querySelector('[data-frame-action]'); if(r) r.after(b); else bar.appendChild(b);
+      b.addEventListener('click',e=>{ e.stopPropagation(); try{ const x=PPIW.frame.contentDocument.getElementById('btnGemFill'); if(x) x.click(); }catch(err){ $('ppFormatWindowStatus').textContent='No se pudo ejecutar la acción: '+String(err.message||err); } }); }
+    b.hidden=!(GRUPO.has(key)&&can()); }
+  addEventListener('message',e=>{ try{ if(!PPIW.frame||e.source!==PPIW.frame.contentWindow||!e.data||e.data.token!==PPIW.token||e.data.type!=='hjm-window-chrome') return; syncWin(e.data.key); }catch(_){} });
 })();}catch(e){try{console.error(e);}catch(_){}}
 </script>
 <script>
