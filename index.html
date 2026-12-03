@@ -337,7 +337,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="10.95">
+<meta name="application-version" content="10.97">
 <link rel="icon" type="image/png" sizes="32x32" href="data:," data-logo-link="hjm">
 <link rel="icon" type="image/png" sizes="64x64" href="data:," data-logo-link="hjm">
 <link rel="apple-touch-icon" sizes="180x180" href="data:," data-logo-link="hjm">
@@ -2769,7 +2769,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 10.95 · Fecha de publicación: 02.12.26</div>
+  <div class="app-footer-version">Versión 10.97 · Fecha de publicación: 02.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -3475,7 +3475,7 @@ html[data-theme="dark"] body .mo-n{color:#A9B9D0}
 #view-format .gm-fill[hidden],#dlgPatientFormat .gm-fill[hidden]{display:none!important}
 #view-format .gm-fill,#dlgPatientFormat .gm-fill{display:inline-flex;align-items:center;gap:6px;font-weight:700;cursor:pointer;background:linear-gradient(var(--rd-surface,#fff),var(--rd-surface,#fff)) padding-box,linear-gradient(110deg,#33B76C,#E2C028,#F0464A,#3186FF) border-box!important;border:1.5px solid transparent!important}
 #dlgPatientFormat .gm-fill{height:36px;padding:0 12px;border-radius:999px;font:700 12px var(--rd-sans,system-ui);color:inherit}
-.gm-fill .gm-ico{width:16px;height:16px;flex:none}.gm-fill.busy{opacity:.8;cursor:progress}
+.gm-fill .gm-ico{width:16px;height:16px;flex:none}.gm-fill.busy{cursor:progress;background:linear-gradient(110deg,#EAF2FF,#FFF7DA,#FFE6E7,#E7F7EE,#EAF2FF) padding-box,linear-gradient(110deg,#33B76C,#E2C028,#F0464A,#3186FF) border-box!important;background-size:300% 100%,100% 100%!important;animation:gmFillBg 1.6s linear infinite}.gm-fill.busy .gm-ico{animation:gmSpin 1.4s linear infinite}.gm-fill.busy span::after{content:'';display:inline-block;width:1.2em;text-align:left;animation:gmDots 1.2s steps(4) infinite}@keyframes gmFillBg{to{background-position:-300% 0,0 0}}@keyframes gmDots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
 /* Agenda (Quirófano y Comité): mismos colores de acción */
 html body .qx-c-act .qx-btn.bad{color:#B42318;border-color:#F4C7C2;background:#FEF3F2}
 html body .qx-c-act .qx-btn.bad:hover{background:#FDE4E1}
@@ -8291,7 +8291,10 @@ function clinMatch(part){ const k=normalizeStaffName(part); if(!k) return null; 
 function clinClean(v){ const seen=new Set(), out=[]; String(v||"").split("/").forEach(p=>{ const n=clinMatch(p); if(n&&!seen.has(n)){ seen.add(n); out.push(n); } }); return out.join("/"); }
 function clinAuto(medico){ const seen=new Set(), out=[]; String(medico||"").split("/").slice(0,1).forEach(p=>{ const a=adsComplete(String(p).trim()); const c=a&&a.clinica?String(a.clinica).toLocaleUpperCase("es-MX"):""; if(c&&!seen.has(c)){ seen.add(c); out.push(c); } }); return out.join("/"); }
 function clinSync(force){
-  const c=$("clinica"),m=$("medico"); if(!c||!m) return; const a=clinAuto(m.value), last=c.dataset.auto;
+  const c=$("clinica"),m=$("medico"); if(!c||!m) return;
+  /* 10.97 · Adscritos sin clínica fija (vespertino/fin de semana y jefatura): se conserva la clínica elegida; si no hay, TUMORES MIXTOS */
+  { const n=String(m.value||"").split("/")[0].normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase(); if(/DE LUNA|ROSAS|ROVELO/.test(n)){ if(!c.value.trim()){ c.value="TUMORES MIXTOS"; c.dispatchEvent(new Event("input",{bubbles:true})); } c.dataset.auto=c.value; c.dataset.lastMed=m.value; return; } }
+  const a=clinAuto(m.value), last=c.dataset.auto;
   if((force&&a)||c.value.trim()===""||c.value===(last||"")){ if(c.value!==a){ c.value=a; c.dispatchEvent(new Event("input",{bubbles:true})); } }
   c.dataset.auto=a; c.dataset.lastMed=m.value;
 }
@@ -19369,7 +19372,7 @@ function ppIsolatedEnsure(){
   document.body.appendChild(d);
   $('ppFormatWindowClose').onclick=()=>ppIsolatedClose();
   d.addEventListener('cancel',e=>{e.preventDefault();ppIsolatedClose();});
-  d.addEventListener('click',e=>{const b=e.target.closest('[data-frame-action],[data-frame-blank]');if(!b||b.disabled)return;try{PPIW.frame.contentDocument.getElementById(b.hasAttribute('data-frame-blank')?'btnPrintBlank':b.dataset.frameAction).click();}catch(err){$('ppFormatWindowStatus').textContent='No se pudo ejecutar la acción: '+String(err.message||err);}});
+  d.addEventListener('click',e=>{const b=e.target.closest('[data-frame-action],[data-frame-blank]');if(!b||b.disabled||b.hasAttribute('data-dw')||(b.hasAttribute('data-frame-action')&&!b.dataset.frameAction&&!b.hasAttribute('data-frame-blank')))return;try{PPIW.frame.contentDocument.getElementById(b.hasAttribute('data-frame-blank')?'btnPrintBlank':b.dataset.frameAction).click();}catch(err){$('ppFormatWindowStatus').textContent='No se pudo ejecutar la acción: '+String(err.message||err);}});
   return d;
 }
 async function ppIsolatedOpen(id,key,options={}){
@@ -21974,7 +21977,7 @@ try{(function(){
     let pac={}, exp0='', ed0='';
     try{ const c=collect(); pac={datos:c.datos,historial:c.historial}; exp0=String(c.datos.expediente||''); ed0=edad(c.datos.fnac,todayStr()); }catch(_){}
     if(!pac.historial||!Object.keys(pac.historial).some(k=>Array.isArray(pac.historial[k])&&pac.historial[k].length)){ say('El paciente no tiene notas guardadas en su expediente: no hay de dónde llenar los campos.','warn'); return; }
-    const sp=b.querySelector('span'); b.classList.add('busy'); b.disabled=true; if(sp) sp.textContent='Llenando…';
+    const sp=b.querySelector('span'); b.classList.add('busy'); b.disabled=true; if(sp) sp.textContent='Leyendo expediente con Gemini';
     try{
       const r=await window.hjmLongCall('hjmLlenadoIngreso',{campos:pedir,edad:ed0?ed0+' años':'',paciente:pac},{step:()=>{ if(sp) sp.textContent='Reintentando…'; }});
       if(String(($('expediente')||{}).value||'')!==exp0){ say('Se descartó el llenado porque cambiaste de paciente.','warn'); return; }
@@ -21993,7 +21996,7 @@ try{(function(){
   /* Ventana flotante: botón junto a «Restablecer» que acciona el de la página interna */
   function syncWin(key){ const d=$('dlgPatientFormat'); if(!d) return; const bar=d.querySelector('.pfw-actions'); if(!bar) return; let b=bar.querySelector('[data-frame-gem]');
     if(!b){ b=mkBtn(); b.className='gm-fill'; b.setAttribute('data-frame-gem',''); const r=bar.querySelector('[data-frame-action]'); if(r) r.after(b); else bar.appendChild(b);
-      b.addEventListener('click',e=>{ e.stopPropagation(); try{ const x=PPIW.frame.contentDocument.getElementById('btnGemFill'); if(x) x.click(); }catch(err){ $('ppFormatWindowStatus').textContent='No se pudo ejecutar la acción: '+String(err.message||err); } }); }
+      b.addEventListener('click',e=>{ e.stopPropagation(); try{ const x=PPIW.frame.contentDocument.getElementById('btnGemFill'); if(x){ const cp=()=>{ const on=x.classList.contains('busy'); b.classList.toggle('busy',on); b.disabled=on; const s1=b.querySelector('span'),s2=x.querySelector('span'); if(s1&&s2) s1.textContent=s2.textContent; if(!on&&b._mo){ b._mo.disconnect(); b._mo=null; } }; if(b._mo) b._mo.disconnect(); b._mo=new MutationObserver(cp); b._mo.observe(x,{attributes:true,childList:true,subtree:true,characterData:true}); x.click(); cp(); } }catch(err){ $('ppFormatWindowStatus').textContent='No se pudo ejecutar la acción: '+String(err.message||err); } }); }
     b.hidden=!(GRUPO.has(key)&&can()); }
   addEventListener('message',e=>{ try{ if(!PPIW.frame||e.source!==PPIW.frame.contentWindow||!e.data||e.data.token!==PPIW.token||e.data.type!=='hjm-window-chrome') return; syncWin(e.data.key); }catch(_){} });
 })();}catch(e){try{console.error(e);}catch(_){}}
