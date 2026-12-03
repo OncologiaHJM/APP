@@ -337,7 +337,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="10.97">
+<meta name="application-version" content="10.98">
 <link rel="icon" type="image/png" sizes="32x32" href="data:," data-logo-link="hjm">
 <link rel="icon" type="image/png" sizes="64x64" href="data:," data-logo-link="hjm">
 <link rel="apple-touch-icon" sizes="180x180" href="data:," data-logo-link="hjm">
@@ -2769,7 +2769,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 10.97 · Fecha de publicación: 02.12.26</div>
+  <div class="app-footer-version">Versión 10.98 · Fecha de publicación: 02.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -21962,12 +21962,13 @@ try{(function(){
   const CAMPOS=["resumen","cirugia","tipoCx","fPlan","indicacion","hb","hto","plt","tp","inr","tpt","peso","gestas","partos","cesareas","abortos","fIngreso","f1vez","grupoRh","alergias","otrasEnfHF","otrasEnfHC","edoCivil","religion","ocupacion","escolaridad","lugarNac","bjPato","internamiento","hta","dm","tumores","qtrt","app","efCabeza","efTorax","efAbdomen"];
   const can=()=>{ try{ return typeof canPerm==='function'&&canPerm('generar_gemini'); }catch(_){ return false; } };
   const ico=()=>{ try{ return window.__gmIco?window.__gmIco():''; }catch(_){ return ''; } };
-  const say=(m,k,o)=>{ try{ notify(m,k||'ok',o||{}); }catch(_){} };
+  const say0=(m,k,o)=>{ try{ notify(m,k||'ok',o||{}); }catch(_){} };
   const LBL='Llenado automático';
   function mkBtn(){ const b=document.createElement('button'); b.type='button'; b.className='btn gm-fill'; b.title='Llena con Gemini los campos vacíos de la Hoja de Datos a partir del expediente (sin nombre, expediente ni fecha de nacimiento)'; b.innerHTML=ico()+'<span>'+LBL+'</span>'; return b; }
   function syncMain(){ const r=$('btnReset'); if(!r) return; let b=$('btnGemFill'); if(!b){ b=mkBtn(); b.id='btnGemFill'; r.after(b); b.addEventListener('click',()=>run(b)); } b.hidden=!(typeof current==='string'&&GRUPO.has(current)&&can()); }
   const vacio=id=>{ const el=$(id); return !!el&&!String(el.value||'').trim(); };
-  async function run(b){
+  async function run(b,ui){
+    const say=(ui&&ui.say)||say0;
     if(b.classList.contains('busy')) return;
     if(!can()){ say('Tu usuario no tiene el permiso «Generar nota con Gemini».','warn'); return; }
     if(typeof window.hjmLongCall!=='function'){ say('Sin conexión con el servidor.','warn'); return; }
@@ -21979,7 +21980,7 @@ try{(function(){
     if(!pac.historial||!Object.keys(pac.historial).some(k=>Array.isArray(pac.historial[k])&&pac.historial[k].length)){ say('El paciente no tiene notas guardadas en su expediente: no hay de dónde llenar los campos.','warn'); return; }
     const sp=b.querySelector('span'); b.classList.add('busy'); b.disabled=true; if(sp) sp.textContent='Leyendo expediente con Gemini';
     try{
-      const r=await window.hjmLongCall('hjmLlenadoIngreso',{campos:pedir,edad:ed0?ed0+' años':'',paciente:pac},{step:()=>{ if(sp) sp.textContent='Reintentando…'; }});
+      const r=await window.hjmLongCall('hjmLlenadoIngreso',{campos:pedir,edad:ed0?ed0+' años':'',paciente:pac},{step:()=>{ if(sp) sp.textContent='Reintentando'; if(ui&&ui.step) ui.step('Reintentando'); }});
       if(String(($('expediente')||{}).value||'')!==exp0){ say('Se descartó el llenado porque cambiaste de paciente.','warn'); return; }
       const got=(r&&r.campos)||{}, prev={};
       Object.keys(got).forEach(k=>{ const el=$(k); if(!el||!vacio(k)) return; const v=String(got[k]); if(el.tagName==='SELECT'&&![...el.options].some(o=>o.value===v||o.text===v)) return; prev[k]=el.value; el.value=v; el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true})); });
@@ -21991,12 +21992,18 @@ try{(function(){
     }catch(e){ say('No se pudo hacer el llenado automático: '+String(e&&e.message||e),'warn'); }
     finally{ b.classList.remove('busy'); b.disabled=false; if(sp) sp.textContent=LBL; }
   }
+  window.__hjmGemFill=ui=>{ syncMain(); const x=$('btnGemFill'); return x?run(x,ui):Promise.reject(new Error('El formato aún no está listo.')); };
   const t=$('fmtTitle'); if(t) new MutationObserver(syncMain).observe(t,{childList:true,characterData:true,subtree:true});
   syncMain();
   /* Ventana flotante: botón junto a «Restablecer» que acciona el de la página interna */
   function syncWin(key){ const d=$('dlgPatientFormat'); if(!d) return; const bar=d.querySelector('.pfw-actions'); if(!bar) return; let b=bar.querySelector('[data-frame-gem]');
     if(!b){ b=mkBtn(); b.className='gm-fill'; b.setAttribute('data-frame-gem',''); const r=bar.querySelector('[data-frame-action]'); if(r) r.after(b); else bar.appendChild(b);
-      b.addEventListener('click',e=>{ e.stopPropagation(); try{ const x=PPIW.frame.contentDocument.getElementById('btnGemFill'); if(x){ const cp=()=>{ const on=x.classList.contains('busy'); b.classList.toggle('busy',on); b.disabled=on; const s1=b.querySelector('span'),s2=x.querySelector('span'); if(s1&&s2) s1.textContent=s2.textContent; if(!on&&b._mo){ b._mo.disconnect(); b._mo=null; } }; if(b._mo) b._mo.disconnect(); b._mo=new MutationObserver(cp); b._mo.observe(x,{attributes:true,childList:true,subtree:true,characterData:true}); x.click(); cp(); } }catch(err){ $('ppFormatWindowStatus').textContent='No se pudo ejecutar la acción: '+String(err.message||err); } }); }
+      b.addEventListener('click',async e=>{ e.stopPropagation(); if(b.classList.contains('busy')) return; const sp=b.querySelector('span'); const fin=()=>{ b.classList.remove('busy'); b.disabled=false; if(sp) sp.textContent=LBL; };
+        b.classList.add('busy'); b.disabled=true; if(sp) sp.textContent='Leyendo expediente con Gemini'; $('ppFormatWindowStatus').textContent='';
+        try{ const w=PPIW.frame&&PPIW.frame.contentWindow; if(!w||typeof w.__hjmGemFill!=='function') throw new Error('El formato aún no termina de cargar. Intenta de nuevo en unos segundos.');
+          await w.__hjmGemFill({say:(m,k,o)=>say0(m,k,o),step:t=>{ if(sp) sp.textContent=t; }}); }
+        catch(err){ say0('No se pudo hacer el llenado automático: '+String(err&&err.message||err),'warn'); }
+        finally{ fin(); } }); }
     b.hidden=!(GRUPO.has(key)&&can()); }
   addEventListener('message',e=>{ try{ if(!PPIW.frame||e.source!==PPIW.frame.contentWindow||!e.data||e.data.token!==PPIW.token||e.data.type!=='hjm-window-chrome') return; syncWin(e.data.key); }catch(_){} });
 })();}catch(e){try{console.error(e);}catch(_){}}
