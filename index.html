@@ -337,7 +337,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="11.00">
+<meta name="application-version" content="11.01">
 <link rel="icon" type="image/png" sizes="32x32" href="data:," data-logo-link="hjm">
 <link rel="icon" type="image/png" sizes="64x64" href="data:," data-logo-link="hjm">
 <link rel="apple-touch-icon" sizes="180x180" href="data:," data-logo-link="hjm">
@@ -2769,7 +2769,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 11.00 · Fecha de publicación: 02.12.26</div>
+  <div class="app-footer-version">Versión 11.01 · Fecha de publicación: 02.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -3476,6 +3476,10 @@ html[data-theme="dark"] body .mo-n{color:#A9B9D0}
 #view-format .gm-fill,#dlgPatientFormat .gm-fill{display:inline-flex;align-items:center;gap:6px;font-weight:700;cursor:pointer;background:linear-gradient(var(--rd-surface,#fff),var(--rd-surface,#fff)) padding-box,linear-gradient(110deg,#33B76C,#E2C028,#F0464A,#3186FF) border-box!important;border:1.5px solid transparent!important}
 #dlgPatientFormat .gm-fill{height:36px;padding:0 12px;border-radius:999px;font:700 12px var(--rd-sans,system-ui);color:inherit}
 .gm-fill .gm-ico{width:16px;height:16px;flex:none}.gm-fill.busy{cursor:progress;background:linear-gradient(110deg,#EAF2FF,#FFF7DA,#FFE6E7,#E7F7EE,#EAF2FF) padding-box,linear-gradient(110deg,#33B76C,#E2C028,#F0464A,#3186FF) border-box!important;background-size:300% 100%,100% 100%!important;animation:gmFillBg 1.6s linear infinite}.gm-fill.busy .gm-ico{animation:gmSpin 1.4s linear infinite}.gm-fill.busy span::after{content:'';display:inline-block;width:1.2em;text-align:left;animation:gmDots 1.2s steps(4) infinite}@keyframes gmFillBg{to{background-position:-300% 0,0 0}}@keyframes gmDots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
+/* 11.01 · Archivo clínico: «Ver nota postoperatoria / Ver reporte de cirugía» como una acción más, del mismo tamaño */
+html body .av2-act > .pr-row{display:contents}
+html body .av2-act > .pr-row .pr-btn{width:auto!important;min-height:0!important;height:auto;padding:6px 9px!important;border-radius:8px!important;font:700 11.5px var(--ui,inherit)!important;gap:5px}
+@media (max-width:700px){html body #arV2 .av2-act > .pr-row .pr-btn{padding:8px 11px!important}html body #arV2 .av2-act > .pr-row .pr-btn span{display:none}}
 /* Agenda (Quirófano y Comité): mismos colores de acción */
 html body .qx-c-act .qx-btn.bad{color:#B42318;border-color:#F4C7C2;background:#FEF3F2}
 html body .qx-c-act .qx-btn.bad:hover{background:#FDE4E1}
@@ -15677,6 +15681,8 @@ function ar2Row(e){
 }
 function ar2DayLabel(e){ if(!e.ms) return "Sin fecha"; const d=new Date(e.ms); return `${AR2_DAYS[d.getDay()]} ${d.getDate()} ${AR2_MON[d.getMonth()]} ${d.getFullYear()}`; }
 function ar2Counts(list){ const c={}; list.forEach(e=>{ const k=ar2Groups(e.tp); c[k]=(c[k]||0)+1; }); const nm={notas:["nota","notas"],indicaciones:["indicación","indicaciones"],cx:["cirugía","cirugía"],otras:["otra","otras"]}; return AR2_GROUPS.filter(g=>c[g.key]).map(g=>`<i style="--c:${(AR2_META[g.tps[0]]||{}).c||"#5F6B76"}">${c[g.key]} ${nm[g.key][c[g.key]===1?0:1]}</i>`).join(""); }
+const AR2_TAGS=[["Ingreso","#2F6FB3",e=>e.tp==="notas"&&/nota de ingreso|^ingreso$/i.test(e.tipo||"")],["Reporte de cirugía","#C0392B",e=>e.tp==="repCx"],["Solicitud de cirugía","#C77A1A",e=>e.tp==="solCx"],["Nota posoperatoria","#8E44AD",e=>e.tp==="notas"&&/postoperatoria|postquir[uú]rgica/i.test(e.tipo||"")],["Comité Multidisciplinario","#16806A",e=>e.tp==="notas"&&/comit[eé]/i.test(e.tipo||"")],["Interconsulta","#B04A7A",e=>e.tp==="interconsulta"||(e.tp==="notas"&&/interconsulta/i.test(e.tipo||""))],["Nota de alta","#3F6B2A",e=>e.tp==="altas"]];
+function ar2Tags(list){ return AR2_TAGS.map(([t,c,f])=>[t,c,list.filter(e=>{ try{ return f(e)&&!(CX_TP.has(e.tp)&&isCx(e.r)); }catch(_){ return false; } }).length]).filter(x=>x[2]).map(([t,c,n])=>`<i style="--c:${c}">${esc(t)}${n>1?" ×"+n:""}</i>`).join(""); }
 function ar2Sect(key,icon,color,title,sub,count,rows,open,extra){
   return `<details class="av2-sec" data-key="${esc(key)}" style="--c:${color}"${open?" open":""}><summary><span class="av2-chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span>${icon?`<span class="av2-sic">${icon}</span>`:""}<span class="av2-st">${esc(title)}</span><span class="av2-ss">${sub}</span><b class="av2-n">${count}</b></summary><div class="av2-rows">${rows}${extra||""}</div></details>`;
 }
@@ -15694,8 +15700,10 @@ function renderArchive(){
   let html="";
   if(!list.length) html=`<div class="av2-empty"><strong>${all.length||q?"Sin coincidencias":"Sin documentos todavía"}</strong><p>${q?"Prueba con otro nombre, fecha o contenido.":"Los documentos guardados de este paciente aparecerán aquí."}</p></div>`;
   else if(AR2_STATE.by==="date"){
-    const days=[]; list.forEach(e=>{ const k=e.ms?new Date(e.ms).toDateString():"sin"; let x=days[days.length-1]; if(!x||x.k!==k){ x={k,l:ar2DayLabel(e),items:[]}; days.push(x); } x.items.push(e); });
-    html=days.map((x,i)=>{ const key="d|"+x.k, st=AR2_STATE.open[key], open=q||(st===undefined?i<2:st); return ar2Sect(key,"","#636465",x.l,ar2Counts(x.items),x.items.length,x.items.map(ar2Row).join(""),open); }).join("");
+    /* 11.01 · Por mes, como las listas «Últimas…», con etiquetas por tipo de documento */
+    const MES=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"], hoy=new Date(), cur=hoy.getFullYear()+"-"+hoy.getMonth();
+    const mons=[]; list.forEach(e=>{ const dt=e.ms?new Date(e.ms):null, k=dt?dt.getFullYear()+"-"+dt.getMonth():"sin"; let x=mons.find(m=>m.k===k); if(!x){ x={k,l:dt?MES[dt.getMonth()]+" "+dt.getFullYear():"Sin fecha",items:[]}; mons.push(x); } x.items.push(e); });
+    html=mons.map((x,i)=>{ const key="m|"+x.k, st=AR2_STATE.open[key], open=q||(st===undefined?(x.k===cur||(i===0&&!mons.some(m=>m.k===cur))):st); return ar2Sect(key,"","#636465",x.l,ar2Tags(x.items),x.items.length,x.items.map(ar2Row).join(""),open); }).join("");
   } else {
     const secs=AR2_GROUPS.map(gp=>({gp,items:list.filter(e=>ar2Groups(e.tp)===gp.key)})).filter(s=>s.items.length);
     html=secs.map((s,i)=>{ const key="t|"+s.gp.key, st=AR2_STATE.open[key], open=q||(st===undefined?i<2:st), lim=AR2_STATE.limits[key]||12, m=AR2_META[s.gp.tps[0]]; return ar2Sect(key,arIcon(m.i),m.c,s.gp.t,"",s.items.length,s.items.slice(0,lim).map(ar2Row).join(""),open,s.items.length>lim?`<button type="button" class="av2-more" data-ar2-more="${key}">Mostrar más <span>${lim} de ${s.items.length}</span></button>`:""); }).join("");
