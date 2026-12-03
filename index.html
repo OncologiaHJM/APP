@@ -337,7 +337,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="11.03">
+<meta name="application-version" content="11.04">
 <link rel="icon" type="image/png" sizes="32x32" href="data:," data-logo-link="hjm">
 <link rel="icon" type="image/png" sizes="64x64" href="data:," data-logo-link="hjm">
 <link rel="apple-touch-icon" sizes="180x180" href="data:," data-logo-link="hjm">
@@ -2769,7 +2769,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 11.03 · Fecha de publicación: 03.12.26</div>
+  <div class="app-footer-version">Versión 11.04 · Fecha de publicación: 03.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -22132,7 +22132,7 @@ try{(function(){
     d=document.createElement('dialog'); d.id='dlgResHJM'; d.className='res-dlg';
     d.innerHTML='<div class="res-head"><b id="resTitle">Resumen</b><span class="res-state" id="resState" role="status" aria-live="polite"></span><button type="button" class="res-x" id="resX" aria-label="Cerrar">×</button></div>'
       +'<div class="res-bar"><button type="button" class="gm-fill res-gm" id="resGen" title="Actualiza el resumen con Gemini a partir de lo escrito y del expediente (sin nombre, expediente ni fecha de nacimiento)">'+ico()+'<span>Actualizar resumen</span></button>'
-      +'<button type="button" class="res-btn" id="resAdd" title="Agregar laboratorios, estudios o reportes desde PDF o imágenes">'+IC_ADD+'<span>Agregar entrada</span></button>'
+      +'<button type="button" class="res-btn" id="resAdd" title="Agregar laboratorios, estudios o reportes desde PDF o imágenes">'+IC_ADD+'<span>Agregar</span></button>'
       +'<button type="button" class="res-btn" id="resUndo" hidden title="Recuperar el texto anterior">'+IC_UNDO+'<span>Deshacer</span></button>'
       +'<span class="res-sp"></span><button type="button" class="res-btn res-b" id="resBold" title="Negritas" aria-label="Negritas"><b>B</b></button></div>'
       +'<div class="res-body"><div class="res-ed" id="resEd" contenteditable="true" spellcheck="false" aria-label="Resumen del paciente"></div><div class="res-sep" contenteditable="false" aria-hidden="true"><span>LABORATORIOS</span></div><div class="res-ed res-lab" id="resLab" contenteditable="true" spellcheck="false" aria-label="Laboratorios del paciente"></div></div>';
@@ -22161,7 +22161,7 @@ try{(function(){
   async function abrir(id){
     if(S.busy) return; if(typeof canPerm==='function'&&!canPerm('ver_archivo')){ try{ accessRequire('ver_archivo'); }catch(_){} return; }
     S.busy=true; const d=ensure(); S.open=true; S.prev=null; S.dirty=false; $i('resUndo').hidden=true; $i('resTitle').textContent='Resumen'; estado('Cargando…'); $i('resEd').innerHTML=''; $i('resLab').innerHTML=''; botones(); if(!d.open) d.showModal();
-    window.__arWin=true; S.exp='';
+    window.__arWin=true; S.bg=window.__cenKeepBg; window.__cenKeepBg=true; try{ document.body.classList.add('pp-browse'); }catch(_){} S.exp='';
     try{
       await openDriveFile(id);
       if(!S.open) return;
@@ -22170,13 +22170,13 @@ try{(function(){
       const dd=data(); S.exp=String(dd.expediente||''); $i('resTitle').textContent='Resumen · '+(dd.nombreCompleto||'Paciente');
       const ta=$i('resumenHJM'), tb=$i('labsHJM'); $i('resEd').innerHTML=toHTML(ta?ta.value:''); $i('resLab').innerHTML=toHTML(tb?tb.value:''); estado(''); botones();
       if(!(ta&&ta.value.trim())&&canEdit()) $i('resEd').innerHTML=toHTML(SKEL);
-    }catch(e){ try{ driveError(e); }catch(_){ say(String(e&&e.message||e),'warn'); } S.open=false; window.__arWin=false; if(d.open) d.close(); }
+    }catch(e){ try{ driveError(e); }catch(_){ say(String(e&&e.message||e),'warn'); } S.open=false; window.__arWin=false; window.__cenKeepBg=S.bg; if(d.open) d.close(); }
     finally{ S.busy=false; }
   }
   function cerrar(){
     if(!S.open){ const d=$i('dlgResHJM'); if(d&&d.open) d.close(); return; }
     try{ sync(); }catch(_){} guardar();
-    S.open=false; S.prev=null; window.__arWin=false; const d=$i('dlgResHJM'); if(d&&d.open) d.close(); const a=$i('dlgResAdd'); if(a&&a.open) a.close();
+    S.open=false; S.prev=null; window.__arWin=false; window.__cenKeepBg=S.bg; const d=$i('dlgResHJM'); if(d&&d.open) d.close(); const a=$i('dlgResAdd'); if(a&&a.open) a.close();
     try{ current=null; currentClinical=null; document.body.classList.remove('showing-format','showing-clinical','showing-archive','rec-side','transfusion-side'); fill(DEFAULTS()); PP_AUTO=false; PP_MANUAL=false; PP_BROWSE=true; ppLayout(); renderPP(); }catch(_){}
   }
   function pac(){ let p={}, ed0=''; try{ const c=collect(); p={datos:c.datos,historial:c.historial}; ed0=edad(c.datos.fnac,todayStr()); }catch(_){} return {p,ed0}; }
@@ -22203,7 +22203,7 @@ try{(function(){
   const MAXB=18*1024*1024, OKT=/^(application\/pdf|image\/(png|jpe?g|webp|heic|heif))$/i;
   function addEnsure(){ let a=$i('dlgResAdd'); if(a) return a;
     a=document.createElement('dialog'); a.id='dlgResAdd'; a.className='res-add';
-    a.innerHTML='<div class="res-head"><b>Agregar entrada</b><button type="button" class="res-x" id="resAddX" aria-label="Cerrar">×</button></div>'
+    a.innerHTML='<div class="res-head"><b>Agregar</b><button type="button" class="res-x" id="resAddX" aria-label="Cerrar">×</button></div>'
       +'<label class="res-drop" id="resDrop">'+IC_UP+'<b class="res-dt">Arrastra aquí los PDF o las imágenes</b><b class="res-mt">Elegir PDF o imágenes</b><small>Laboratorios, estudios de imagen, patología, reportes de cirugía o interconsultas. Primero se extrae solo el texto clínico.</small><input type="file" id="resFile" accept="application/pdf,image/*" multiple hidden></label>'
       +'<ul class="res-files" id="resFiles"></ul><p class="res-msg" id="resAddMsg" role="alert"></p>'
       +'<div class="res-foot"><button type="button" class="res-btn" id="resAddNo">Cancelar</button><button type="button" class="gm-fill res-gm" id="resAddGo" disabled>'+ico()+'<span>Integrar al resumen</span></button></div>';
