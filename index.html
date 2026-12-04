@@ -337,7 +337,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="11.14">
+<meta name="application-version" content="11.15">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2784,7 +2784,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 11.14 · Fecha de publicación: 04.12.26</div>
+  <div class="app-footer-version">Versión 11.15 · Fecha de publicación: 04.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -22036,7 +22036,14 @@ try{(function(){
         else put(ed2,html(txt));
       } else if(tp==='alta'&&ind){
         const m=txt.match(/RESUMEN CL[IÍ]NICO:?\**\s*([\s\S]*?)\s*\**\s*INDICACIONES DE EGRESO:?\**\s*([\s\S]*)$/i);
-        if(m){ put(ed2,html(m[1].replace(/^\**\s*/,''))); put(ind,html(m[2].replace(/^\**\s*/,'').replace(/\*\*\s*MEDICAMENTOS:?\s*\*\*/i,'**MEDICAMENTOS:**'))); }
+        if(m){ put(ed2,html(m[1].replace(/^\**\s*/,'')));
+          /* 11.15 · Los medicamentos van a la Receta (se marca «Agregar Receta / Pase»), en viñetas; Indicaciones queda sin ellos */
+          let ix=m[2].replace(/^\**\s*/,''), meds='';
+          const mm=ix.match(/\n?\s*\**\s*(?:\d+\.\s*)?MEDICAMENTOS:?\s*\**\s*:?\s*([\s\S]*)$/i);
+          if(mm){ meds=mm[1].split('\n').map(l=>l.replace(/\*\*/g,'').replace(/^\s*(?:[-•*]|\d+[.)])\s*/,'').trim()).filter(Boolean).map(l=>'• '+l).join('\n'); ix=ix.slice(0,mm.index).trim(); }
+          put(ind,html(ix));
+          if(meds){ try{ const was=typeof ALTA_COMPOSE!=='undefined'&&!!ALTA_COMPOSE.receta; if(!was&&typeof setAltaAttach==='function') setAltaAttach('receta',true); await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+            const f=typeof recFields==='function'?recFields('alta-receta')[0]:null; if(f){ gen._prevRec={was,txt:f.innerText}; f.innerText=meds; f.dispatchEvent(new Event('input',{bubbles:true})); } else say('No se encontró la Receta: copia los medicamentos manualmente.','warn'); }catch(_){ say('No se pudieron pasar los medicamentos a la Receta.','warn'); } } }
         else put(ed2,html(txt));
         try{ altaChecks(gen,(m?m[1]:txt)+'\n'+mensaje); }catch(_){}
       } else put(ed2,html(txt.replace(/^\s*(\*\*)?\s*(Nota de Evoluci[oó]n|Nota de Ingreso|Nota de Interconsulta|Nota Agregada|Nota de Gravedad|Reingreso a piso|Nota de Diferimiento|Consulta Externa|Nota de Consulta Externa)\s*[—–-][^\n]*\n+/i,'').replace(/^\s*(\*\*)?\s*NOTA (PRE|POST)OPERATORIA\s*(\*\*)?\s*\n+/i,'')));
@@ -22063,6 +22070,7 @@ try{(function(){
     const gen=und.parentElement.querySelector('.gm-gen'), p=gen&&gen._prev; if(!p) return;
     Object.keys(p).forEach(id=>{ const el=document.getElementById(id); if(el) put(el,p[id]); });
     if(gen._prevChk){ Object.entries(gen._prevChk).forEach(([k,v])=>setChk(k,v)); gen._prevChk=null; }
+    if(gen._prevRec){ try{ const f=recFields('alta-receta')[0]; if(f){ f.innerText=gen._prevRec.txt||''; f.dispatchEvent(new Event('input',{bubbles:true})); } if(!gen._prevRec.was) setAltaAttach('receta',false); }catch(_){} gen._prevRec=null; }
     gen._prev=null; und.hidden=true; say('Se recuperó el texto anterior.');
   }
   document.addEventListener('click',e=>{ const g=e.target.closest&&e.target.closest('.rich-tools .gm-gen,.rich-tools .gm-undo'); if(!g) return; e.preventDefault(); e.stopPropagation(); if(g.classList.contains('gm-gen')) run(g); else undo(g); },true);
