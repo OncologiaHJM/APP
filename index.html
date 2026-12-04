@@ -337,7 +337,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="11.15">
+<meta name="application-version" content="11.16">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2784,7 +2784,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 11.15 · Fecha de publicación: 04.12.26</div>
+  <div class="app-footer-version">Versión 11.16 · Fecha de publicación: 04.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -22164,7 +22164,7 @@ try{(function(){
   const say=(m,k,o)=>{ try{ notify(m,k||'ok',o||{}); }catch(_){} };
   const ico=()=>{ try{ return window.__gmIco?window.__gmIco():''; }catch(_){ return ''; } };
   const SECS=['ANTECEDENTES','PADECIMIENTO ACTUAL','MOTIVO DE INGRESO / MOMENTO ACTUAL','PROTOCOLO DIAGNÓSTICO Y TRATAMIENTO'];
-  const SKEL=SECS.map(s=>'**'+s+'**\n').join('\n');
+  const SKEL=SECS.map(s=>'**'+s+'**\n').join('\n').replace('**MOTIVO DE INGRESO','**DIAGNÓSTICO**\n\n**MOTIVO DE INGRESO');
   const IC_ADD='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4M12 11v6M9 14h6"/></svg>';
   const IC_UNDO='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
   const IC_UP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>';
@@ -22201,6 +22201,19 @@ try{(function(){
   function unificaL(L,lab){ const out=[]; let c=0; L.forEach(l=>{ if(!/^\s*[-•]\s/.test(l)){ out.push(l); return; } const idx=out.map((_,i)=>i).filter(i=>/^\s*[-•]\s/.test(out[i])); const d=decide(out,idx,l,lab); if(d.a==='skip'){ c++; return; } if(d.a==='rep'){ out[d.i]=d.v; c++; return; } out.push(l); }); return {L:out,c}; }
   function unifica(md,lb){ let c=0; const L=String(md||'').split('\n'); const h=L.findIndex(l=>isHead(l)&&headKey(l).startsWith('PROTOCOLO')); if(h>=0){ let e=h+1; while(e<L.length&&!isHead(L[e])) e++; const u=unificaL(L.slice(h+1,e),false); c+=u.c; L.splice(h+1,e-h-1,...u.L); } const ul=unificaL(String(lb||'').split('\n'),true); c+=ul.c; return {md:L.join('\n'),lb:ul.L.join('\n'),c}; }
   window.__hjmResUnifica=unifica;
+  /* 11.16 · DIAGNÓSTICO después de PADECIMIENTO ACTUAL, con el diagnóstico actual del censo */
+  function ponDx(md,dx){ dx=String(dx||'').replace(/\s+/g,' ').trim(); let L=String(md||'').replace(/\r/g,'').split('\n');
+    L=L.map(l=>{ if(!isHead(l)) return l; const k=headKey(l); return /^DIAGNOSTICO\s*PROTOCOLO/.test(k)?l.replace(/DIAGN[OÓ]STICO\s*(?=PROTOCOLO)/i,''):l; });
+    for(let i=0;i<L.length;i++){ if(isHead(L[i])&&/^DIAGNOSTICOS?$/.test(headKey(L[i]))){ let e=i+1; while(e<L.length&&!isHead(L[e])) e++; L.splice(i,e-i); i--; } }
+    if(!dx) return L.join('\n').replace(/\n{3,}/g,'\n\n');
+    let h=L.findIndex(l=>isHead(l)&&headKey(l).startsWith('PADECIMIENTO')), at;
+    if(h>=0){ at=h+1; while(at<L.length&&!isHead(L[at])) at++; }
+    else { at=L.findIndex(l=>isHead(l)&&/^(MOTIVO|PROTOCOLO)/.test(headKey(l))); if(at<0) at=L.length; }
+    while(at>0&&!L[at-1].trim()) at--;
+    L.splice(at,0,'','**DIAGNÓSTICO**',dx.toUpperCase(),'');
+    return L.join('\n').replace(/\n{3,}/g,'\n\n').trim(); }
+  window.__hjmResDx=(m,d)=>ponDx(m,d);
+  const dxCenso=()=>{ try{ return String(((S.obj&&S.obj.datos)||{}).diagnostico||'').trim(); }catch(_){ return ''; } };
   function insertar(md,sec,nuevas){
     const L=String(md||'').replace(/\r/g,'').split('\n'); let n=0;
     const want=headKey(sec);
@@ -22336,7 +22349,7 @@ try{(function(){
       const r=await window.hjmLongCall('hjmResumen',{modo:'actualizar',resumen:juntos(),edad:ed0?ed0+' años':'',paciente:p},{step:()=>{ sp.textContent='Reintentando'; }});
       if(!mismo(id0)){ say('El resumen generado se descartó porque cerraste la ventana.','warn'); return; }
       const t=String(r&&r.texto||'').trim(); if(!t){ say('Gemini no devolvió el resumen.','warn'); return; }
-      const sp2=partir(t); const uu=unifica(ordenProt(sp2.md),sp2.lb==null?S.lb:sp2.lb); guardaPrev(); pintar(colorProt(uu.md),uu.lb); say('Resumen actualizado con Gemini'+(uu.c?' · se unificaron '+uu.c+' entradas repetidas':'')+'. Revísalo; puedes deshacerlo mientras la ventana siga abierta.');
+      const sp2=partir(t); const uu=unifica(ponDx(ordenProt(sp2.md),dxCenso()),sp2.lb==null?S.lb:sp2.lb); guardaPrev(); pintar(colorProt(uu.md),uu.lb); say('Resumen actualizado con Gemini'+(uu.c?' · se unificaron '+uu.c+' entradas repetidas':'')+'. Revísalo; puedes deshacerlo mientras la ventana siga abierta.');
       try{ window.__hjmStatsBump&&window.__hjmStatsBump('ia'); }catch(_){}
     }catch(e){ say('No se pudo actualizar el resumen: '+String(e&&e.message||e),'warn'); }
     finally{ b.classList.remove('busy'); b.disabled=false; sp.textContent='Actualizar resumen'; }
