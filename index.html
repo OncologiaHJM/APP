@@ -337,7 +337,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="11.10">
+<meta name="application-version" content="11.11">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2784,7 +2784,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 11.10 · Fecha de publicación: 04.12.26</div>
+  <div class="app-footer-version">Versión 11.11 · Fecha de publicación: 04.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -15611,7 +15611,7 @@ function arViewPop(tp,id){
   const doc=`<!doctype html><html><head><meta charset="utf-8"><style>${arViewCss()}</style><style id="arViewCss">html,body{margin:0!important;padding:0!important;background:#e6e7e9!important;height:auto!important;overflow:auto!important;-webkit-user-select:text!important;user-select:text!important}body>*:not(#clinicalPrint){display:none!important}html body,html body #clinicalPrint,html body #clinicalPrint *{visibility:visible!important}#clinicalPrint{display:block!important;position:static!important;width:auto!important;height:auto!important;padding:14px 0 24px}.cp-page{margin:0 auto 16px!important;box-shadow:0 2px 14px rgba(0,0,0,.28);zoom:var(--z,1);-webkit-user-select:text;user-select:text}.cp-page *{-webkit-user-select:text;user-select:text}</style><style>.qx-c-act>.qx-auth-pair,.qd-step .row.qx-auth-pair{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;width:100%}.qx-auth-pair>.qx-btn{grid-column:auto!important;width:100%;min-width:0;margin:0}.chemo-picker{border:1px solid #ccdbea;border-radius:16px;color:#183150;width:min(92vw,30rem);padding:1.2rem}.chemo-picker input,.chemo-picker button{width:100%;padding:.7rem;margin:.25rem 0}</style></head><body class="printing-clinical"><div id="clinicalPrint">${html}</div></body></html>`;
   fr.srcdoc=doc;
   const fit=()=>{ try{ const W=fr.clientWidth-30, z=Math.max(.35,Math.min(1,W/(8.5*96))); fr.contentDocument.documentElement.style.setProperty("--z",String(z)); }catch(_){} };
-  fr.addEventListener("load",fit); d.onclick=e=>{ if(e.target.closest("[data-avx]")||e.target===d) d.close(); const p=e.target.closest("[data-avp]"); if(p){ d.close(); if(kind==="cl") printClinical(tp,id); else arAct(tp,id,"print",null); return; } if(e.target.closest("[data-ave]")){ d.close(); if(tp==="notas"&&r.postop&&current==="repCx"){ppIsolatedOpen("","postop",{noteId:id});return;} arAct(tp,id,"view",null); } };
+  fr.addEventListener("load",fit); d.onclick=e=>{ if(e.target.closest("[data-avx]")||e.target===d) d.close(); const p=e.target.closest("[data-avp]"); if(p){ d.close(); if(kind==="cl") printClinical(tp,id); else arAct(tp,id,"print",null); return; } if(e.target.closest("[data-ave]")){ d.close(); if(tp==="notas"&&r.postop&&current==="repCx"){if(window.__hjmChildFormat&&window.__hjmOpenPostopInPlace){Promise.resolve(window.__hjmOpenPostopInPlace("edit",id)).then(ok=>{if(ok===false)arAct(tp,id,"view",null);}).catch(()=>arAct(tp,id,"view",null));return;}ppIsolatedOpen("","postop",{noteId:id});return;} arAct(tp,id,"view",null); } };
   d.oncancel=()=>{}; if(!d.open) d.showModal(); setTimeout(fit,80); addEventListener("resize",fit);
 }
 
@@ -15687,7 +15687,7 @@ async function arFmtView(tp,id,r){
   let d=$("dlgArView"); if(!d){ d=document.createElement("dialog"); d.id="dlgArView"; d.className="ar-view"; document.body.appendChild(d); }
   d.innerHTML=`<div class="av-head"><div class="av-t"><b>${esc(ttl)}</b><small>${esc(r.t||"")} · ${esc(hjmAuthorshipText(r))}</small></div><div class="av-b">${!canPerm("editar_documentos")||isCx(r)?"":rbBtn("edit","Editar","data-ave")}${BLANKS[key]&&canPerm("imprimir_documentos")&&window.hjmBlankBtn?hjmBlankBtn("data-avbl"):""}${rbBtn("print","Imprimir","data-avp")}${(tp==="repCx"||tp==="altas")&&!isCx(r)&&window.hjmDriveBtn?hjmDriveBtn(`data-pdf-drive="${tp}|${esc(id)}"`):""}<button type="button" class="av-x" data-avx aria-label="Cerrar">×</button></div></div><iframe class="av-frame" title="Vista previa de ${esc(ttl)}"></iframe>`;
   const fr=d.querySelector("iframe"); let ready=false;
-  d.onclick=e=>{ if(e.target.closest("[data-avx]")||e.target===d){ d.close(); return; } if(e.target.closest("[data-avbl]")){ if(window.hjmBlankPrint) hjmBlankPrint(tp,id); return; } if(e.target.closest("[data-avp]")){ if(ready){ try{ fr.contentWindow.focus(); fr.contentWindow.print(); }catch(_){} } return; } if(e.target.closest("[data-ave]")){ d.close(); if(tp==="notas"&&r.postop&&current==="repCx"){ppIsolatedOpen("","postop",{noteId:id});return;} arAct(tp,id,"view",null); } };
+  d.onclick=e=>{ if(e.target.closest("[data-avx]")||e.target===d){ d.close(); return; } if(e.target.closest("[data-avbl]")){ if(window.hjmBlankPrint) hjmBlankPrint(tp,id); return; } if(e.target.closest("[data-avp]")){ if(ready){ try{ fr.contentWindow.focus(); fr.contentWindow.print(); }catch(_){} } return; } if(e.target.closest("[data-ave]")){ d.close(); if(tp==="notas"&&r.postop&&current==="repCx"){if(window.__hjmChildFormat&&window.__hjmOpenPostopInPlace){Promise.resolve(window.__hjmOpenPostopInPlace("edit",id)).then(ok=>{if(ok===false)arAct(tp,id,"view",null);}).catch(()=>arAct(tp,id,"view",null));return;}ppIsolatedOpen("","postop",{noteId:id});return;} arAct(tp,id,"view",null); } };
   d.oncancel=()=>{}; if(!d.open) d.showModal();
   fr.srcdoc='<body style="font:14px sans-serif;color:#555;display:grid;place-items:center;height:80vh">Cargando documento…</body>';
   const host=await arFmtSnap(tp,id);
@@ -19727,10 +19727,13 @@ function postopMerge(current,oldGenerated,next){
  for(const key of Object.keys(next.generated))if(!seen.has(key))preserved.push(key);
  return {contenido:html,generated:{...oldGenerated,...applied},preserved};
 }
-function postopReport(){const v=VIEWED.repCx;return v&&(HIST.repCx||[]).find(r=>r.id===v.id);}
-function postopLinked(report=postopReport()){return report&&(HIST.notas||[]).find(r=>r.postop?.reportId===report.id);}
+function postopSame(p){let k='';try{k=JSON.stringify(p);}catch(_){}return k?(HIST.repCx||[]).filter(x=>!isCx(x)&&(()=>{try{return JSON.stringify(x.p)===k;}catch(_){return false;}})()):[];}
+function postopReport(){const v=VIEWED.repCx;let r=v&&(HIST.repCx||[]).find(r=>r.id===v.id);if(r)return r;try{if(current!=='repCx'||!BUILT.repCx)return null;const L=postopSame(surgerySnapshot('repCx'));r=L.find(x=>(HIST.notas||[]).some(n=>n.postop?.reportId===x.id))||L[0];if(r)VIEWED.repCx={tp:'repCx',id:r.id,dirty:false};}catch(_){}return r||null;}
+function postopLinked(report=postopReport()){if(!report)return null;const of=id=>(HIST.notas||[]).filter(r=>r.postop?.reportId===id);let L=of(report.id);if(!L.length)postopSame(report.p).forEach(x=>{if(x.id!==report.id)L=L.concat(of(x.id));});const ts=r=>Number(r.ts||0);return L.filter(r=>!isCx(r)).sort((a,b)=>ts(b)-ts(a))[0]||L.sort((a,b)=>ts(b)-ts(a))[0]||null;}
 function postopTouch(r){const existing=!!(r.createdBy||r.by),proof=existing?hjmRecordBefore(r):null;r.ts=Math.max(Date.now(),Number(r.ts||0)+1,...Object.values(HIST).flat().map(x=>Number(x.ts||0)+1));if(existing)hjmMarkEdited(r,proof,true);else hjmMarkCreated(r);}
 function postopNewReport(entry){
+ const dup=postopSame(entry.payload)[0];if(dup){markViewed('repCx','repCx',dup.id);return dup;}
+ const lr=loadedFormatRecord();if(lr&&!isCx(lr)&&lr.createdBy&&lr.createdBy===(window.HJM_USER||lr.createdBy)&&Date.now()-Number(lr.ts||0)<45*60000&&String(lr.t||'').trim()===String(entry.text||'').trim()&&(HIST.notas||[]).some(n=>n.postop?.reportId===lr.id)){lr.t=entry.text;lr.p=entry.payload;postopTouch(lr);try{notify('Se actualizó el reporte vinculado a la nota postoperatoria (no se creó otro).','ok');}catch(_){}return lr;}
  const r={id:'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,9),t:entry.text,p:entry.payload};postopTouch(r);HIST.repCx.unshift(r);return r;
 }
 function postopCommitReport(){
@@ -19747,9 +19750,18 @@ function postopPanel(){
  if(card.dataset.state!==html){card.innerHTML=html;card.dataset.state=html;}
 }
 async function postopAction(action){
- if(window.__hjmChildFormat&&current==='repCx'&&['view','edit'].includes(action)){const r=postopLinked();if(r)return window.__hjmOpenPostopInPlace(action,r.id);return;}
- if(action==='view'){const r=postopLinked();if(r)arViewPop('notas',r.id);return;}
- if(!accessRequire(action==='create'?'crear_notas':'editar_documentos'))return;if(action==='edit'){const r=postopLinked();if(r&&!isCx(r))await ppIsolatedOpen('', 'postop',{noteId:r.id});return;}
+ if(['view','edit'].includes(action)){
+  const r=postopLinked();if(!r){notify('No se encontró la nota postoperatoria vinculada a este reporte.','warn');try{postopPanel();}catch(_){}return;}
+  if(action==='edit'&&isCx(r)){notify('La nota vinculada está cancelada. Restáurala desde el Archivo Clínico para editarla.','warn');return;}
+  if(action==='edit'&&!accessRequire('editar_documentos'))return;
+  try{
+   if(window.__hjmChildFormat&&current==='repCx'&&!isCx(r)){const ok=await window.__hjmOpenPostopInPlace(action,r.id);if(ok!==false)return;}
+   if(action==='view'||window.__hjmChildFormat){arViewPop('notas',r.id);return;}
+   await ppIsolatedOpen('', 'postop',{noteId:r.id});
+  }catch(e){try{console.error(e);}catch(_){}notify('No se pudo abrir la nota postoperatoria: '+String(e&&e.message||e),'err');try{arViewPop('notas',r.id);}catch(_){}}
+  return;
+ }
+ if(!accessRequire(action==='create'?'crear_notas':'editar_documentos'))return;
  if(current!=='repCx')return;
  if(postopAction.busy)return;postopAction.busy=true;
  try{
@@ -22165,6 +22177,21 @@ try{(function(){
   const headKey=l=>String(l).replace(/\*/g,'').replace(/:\s*$/,'').trim().toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
   const fkey=l=>{ const m=/(\d{2})\.(\d{2})\.(\d{2,4})/.exec(l); if(!m) return null; const y=m[3].length===4?+m[3]:2000+(+m[3]); return y*10000+(+m[2])*100+(+m[1]); };
   const norm=l=>String(l).replace(/[*\s•-]/g,'').toUpperCase();
+  const tkey=l=>limpiaM(l).replace(/\*\*/g,'').replace(/^\s*[-•]\s*/,'').replace(/^\d{2}\.\d{2}\.\d{2,4}\s*/,'').split(':')[0].normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
+  const toks=l=>limpiaM(l).replace(/\*\*/g,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().split(/[^A-Z0-9.,%]+/).filter(w=>w.length>=2);
+  const cubre=(a,b)=>{ const A=new Set(toks(a)), B=toks(b); return B.length?B.filter(w=>A.has(w)).length/B.length:1; };
+  const labPares=l=>{ const o=[]; const body=limpiaM(l).replace(/^\s*[-•]\s*\d{2}\.\d{2}\.\d{2,4}\s*/,''); const re=/([A-Za-zÁÉÍÓÚÑáéíóúñ][\wÁÉÍÓÚÑáéíóúñ\/+-]*)\s+(\**[<>]?\s?[\d.,]+\**)/g; let m; while((m=re.exec(body))) o.push([m[1].toUpperCase(),m[0]]); return o; };
+  /* Decide qué hacer con una viñeta nueva frente a las existentes: omitir (ya está), completar (reemplaza o agrega lo que falta) o insertar */
+  function decide(L,idx,x,lab){ const k=fkey(x), t=tkey(x);
+    for(const i of idx){ const o=L[i]; if(fkey(o)!==k||k==null) continue; if(!lab&&tkey(o)!==t) continue;
+      if(cubre(o,x)>=.9) return {a:'skip'};
+      if(cubre(x,o)>=.85) return {a:'rep',i,v:x};
+      if(lab){ const have=new Set(labPares(o).map(p=>p[0])), add=labPares(x).filter(p=>!have.has(p[0])).map(p=>p[1]); if(!add.length) return {a:'skip'}; return {a:'rep',i,v:o.replace(/\s+$/,'')+' '+add.join(' ')}; }
+      if(cubre(x,o)>=.6&&x.length>o.length) return {a:'rep',i,v:x}; }
+    return {a:'ins'}; }
+  function unificaL(L,lab){ const out=[]; let c=0; L.forEach(l=>{ if(!/^\s*[-•]\s/.test(l)){ out.push(l); return; } const idx=out.map((_,i)=>i).filter(i=>/^\s*[-•]\s/.test(out[i])); const d=decide(out,idx,l,lab); if(d.a==='skip'){ c++; return; } if(d.a==='rep'){ out[d.i]=d.v; c++; return; } out.push(l); }); return {L:out,c}; }
+  function unifica(md,lb){ let c=0; const L=String(md||'').split('\n'); const h=L.findIndex(l=>isHead(l)&&headKey(l).startsWith('PROTOCOLO')); if(h>=0){ let e=h+1; while(e<L.length&&!isHead(L[e])) e++; const u=unificaL(L.slice(h+1,e),false); c+=u.c; L.splice(h+1,e-h-1,...u.L); } const ul=unificaL(String(lb||'').split('\n'),true); c+=ul.c; return {md:L.join('\n'),lb:ul.L.join('\n'),c}; }
+  window.__hjmResUnifica=unifica;
   function insertar(md,sec,nuevas){
     const L=String(md||'').replace(/\r/g,'').split('\n'); let n=0;
     const want=headKey(sec);
@@ -22174,6 +22201,7 @@ try{(function(){
       let end=h+1; while(end<L.length&&!isHead(L[end])) end++;
       const rng=[]; for(let i=h+1;i<end;i++) if(/^\s*[-•]\s/.test(L[i])) rng.push(i);
       if(rng.some(i=>norm(L[i])===norm(x))) return;
+      const dd=decide(L,rng,x,false); if(dd.a==='skip') return; if(dd.a==='rep'){ L[dd.i]=dd.v; n++; insertar.c=(insertar.c||0)+1; return; }
       let at=-1; if(k!=null) for(const i of rng){ const ki=fkey(L[i]); if(ki!=null&&ki>k){ at=i; break; } }
       if(at<0){ at=rng.length?rng[rng.length-1]+1:h+1; }
       L.splice(at,0,x); n++; });
@@ -22223,7 +22251,7 @@ try{(function(){
   function botones(){ const g=canGem(), e=canEdit(); $i('resGen').hidden=!(g&&e); $i('resAdd').hidden=!(g&&e); $i('resBold').hidden=!e; $i('resHl').hidden=!e; try{ $i('resPrint').hidden=typeof canPerm==='function'&&!canPerm('imprimir_documentos'); }catch(_){} $i('resEd').contentEditable=$i('resLab').contentEditable=e?'true':'false'; }
   /* Laboratorios: del más nuevo (arriba) al más viejo (abajo) */
   const bullets=md=>String(md||'').replace(/\r/g,'').split('\n').map(l=>l.trim()).filter(l=>l&&!isHead(l)).map(l=>/^[-•*]\s/.test(l)&&!/^\*\*/.test(l)?l.replace(/^[•*]\s/,'- '):'- '+l);
-  function insLab(md,nuevas){ const L=bullets(md); let n=0; (nuevas||[]).forEach(x=>{ x=String(x||'').trim(); if(!x) return; if(!/^-\s/.test(x)) x='- '+x.replace(/^[•*]\s+/,''); if(L.some(l=>norm(l)===norm(x))) return; const k=fkey(x); let at=L.length; if(k!=null){ const i=L.findIndex(l=>{ const kl=fkey(l); return kl!=null&&kl<k; }); if(i>=0) at=i; } L.splice(at,0,x); n++; }); return {md:L.join('\n'),n}; }
+  function insLab(md,nuevas){ const L=bullets(md); let n=0; (nuevas||[]).forEach(x=>{ x=String(x||'').trim(); if(!x) return; if(!/^-\s/.test(x)) x='- '+x.replace(/^[•*]\s+/,''); if(L.some(l=>norm(l)===norm(x))) return; const dd=decide(L,L.map((_,i)=>i),x,true); if(dd.a==='skip') return; if(dd.a==='rep'){ L[dd.i]=dd.v; n++; insLab.c=(insLab.c||0)+1; return; } const k=fkey(x); let at=L.length; if(k!=null){ const i=L.findIndex(l=>{ const kl=fkey(l); return kl!=null&&kl<k; }); if(i>=0) at=i; } L.splice(at,0,x); n++; }); return {md:L.join('\n'),n}; }
   function partir(t){ const L=String(t||'').replace(/\r/g,'').split('\n'); const h=L.findIndex(l=>isHead(l)&&headKey(l).startsWith('LABORATORIO')); if(h<0) return {md:t.trim(),lb:null}; let e=h+1; while(e<L.length&&!isHead(L[e])) e++; const lb=bullets(L.slice(h+1,e).join('\n')).map((l,i)=>[l,i]).sort((a,b)=>((fkey(b[0])||0)-(fkey(a[0])||0))||(a[1]-b[1])).map(x=>x[0]).join('\n'); return {md:L.slice(0,h).concat(L.slice(e)).join('\n').replace(/\n{3,}/g,'\n\n').trim(),lb}; }
   /* PROTOCOLO: viñetas ordenadas de la más antigua a la más reciente (las sin fecha conservan su lugar relativo al final) */
   function ordenProt(md){ const L=String(md||'').split('\n'); const h=L.findIndex(l=>isHead(l)&&headKey(l).startsWith('PROTOCOLO')); if(h<0) return md; let e=h+1; while(e<L.length&&!isHead(L[e])) e++; const b=L.slice(h+1,e).filter(l=>l.trim()); const o=b.map((l,i)=>[l,i]).sort((x,y)=>{ const kx=fkey(x[0]), ky=fkey(y[0]); if(kx==null||ky==null) return x[1]-y[1]; return (kx-ky)||(x[1]-y[1]); }).map(x=>x[0]); return L.slice(0,h+1).concat(o,e<L.length?['']:[],L.slice(e)).join('\n'); }
@@ -22298,7 +22326,7 @@ try{(function(){
       const r=await window.hjmLongCall('hjmResumen',{modo:'actualizar',resumen:juntos(),edad:ed0?ed0+' años':'',paciente:p},{step:()=>{ sp.textContent='Reintentando'; }});
       if(!mismo(id0)){ say('El resumen generado se descartó porque cerraste la ventana.','warn'); return; }
       const t=String(r&&r.texto||'').trim(); if(!t){ say('Gemini no devolvió el resumen.','warn'); return; }
-      const sp2=partir(t); guardaPrev(); pintar(colorProt(ordenProt(sp2.md)),sp2.lb==null?S.lb:sp2.lb); say('Resumen actualizado con Gemini. Revísalo; puedes deshacerlo mientras la ventana siga abierta.');
+      const sp2=partir(t); const uu=unifica(ordenProt(sp2.md),sp2.lb==null?S.lb:sp2.lb); guardaPrev(); pintar(colorProt(uu.md),uu.lb); say('Resumen actualizado con Gemini'+(uu.c?' · se unificaron '+uu.c+' entradas repetidas':'')+'. Revísalo; puedes deshacerlo mientras la ventana siga abierta.');
       try{ window.__hjmStatsBump&&window.__hjmStatsBump('ia'); }catch(_){}
     }catch(e){ say('No se pudo actualizar el resumen: '+String(e&&e.message||e),'warn'); }
     finally{ b.classList.remove('busy'); b.disabled=false; sp.textContent='Actualizar resumen'; }
@@ -22337,12 +22365,14 @@ try{(function(){
       const archivos=[]; for(const f of S.files) archivos.push({mime:f.type||'application/pdf',b64:await b64(f)});
       const r=await window.hjmLongCall('hjmResumen',{modo:'entrada',archivos,resumen:juntos(),edad:ed0?ed0+' años':'',paciente:p},{step:()=>{ sp.textContent='Reintentando'; }});
       if(!mismo(id0)){ say('Las entradas se descartaron porque cerraste la ventana.','warn'); return; }
+      if(r&&Array.isArray(r.ajeno)&&r.ajeno.length){ m.textContent='No se agregó nada: '+(r.ajeno.length===1?'el documento parece':'hay documentos que parecen')+' de otro paciente ('+r.ajeno.map(String).join('; ')+'). Revisa los archivos.'; return; }
       const pr=(r&&r.protocolo)||[], lb=(r&&r.laboratorios)||[];
       let md=S.md||''; if(!md.trim()) md=SKEL;
-      const a1=insertar(md,SECS[3],pr), a2=insLab(S.lb||'',lb), n=a1.n+a2.n;
+      insertar.c=0; insLab.c=0;
+      const a1=insertar(md,SECS[3],pr), a2=insLab(S.lb||'',lb), n=a1.n+a2.n, comp=(insertar.c||0)+(insLab.c||0);
       if(!n){ m.textContent=pr.length||lb.length?'Esas entradas ya estaban en el resumen.':'Gemini no encontró datos clínicos en los archivos.'; return; }
       guardaPrev(); pintar(colorProt(a1.md),a2.md); $i('dlgResAdd').close();
-      say(n===1?'Se agregó 1 entrada en su lugar por fecha. Revísala.':'Se agregaron '+n+' entradas en su lugar por fecha. Revísalas.');
+      const nu=n-comp; say([nu?(nu===1?'Se agregó 1 entrada':'Se agregaron '+nu+' entradas')+' en su lugar por fecha':'',comp?(comp===1?'se completó 1 entrada existente':'se completaron '+comp+' entradas existentes'):''].filter(Boolean).join(' y ')+'. Revísalas.'+(r&&r.sinId?' No se pudo confirmar el paciente en '+r.sinId+' documento(s): verifícalo.':''));
       try{ window.__hjmStatsBump&&window.__hjmStatsBump('ia'); }catch(_){}
     }catch(e){ m.textContent='No se pudo integrar: '+String(e&&e.message||e); }
     finally{ b.classList.remove('busy'); b.disabled=!S.files.length; sp.textContent='Integrar al resumen'; }
@@ -22357,7 +22387,7 @@ try{(function(){
   const IC_NOTE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H5v18h14V8zM14 3v5h5M8 12h8M8 16h6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const isPost=n=>{ try{ return !!n&&normalizedNoteType(n.p&&n.p.tipo)==='Nota Postoperatoria'; }catch(_){ return false; } };
   const repOf=n=>{ const id=n&&n.postop&&n.postop.reportId; return id?(HIST.repCx||[]).find(r=>r.id===id&&!isCx(r))||null:null; };
-  const noteOf=rep=>rep?(HIST.notas||[]).find(r=>r.postop&&r.postop.reportId===rep.id&&!isCx(r))||null:null;
+  const noteOf=rep=>{ if(!rep) return null; try{ const n=postopLinked(rep); return n&&!isCx(n)?n:null; }catch(_){ return (HIST.notas||[]).find(r=>r.postop&&r.postop.reportId===rep.id&&!isCx(r))||null; } };
   const clean=v=>String(v||'').replace(/_{2,}/g,'').replace(/\bDr\.?\s*$/i,'').replace(/\s+\n/g,'\n').trim();
   function segs(html){ const o={}; try{ postopSegments(html||'').forEach(s=>{ const d=document.createElement('div'); d.innerHTML=s.html; const st=d.querySelector('strong'); let t=d.innerText||d.textContent||''; if(st){ const h=(st.innerText||st.textContent||'').trim(); const i=t.indexOf(h); if(i>=0) t=t.slice(i+h.length); } o[s.key]=clean(t); }); }catch(_){} return o; }
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
