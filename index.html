@@ -337,7 +337,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="12.17">
+<meta name="application-version" content="12.18">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2818,7 +2818,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 12.17 · Fecha de publicación: 07.12.26</div>
+  <div class="app-footer-version">Versión 12.18 · Fecha de publicación: 07.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -23188,7 +23188,7 @@ try{(function(){
   function dlg(){
     let d=$('dlgIngDoc'); if(d) return d;
     d=document.createElement('dialog'); d.id='dlgIngDoc'; d.className='dlg ing-doc';
-    d.innerHTML=`<div class="id-head"><div><b>Cargar ingreso</b><small class="id-pac" id="idPac"></small></div><button type="button" class="id-x" aria-label="Cerrar">×</button></div>
+    d.innerHTML=`<div class="id-head"><div><b>Cargar Notas e Indicaciones</b><small class="id-pac" id="idPac"></small></div><button type="button" class="id-x" aria-label="Cerrar">×</button></div>
     <div class="id-body"><div class="id-s1"><label for="idLink">Link del Google Doc del paciente</label><div class="id-row"><input id="idLink" type="url" placeholder="https://docs.google.com/document/d/…" autocomplete="off"><button type="button" class="ok" id="idLeer">Leer</button></div>
     <small>Se agregan las notas e indicaciones que marques al expediente de este paciente, con el texto tal cual. La ficha y la hoja de datos no se tocan.</small></div>
     <div class="id-s2" id="idS2" hidden></div></div>
@@ -23218,7 +23218,7 @@ try{(function(){
   }
   window.__hjmAsegurarGuardado=asegurarGuardado;
   async function abrir(){
-    if(!can()){ say('Tu usuario no tiene el permiso «Cargar ingreso».','warn'); return; }
+    if(!can()){ say('Tu usuario no tiene el permiso «Cargar Notas e Indicaciones».','warn'); return; }
     const bI=$('btnIngDoc'); if(bI&&bI.classList.contains('busy')) return;
     if(bI) bI.classList.add('busy'); let listo=false; try{ listo=await asegurarGuardado(); }finally{ if(bI) bI.classList.remove('busy'); }
     if(!listo) return;
@@ -23260,7 +23260,7 @@ try{(function(){
     if(typeof window.hjmLongCall!=='function'){ err('Sin conexión con el servidor.'); return; }
     const b=$('idLeer'); S.busy=true; b.disabled=true; $('idGuardar').disabled=true; b.textContent='Leyendo'; b.classList.add('busy'); try{ $('btnIngDoc').classList.add('busy'); }catch(_){} err(''); $('idS2').hidden=true;
     try{ const r=await window.hjmLongCall('hjmIngresoDocLeer',{doc:v,exp:S.exp},{step:t=>{ b.textContent='Reintentando…'; }});
-      if(!r||r.modo!=='paciente') throw new Error('El servidor aún no tiene la versión nueva de «Cargar ingreso». Avisa al Técnico.');
+      if(!r||r.modo!=='paciente') throw new Error('El servidor aún no tiene la versión nueva de «Cargar Notas e Indicaciones». Avisa al Técnico.');
       S.r=r; S.link=v; pintar(r); }
     catch(e){ err(String(e&&e.message||e)); }
     finally{ S.busy=false; b.disabled=false; b.textContent='Leer'; b.classList.remove('busy'); try{ $('btnIngDoc').classList.remove('busy'); }catch(_){} contar(); }
@@ -23285,19 +23285,21 @@ try{(function(){
   }
   async function recargar(id){ try{ if(!id||typeof openDriveFile!=='function') return; await openDriveFile(id); }catch(_){} }
   /* Botón en la Hoja de datos, en la misma fila que «Llenado automático» */
+  /* 12.18 · solo en Ficha de identificación, Historia clínica y Censo; nunca en la ventana de Archivo clínico */
+  function tabOk(){ try{ const cf=window.__hjmChildFormat; if(cf&&cf.key==='archive') return false; const nav=$('secNav'), a=nav&&nav.dataset.activeSection; if(a==null||a==='') return true; if(a==='c') return true; const bt=nav.querySelector('[data-sec="'+a+'"]'), t=((bt&&bt.textContent)||'').toLowerCase(); return /identificaci|historia cl/.test(t); }catch(_){ return true; } }
   function sync(){
     const f=$('datos'); if(!f) return; let row=$('dlAiRow');
     if(!row){ row=document.createElement('div'); row.id='dlAiRow'; row.className='dl-ai'; }
     const fss=[...f.querySelectorAll(':scope > fieldset')], vis=fss.filter(x=>x.offsetParent!==null||getComputedStyle(x).display!=='none'), fs=vis[vis.length-1]||fss[0]; if(fs&&row.previousElementSibling!==fs) fs.after(row);
     let b=$('btnIngDoc'); if(b&&!b.__hjmOk){ b.remove(); b=null; }
-    if(!b){ b=document.createElement('button'); b.type='button'; b.id='btnIngDoc'; b.__hjmOk=true; b.className='gm-fill id-open'; b.title='Pega el link del Google Doc del paciente y carga sus notas e indicaciones a este expediente'; b.innerHTML=ico()+'<span>Cargar ingreso</span>'; b.addEventListener('click',e=>{ e.preventDefault(); e.stopPropagation(); abrir(); }); }
+    if(!b){ b=document.createElement('button'); b.type='button'; b.id='btnIngDoc'; b.__hjmOk=true; b.className='gm-fill id-open'; b.title='Pega el link del Google Doc del paciente y carga sus notas e indicaciones a este expediente'; b.innerHTML=ico()+'<span>Cargar Notas e Indicaciones</span>'; b.addEventListener('click',e=>{ e.preventDefault(); e.stopPropagation(); abrir(); }); }
     if(b.parentElement!==row) row.insertBefore(b,row.firstChild);
-    b.hidden=!can();
+    b.hidden=!can()||!tabOk();
     const g=$('btnGemIng'); row.hidden=b.hidden&&(!g||g.hidden);
   }
   sync(); setInterval(sync,2000); try{ const f=$('datos'); if(f) new MutationObserver(()=>{ const r=$('dlAiRow'); if(!r||!$('btnIngDoc')||!r.previousElementSibling||r.previousElementSibling.tagName!=='FIELDSET'||getComputedStyle(r.previousElementSibling).display==='none') sync(); }).observe(f,{childList:true}); }catch(_){}
   window.__hjmIngresoSync=sync;
-  document.addEventListener('click',e=>{ if(e.target.closest&&e.target.closest('button.sn[data-sec]')) setTimeout(sync,30); },true);
+  document.addEventListener('click',e=>{ if(e.target.closest&&e.target.closest('button.sn[data-sec]')){ setTimeout(sync,30); setTimeout(sync,250); } },true);
   window.__hjmIngresoDoc=abrir;
 })();}catch(e){try{console.error(e);}catch(_){}}
 
