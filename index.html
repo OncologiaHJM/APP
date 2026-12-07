@@ -337,7 +337,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="12.16">
+<meta name="application-version" content="12.17">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2818,7 +2818,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 12.16 · Fecha de publicación: 07.12.26</div>
+  <div class="app-footer-version">Versión 12.17 · Fecha de publicación: 07.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -3762,6 +3762,8 @@ body.hn-compact .ch-peek{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
 #avWrap .av-row-t small{font-size:11px;opacity:.7}
 #avWrap .av-row-b{display:flex;gap:6px;flex-wrap:wrap}
 #avWrap .av-row-t{cursor:pointer}
+#avWrap .av-fav{border:0;background:none;font-size:20px;line-height:1;color:#B8C2D0;cursor:pointer;padding:2px 4px}#avWrap .av-fav.on{color:#E8A317}
+#hjmChat .av-card .av-star{font-style:normal;color:#E8A317;font-size:15px;line-height:1}
 #avWrap.av-mode-pub>:not(h3):not(#avAdmList):not(.av-pubhelp):not(.av-msg){display:none!important}
 #avWrap.av-mode-pub>.av-help:not(.av-pubhelp){display:none!important}
 #avWrap.av-mode-ed>#avAdmList,#avWrap.av-mode-ed>.av-pubhelp{display:none!important}
@@ -19325,7 +19327,7 @@ const CH={file:CH_FILE,tipo:"hjm-chats",exp:"_CHATS",nom:"Chat general y privado
 const avScore=o=>Math.max(+o.ed||+o.ts||0,+o.x||0);
 const AV={file:AV_FILE,tipo:"hjm-avisos",exp:"_AVISOS",nom:"Avisos del servicio",
   empty:()=>({av:{}}),
-  clean:o=>{ const av={}; const src=o&&o.avisos&&typeof o.avisos==="object"?o.avisos:{}; Object.values(src).slice(0,500).forEach(a=>{ if(!a||!/^[\w-]{4,40}$/.test(String(a.id||""))) return; av[a.id]=a.x?{id:a.id,ts:+a.ts||0,x:+a.x}:{id:a.id,ts:+a.ts||0,ed:+a.ed||+a.ts||0,by:String(a.by||"").slice(0,120),ti:String(a.ti||"").slice(0,140),h:String(a.h||"").slice(0,200000)}; if(!a.x){ if(a.ord!=null&&isFinite(+a.ord)) av[a.id].ord=+a.ord; if(+a.rv) av[a.id].rv=+a.rv; if(Array.isArray(a.para)) av[a.id].para=a.para.filter(x=>/^(residente|adscrito|administrativo)$/.test(x)); } }); return {av}; },
+  clean:o=>{ const av={}; const src=o&&o.avisos&&typeof o.avisos==="object"?o.avisos:{}; Object.values(src).slice(0,500).forEach(a=>{ if(!a||!/^[\w-]{4,40}$/.test(String(a.id||""))) return; av[a.id]=a.x?{id:a.id,ts:+a.ts||0,x:+a.x}:{id:a.id,ts:+a.ts||0,ed:+a.ed||+a.ts||0,by:String(a.by||"").slice(0,120),ti:String(a.ti||"").slice(0,140),h:String(a.h||"").slice(0,200000)}; if(!a.x){ if(a.ord!=null&&isFinite(+a.ord)) av[a.id].ord=+a.ord; if(+a.rv) av[a.id].rv=+a.rv; if(a.fav) av[a.id].fav=1; if(Array.isArray(a.para)) av[a.id].para=a.para.filter(x=>/^(residente|adscrito|administrativo)$/.test(x)); } }); return {av}; },
   merge:(a,b)=>{ const av=Object.assign({},a.av); Object.values(b.av).forEach(o=>{ const c=av[o.id]; if(!c||avScore(o)>avScore(c)||(avScore(o)===avScore(c)&&o.x&&!c.x)) av[o.id]=o; }); return {av}; },
   same:(a,b)=>{ const ka=Object.keys(a.av); return ka.length===Object.keys(b.av).length&&ka.every(k=>b.av[k]&&avScore(b.av[k])===avScore(a.av[k])&&!b.av[k].x===!a.av[k].x); },
   keep:d=>d, wire:d=>({avisos:d.av}), canWrite:()=>isTechnicalAdmin()};
@@ -19544,7 +19546,7 @@ function cmDrawUser(force){
   let st="";
   if(CHV.tab==="av"){
     const L=avItems(), ls=avListSeen();
-    box.innerHTML=L.length?L.map(a=>`<article class="av-card${avT(a)>ls&&!avDismissed(a)?" new":""}" data-avopen="${esc(a.id)}" tabindex="0"><div class="av-ch"><b>${esc(a.ti)}</b>${avT(a)>ls&&!avDismissed(a)?'<i class="av-pill">Nuevo</i>':""}</div><small>${esc(fmtD(a.ts))}</small></article>`).join(""):'<div class="ch-empty">No hay avisos por ahora.<small>Aquí quedan todos los avisos del servicio.</small></div>';
+    box.innerHTML=L.length?L.map(a=>`<article class="av-card${avT(a)>ls&&!avDismissed(a)?" new":""}" data-avopen="${esc(a.id)}" tabindex="0"><div class="av-ch">${a.fav?'<i class="av-star" title="Favorito">★</i>':""}<b>${esc(a.ti)}</b>${avT(a)>ls&&!avDismissed(a)?'<i class="av-pill">Nuevo</i>':""}</div><small>${esc(fmtD(a.ts))}</small></article>`).join(""):'<div class="ch-empty">No hay avisos por ahora.<small>Aquí quedan todos los avisos del servicio.</small></div>';
     if(changed) box.scrollTop=0;
     if(L.length&&!document.hidden){ const mx=Math.max(...L.map(avT)); if(avListSeen()<mx){ avMarkSeen(mx); setTimeout(()=>{ try{ cmDrawBadges(); }catch(_){} },0); } }
     F.hidden=true; C.hidden=true; st=AV.err;
@@ -19653,7 +19655,7 @@ function avAdmDraw(){
   const L=document.getElementById("avAdmList"); if(!L) return; xLoad(AV); xLoad(AVV);
   const items=avAll(), cnt=a=>Object.values(AVV.d.v).filter(m=>m&&(+m[a.id]||0)>0&&(+m[a.id]||0)>=(+a.rv||0)).length, n=items.length;
   const para=a=>{ const p=avPara(a); return p.length===3?"Todos":p.map(x=>AV_TIPOS[x]).join(", "); };
-  L.innerHTML=n?items.map((a,i)=>`<div class="av-row"><div class="av-ord"><button type="button" data-avu="${esc(a.id)}" aria-label="Subir" title="Subir"${i?"":" disabled"}>▲</button><button type="button" data-avdn="${esc(a.id)}" aria-label="Bajar" title="Bajar"${i<n-1?"":" disabled"}>▼</button></div><div class="av-row-t" data-avv="${esc(a.id)}" title="Ver aviso"><b>${esc(a.ti)}</b><small>Para: ${esc(para(a))} · ${esc(fmtD(a.ts))}${a.rv?" · reenviado "+esc(fmtD(a.rv)):""} · ${cnt(a)} pidieron no volver a verlo</small></div><div class="av-row-b"><button type="button" class="st-btn st-sm" data-ave="${esc(a.id)}">Editar</button><button type="button" class="st-btn st-sm${AV_RARM===a.id?" st-danger":""}" data-avr="${esc(a.id)}" title="Les vuelve a aparecer a todos sus destinatarios">${AV_RARM===a.id?"¿Reenviar a todos?":"Volver a enviar"}</button><button type="button" class="st-btn st-sm${AV_ARM===a.id?" st-danger":""}" data-avd="${esc(a.id)}">${AV_ARM===a.id?"¿Borrar?":"Borrar"}</button></div></div>`).join(""):'<div class="st-msg" style="margin:0">Aún no hay avisos publicados.</div>';
+  L.innerHTML=n?items.map((a,i)=>`<div class="av-row"><div class="av-ord"><button type="button" data-avu="${esc(a.id)}" aria-label="Subir" title="Subir"${i?"":" disabled"}>▲</button><button type="button" data-avdn="${esc(a.id)}" aria-label="Bajar" title="Bajar"${i<n-1?"":" disabled"}>▼</button></div><button type="button" class="av-fav${a.fav?" on":""}" data-avf="${esc(a.id)}" aria-pressed="${!!a.fav}" title="${a.fav?"Quitar de favoritos":"Marcar como favorito"}">${a.fav?"★":"☆"}</button><div class="av-row-t" data-avv="${esc(a.id)}" title="Ver aviso"><b>${esc(a.ti)}</b><small>Para: ${esc(para(a))} · ${esc(fmtD(a.ts))}${a.rv?" · reenviado "+esc(fmtD(a.rv)):""} · ${cnt(a)} pidieron no volver a verlo</small></div><div class="av-row-b"><button type="button" class="st-btn st-sm" data-ave="${esc(a.id)}">Editar</button><button type="button" class="st-btn st-sm${AV_RARM===a.id?" st-danger":""}" data-avr="${esc(a.id)}" title="Les vuelve a aparecer a todos sus destinatarios">${AV_RARM===a.id?"¿Reenviar a todos?":"Volver a enviar"}</button><button type="button" class="st-btn st-sm${AV_ARM===a.id?" st-danger":""}" data-avd="${esc(a.id)}">${AV_ARM===a.id?"¿Borrar?":"Borrar"}</button></div></div>`).join(""):'<div class="st-msg" style="margin:0">Aún no hay avisos publicados.</div>';
   const pub=document.getElementById("avPub"), cc=document.getElementById("avCancel"); if(pub) pub.textContent=AV_EDIT?"Guardar cambios":"Publicar aviso"; if(cc) cc.hidden=!AV_EDIT;
 }
 function renderAvAdm(host){
@@ -19688,6 +19690,7 @@ function renderAvAdm(host){
   host.querySelector("#avAdmList").onclick=e=>{
     const v=e.target.closest("[data-avv]"); if(v){ const a=AV.d.av[v.dataset.avv]; if(a) avPopShow(a,{view:true}); return; }
     const w=e.target.closest("[data-ave]"); if(w){ const a=AV.d.av[w.dataset.ave]; if(!a) return; if(PUB){ try{ LS.set(AV_DRAFT_LS,JSON.stringify({ti:a.ti,h:a.h,ed:a.id,para:a.para||[]})); }catch(_){} if(window.__avGoEdit) window.__avGoEdit(); return; } AV_EDIT=a.id; ti.value=a.ti; avParaSet(a.para); ed.innerHTML=avSan(a.h,false); avImgs(ed); avDraftSave(); avMsg("Editando «"+a.ti+"». Al guardar, les vuelve a aparecer a todos sus destinatarios."); avAdmDraw(); ti.focus(); return; }
+    const fv=e.target.closest("[data-avf]"); if(fv){ const a=AV.d.av[fv.dataset.avf]; if(!a) return; const o=Object.assign({},a,{ed:Math.max(Date.now(),(+a.ed||0)+1)}); if(a.fav) delete o.fav; else o.fav=1; AV.d.av[a.id]=o; xTouch(AV); avAdmDraw(); return; }
     const mv=e.target.closest("[data-avu],[data-avdn]"); if(mv){ const L2=avAll(), id=mv.dataset.avu||mv.dataset.avdn, i=L2.findIndex(x=>x.id===id), j=mv.dataset.avu?i-1:i+1; if(i<0||j<0||j>=L2.length) return; [L2[i],L2[j]]=[L2[j],L2[i]]; L2.forEach((x,k)=>{ AV.d.av[x.id]=Object.assign({},AV.d.av[x.id],{ord:k,ed:Math.max(Date.now(),(+AV.d.av[x.id].ed||0)+1)}); }); xTouch(AV); avAdmDraw(); return; }
     const r=e.target.closest("[data-avr]"); if(r){ const id=r.dataset.avr; if(AV_RARM!==id){ AV_RARM=id; avAdmDraw(); setTimeout(()=>{ if(AV_RARM===id){ AV_RARM=""; avAdmDraw(); } },4000); return; }
       AV_RARM=""; const a=AV.d.av[id]; if(!a) return; const nw=Date.now(); AV.d.av[id]=Object.assign({},a,{rv:nw,ed:nw}); xTouch(AV); avMsg("✓ Reenviado. Les vuelve a aparecer a todos sus destinatarios."); avAdmDraw(); return; }
