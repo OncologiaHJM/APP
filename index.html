@@ -337,7 +337,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="12.12">
+<meta name="application-version" content="12.13">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2818,7 +2818,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 12.12 · Fecha de publicación: 07.12.26</div>
+  <div class="app-footer-version">Versión 12.13 · Fecha de publicación: 07.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -3699,7 +3699,7 @@ button.cm-cat[aria-pressed="true"].cm-cat-duda{background:#B7791F;border-color:#
 #hjmChat .av-card{display:grid;gap:4px;padding:11px 13px;border:1px solid var(--hj-line,#D9E3F0);border-radius:14px;background:var(--rd-surface,#fff);cursor:pointer}
 #hjmChat .av-card.new{border-color:#5E8FD6;box-shadow:0 0 0 2px rgba(94,143,214,.18)}
 #hjmChat .av-card .av-ch{display:flex;align-items:center;gap:8px}
-#hjmChat .av-card .av-ch b{flex:1;font-size:14px;line-height:1.3}
+#hjmChat .av-card:hover{border-color:#5E8FD6}#hjmChat .av-card .av-ch b{flex:1;font-size:14px;line-height:1.3}
 #hjmChat .av-card>small{font-size:11px;opacity:.65}
 #hjmChat .av-card .av-body{font-size:13px;max-height:220px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 75%,transparent);mask-image:linear-gradient(#000 75%,transparent)}
 #hjmChat .av-pill{font-style:normal;font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:#E5352B;color:#fff}
@@ -19409,7 +19409,7 @@ document.addEventListener("click",e=>{ const im=e.target&&e.target.closest&&e.ta
 
 /* Ventana del aviso: «Cerrar» = vuelve a salir la próxima vez que abran la app; «No volver a mostrar» = se guarda en Drive para ese usuario */
 const AV_CLOSED=new Set(); try{ JSON.parse(sessionStorage.getItem("hjm-av-closed")||"[]").forEach(x=>AV_CLOSED.add(x)); }catch(_){}
-function avQueue(){ const lim=Date.now()-60*864e5; const ls=avListSeen(); return avItems().filter(a=>a.ts>lim&&a.ts>ls&&!avDismissed(a)&&!AV_CLOSED.has(a.id)).sort((a,b)=>a.ts-b.ts); }
+function avQueue(){ return avItems().filter(a=>a&&a.id&&!avDismissed(a)&&!AV_CLOSED.has(a.id)).sort((a,b)=>a.ts-b.ts); }
 function avPopCheck(){
   if(document.hidden||!userName()||!AV.ok||!AVV.ok||AVV.lk!==xLsKey(AVV)) return;
   if(document.querySelector("dialog[open]")||document.querySelector("#dlgResidentGate[open]")) return;
@@ -19430,7 +19430,7 @@ function avPopShow(a,o){
 }
 function avPopClose(dismiss){
   const d=document.getElementById("avPop"); if(!d) return; const id=d.dataset.id, mode=d.dataset.mode;
-  if(id&&(mode==="view"||(mode==="new"&&dismiss))){ try{ const a=AV.d.av[id]; if(a&&avListSeen()<a.ts&&!avQueue().some(q=>q.id!==id&&q.ts<a.ts)) avMarkSeen(a.ts); }catch(_){} }
+  if(id&&(mode==="view"||(mode==="new"&&dismiss))){ try{ const a=AV.d.av[id]; if(a&&avListSeen()<a.ts) avMarkSeen(a.ts); }catch(_){} }
   if(mode==="new"&&id){
     if(dismiss){ const me=meK(); AVV.d.v[me]=Object.assign({},AVV.d.v[me]||{},{[id]:Date.now()}); xTouch(AVV); }
     else { AV_CLOSED.add(id); try{ sessionStorage.setItem("hjm-av-closed",JSON.stringify([...AV_CLOSED])); }catch(_){} }
@@ -19525,8 +19525,8 @@ function cmDrawUser(force){
   let st="";
   if(CHV.tab==="av"){
     const L=avItems(), ls=avListSeen();
-    box.innerHTML=L.length?L.map(a=>`<article class="av-card${a.ts>ls&&!avDismissed(a)?" new":""}" data-avopen="${esc(a.id)}" tabindex="0"><div class="av-ch"><b>${esc(a.ti)}</b>${a.ts>ls&&!avDismissed(a)?'<i class="av-pill">Nuevo</i>':""}</div><small>${esc(fmtD(a.ts))}</small><div class="av-body">${avSan(a.h)}</div></article>`).join(""):'<div class="ch-empty">No hay avisos por ahora.<small>Aquí quedan todos los avisos del servicio.</small></div>';
-    avImgs(box); if(changed) box.scrollTop=0;
+    box.innerHTML=L.length?L.map(a=>`<article class="av-card${a.ts>ls&&!avDismissed(a)?" new":""}" data-avopen="${esc(a.id)}" tabindex="0"><div class="av-ch"><b>${esc(a.ti)}</b>${a.ts>ls&&!avDismissed(a)?'<i class="av-pill">Nuevo</i>':""}</div><small>${esc(fmtD(a.ts))}</small></article>`).join(""):'<div class="ch-empty">No hay avisos por ahora.<small>Aquí quedan todos los avisos del servicio.</small></div>';
+    if(changed) box.scrollTop=0;
     if(L.length&&!document.hidden){ if(avListSeen()<L[0].ts){ avMarkSeen(L[0].ts); setTimeout(()=>{ try{ cmDrawBadges(); }catch(_){} },0); } }
     F.hidden=true; C.hidden=true; st=AV.err;
   } else if(CHV.tab==="sug"){
