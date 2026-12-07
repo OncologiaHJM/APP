@@ -337,7 +337,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="12.21">
+<meta name="application-version" content="12.22">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2635,6 +2635,18 @@ dialog.av-pop .av-pop-b{flex:1 1 auto;min-height:60px;max-height:calc(min(86vh,7
 }
 html body #recPanel .report-recents-list{max-height:min(56vh,440px,calc(100dvh - 180px));-webkit-overflow-scrolling:touch}
 </style>
+<style id="hjm1222">
+/* 12.22 · Resumen: PENDIENTES como casillas, ligados a Hospitalizados */
+.res-dlg .res-pend{display:flex;flex-direction:column;gap:2px;padding:2px 2px 10px}
+.res-dlg .res-pend .pp-pi{display:flex;align-items:flex-start;gap:8px;padding:2px 0}
+.res-dlg .res-pend .pp-pc{flex:none!important;width:16px!important;height:16px!important;min-width:0!important;min-height:0!important;padding:0!important;margin:2px 0 0!important;cursor:pointer;accent-color:#1F3864}
+.res-dlg .res-pend .pp-pt{flex:1 1 auto;min-width:0;border:0;outline:0;background:transparent;resize:none;overflow:hidden;font:600 13.5px/1.4 system-ui,sans-serif;color:inherit;padding:0;text-transform:uppercase;min-height:0!important;height:auto;box-shadow:none!important}
+.res-dlg .res-pend .pp-pi.done .pp-pt{text-decoration:line-through;opacity:.55}
+.res-dlg .res-pend .pp-pi.ghost .pp-pc{opacity:.35}
+.res-dlg .res-pend .pp-px{flex:none;border:0;background:none;color:#9aa6b5;font-size:16px;line-height:1;cursor:pointer;padding:0 4px}
+.res-dlg .res-pend.ro .pp-pi.ghost{display:none}
+@media print{.res-dlg .res-pend .pp-px{display:none}}
+</style>
 </head>
 <body>
 <style id="hjm-boot-view">@media screen{body:not(.pp-browse)>*:not(dialog):not(script):not(style):not(#hjmBootSplash){visibility:hidden!important}#hjmBootSplash{position:fixed;inset:0;z-index:2147480000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#F4F6F9;font:600 15px system-ui,-apple-system,"Segoe UI",sans-serif;color:#1f3a5f}#hjmBootSplash i{width:34px;height:34px;border-radius:50%;border:3px solid #cfd8e3;border-top-color:#1f3a5f;animation:hjmBootSpin .8s linear infinite}@keyframes hjmBootSpin{to{transform:rotate(360deg)}}}@media print{#hjmBootSplash{display:none}}</style>
@@ -2828,7 +2840,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 12.21 · Fecha de publicación: 07.12.26</div>
+  <div class="app-footer-version">Versión 12.22 · Fecha de publicación: 07.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -12978,26 +12990,29 @@ $("ppRefresh").onclick=()=>{ PP_LAST=0; loadPatients({fresco:true}); };   // ⟳
 const ppScroll=d=>{ const l=$("ppList"); l.scrollBy({left:d*Math.max(200,l.clientWidth*0.85),behavior:"smooth"}); };
 $("ppPrev").onclick=()=>ppScroll(-1); $("ppNext").onclick=()=>ppScroll(1);
 const ppPCont=t=>t&&t.closest?t.closest("[data-pend]"):null, ppIsPT=t=>!!(t&&t.classList&&t.classList.contains("pp-pt"));
-$("ppList").addEventListener("input",e=>{ const t=e.target; if(!ppIsPT(t)) return; const c=ppPCont(t); if(!c) return;
+function ppPendWire(R){ /* 12.22 · también en el Resumen */
+R.addEventListener("input",e=>{ const t=e.target; if(!ppIsPT(t)) return; const c=ppPCont(t); if(!c) return;
   /* v3.69 · Mayúsculas en el valor real, no solo en el aspecto visual. */
   if(!e.isComposing){ const start=t.selectionStart, end=t.selectionEnd, value=t.value.toLocaleUpperCase("es-MX"); if(value!==t.value){ t.value=value; try{ t.setSelectionRange(start,end); }catch(_){} } }
   const row0=t.closest(".pp-pi"), has=!!t.value.trim(); if(row0){ row0.classList.toggle("ghost",!has); const xb=row0.querySelector(".pp-px"); if(xb) xb.hidden=!has; } ppPendFit(t);
   const last=c.lastElementChild; if(last&&last.contains(t)&&has) last.insertAdjacentHTML("afterend",ppPendRow(false,""));   /* siempre queda un renglón vacío al final para seguir agregando */
   clearTimeout(c._pt); c._pt=setTimeout(()=>ppPendSave(c),900); });
-$("ppList").addEventListener("change",e=>{ const t=e.target; if(!(t&&t.classList&&t.classList.contains("pp-pc"))) return; const c=ppPCont(t); if(!c) return; t.closest(".pp-pi").classList.toggle("done",t.checked); ppPendSave(c); try{ ppPendDoneSync(c); }catch(_){} });
-$("ppList").addEventListener("keydown",e=>{ const t=e.target; if(!ppIsPT(t)||e.isComposing) return; const row=t.closest(".pp-pi"), c=ppPCont(t); if(!row||!c) return;
+R.addEventListener("change",e=>{ const t=e.target; if(!(t&&t.classList&&t.classList.contains("pp-pc"))) return; const c=ppPCont(t); if(!c) return; t.closest(".pp-pi").classList.toggle("done",t.checked); ppPendSave(c); try{ ppPendDoneSync(c); }catch(_){} });
+R.addEventListener("keydown",e=>{ const t=e.target; if(!ppIsPT(t)||e.isComposing) return; const row=t.closest(".pp-pi"), c=ppPCont(t); if(!row||!c) return;
   const foc=r=>{ const x=r&&r.querySelector(".pp-pt"); if(x){ x.focus(); const n=x.value.length; try{ x.setSelectionRange(n,n); }catch(_){} } };
   if(e.key==="Enter"){ e.preventDefault(); if(!t.value.trim()) return; let nx=row.nextElementSibling; if(!nx||nx.querySelector(".pp-pt").value.trim()){ row.insertAdjacentHTML("afterend",ppPendRow(false,"")); nx=row.nextElementSibling; } foc(nx); }
   else if(e.key==="Backspace"&&!t.value){ const pv=row.previousElementSibling; if(!pv) return; e.preventDefault(); foc(pv); row.remove(); clearTimeout(c._pt); c._pt=setTimeout(()=>ppPendSave(c),900); }
   else if(e.key==="ArrowUp"&&row.previousElementSibling&&t.selectionStart===0&&t.selectionEnd===0){ e.preventDefault(); foc(row.previousElementSibling); }
   else if(e.key==="ArrowDown"&&row.nextElementSibling&&t.selectionStart===t.value.length){ e.preventDefault(); foc(row.nextElementSibling); } });
-$("ppList").addEventListener("mousedown",e=>{ if(e.target.closest&&e.target.closest(".pp-px")) e.preventDefault(); });   /* la tacha no abre el teclado */
-$("ppList").addEventListener("click",e=>{ const x=e.target.closest&&e.target.closest(".pp-px"); if(!x) return; const row=x.closest(".pp-pi"), c=ppPCont(row); if(!c) return; row.remove(); ppPendSet(c,ppPendRead(c).filter(r=>String(r.t).trim())); ppPendSave(c); });
-$("ppList").addEventListener("paste",e=>{ const t=e.target; if(!ppIsPT(t)) return; const tx=(e.clipboardData&&e.clipboardData.getData("text"))||""; if(!/\r?\n/.test(tx)) return; const c=ppPCont(t), row=t.closest(".pp-pi"); if(!c||!row) return; e.preventDefault();
+R.addEventListener("mousedown",e=>{ if(e.target.closest&&e.target.closest(".pp-px")) e.preventDefault(); });   /* la tacha no abre el teclado */
+R.addEventListener("click",e=>{ const x=e.target.closest&&e.target.closest(".pp-px"); if(!x) return; const row=x.closest(".pp-pi"), c=ppPCont(row); if(!c) return; row.remove(); ppPendSet(c,ppPendRead(c).filter(r=>String(r.t).trim())); ppPendSave(c); });
+R.addEventListener("paste",e=>{ const t=e.target; if(!ppIsPT(t)) return; const tx=(e.clipboardData&&e.clipboardData.getData("text"))||""; if(!/\r?\n/.test(tx)) return; const c=ppPCont(t), row=t.closest(".pp-pi"); if(!c||!row) return; e.preventDefault();
   const parts=tx.split(/\r?\n/).map(x=>x.replace(/^\s*[•✔✓☑☐▪◦\-*]+\s*/,"").trim()).filter(Boolean); if(!parts.length) return;
   t.value=(t.value+" "+parts[0]).trim(); let at=row; parts.slice(1).forEach(x=>{ at.insertAdjacentHTML("afterend",ppPendRow(false,x)); at=at.nextElementSibling; }); ppPendFitAll(c);
   if(c.lastElementChild.querySelector(".pp-pt").value.trim()) c.insertAdjacentHTML("beforeend",ppPendRow(false,"")); clearTimeout(c._pt); c._pt=setTimeout(()=>ppPendSave(c),400); });
-$("ppList").addEventListener("focusout",e=>{ const c=ppPCont(e.target); if(c&&!c.contains(e.relatedTarget)){ ppPendSave(c); ppPendTidy(c); } });
+R.addEventListener("focusout",e=>{ const c=ppPCont(e.target); if(c&&!c.contains(e.relatedTarget)){ ppPendSave(c); ppPendTidy(c); } });
+}
+ppPendWire($("ppList"));
 /* v3.13 · Android: al cerrar el teclado con el gesto «atrás» el cursor se queda en el campo y, al redibujarse la lista (guardado o cambio de tamaño), se le devolvía el foco y el teclado reaparecía.
    Ahora, si la pantalla visible crece (se cerró el teclado) y el cursor está en un pendiente, se le quita el foco. */
 (function(){ const vv=window.visualViewport; if(!vv) return; let hMax=vv.height, h0=vv.height, w0=window.innerWidth, t=0;
@@ -23520,8 +23535,8 @@ try{(function(){
       +'<button type="button" class="res-btn" id="resAdd" title="Agregar laboratorios, estudios o reportes desde PDF o imágenes">'+IC_ADD+'<span>Agregar</span></button>'
       +'<button type="button" class="res-btn" id="resUndo" hidden title="Recuperar el texto anterior">'+IC_UNDO+'<span>Deshacer</span></button>'
       +'<span class="res-upd" id="resUpd" title="Última actualización del resumen"></span><span class="res-sp"></span><button type="button" class="res-btn res-b" id="resPrint" title="Imprimir resumen" aria-label="Imprimir resumen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/></svg></button><button type="button" class="res-btn res-b" id="resBold" title="Negritas" aria-label="Negritas"><b>B</b></button><span class="res-hl" id="resHl" role="group" aria-label="Subrayado de color"><button type="button" data-hl="am" title="Amarillo · dato oncológico / marcador" aria-label="Subrayado amarillo"></button><button type="button" data-hl="az" title="Azul · cirugía" aria-label="Subrayado azul"></button><button type="button" data-hl="mo" title="Morado · quimioterapia" aria-label="Subrayado morado"></button><button type="button" data-hl="na" title="Naranja · radioterapia" aria-label="Subrayado naranja"></button><button type="button" data-hl="ve" title="Verde · BJ / patología" aria-label="Subrayado verde"></button><button type="button" data-hl="gr" title="Gris · consulta / valoración / sesión" aria-label="Subrayado gris"></button><button type="button" data-hl="ro" title="Rosa · endoscopía" aria-label="Subrayado rosa"></button><button type="button" data-hl="ca" title="Café · estudio de imagen" aria-label="Subrayado café"></button><button type="button" data-hl="" title="Quitar subrayado" aria-label="Quitar subrayado" class="res-hl-x">×</button></span></div>'
-      +'<div class="res-body"><div class="res-ed" id="resEd" contenteditable="true" spellcheck="false" aria-label="Resumen del paciente"></div><div class="res-sep" contenteditable="false" aria-hidden="true"><span>LABORATORIOS</span></div><div class="res-ed res-lab" id="resLab" contenteditable="true" spellcheck="false" aria-label="Laboratorios del paciente"></div></div>';
-    document.body.appendChild(d);
+      +'<div class="res-body"><div class="res-ed" id="resEd" contenteditable="true" spellcheck="false" aria-label="Resumen del paciente"></div><div class="res-sep" contenteditable="false" aria-hidden="true"><span>LABORATORIOS</span></div><div class="res-ed res-lab" id="resLab" contenteditable="true" spellcheck="false" aria-label="Laboratorios del paciente"></div><div class="res-sep" contenteditable="false" aria-hidden="true"><span>PENDIENTES</span></div><div class="pp-pl res-pend" id="resPend" role="group" aria-label="Pendientes del paciente"></div></div>';
+    document.body.appendChild(d); try{ ppPendWire(d.querySelector('.res-body')); }catch(_){} d.querySelector('.res-body').addEventListener('focusout',()=>setTimeout(()=>{ try{ const f=DRIVE_FILES.find(x=>x&&x.id===S.id); if(f) ppRowPaint(f); }catch(_){} },1200)); d.querySelector('.res-body').addEventListener('change',()=>setTimeout(()=>{ try{ const f=DRIVE_FILES.find(x=>x&&x.id===S.id); if(f) ppRowPaint(f); }catch(_){} },300));
     $i('resX').onclick=e=>{ e.preventDefault(); cerrar(); };
     d.addEventListener('cancel',e=>{ e.preventDefault(); cerrar(); });
     d.addEventListener('click',e=>{ if(e.target===d) cerrar(); });
@@ -23599,7 +23614,7 @@ try{(function(){
   const juntos=()=>(S.md||'')+'\n\n**LABORATORIOS**\n'+(S.lb||'');
   async function abrir(id){
     if(S.busy) return; if(typeof canPerm==='function'&&!canPerm('ver_resumen')){ try{ accessRequire('ver_resumen'); }catch(_){ say('Tu usuario no tiene el permiso «Ver resumen».','warn'); } return; }
-    S.busy=true; const d=ensure(); S.open=true; S.prev=null; S.dirty=false; S.id=''; S.exp=''; S.obj=null; $i('resUndo').hidden=true; $i('resTitle').textContent='Resumen'; estado('Cargando…'); $i('resEd').innerHTML=''; $i('resLab').innerHTML=''; botones(); if(!d.open) d.showModal();
+    S.busy=true; const d=ensure(); S.open=true; S.prev=null; S.dirty=false; S.id=''; S.exp=''; S.obj=null; $i('resUndo').hidden=true; $i('resTitle').textContent='Resumen'; estado('Cargando…'); $i('resEd').innerHTML=''; $i('resLab').innerHTML=''; try{ const c=$i('resPend'); c.innerHTML=''; delete c.dataset.pend; }catch(_){} botones(); if(!d.open) d.showModal();
     try{
       const f=(typeof DRIVE_FILES!=='undefined'&&DRIVE_FILES||[]).find(x=>x&&x.id===id), m=(f&&f.meta)||{};
       if(m.nombre) $i('resTitle').textContent='Resumen · '+m.nombre;
@@ -23610,12 +23625,14 @@ try{(function(){
       $i('resTitle').textContent='Resumen · '+((window.__hjmPacLine&&window.__hjmPacLine(dd))||m.nombre||'Paciente');
       $i('resEd').innerHTML=toHTML(S.md.trim()?colorProt(S.md):(canEdit()?SKEL:'')); $i('resLab').innerHTML=toHTML(S.lb); estado(''); botones(); upd(dd.resumenAct||'');
       S.md=toMd($i('resEd'));
+      try{ const c=$i('resPend'), f2=(DRIVE_FILES||[]).find(x=>x&&x.id===id)||f; if(c&&f2){ c.dataset.pend=f2.id; ppPendSet(c,ppPendParse(ppRowPend(f2))); const ok=typeof canPerm!=='function'||canPerm('editar_pendientes'); c.querySelectorAll('.pp-pt').forEach(t=>{ t.readOnly=!ok; }); c.querySelectorAll('.pp-pc').forEach(t=>{ t.disabled=!ok; }); c.classList.toggle('ro',!ok); } }catch(_){} /* 12.22 · Pendientes ligados a Hospitalizados */
     }catch(e){ say('No se pudo abrir el resumen: '+String(e&&e.message||e),'warn'); S.open=false; S.id=''; if(d.open) d.close(); }
     finally{ S.busy=false; }
   }
   function cerrar(){
     if(!S.open){ const d=$i('dlgResHJM'); if(d&&d.open) d.close(); return; }
     try{ sync(); }catch(_){} guardar();
+    try{ const c=$i('resPend'); if(c&&c.dataset.pend){ ppPendSave(c); const f=DRIVE_FILES.find(x=>x&&x.id===c.dataset.pend); if(f) setTimeout(()=>{ try{ ppRowPaint(f); }catch(_){} },200); } }catch(_){}
     S.open=false; S.prev=null; const d=$i('dlgResHJM'); if(d&&d.open) d.close(); const a=$i('dlgResAdd'); if(a&&a.open) a.close();
   }
   function pac(){ let p={}, ed0=''; try{ const o=S.obj||{}; p={datos:Object.assign({},o.datos||{}),historial:o.historial||{}}; ed0=edad(p.datos.fnac,todayStr()); }catch(_){} return {p,ed0}; }
