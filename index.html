@@ -337,7 +337,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="12.19">
+<meta name="application-version" content="12.20">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2625,6 +2625,16 @@ dialog.ing-doc .id-list{max-height:min(52vh,460px)}
 @media (max-width:520px){dialog.ing-doc .id-row{flex-wrap:wrap}dialog.ing-doc .id-row .ok{flex:1 0 100%}}
 
 </style><style id="hjm-1210-ai">@media (max-width:520px){html body #datos .dl-ai#dlAiRow>.gm-fill{height:auto!important;min-height:40px;white-space:normal!important;line-height:1.15;text-align:center;padding:6px 8px!important}html body #datos .dl-ai#dlAiRow>.gm-fill>span{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}}@media (min-width:700px){html body #datos .dl-ai#dlAiRow{justify-content:center!important}html body #datos .dl-ai#dlAiRow>.gm-fill{flex:0 0 auto!important;min-width:170px}}</style><style id="hjm-1208-busy">#dlgIngDoc #idLeer.busy,#dlgIngDoc #idGuardar.busy{cursor:progress;opacity:1!important;color:#1C1E21!important;background:linear-gradient(110deg,#EAF2FF,#FFF7DA,#FFE6E7,#E7F7EE,#EAF2FF) padding-box,linear-gradient(110deg,#33B76C,#E2C028,#F0464A,#3186FF,#33B76C) border-box!important;background-size:300% 100%,100% 100%!important;border:1.5px solid transparent!important;animation:gmFillBg 1.6s linear infinite}#dlgIngDoc #idLeer.busy::after,#dlgIngDoc #idGuardar.busy::after{content:'';display:inline-block;width:1.2em;text-align:left;animation:gmDots 1.2s steps(4) infinite}.gm-fill.busy .gm-ico{animation:gmSpin 1.4s linear infinite}</style>
+<style id="hjm1220">
+/* 12.20 · laptops de poca altura (MacBook): aviso con scroll y lista de notas previas visible */
+dialog.av-pop{max-height:min(86vh,760px);max-height:min(calc(100dvh - 24px),760px);overflow-y:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+dialog.av-pop .av-pop-h,dialog.av-pop .av-pop-f{flex:none}
+dialog.av-pop .av-pop-b{flex:1 1 auto;min-height:60px;max-height:calc(min(86vh,760px) - 170px);max-height:calc(min(calc(100dvh - 24px),760px) - 170px);-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+@media screen and (min-width:861px){
+ html body #view-clinical .clinical-recents .clinical-table-wrap{max-height:min(760px,calc(100vh - 140px))!important;max-height:min(760px,calc(100dvh - 140px))!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+}
+html body #recPanel .report-recents-list{max-height:min(56vh,440px,calc(100dvh - 180px));-webkit-overflow-scrolling:touch}
+</style>
 </head>
 <body>
 <style id="hjm-boot-view">@media screen{body:not(.pp-browse)>*:not(dialog):not(script):not(style):not(#hjmBootSplash){visibility:hidden!important}#hjmBootSplash{position:fixed;inset:0;z-index:2147480000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#F4F6F9;font:600 15px system-ui,-apple-system,"Segoe UI",sans-serif;color:#1f3a5f}#hjmBootSplash i{width:34px;height:34px;border-radius:50%;border:3px solid #cfd8e3;border-top-color:#1f3a5f;animation:hjmBootSpin .8s linear infinite}@keyframes hjmBootSpin{to{transform:rotate(360deg)}}}@media print{#hjmBootSplash{display:none}}</style>
@@ -2818,7 +2828,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 12.19 · Fecha de publicación: 07.12.26</div>
+  <div class="app-footer-version">Versión 12.20 · Fecha de publicación: 07.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -20269,6 +20279,7 @@ function ppIsolatedEnsure(){
   return d;
 }
 async function ppIsolatedOpen(id,key,options={}){
+  try{ if(PPIW.active&&!PPIW.busy){ const _d=$('dlgPatientFormat'); if(!_d||!_d.open) PPIW.active=false; } }catch(_){} /* 12.20 · ventana cerrada sin limpiar */
   if(PPIW.active||!(['archive','postop','notas','indicaciones','datos'].includes(key)||Object.hasOwn(FORMATS,key)||PRINT_ONLY_FORMATS.has(key)))return;
   if(key==='archive'&&!accessRequire('ver_archivo'))return;
   if(key==='notas'&&options.noteId){if(!accessRequire('editar_documentos'))return;}else if(key!=='archive'&&key!=='datos'&&!accessCanOpenFormat(key))return;
@@ -23796,6 +23807,10 @@ try{(function(){
   let raf=0; new MutationObserver(()=>{ if(raf) return; raf=requestAnimationFrame(()=>{ raf=0; run(); }); }).observe(document.body,{childList:true,subtree:true});
   window.__moRun=run;
 })();}catch(e){try{console.error(e);}catch(_){}}
+</script>
+<script>/* 12.20 · Archivo clínico desde la hoja de datos: si no se puede abrir en ventana, abrirlo aquí y quitar la hoja encima */
+try{document.addEventListener('click',function(e){ try{ if(window.__hjmChildFormat||!e.target.closest) return; var b=e.target.closest('#archiveOpen,#archiveOpen2'); if(!b) return;
+  setTimeout(function(){ try{ var d=document.getElementById('dlgPatientFormat'); if(d&&d.open) return; var bc=document.body.classList; if(bc.contains('showing-archive')&&bc.contains('hjm-sheet')){ bc.remove('hjm-sheet'); var bar=document.getElementById('hjmSheetBar'); if(bar) bar.hidden=true; } }catch(_){} },120); }catch(_){} },false);}catch(_){}
 </script>
 </body>
 </html>
