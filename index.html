@@ -337,7 +337,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="12.10">
+<meta name="application-version" content="12.11">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2818,7 +2818,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 12.10 · Fecha de publicación: 07.12.26</div>
+  <div class="app-footer-version">Versión 12.11 · Fecha de publicación: 07.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -22903,7 +22903,7 @@ try{(function(){
   /* 11.06 · «Llenar desde nota de ingreso»: Hoja de datos (todas las pestañas) y ventana Agregar paciente. Llena los vacíos de todas las pestañas, incluido el Censo. */
   const LBL2='Llenado automático';
   function mkIng(id){ const b=document.createElement('button'); b.type='button'; b.className='gm-fill gm-ing'; b.id=id; b.__hjmOk=true; b.title='Llena con Gemini los campos vacíos de todas las pestañas (incluido el Censo) a partir de la nota de ingreso y del expediente, sin nombre, expediente ni fecha de nacimiento'; b.innerHTML=ico()+'<span>'+LBL2+'</span>';
-    b.addEventListener('click',async e=>{ e.preventDefault(); e.stopPropagation(); const sp=b.querySelector('span'); try{ await run(b,{all:true,step:t=>{ if(sp) sp.textContent=t; }}); }finally{ if(sp) sp.textContent=LBL2; } }); return b; }
+    b.addEventListener('click',async e=>{ e.preventDefault(); e.stopPropagation(); const sp=b.querySelector('span'); if(b.classList.contains('busy')) return; try{ if(typeof window.__hjmAsegurarGuardado==='function'&&b.id!=='btnGemIngCa'){ b.classList.add('busy'); if(sp) sp.textContent='Guardando paciente'; let ok=false; try{ ok=await window.__hjmAsegurarGuardado({soloNuevo:true}); }finally{ b.classList.remove('busy'); } if(!ok) return; } await run(b,{all:true,step:t=>{ if(sp) sp.textContent=t; }}); }finally{ if(sp) sp.textContent=LBL2; } }); return b; }
   function syncIng(){ const ok=can();
     const f=$('datos'); if(f){ let r=$('dlAiRow'); if(!r){ r=document.createElement('div'); r.id='dlAiRow'; r.className='dl-ai'; r.appendChild(mkIng('btnGemIng')); const fs=f.querySelector(':scope > fieldset'); if(fs) fs.after(r); else f.appendChild(r); } let gb=$('btnGemIng'); if(gb&&!gb.__hjmOk){ const nb=mkIng('btnGemIng'); gb.replaceWith(nb); gb=nb; } if(gb) gb.hidden=!ok; const ib=$('btnIngDoc'); r.hidden=!ok&&(!ib||ib.hidden); }
     const foot=document.querySelector('#dlgCenAdd .ca-foot'); if(foot){ let b=$('btnGemIngCa'); if(b&&!b.__hjmOk){ b.remove(); b=null; } if(!b){ b=mkIng('btnGemIngCa'); foot.insertBefore(b,foot.firstChild); } b.hidden=!ok; } }
@@ -23172,12 +23172,25 @@ try{(function(){
     $('idS2').addEventListener('input',e=>{ const it=e.target.closest('.id-it'); if(it&&e.target.matches('[data-f]')) revisar(it); });
     return d;
   }
-  function abrir(){
+  const estaGuardado=exp=>{ try{ return (DRIVE_FILES||[]).some(f=>{ try{ return expKey(expOf(f))===expKey(exp); }catch(_){ return false; } }); }catch(_){ return false; } };
+  /* 12.11 · Paciente nuevo o con cambios: se guarda solo antes de seguir (pedido de Jaime) */
+  async function asegurarGuardado(o){
+    const exp=val('expediente'); if(!exp){ say('Escribe primero el expediente en la ficha de identificación.','warn'); return false; }
+    let dirty=false; try{ dirty=!!DIRTY; }catch(_){}
+    if(estaGuardado(exp)&&(!dirty||(o&&o.soloNuevo))) return true;
+    if(typeof driveSaveNow!=='function'){ say('Guarda el paciente y vuelve a intentarlo.','warn'); return false; }
+    let ok=false; try{ ok=(await driveSaveNow())===true; }catch(_){ ok=false; }
+    if(!ok){ say('No se pudo guardar el paciente. Revisa la ficha de identificación y vuelve a intentarlo.','warn'); return false; }
+    for(let i=0;i<12&&!estaGuardado(exp);i++) await new Promise(r=>setTimeout(r,250));
+    return true;
+  }
+  window.__hjmAsegurarGuardado=asegurarGuardado;
+  async function abrir(){
     if(!can()){ say('Tu usuario no tiene el permiso «Cargar ingreso».','warn'); return; }
-    const exp=val('expediente'); if(!exp){ say('Primero abre o guarda la ficha de identificación del paciente.','warn'); return; }
-    let guardado=false; try{ guardado=(DRIVE_FILES||[]).some(f=>{ try{ return expKey(expOf(f))===expKey(exp); }catch(_){ return false; } }); }catch(_){}
-    if(!guardado){ say('Este paciente todavía no está guardado. Guarda la ficha de identificación y luego carga el ingreso.','warn'); return; }
-    try{ if(DIRTY){ say('Guarda primero los cambios del paciente; después carga el ingreso.','warn'); return; } }catch(_){}
+    const bI=$('btnIngDoc'); if(bI&&bI.classList.contains('busy')) return;
+    if(bI) bI.classList.add('busy'); let listo=false; try{ listo=await asegurarGuardado(); }finally{ if(bI) bI.classList.remove('busy'); }
+    if(!listo) return;
+    const exp=val('expediente');
     const d=dlg(); S.r=null; S.exp=exp; S.nombre=[val('apPaterno'),val('apMaterno'),val('nombres')].filter(Boolean).join(' ');
     $('idPac').textContent=(S.nombre||'Paciente')+' · Exp. '+exp; $('idS2').hidden=true; $('idS2').innerHTML=''; err(''); $('idGuardar').disabled=true; $('idLink').value='';
     if(!d.open) d.showModal(); setTimeout(()=>$('idLink').focus(),50);
