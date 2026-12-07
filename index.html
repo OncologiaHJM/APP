@@ -337,7 +337,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="11.16">
+<meta name="application-version" content="11.17">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2784,7 +2784,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 11.16 · Fecha de publicación: 04.12.26</div>
+  <div class="app-footer-version">Versión 11.17 · Fecha de publicación: 06.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -21033,13 +21033,14 @@ function agServer(t,res){ if(!res||res.igual) return; const A=AG[t]; A.act=res.i
 async function agFlush(t){ const A=AG[t]; if(A.busy||!A.q.length) return; if(!logged()) return; A.busy=true;
   try{ while(A.q.length){ const c=A.q[0]; let res; const send={id:c.id,op:c.op,set:c.set,a:c.a};
       try{ res=await gcall('hjmAgendaCambiar',t,[send]); }
-      catch(e){ if((typeof isTransient==='function'&&isTransient(e))||/^(red|tiempo|respuesta|nourl)$/.test(String(e&&e.message))){ clearTimeout(A.rt); A.rt=setTimeout(()=>agFlush(t),15000); return; }
+      catch(e){ if(e&&e.code==='agdanada'){ A.err=e.message; renderAll(); clearTimeout(A.rt); A.rt=setTimeout(()=>agFlush(t),60000); return; }
+        if((typeof isTransient==='function'&&isTransient(e))||/^(red|tiempo|respuesta|nourl)$/.test(String(e&&e.message))){ clearTimeout(A.rt); A.rt=setTimeout(()=>agFlush(t),15000); return; }
         A.q.shift(); qSave(t); if(e&&(e.code==='accion'||/Acci[oó]n no permitida/.test(String(e.message)))){ A.err='Actualiza Codigo.gs a la versión 25 para guardar la agenda.'; } say('No se guardó el cambio en la agenda: '+(typeof friendly==='function'?friendly(e):e.message),'warn'); A.sello=null; try{ await agLoad(t,true); }catch(_){} continue; }
       A.q.shift(); qSave(t); agServer(t,res); }
   }finally{ A.busy=false; } }
 async function agLoad(t,force){ const A=AG[t]; if(!logged()) return; try{ if(typeof ppOn==='function'&&!ppOn()) return; }catch(_){}
   if(A.loading) return A.loading; A.loading=(async()=>{ try{ const res=await gcall('hjmAgendaLeer',t,force?null:A.sello); agServer(t,res); if(res&&res.igual){ A.loaded=true; A.at=Date.now(); } }
-    catch(e){ if(e&&(e.code==='accion'||/Acci[oó]n no permitida/.test(String(e.message)))) A.err='Para usar esta agenda hay que actualizar Codigo.gs a la versión 25 (Quirófano y Comité).'; else if(e&&e.code==='carpeta') A.err=e.message; else A.err=''; renderAll(); }
+    catch(e){ if(e&&(e.code==='accion'||/Acci[oó]n no permitida/.test(String(e.message)))) A.err='Para usar esta agenda hay que actualizar Codigo.gs a la versión 25 (Quirófano y Comité).'; else if(e&&(e.code==='carpeta'||e.code==='agdanada')) A.err=e.message; else A.err=''; renderAll(); }
     finally{ A.loading=null; } })(); return A.loading; }
 const list=t=>Object.values(AG[t].items||{}).filter(e=>e&&e.id);
 const byDay=(t,day)=>list(t).filter(e=>e.fecha===day);
