@@ -350,7 +350,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="12.27">
+<meta name="application-version" content="12.28">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2853,7 +2853,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 12.27 · Fecha de publicación: 08.12.26</div>
+  <div class="app-footer-version">Versión 12.28 · Fecha de publicación: 08.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -3935,6 +3935,7 @@ html body #dlgPatientFormat.pfw-viewing .pfw-head,html body #dlgPatientFormat.pf
 /* 12.04 · Cargar censo en la barra del Censo actual, concordancia, aviso de filtro y estado de estadísticas */
 #cenToolbar #btnCarCenso{display:inline-flex;align-items:center;gap:7px;width:auto;height:36px;padding:0 13px;margin:0 8px 0 0;border-radius:10px;font:700 12.5px var(--ui,inherit);white-space:nowrap;cursor:pointer;color:var(--navy,#1d2733);background:linear-gradient(var(--surface,#fff),var(--surface,#fff)) padding-box,linear-gradient(110deg,#33B76C,#E2C028,#F0464A,#3186FF) border-box;border:1.5px solid transparent;box-shadow:none;flex:none}
 #cenToolbar #btnCarCenso[hidden]{display:none!important}
+html:root body #pPanel #cenToolbar.cen-grp>#btnCarCenso{order:-1}
 html[data-theme="dark"] #cenToolbar #btnCarCenso{color:#e3eaf3;background:linear-gradient(#1c232c,#1c232c) padding-box,linear-gradient(110deg,#33B76C,#E2C028,#F0464A,#3186FF) border-box}
 #dlgCenList #btnCarCenso{display:none!important}
 @supports selector(:has(a)){html body #cenToolbar:has(#btnCarCenso:not([hidden])) #btnCarCenso{grid-column:1}html body #cenToolbar:has(#btnCarCenso:not([hidden])) #cenSeg{grid-column:2 / -1!important}}
@@ -21124,7 +21125,7 @@ try{(function(){
       if(!isImported(o)||o.fecha!==cenDot(last.t)){ CEN._hoja={modo:"app",censo:last.x.name}; done={key}; localStorage.setItem(LS,JSON.stringify(done)); return; }
       const cut=Math.min(cenCut(last.t),Date.parse(last.x.modified||"")||Infinity), cday=cenIngDay(cenDot(last.t)), byExp=new Map(), PRI={H:1,P:1,E:2,D:3}, secs=new Map();
       const nn=t=>String(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/[^A-Z ]+/g," ").split(" ").filter(Boolean).sort().join(" ");
-      (o.pac||[]).forEach(p=>{ if(p.exc) return; const e=String(p.exp||"").trim(); if(!e) return; (secs.get(e)||secs.set(e,new Set()).get(e)).add(p.sec); const q=byExp.get(e); if(!q||(PRI[p.sec]||0)>=(PRI[q.sec]||0)) byExp.set(e,p); });
+      const icExp=new Set(); (o.pac||[]).forEach(p=>{ if(p.exc){ if(p.sec==="I"&&String(p.exp||"").trim()) icExp.add(String(p.exp).trim()); return; } const e=String(p.exp||"").trim(); if(!e) return; (secs.get(e)||secs.set(e,new Set()).get(e)).add(p.sec); const q=byExp.get(e); if(!q||(PRI[p.sec]||0)>=(PRI[q.sec]||0)) byExp.set(e,p); });
       const files=uniqueFiles(DRIVE_FILES), cambios=[], respeta=[], notas=[];
       secs.forEach((st,e)=>{ if((st.has("H")||st.has("P"))&&(st.has("D")||st.has("E"))){ const p=byExp.get(e); notas.push((p.nombre||e)+": en el censo "+o.fecha+" sale hospitalizado y también en "+(p.sec==="D"?"DEFUNCIONES":"ALTAS")+"; se tomó como "+(p.sec==="D"?"defunción":"alta")); } });
       const expApp=new Set(files.map(f=>String((f.meta||{}).exp||"").trim()).filter(Boolean)), byName=new Map();
@@ -21132,6 +21133,7 @@ try{(function(){
       for(const f of files){
         const m=f.meta||{}, exp=String(m.exp||"").trim(); if(!exp) continue;
         let p=byExp.get(exp); const hosp=metaHosp(m), ing=cenIngDay(m.ingreso||"");
+        if(!p&&icExp.has(exp)) continue;   /* 12.28 · interconsulta / otro servicio en la hoja: no se le asigna ni se le libera cama */
         if(!p){ const q=byNameSin.get(nn(m.nombre)); if(q&&!files.some(g=>g!==f&&nn((g.meta||{}).nombre)===nn(m.nombre)&&!byExp.get(String((g.meta||{}).exp||"").trim()))){ p=q; notas.push((m.nombre||exp)+": la hoja lo trae con exp. "+String(q.exp).trim()+" y la app con exp. "+exp+"; se tomó como el mismo paciente. Corrige el expediente que esté mal."); } }
         const despues=Number.isFinite(ing)&&Number.isFinite(cday)&&ing>=cday;
         const egr=Date.parse(m.egr||"")||0, def=Date.parse(m.def||"")||0;
@@ -22764,7 +22766,7 @@ function cenNavPlace(){ const nb=$i('cenNavBtn'), pb=$i('cenPrint'), tb=$i('cenT
   if(!cen){ if(tb.classList.contains('cen-grp')) tb.classList.remove('cen-grp','has-send'); if(sg&&!sg.hidden) sg.hidden=true; if(nb.classList.contains('cen-nav-in')) nb.classList.remove('cen-nav-in'); return; }
   if(!sg){ sg=document.createElement('div'); sg.id='cenSeg'; sg.className='cr-seg'; sg.setAttribute('role','group'); sg.setAttribute('aria-label','Cara del censo'); sg.innerHTML='<button type="button" data-cside="a">Anverso</button><button type="button" data-cside="r">Reverso</button>';
     sg.addEventListener('click',e=>{ const b=e.target.closest('[data-cside]'); if(!b) return; CS.side=b.dataset.cside; cenNavPlace(); try{ revSide(); }catch(_){} }); }
-  if(sg.parentNode!==tb||tb.firstElementChild!==sg) tb.prepend(sg); if(sg.hidden) sg.hidden=false;
+  if(sg.parentNode!==tb) tb.prepend(sg);   /* 12.28 · no se reordena cada cuadro: «Cargar censo» y Anverso/Reverso peleaban el primer lugar y el botón se movía sin parar, así que el clic nunca llegaba */ if(sg.hidden) sg.hidden=false;
   sg.querySelectorAll('[data-cside]').forEach(b=>{ const v=String(b.dataset.cside===CS.side); if(b.getAttribute('aria-pressed')!==v) b.setAttribute('aria-pressed',v); });
   if(!tb.classList.contains('cen-grp')) tb.classList.add('cen-grp'); const sb=$i('cenSendBtn'), hs=!!sb&&!sb.hidden; if(tb.classList.contains('has-send')!==hs) tb.classList.toggle('has-send',hs);
   if(nb.classList.contains('cen-nav-band')||nb.classList.contains('cen-nav-row')) nb.classList.remove('cen-nav-band','cen-nav-row'); if(!nb.classList.contains('cen-nav-in')) nb.classList.add('cen-nav-in');
@@ -23512,9 +23514,9 @@ try{(function(){
   const pref=()=>{ try{ return localStorage.getItem('hjmPrefCargarCenso')!=='0'; }catch(_){ return true; } };
   function sync(){ const sg=$('cenSeg'), tb=sg&&sg.parentNode; let b=$('btnCarCenso'); const ver=tec()&&pref()&&!!sg&&!sg.hidden;
     if(!b){ if(!tb) return; b=document.createElement('button'); b.type='button'; b.id='btnCarCenso'; b.className='gm-fill cc-open'; b.title='Carga un censo desde su hoja de Google Sheets: se copia verificado, se revisa que cuadre y se pone al día a los pacientes'; b.innerHTML=ico()+'<span>Cargar censo</span>'; b.addEventListener('click',e=>{ e.preventDefault(); abrir(); }); }
-    if(tb&&(b.parentNode!==tb||b.nextElementSibling!==sg)) tb.insertBefore(b,sg);
+    if(tb&&b.parentNode!==tb) tb.insertBefore(b,sg);
     if(b.hidden!==!ver) b.hidden=!ver; }
-  setInterval(sync,1000); new MutationObserver(()=>{ const sg=$('cenSeg'); if(sg&&(!$('btnCarCenso')||$('btnCarCenso').nextElementSibling!==sg)) sync(); }).observe(document.body,{childList:true,subtree:true});
+  setInterval(sync,1000); new MutationObserver(()=>{ const sg=$('cenSeg'), b=$('btnCarCenso'); if(sg&&(!b||b.parentNode!==sg.parentNode)) sync(); }).observe(document.body,{childList:true,subtree:true});
   window.__hjmCarCensoSync=sync;
   window.__hjmCargarCenso=abrir;
 })();}catch(e){try{console.error(e);}catch(_){}}
