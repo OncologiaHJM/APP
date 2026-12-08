@@ -12,6 +12,7 @@
   en cada cambio; fechas DD.MM.AA; no tocar los formatos de impresión incrustados ni sus márgenes; guardar en segundo
   plano con la pantalla actualizada al instante.
 -->
+<script id="hjm1226-red">/* 12.26 · cuenta las llamadas al servidor en curso: la precarga del Resumen IA espera a que terminen las de pendientes y avisos */(function(){try{const f=window.fetch;window.__hjmNet=0;window.__hjmNetAt=Date.now();window.fetch=function(u){const g=/script\.google(usercontent)?\.com/.test(String(u&&u.url||u||""));if(g){window.__hjmNet++;window.__hjmNetAt=Date.now();}const r=f.apply(this,arguments);if(g){const d=()=>{window.__hjmNet=Math.max(0,window.__hjmNet-1);window.__hjmNetAt=Date.now();};r.then(d,d);}return r;};}catch(_){}})();</script>
 <script id="hjm-v803-timers">
 (function(){ try{ const si=window.setInterval.bind(window); window.setInterval=function(fn,ms){ const a=[].slice.call(arguments,2); if(typeof fn!=="function"||!(+ms<60000)) return si.apply(window,arguments); let last=0;
   return si(function(){ if(document.hidden){ const n=Date.now(); if(n-last<60000) return; last=n; } else last=Date.now(); return fn.apply(this,a); },ms); }; }catch(_){} })();
@@ -349,7 +350,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="12.25">
+<meta name="application-version" content="12.26">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2852,7 +2853,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 12.25 · Fecha de publicación: 08.12.26</div>
+  <div class="app-footer-version">Versión 12.26 · Fecha de publicación: 08.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -23675,6 +23676,15 @@ try{(function(){
   const RC=new Map(), RP=new Map();
   function leer(id){ if(RP.has(id)) return RP.get(id); const pr=window.hjmLongCall('hjmReadFull',id).then(r=>{ let o=null; try{ o=JSON.parse(r&&r.content||''); }catch(_){} if(o&&o.app==='solicitudes-hjm'&&o.datos) RC.set(id,{o,rid:(r&&r.id)||id,t:Date.now()}); return RC.get(id)||null; }).finally(()=>{ setTimeout(()=>RP.delete(id),0); }); RP.set(id,pr); return pr; }
   function adelantar(id){ try{ if(!id||typeof window.hjmLongCall!=='function') return; const c=RC.get(id); if(c&&Date.now()-c.t<60000) return; if(typeof canPerm==='function'&&!canPerm('ver_resumen')) return; leer(id).catch(()=>{}); }catch(_){} }
+  /* 12.26 · Cada llamada al servidor tarda ~2.5 s. Se precargan en segundo plano, uno por uno, los resúmenes de los hospitalizados
+     (al abrir la app y cada 10 min) para que «Resumen» abra al instante con la copia y se refresque solo. */
+  try{ let preOn=false, preOwn=0; const libre=async()=>{ for(let k=0;k<240;k++){ const otras=(window.__hjmNet||0)-preOwn; if(otras<=0&&Date.now()-(window.__hjmNetAt||0)>3000) return true; if(document.hidden) return false; await new Promise(r=>setTimeout(r,500)); } return false; };
+    const precarga=async()=>{ if(preOn) return; preOn=true; try{ if(document.hidden||typeof window.hjmLongCall!=='function') return; if(typeof canPerm==='function'&&!canPerm('ver_resumen')) return;
+        /* 12.26 · lo primero son pendientes y avisos: la precarga solo corre con la red libre y cede el paso entre paciente y paciente */
+        if(!(typeof DRIVE_FILES!=='undefined'&&DRIVE_FILES&&DRIVE_FILES.length)) return; if(!await libre()) return;
+        const ids=(typeof DRIVE_FILES!=='undefined'&&DRIVE_FILES||[]).filter(f=>f&&f.id&&f.meta&&String(f.meta.cama||'').trim()).map(f=>f.id);
+        for(const id of ids){ if(document.hidden) break; const c=RC.get(id); if(c&&Date.now()-c.t<300000) continue; if(!await libre()) break; preOwn++; try{ await leer(id); }catch(_){} finally{ preOwn--; } await new Promise(r=>setTimeout(r,400)); } }catch(_){} finally{ preOn=false; } };
+      setTimeout(precarga,8000); setTimeout(precarga,30000); setInterval(precarga,600000); }catch(_){}
   try{ const pre=e=>{ const b=e.target.closest&&e.target.closest('[data-pqa="resumen"]'); if(!b) return; const card=b.closest('[data-id]'); if(card) adelantar(card.dataset.id); }; document.addEventListener('pointerover',pre,{passive:true}); document.addEventListener('touchstart',pre,{passive:true}); document.addEventListener('focusin',pre); }catch(_){}
   function mostrar(id,c,f,m){ const o=c.o, dd=o.datos; S.obj=o; S.id=c.rid; S.exp=String(dd.expediente||''); S.md=String(dd.resumenHJM||''); S.lb=String(dd.labsHJM||'');
       $i('resTitle').textContent='Resumen · '+((window.__hjmPacLine&&window.__hjmPacLine(dd))||m.nombre||'Paciente');
