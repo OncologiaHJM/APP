@@ -9642,6 +9642,7 @@ function prepareClinicalTextAreas(key,wrap){
 function prepareDiagnosisGeometry(cell){
   const num=(c,k)=>parseFloat(c.style[k])||0,key=cell.dataset.diagnosisFormat;
   const x=num(cell,'left'),y=num(cell,'top'),w=num(cell,'width'),h=num(cell,'height');
+  if(!cell.dataset.origTop){cell.dataset.origLeft=x;cell.dataset.origTop=y;cell.dataset.origWidth=w;}
   const box=(left,top,width,height,multi=true,align='center')=>({left,top,width,height,multi,align});
   let bands=[box(x,y,w,h)],center=key==='solCx';
   if(key==='medNuc')bands=[box(x,y,w,16.15,false,'bottom'),box(10.5,214.6,504,13.15,false,'bottom'),box(10.5,227.75,504,13.15,false,'bottom')];
@@ -10964,7 +10965,7 @@ function buildBlankPage(key,override){
     const tx=document.createElementNS(NS,"text"), base=it.y+0.905*it.s;   // línea base = borde superior + ascenso de Arial
     tx.setAttribute("class",it.b?"b":""); tx.setAttribute("font-size",it.s); if(it.ls) tx.style.letterSpacing=it.ls+"pt";
     const surgical=SURGICAL_TEXT_KEYS.has(key);
-    if(surgical){tx.setAttribute("font-size",SURGICAL_TEXT_SIZE);tx.dataset.surgicalFont="1";const cell=BUILT[key]?.querySelector('.c[data-c="'+it.ref+'"]');if(cell?.dataset.readable==="diagnosis"){tx.dataset.surgicalDiagnosis="1";tx.dataset.ref=it.ref;}}
+    if(surgical){tx.setAttribute("font-size",SURGICAL_TEXT_SIZE);tx.dataset.surgicalFont="1";const cell=BUILT[key]?.querySelector('.c[data-c="'+it.ref+'"]');if(cell?.dataset.readable==="diagnosis"){tx.dataset.surgicalDiagnosis="1";tx.dataset.ref=it.ref;tx.dataset.itY=it.y;tx.dataset.itX=(it.al==="c"?it.cx:it.lx)??"";tx.dataset.itC=it.al==="c"?"1":"";}}
     tx.dataset.s=surgical?SURGICAL_TEXT_SIZE:it.s; tx.dataset.base=base;
     if(it.ml){ tx.dataset.ml="1"; tx.dataset.cx=it.cx; tx.dataset.w=it.w||330; tx.dataset.hmax=it.hmax; tx.dataset.txt=String(txt).replace(/\s*\n\s*/g," "); tx.setAttribute("text-anchor","middle"); }
     else if(it.block){ tx.dataset.blk="1"; tx.dataset.lx=it.lx; tx.dataset.w=it.w; tx.dataset.h=it.h; tx.dataset.lh=it.lh; tx.dataset.txt=txt; }
@@ -11010,13 +11011,19 @@ function blankDiagnosisLikePrint(host,key){
     const cell=document.querySelector('#view-format .sheet .c[data-c="'+tx.dataset.ref+'"]')||BUILT[key]?.querySelector('.c[data-c="'+tx.dataset.ref+'"]');
     if(!cell) return; try{ layoutDiagnosis(cell); }catch(_){}
     const page=cell.closest('.sheet'), layer=cell.querySelector(':scope > .diagnosis-layout'); if(!page||!layer||!layer.children.length) return;
-    const pr=page.getBoundingClientRect(); if(!pr.width) return; const k=612/pr.width;
+    /* 12.24 · La hoja en pantalla mide el ancho del formato (W), no los 612 pt de la página: antes se escalaba todo ~17 % y el
+       diagnóstico caía sobre «Cirugía a realizar». Ahora se mide en pt de la hoja y se traslada con la misma calibración que
+       usa ese campo en la impresión en blanco (posición del renglón en el formato preimpreso). */
+    const pr=page.getBoundingClientRect(), cr=cell.getBoundingClientRect(); if(!pr.width||!cr.width) return;
+    const k=(parseFloat(cell.style.width)||0)/cr.width; if(!k) return;
+    const oL=+cell.dataset.origLeft, oT=+cell.dataset.origTop, oW=+cell.dataset.origWidth, iY=+tx.dataset.itY, iX=+tx.dataset.itX;
+    const dx=(isFinite(iX)&&tx.dataset.itX!==""&&isFinite(oL))?(tx.dataset.itC?iX-(oL+oW/2):iX-oL):0, dy=(isFinite(iY)&&isFinite(oT))?iY-oT:0;
     const center=cell.dataset.diagnosisCenter==='true';
     tx.textContent=""; tx.removeAttribute("text-anchor");
     [...layer.children].forEach(ln=>{ const r=ln.getBoundingClientRect(), fs=r.height*k; if(!fs) return;
       const ts=document.createElementNS(NS,"tspan"); ts.setAttribute("font-size",fs);
-      ts.setAttribute("x",((center?r.left+r.width/2:r.left)-pr.left)*k); ts.setAttribute("text-anchor",center?"middle":"start");
-      ts.setAttribute("y",(r.top-pr.top)*k+0.8465*fs); ts.textContent=ln.textContent||" "; tx.appendChild(ts); });
+      ts.setAttribute("x",((center?r.left+r.width/2:r.left)-pr.left)*k+dx); ts.setAttribute("text-anchor",center?"middle":"start");
+      ts.setAttribute("y",(r.top-pr.top)*k+dy+0.8465*fs); ts.textContent=ln.textContent||" "; tx.appendChild(ts); });
   });
 }
 function cleanBlank(){ document.body.classList.remove("printing-blank"); const h=$("blankPrint"); if(h){ h.replaceChildren(); h.removeAttribute("style"); } }
@@ -20537,6 +20544,8 @@ function postopMerge(current,oldGenerated,next){
  const preserved=[],applied={},segments=postopSegments(current),seen=new Set();
  const html=segments.map(s=>{seen.add(s.key);if(!(s.key in next.generated))return s.html;
   if(clinicalRichHTML(s.html)===clinicalRichHTML(oldGenerated[s.key]||'')){applied[s.key]=next.generated[s.key];return next.generated[s.key];}
+  /* 12.24 · Si la nota ya dice lo mismo que el reporte nuevo (o lo incluye, porque la nota es más larga), se considera sincronizada. */
+  {const a=postopNorm(postopSegText(s.html)[s.key==='cirujano'?'cirujanoyayudantes':s.key]),b=postopNorm(postopSegText(next.generated[s.key])[s.key]);if(b&&a.includes(b)){applied[s.key]=next.generated[s.key];return s.html;}}
   preserved.push(s.key);applied[s.key]=oldGenerated[s.key]||'';return s.html;
  }).join('');
  for(const key of Object.keys(next.generated))if(!seen.has(key))preserved.push(key);
@@ -20559,9 +20568,9 @@ function postopCommitReport(){
 function postopPanel(){
  if(current!=='repCx')return;const nav=$('relNav');if(!nav||!BUILT.repCx)return;
  let card=$('postopReportCard');if(!card){card=document.createElement('section');card.id='postopReportCard';nav.prepend(card);}else if(nav.firstElementChild!==card)nav.prepend(card);
- const x=postopRead(),r=postopLinked(),changed=!!(r&&r.postop.source!==JSON.stringify(x)),cancelled=r&&isCx(r),readOnly=!canPerm('crear_notas')&&!canPerm('editar_documentos');
+ const x=postopRead(),r=postopLinked(),changed=!!(r&&r.postop.source!==JSON.stringify(x)),cancelled=r&&isCx(r),noteChanged=!!(r&&!cancelled&&postopNoteChanges(r).length),pres=(r&&r.postop.preserved||[]).map(k=>POSTOP_LABEL[k]).filter(Boolean),readOnly=!canPerm('crear_notas')&&!canPerm('editar_documentos');
  const button=(a,label,ic,cls='')=>'<button type="button" data-postop="'+a+'" class="'+cls+'"'+(readOnly&&a!=='view'?' disabled':'')+'>'+postopIcon(ic)+'<span>'+label+'</span></button>';
- const html='<div class="postop-card-title">'+postopIcon('note')+'<div><b>Nota postoperatoria</b><small>'+(r?cancelled?'Nota vinculada cancelada':changed?'Hay cambios en el reporte':r.postop.preserved?.length?'Vinculada · revisar apartados manuales':'Vinculada a este reporte':'Autollenado desde este reporte')+'</small></div></div>'+(r?'<div class="postop-stamp">'+esc([r.p?.fecha,r.p?.hora].filter(Boolean).join(' · '))+'</div><div class="postop-actions">'+button('view','Ver','view')+(!cancelled?button('edit','Editar','edit'):'')+'</div>'+(!cancelled&&changed?button('update','Actualizar nota','update','postop-update'):''):button('create','Crear nota postoperatoria','plus','postop-create'));
+ const html='<div class="postop-card-title">'+postopIcon('note')+'<div><b>Nota postoperatoria</b><small>'+(r?cancelled?'Nota vinculada cancelada':changed&&noteChanged?'Hay cambios en el reporte y en la nota':changed?'Hay cambios en el reporte':noteChanged?'La nota tiene texto nuevo para el reporte':pres.length?'Vinculada · apartados editados a mano: '+esc(pres.join(', ')):'Vinculada a este reporte':'Autollenado desde este reporte')+'</small></div></div>'+(r?'<div class="postop-stamp">'+esc([r.p?.fecha,r.p?.hora].filter(Boolean).join(' · '))+'</div><div class="postop-actions">'+button('view','Ver','view')+(!cancelled?button('edit','Editar','edit'):'')+'</div>'+(!cancelled&&changed?button('update','Actualizar nota','update','postop-update'):'')+(noteChanged?button('pull','Actualizar reporte desde la nota','update','postop-update'):''):button('create','Crear nota postoperatoria','plus','postop-create'));
  if(card.dataset.state!==html){card.innerHTML=html;card.dataset.state=html;}
 }
 async function postopAction(action){
@@ -20578,6 +20587,7 @@ async function postopAction(action){
  }
  if(!accessRequire(action==='create'?'crear_notas':'editar_documentos'))return;
  if(current!=='repCx')return;
+ if(action==='pull'){try{postopPull();}catch(e){notify(String(e.message||e),'err');}return;}
  if(postopAction.busy)return;postopAction.busy=true;
  try{
   if(warnMissing(data()))return;
@@ -20609,6 +20619,38 @@ function postopReceive(record,exp,token,actor){
  const local=(HIST.notas||[]).find(r=>r.id===record.id&&r.postop?.reportId===record.postop.reportId);
  if(!local||isCx(local)||normalizedNoteType(record.p?.tipo)!=='Nota Postoperatoria')return false;
  const incoming=JSON.parse(JSON.stringify(record));Object.assign(local,incoming);postopTouch(local);doSaveNow();postopPanel();return true;
+}
+/* 12.24 · Vínculo en los dos sentidos, por apartado y sin perder texto.
+   postop.generated = último texto sincronizado de cada apartado de la nota; postop.source = último reporte sincronizado.
+   Nota → reporte: solo se copian los apartados que cambiaron en la nota y que NO cambiaron en el reporte desde el último vínculo. */
+const POSTOP_MAP={diagnosticodeegreso:'diagnostico',cirugiarealizada:'cirugia',cirujanoyayudantes:'repSurgeons',anestesiologia:'repAnesthetist',instrumentista:'repInstrument',circulante:'repCirculating',sangradoestimado:'repBleeding',hallazgostransoperatorios:'repFindings',tecnicaquirurgica:'repTechnique',plandemanejotratamientopostoperatorioypronostico:'plan'};
+const POSTOP_REF={diagnostico:'I27',cirugia:'H28',repSurgeons:'H13',repAnesthetist:'M15',repInstrument:'I16',repCirculating:'W16',repBleeding:'C24',repFindings:'J29',repTechnique:'B33',estado:'K30',manejo:'L31'};
+const POSTOP_LABEL={diagnosticodeegreso:'Diagnóstico',cirugiarealizada:'Cirugía realizada',cirujanoyayudantes:'Cirujano y ayudantes',anestesiologia:'Anestesiología',instrumentista:'Instrumentista',circulante:'Circulante',sangradoestimado:'Sangrado',hallazgostransoperatorios:'Hallazgos',tecnicaquirurgica:'Técnica quirúrgica',plandemanejotratamientopostoperatorioypronostico:'Plan',fecha:'Fecha',hora:'Hora'};
+function postopNorm(v){return String(v||'').replace(/\u00a0/g,' ').replace(/_{2,}/g,'').replace(/[ \t]+/g,' ').replace(/\s*\n\s*/g,'\n').trim().toUpperCase();}
+function postopSegText(html){const o={};try{postopSegments(html||'').forEach(s=>{const d=document.createElement('div');d.innerHTML=s.html.replace(/<br\s*\/?>/gi,'\n').replace(/<\/(div|p|li)>/gi,'\n</$1>');const st=d.querySelector('strong');let t=d.textContent||'';if(st){const h=(st.textContent||'').trim(),i=t.indexOf(h);if(i>=0)t=t.slice(i+h.length);}o[s.key==='cirujano'?'cirujanoyayudantes':s.key]=String(t).replace(/\n{2,}/g,'\n').trim();});}catch(_){}return o;}
+function postopSplitPlan(t){t=String(t||'');const m=/^\s*Estado posquir[uú]rgico inmediato:\s*([^\n]*)\n?/i.exec(t);return m?{estado:m[1].trim(),manejo:t.slice(m[0].length).trim()}:{estado:null,manejo:t.trim()};}
+function postopRepVal(src,f){if(!src)return '';if(f==='plan')return [src.estado?'Estado posquirúrgico inmediato: '+src.estado:'',src.manejo].filter(Boolean).join('\n');if(f==='repBleeding')return String(src.repBleeding||'').replace(/\s*ml\b/i,'');return src[f]||'';}
+function postopNoteChanges(r){
+ if(!r?.postop||isCx(r))return [];const now=postopSegText(r.p?.contenido),base={};
+ for(const [k,h] of Object.entries(r.postop.generated||{}))base[k]=postopSegText(h)[k]??'';
+ return Object.keys(POSTOP_MAP).filter(k=>k in now&&postopNorm(now[k])!==postopNorm(base[k]??''));
+}
+function postopPull(){
+ if(current!=='repCx'||!BUILT.repCx)return;const r=postopLinked();if(!r||isCx(r))return;
+ const changes=postopNoteChanges(r);if(!changes.length){notify('La nota no tiene cambios para llevar al reporte.','ok');return;}
+ let old={};try{old=JSON.parse(r.postop.source||'{}');}catch(_){}
+ const cur=postopRead(),now=postopSegText(r.p.contenido),applied=[],kept=[];
+ const put=(f,v)=>{const c=BUILT.repCx.querySelector('[data-c="'+POSTOP_REF[f]+'"]');if(c)setCellText(c,String(v||'').trim());};
+ for(const k of changes){const f=POSTOP_MAP[k];
+  if(postopNorm(postopRepVal(cur,f))!==postopNorm(postopRepVal(old,f))&&postopNorm(postopRepVal(cur,f))!==postopNorm(now[k])){kept.push(k);continue;}
+  if(f==='plan'){const sp=postopSplitPlan(now[k]);if(sp.estado!==null)put('estado',sp.estado);put('manejo',sp.manejo);}
+  else put(f,now[k]);applied.push(k);
+ }
+ try{renderFormat('repCx');}catch(_){}
+ const rep=postopCommitReport(),src=postopRead(),gen={...(r.postop.generated||{})};
+ const segs=postopSegments(r.p.contenido);for(const k of applied){const sg=segs.find(s=>(s.key==='cirujano'?'cirujanoyayudantes':s.key)===k);if(sg)gen[k]=sg.html;}
+ r.postop={...r.postop,reportId:rep.id,source:JSON.stringify(src),generated:gen,preserved:kept};postopTouch(r);doSaveNow();postopPanel();
+ notify(applied.length?'Reporte actualizado desde la nota ('+applied.map(k=>POSTOP_LABEL[k]).join(', ')+').'+(kept.length?' No se tocó lo que también cambiaste en el reporte: '+kept.map(k=>POSTOP_LABEL[k]).join(', ')+'.':''):'No se cambió el reporte: esos apartados también se editaron en el reporte ('+kept.map(k=>POSTOP_LABEL[k]).join(', ')+').',applied.length?'ok':'warn');
 }
 function postopSaveActions(kind){
  const clinical=kind==='clinical',save=$(clinical?'clinicalSaveTop':'btnSaveFmt'),edit=$(clinical?'clinicalEditTop':'btnEditFmt');if(!save||!edit)return;
@@ -23539,7 +23581,9 @@ try{(function(){
     document.body.appendChild(d); try{ ppPendWire(d.querySelector('.res-body')); }catch(_){} d.querySelector('.res-body').addEventListener('focusout',()=>setTimeout(()=>{ try{ const f=DRIVE_FILES.find(x=>x&&x.id===S.id); if(f) ppRowPaint(f); }catch(_){} },1200)); d.querySelector('.res-body').addEventListener('change',()=>setTimeout(()=>{ try{ const f=DRIVE_FILES.find(x=>x&&x.id===S.id); if(f) ppRowPaint(f); }catch(_){} },300));
     $i('resX').onclick=e=>{ e.preventDefault(); cerrar(); };
     d.addEventListener('cancel',e=>{ e.preventDefault(); cerrar(); });
-    d.addEventListener('click',e=>{ if(e.target===d) cerrar(); });
+    /* 12.24 · Al seleccionar/copiar texto y soltar fuera del cuadro ya no se cierra: solo cierra si el clic empezó y terminó en el fondo y no hay texto seleccionado */
+    let downOut=false; d.addEventListener('pointerdown',e=>{ downOut=e.target===d; });
+    d.addEventListener('click',e=>{ const sel=String(window.getSelection&&window.getSelection()||''); if(e.target===d&&downOut&&!sel.trim()) cerrar(); downOut=false; });
     [$i('resEd'),$i('resLab')].forEach(ed=>{ ed.addEventListener('input',()=>{ sync(); }); ed.addEventListener('focus',()=>{ S.last=ed; });
       ed.addEventListener('paste',e=>{ const t=e.clipboardData&&e.clipboardData.getData('text/plain'); if(t==null) return; e.preventDefault(); document.execCommand('insertText',false,t); }); });
     $i('resBold').onmousedown=e=>e.preventDefault();
@@ -23565,7 +23609,7 @@ try{(function(){
   /* Se guardan solo resumenHJM y labsHJM directo en el JSON del paciente (el servidor no toca nada más); uno tras otro */
   let CH=Promise.resolve();
   function guardar(){ clearTimeout(S.t); if(!S.dirty||!S.id) return; if(!canEdit()){ estado(''); return; } S.dirty=false; const id=S.id, md=S.md, lb=S.lb, open0=S.open;
-    CH=CH.then(()=>window.hjmLongCall('hjmResumenGuardar',{id,resumen:md,labs:lb})).then(rr=>{ if(open0&&S.id===id&&!S.dirty) estado('Guardado'); if(S.id===id&&!(rr&&rr.igual)){ const h=new Date(), z=n=>String(n).padStart(2,'0'); upd((rr&&rr.act)||z(h.getDate())+'.'+z(h.getMonth()+1)+'.'+String(h.getFullYear()).slice(2)+' '+z(h.getHours())+':'+z(h.getMinutes())); } syncMain(id,md,lb); },e=>{ if(S.id===id){ S.dirty=true; estado('Sin guardar'); } say('No se guardó el resumen: '+String(e&&e.message||e),'warn'); }); return CH; }
+    CH=CH.then(()=>window.hjmLongCall('hjmResumenGuardar',{id,resumen:md,labs:lb})).then(rr=>{ if(open0&&S.id===id&&!S.dirty) estado('Guardado'); if(S.id===id&&!(rr&&rr.igual)){ const h=new Date(), z=n=>String(n).padStart(2,'0'); upd((rr&&rr.act)||z(h.getDate())+'.'+z(h.getMonth()+1)+'.'+String(h.getFullYear()).slice(2)+' '+z(h.getHours())+':'+z(h.getMinutes())); } syncMain(id,md,lb); try{ for(const c of RC.values()) if(c.rid===id){ c.o.datos.resumenHJM=md; c.o.datos.labsHJM=lb; c.t=Date.now(); } }catch(_){} },e=>{ if(S.id===id){ S.dirty=true; estado('Sin guardar'); } say('No se guardó el resumen: '+String(e&&e.message||e),'warn'); }); return CH; }
   /* si ese mismo paciente está abierto en la app, su copia en pantalla recibe el resumen nuevo */
   function syncMain(id,md,lb){ try{ const ta=$i('resumenHJM'), tb=$i('labsHJM'); if(!ta||!tb) return; if(S.exp&&String((($i('expediente')||{}).value)||'').trim()&&expKey($i('expediente').value)===expKey(S.exp)){ ta.value=md; tb.value=lb; if(typeof LOADED_BASE!=='undefined'&&LOADED_BASE&&LOADED_BASE.datos&&LOADED_BASE.k===expKey(S.exp)){ LOADED_BASE.datos.resumenHJM=md; LOADED_BASE.datos.labsHJM=lb; } } }catch(_){} }
   function upd(t){ const e=$i('resUpd'); if(!e) return; t=String(t||'').trim(); e.textContent=t?'Últ. act. '+t:''; e.hidden=!t; if(S.obj&&S.obj.datos&&t) S.obj.datos.resumenAct=t; }
@@ -23612,19 +23656,25 @@ try{(function(){
     const go=()=>{ try{ const h=dc.documentElement.scrollHeight; if(h>975) dc.body.style.zoom=String(Math.max(.72,975/h)); w.focus(); w.print(); }catch(_){ say('No se pudo imprimir el resumen.','warn'); } };
     const ims=[...dc.images]; let n=ims.filter(i=>!i.complete).length; if(!n) setTimeout(go,150); else ims.forEach(i=>{ if(!i.complete) i.onload=i.onerror=()=>{ if(--n===0) setTimeout(go,100); }; }); }
   const juntos=()=>(S.md||'')+'\n\n**LABORATORIOS**\n'+(S.lb||'');
+  /* 12.24 · Apertura rápida: el expediente completo (hjmReadFull) es lo que tardaba. Ahora se guarda en memoria por paciente,
+     se adelanta la lectura al pasar el dedo/ratón por «Resumen», se abre al instante con la copia y se refresca en segundo plano. */
+  const RC=new Map(), RP=new Map();
+  function leer(id){ if(RP.has(id)) return RP.get(id); const pr=window.hjmLongCall('hjmReadFull',id).then(r=>{ let o=null; try{ o=JSON.parse(r&&r.content||''); }catch(_){} if(o&&o.app==='solicitudes-hjm'&&o.datos) RC.set(id,{o,rid:(r&&r.id)||id,t:Date.now()}); return RC.get(id)||null; }).finally(()=>{ setTimeout(()=>RP.delete(id),0); }); RP.set(id,pr); return pr; }
+  function adelantar(id){ try{ if(!id||typeof window.hjmLongCall!=='function') return; const c=RC.get(id); if(c&&Date.now()-c.t<60000) return; if(typeof canPerm==='function'&&!canPerm('ver_resumen')) return; leer(id).catch(()=>{}); }catch(_){} }
+  try{ const pre=e=>{ const b=e.target.closest&&e.target.closest('[data-pqa="resumen"]'); if(!b) return; const card=b.closest('[data-id]'); if(card) adelantar(card.dataset.id); }; document.addEventListener('pointerover',pre,{passive:true}); document.addEventListener('touchstart',pre,{passive:true}); document.addEventListener('focusin',pre); }catch(_){}
+  function mostrar(id,c,f,m){ const o=c.o, dd=o.datos; S.obj=o; S.id=c.rid; S.exp=String(dd.expediente||''); S.md=String(dd.resumenHJM||''); S.lb=String(dd.labsHJM||'');
+      $i('resTitle').textContent='Resumen · '+((window.__hjmPacLine&&window.__hjmPacLine(dd))||m.nombre||'Paciente');
+      $i('resEd').innerHTML=toHTML(S.md.trim()?colorProt(S.md):(canEdit()?SKEL:'')); $i('resLab').innerHTML=toHTML(S.lb); estado(''); botones(); upd(dd.resumenAct||'');
+      S.md=toMd($i('resEd')); S.lb=toMd($i('resLab')); S.dirty=false; }
   async function abrir(id){
     if(S.busy) return; if(typeof canPerm==='function'&&!canPerm('ver_resumen')){ try{ accessRequire('ver_resumen'); }catch(_){ say('Tu usuario no tiene el permiso «Ver resumen».','warn'); } return; }
     S.busy=true; const d=ensure(); S.open=true; S.prev=null; S.dirty=false; S.id=''; S.exp=''; S.obj=null; $i('resUndo').hidden=true; $i('resTitle').textContent='Resumen'; estado('Cargando…'); $i('resEd').innerHTML=''; $i('resLab').innerHTML=''; try{ const c=$i('resPend'); c.innerHTML=''; delete c.dataset.pend; }catch(_){} botones(); if(!d.open) d.showModal();
     try{
       const f=(typeof DRIVE_FILES!=='undefined'&&DRIVE_FILES||[]).find(x=>x&&x.id===id), m=(f&&f.meta)||{};
       if(m.nombre) $i('resTitle').textContent='Resumen · '+m.nombre;
-      const r=await window.hjmLongCall('hjmReadFull',id); if(!S.open) return;
-      let o=null; try{ o=JSON.parse(r&&r.content||''); }catch(_){}
-      if(!o||o.app!=='solicitudes-hjm'||!o.datos) throw new Error('No se pudo leer el expediente del paciente.');
-      const dd=o.datos; S.obj=o; S.id=(r&&r.id)||id; S.exp=String(dd.expediente||''); S.md=String(dd.resumenHJM||''); S.lb=String(dd.labsHJM||'');
-      $i('resTitle').textContent='Resumen · '+((window.__hjmPacLine&&window.__hjmPacLine(dd))||m.nombre||'Paciente');
-      $i('resEd').innerHTML=toHTML(S.md.trim()?colorProt(S.md):(canEdit()?SKEL:'')); $i('resLab').innerHTML=toHTML(S.lb); estado(''); botones(); upd(dd.resumenAct||'');
-      S.md=toMd($i('resEd'));
+      const cached=RC.get(id), fresh=cached&&Date.now()-cached.t<60000;
+      if(cached){ mostrar(id,cached,f,m); if(!fresh){ estado('Actualizando…'); const v0=String(cached.o.datos.resumenHJM||'')+'\u0001'+String(cached.o.datos.labsHJM||''); leer(id).then(c2=>{ if(!c2||!S.open||S.id!==c2.rid) return; const v1=String(c2.o.datos.resumenHJM||'')+'\u0001'+String(c2.o.datos.labsHJM||''); if(v1!==v0&&!S.dirty&&!S.prev&&document.activeElement?.closest?.('#dlgResHJM')==null){ mostrar(id,c2,f,m); } else { S.obj=c2.o; } if($i('resState')&&$i('resState').textContent==='Actualizando…') estado(''); }).catch(()=>{ if($i('resState')&&$i('resState').textContent==='Actualizando…') estado(''); }); } }
+      else { const c=await leer(id); if(!S.open) return; if(!c) throw new Error('No se pudo leer el expediente del paciente.'); mostrar(id,c,f,m); }
       try{ const c=$i('resPend'), f2=(DRIVE_FILES||[]).find(x=>x&&x.id===id)||f; if(c&&f2){ c.dataset.pend=f2.id; ppPendSet(c,ppPendParse(ppRowPend(f2))); const ok=typeof canPerm!=='function'||canPerm('editar_pendientes'); c.querySelectorAll('.pp-pt').forEach(t=>{ t.readOnly=!ok; }); c.querySelectorAll('.pp-pc').forEach(t=>{ t.disabled=!ok; }); c.classList.toggle('ro',!ok); } }catch(_){} /* 12.22 · Pendientes ligados a Hospitalizados */
     }catch(e){ say('No se pudo abrir el resumen: '+String(e&&e.message||e),'warn'); S.open=false; S.id=''; if(d.open) d.close(); }
     finally{ S.busy=false; }
@@ -23737,11 +23787,13 @@ try{(function(){
       set('M15',s.anestesiologia); set('I16',s.instrumentista); set('W16',s.circulante);
       set('U18',s.tiempoquirurgico); set('C24',s.sangradoestimado);
       set('J29',s.hallazgostransoperatorios); set('B33',s.tecnicaquirurgica);
-      set('L31',s.plandemanejotratamientopostoperatorioypronostico);
+      { const sp=postopSplitPlan(s.plandemanejotratamientopostoperatorioypronostico); if(sp.estado) set('K30',sp.estado); set('L31',sp.manejo); }
       try{ renderRel('repCx'); }catch(_){}
       const source=postopRead(); if(!source||!String(source.cirugia||'').trim()) throw new Error('La nota no tiene «Cirugía realizada»: escríbela en el reporte y crea el vínculo desde ahí.');
       const rep=postopCommitReport(), built=postopBuild(source);
-      n.postop={reportId:rep.id,source:JSON.stringify(source),generated:built.generated,preserved:[],stamp:{fecha:n.p.fecha,hora:n.p.hora},desdeNota:true};
+      /* 12.24 · Lo que se copió de la nota queda como «sincronizado»: así los cambios posteriores del reporte sí llegan a la nota */
+      const gen={...built.generated}; postopSegments(n.p.contenido).forEach(sg=>{ const k=sg.key==='cirujano'?'cirujanoyayudantes':sg.key; if(k in POSTOP_MAP) gen[k]=sg.html; });
+      n.postop={reportId:rep.id,source:JSON.stringify(source),generated:gen,preserved:[],stamp:{fecha:n.p.fecha,hora:n.p.hora},desdeNota:true};
       postopTouch(n); doSaveNow(); try{ postopPanel(); }catch(_){}
       notify('Reporte de cirugía creado y vinculado a la nota postoperatoria. Revísalo; la nota no se modificó.','ok');
     }catch(e){ notify(String(e&&e.message||e),'err'); }
