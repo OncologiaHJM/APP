@@ -350,7 +350,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="12.29">
+<meta name="application-version" content="12.30">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2853,7 +2853,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 12.29 · Fecha de publicación: 08.12.26</div>
+  <div class="app-footer-version">Versión 12.30 · Fecha de publicación: 08.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -7864,6 +7864,8 @@ dialog.qx-dlg.wide{width:min(96vw,760px)}
 #clComite .cm-pl span.o{background:#F4EDE2;color:#6E4700}
 #clComite .cm-hint{font-size:11.5px;color:#7A8492;font-weight:500}
 #clinicalForm.is-comite .clinical-cl-contenido,#clinicalForm.is-comite .clinical-note-vitals,#clinicalForm.is-comite .note-tabla,#clinicalForm.is-comite .clinical-responsibles>label.signature:first-child,#clinicalForm.is-comite .clinical-responsibles>.clinical-others-field:not(.cm-part){display:none!important}
+/* 12.30 · Resumen Clínico: solo las líneas de firma del bloque de comité */
+#clinicalForm.is-resumen #clComite>:not(.cm-part):not(.cm-otros2){display:none!important}
 @media (max-width:1100px){.qc-d{height:44px}}
 @media (max-width:760px){.qx-statsg{grid-template-columns:minmax(0,1fr)}.qx-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){
@@ -13337,9 +13339,9 @@ const NOTE_VITAL_FIELDS=[
   {key:"so2",label:"SO2 (%)",print:"SO2",placeholder:"97",mode:"numeric",unit:"%"},
   {key:"uresis",label:"Uresis",print:"Uresis",placeholder:"",mode:"text"}
 ];
-function clinicalNoteUsesTable(tipo){return !["Nota de Ingreso","Nota de Interconsulta","Comité Multidisciplinario","Nota de Defunción","Nota Preoperatoria","Nota Prequirúrgica","Nota Postoperatoria","Nota Postquirúrgica"].includes(normalizedNoteType(tipo));}
+function clinicalNoteUsesTable(tipo){return !["Nota de Ingreso","Nota de Interconsulta","Comité Multidisciplinario","Resumen Clínico","Nota de Defunción","Nota Preoperatoria","Nota Prequirúrgica","Nota Postoperatoria","Nota Postquirúrgica"].includes(normalizedNoteType(tipo));}
 /* v8.33 · Tabla de la nota: cada tipo tiene su forma de fábrica (con o sin tabla). La preferencia «Imprimir notas médicas con formato de tabla» del usuario (Configuración) en desmarcado deja TODAS sin tabla. La casilla de la nota (Quitar/Agregar tabla) guarda en la nota p.tabla "0"/"1" y manda sobre lo anterior. Sin tabla no hay apartado de signos vitales. */
-const NOTE_FREE_TYPES_TXT="Ingreso, Interconsulta, Comité Multidisciplinario, Defunción, Preoperatoria y Postoperatoria";
+const NOTE_FREE_TYPES_TXT="Ingreso, Interconsulta, Comité Multidisciplinario, Resumen Clínico, Defunción, Preoperatoria y Postoperatoria";
 function noteTablePref(){ let n=""; try{ n=String(sessionUserName()||""); }catch(_){}
   try{ const r=userRecord(n); if(r&&r.ntab==="0") return false; }catch(_){}
   try{ return localStorage.getItem("hjm.ntab."+normalizeStaffName(n))!=="0"; }catch(_){ return true; } }
@@ -13404,7 +13406,7 @@ function clinicalFields(tp,v,opt={}){
   const slot=opt.slot===2?2:1,prefix=slot===2?"cl2":"cl",noteType=normalizedNoteType(v.tipo);
   if(tp==="notas") return `<div class="clinical-grid" data-kind="notas">
     ${clinicalDateTimeFields("cl",v)}
-    <label class="note-type"><span class="clinical-type-label">Tipo de nota</span><select id="cl-tipo">${[["Hospitalización",["Nota de Ingreso","Nota de Evolución","Nota Agregada","Nota de Gravedad","Reingreso a piso","Nota de Defunción"]],["Cirugía",["Nota Preoperatoria","Nota Postoperatoria","Nota de Diferimiento"]],["Consulta y valoración",["Consulta Externa","Nota de Interconsulta","Comité Multidisciplinario"]]].map(([g,xs])=>`<optgroup label="${g}">${xs.map(x=>`<option${x===noteType?" selected":""}>${x}</option>`).join("")}</optgroup>`).join("")}</select><span class="note-tabla" title="Imprimir esta nota con o sin la tabla de fecha, hora y signos vitales"><input type="checkbox" id="cl-tabla" data-nopersist${((v.tabla!=null&&v.tabla!=="")||(typeof clinicalEditing!=="undefined"&&clinicalEditing.notas))&&noteHasTable(v)!==noteTableDefault(v.tipo)?" checked":""}><span id="cl-tabla-txt">${noteTableDefault(v.tipo)?"Quitar tabla de nota":"Agregar tabla de nota"}</span></span></label>
+    <label class="note-type"><span class="clinical-type-label">Tipo de nota</span><select id="cl-tipo">${[["Hospitalización",["Nota de Ingreso","Nota de Evolución","Nota Agregada","Nota de Gravedad","Reingreso a piso","Nota de Defunción"]],["Cirugía",["Nota Preoperatoria","Nota Postoperatoria","Nota de Diferimiento"]],["Consulta y valoración",["Consulta Externa","Nota de Interconsulta","Comité Multidisciplinario","Resumen Clínico"]]].map(([g,xs])=>`<optgroup label="${g}">${xs.map(x=>`<option${x===noteType?" selected":""}>${x}</option>`).join("")}</optgroup>`).join("")}</select><span class="note-tabla" title="Imprimir esta nota con o sin la tabla de fecha, hora y signos vitales"><input type="checkbox" id="cl-tabla" data-nopersist${((v.tabla!=null&&v.tabla!=="")||(typeof clinicalEditing!=="undefined"&&clinicalEditing.notas))&&noteHasTable(v)!==noteTableDefault(v.tipo)?" checked":""}><span id="cl-tabla-txt">${noteTableDefault(v.tipo)?"Quitar tabla de nota":"Agregar tabla de nota"}</span></span></label>
     <div class="cl-ic-fields" id="cl-ic-fields"${noteType==="Nota de Interconsulta"?"":" hidden"}><label>Servicio<input id="cl-ic-servicio" class="up" data-nopersist data-link-field="servicio" autocomplete="off" value="${esc(($("servicio")||{}).value||"")}"></label><label>Cama<input id="cl-ic-cama" class="up" data-nopersist data-link-field="cama" autocomplete="off" value="${esc(($("cama")||{}).value||"")}"></label></div>
     ${clinicalNoteVitals(v)}
     ${clinicalRichField("cl-contenido","Contenido",v.contenido||clinicalNoteTemplate(v.tipo),{content:true})}
@@ -21719,6 +21721,8 @@ const COMITE='Comité Multidisciplinario';
 const nz=v=>{ try{ return normalizeStaffName(v); }catch(_){ return String(v||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().trim(); } };
 const up=v=>String(v==null?'':v).toLocaleUpperCase('es-MX').replace(/\s+/g,' ').trim();
 function isComite(t){ let n=''; try{ n=normalizedNoteType(t); }catch(_){ n=String(t||''); } return n===COMITE||/comit[eé] multi|sesi[oó]n multi/i.test(String(t||'')); }
+const RESUMEN='Resumen Clínico';
+function isResumen(t){ return /^resumen cl[ií]nico$/i.test(String(t||'').trim()); }
 const say=(m,k,o)=>{ try{ notify(m,k||'info',o||{}); }catch(_){ try{ alert(m); }catch(__){} } };
 const can=k=>{ try{ return canPerm(k); }catch(_){ return false; } };
 const plain=html=>{ const d=document.createElement('div'); d.innerHTML=String(html||'').replace(/<br\s*\/?>/gi,' ').replace(/<\/(p|div|li)>/gi,' '); return d.textContent.replace(/\s+/g,' ').trim(); };
@@ -21803,7 +21807,9 @@ function comitePreview(){ const a=$i('cl-cm-part'), b=$i('cl-cm-otros'), pa=$i('
   cmpAbsorb('part',false);
   const chip=(k,n,i)=>`<span class="${k==='otros'?'o':''}">${H(n)}<button type="button" data-cmx="${k}" data-i="${i}" aria-label="Quitar ${H(n)}">×</button></span>`;
   if(pa) pa.innerHTML=CMP.part.map((n,i)=>chip('part',n,i)).join(''); if(pb) pb.innerHTML=CMP.otros.map((n,i)=>chip('otros',n,i)).join(''); }
-function comiteSync(){ const f=$i('clinicalForm'), sel=$i('cl-tipo'), box=$i('clComite'); if(!f||!sel||!box) return; const on=isComite(sel.value); box.hidden=!on; f.classList.toggle('is-comite',on); f.classList.toggle('no-allergy',on||/interconsulta/i.test(sel.value)); if(on) comitePreview(); }
+function comiteSync(){ const f=$i('clinicalForm'), sel=$i('cl-tipo'), box=$i('clComite'); if(!f||!sel||!box) return; const on=isComite(sel.value), rs=isResumen(sel.value); box.hidden=!(on||rs); f.classList.toggle('is-comite',on); f.classList.toggle('is-resumen',rs); f.classList.toggle('no-allergy',on||rs||/interconsulta/i.test(sel.value));
+  try{ const l=box.querySelector('label[for="cl-cm-part"]'); if(l&&l.firstChild&&l.firstChild.nodeType===3) l.firstChild.textContent=rs?'Líneas de firma (opcional) ':'Participantes del comité '; }catch(_){}
+  if(on||rs) comitePreview(); }
 
 
 function comitePrintHTML(p,d){
@@ -21827,11 +21833,34 @@ function comitePrintHTML(p,d){
 </div>`;
 }
 window.hjmComitePrintHTML=comitePrintHTML;
+/* 12.30 · Nota «Resumen Clínico»: encabezado con logos, nombre, edad, servicio, expediente y fecha de nacimiento; cuerpo libre sin tabla; líneas de firma opcionales como en Comité */
+function resumenPrintHTML(p,d){
+  try{ p=clinStaffFixV(p); }catch(_){} try{ d=clinEncMerge(d,p); }catch(_){}
+  d=d||{}; const hjm=(document.querySelector('.home-logo .seal')||document.querySelector('.top .seal')||{}).src||'', crab=(document.querySelector('.top > .seal.crab')||document.querySelector('.top .seal.crab')||{}).src||'';
+  const nombre=d.nombreCompleto||[d.apPaterno,d.apMaterno,d.nombres].filter(Boolean).join(' ');
+  const age=ageOf(d.fnac,p.fecha)||d.edad||'';
+  const adsSrv=n=>{ try{ const k=normalizeStaffName(n); const a=HJM_STAFF.adscritos.find(x=>normalizeStaffName(x.nombre)===k); return a&&a.servicio||''; }catch(_){ return ''; } };
+  const firmas=partList(p.participantes).map(n=>{ const c=partCanon(n); return {n:c,s:adsSrv(c)}; }).concat(otrosList(p.otrosServ).map(x=>{ const m=/^(.*\S)\s*\(([^()]+)\)\s*$/.exec(x); return m?{n:m[1],s:m[2]}:{n:x,s:''}; }));
+  const fs=v=>{ try{ return noteFsWrap(p,clinicalRichHTML(v||'')); }catch(_){ return String(v||''); } };
+  let sig=''; if(!firmas.length){ try{ sig=clinicalSignatures(p); }catch(_){} }
+  const td='border:0;padding:2pt 6pt 2pt 0;vertical-align:top', lab='font-size:7.5pt;font-weight:700;display:block;letter-spacing:.02em';
+  return `<div class="cp-page cp-comite cp-resumen cp-paginated" style="font-family:Arial,sans-serif;color:#000">
+  <table style="width:100%;border-collapse:collapse;margin:0 0 6pt"><tr><td style="width:72pt;vertical-align:middle"><img src="${H(hjm)}" alt="" style="width:62pt;height:62pt;object-fit:contain"></td><td style="text-align:center;font-family:'Times New Roman',serif;line-height:1.25"><div style="font-size:14pt;font-weight:700">HOSPITAL JUÁREZ DE MÉXICO</div><div style="font-size:12pt;font-weight:700">SERVICIO DE ONCOLOGÍA</div></td><td style="width:72pt;text-align:right;vertical-align:middle"><img src="${H(crab)}" alt="" style="width:62pt;height:62pt;object-fit:contain"></td></tr></table>
+  <table style="width:100%;border-collapse:collapse;font-size:10pt;margin:0 0 4pt"><tr><td colspan="2" style="${td}"><span style="${lab}">NOMBRE DEL PACIENTE</span><b>${H(up(nombre))}</b></td><td style="${td};width:16%"><span style="${lab}">EDAD</span><b>${age?H(age)+' AÑOS':''}</b></td><td style="${td};width:22%"><span style="${lab}">SERVICIO</span><b>ONCOLOGÍA</b></td></tr>
+  <tr><td style="${td};width:30%"><span style="${lab}">No. DE EXPEDIENTE</span><b>${H(d.expediente||'')}</b></td><td style="${td}" colspan="3"><span style="${lab}">FECHA DE NACIMIENTO</span><b>${H(d.fnac||'')}</b></td></tr></table>
+  <div style="text-align:center;font:700 12pt Arial,sans-serif;letter-spacing:.05em;margin:10pt 0 2pt">RESUMEN CLÍNICO</div>
+  <div style="text-align:right;font-size:10pt;margin:0 0 8pt"><b>${H(p.fecha||'')}</b></div>
+  <div class="cp-content" style="font-size:10pt;line-height:1.15;text-align:justify">${fs(p.contenido)}</div>
+  ${firmas.length?`<div style="break-inside:avoid;page-break-inside:avoid">
+  <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:34pt 4%;padding:46pt 0 0">${firmas.map(f=>`<div style="width:30%;text-align:center;break-inside:avoid;page-break-inside:avoid"><div style="border-top:1px solid #000;padding-top:3pt;font-size:8.5pt;font-weight:700;line-height:1.2">${H(f.n)}</div>${f.s?`<div style="font-size:7.5pt;line-height:1.2">${H(up(f.s))}</div>`:''}</div>`).join('')}</div></div>`:sig}
+</div>`;
+}
+window.hjmResumenPrintHTML=resumenPrintHTML;
 /* Aviso al guardar una nota de Comité: liga la nota con la agenda (ventana o página completa) */
 function hostQX(){ try{ if(CHILD&&parent&&parent.HJM_QX) return parent.HJM_QX; }catch(_){} return window.HJM_QX; }
 window.HJM_EXT=Object.assign(window.HJM_EXT||{},{
   notaForm(tp,v,v2){
-    try{ if(tp==='notas'){ const f=$i('clinicalForm'), grid=f&&f.querySelector('.clinical-grid[data-kind="notas"]'); if(grid&&!$i('clComite')){ const vv=v||{}; const cont=grid.querySelector('.clinical-cl-contenido'); const tmp=document.createElement('div'); tmp.innerHTML=comiteFieldsHTML(isComite(vv.tipo)?vv:{}); const box=tmp.firstElementChild; if(cont) cont.after(box); else grid.appendChild(box);
+    try{ if(tp==='notas'){ const f=$i('clinicalForm'), grid=f&&f.querySelector('.clinical-grid[data-kind="notas"]'); if(grid&&!$i('clComite')){ const vv=v||{}; const cont=grid.querySelector('.clinical-cl-contenido'); const tmp=document.createElement('div'); tmp.innerHTML=comiteFieldsHTML(isComite(vv.tipo)?vv:isResumen(vv.tipo)?{participantes:vv.participantes||'',otrosServ:vv.otrosServ||''}:{}); const box=tmp.firstElementChild; if(cont) cont.after(box); else grid.appendChild(box);
         if(!f.dataset.qxw){ f.dataset.qxw='1';
         f.addEventListener('change',e=>{ if(e.target&&e.target.id==='cl-tipo') setTimeout(comiteSync,0); });
         f.addEventListener('input',e=>{ if(e.target&&(e.target.id==='cl-cm-part'||e.target.id==='cl-cm-otros')) comitePreview(); });
@@ -21847,11 +21876,14 @@ window.HJM_EXT=Object.assign(window.HJM_EXT||{},{
       p.tipo=COMITE; p.resumen=rv('cl-cm-resumen'); p.dictamen=rv('cl-cm-dictamen'); p.participantes=parts.join(' / '); p.otrosServ=otros.join(' - ');
       p.contenido=`<div><strong>RESUMEN CLÍNICO</strong></div>${p.resumen}<div><br></div><div><strong>DICTAMEN</strong></div>${p.dictamen}`;
       p.tabla='0'; p.adscrito=parts[0]||p.adscrito||''; p.otros=parts.slice(1).concat(otros).join(' / ');
+    } else if(tp==='notas'&&p&&isResumen(p.tipo)&&$i('clComite')){
+      cmpAbsorb('part',true); cmpAbsorb('otros',true); comitePreview();
+      p.tipo=RESUMEN; p.participantes=CMP.part.slice().join(' / '); p.otrosServ=CMP.otros.slice().join(' - '); p.tabla='0';
     } }catch(_){}
   return p; },
   notaMissing(tp,p,out){ try{ if(tp==='notas'&&p&&isComite(p.tipo)&&p.resumen!==undefined){ const has=v=>{ try{ return clinicalRichHasText(v); }catch(_){ return !!plain(v); } }; const o=out.filter(k=>k!=='contenido'); if(!has(p.resumen)) o.push('resumen'); if(!has(p.dictamen)) o.push('dictamen'); if(!String(p.participantes||'').trim()&&!String(p.otrosServ||'').trim()) o.push('participantes'); return o; } }catch(_){} return out; },
-  notaTitle(t){ try{ if(isComite(t)) return 'NOTA DE COMITÉ MULTIDISCIPLINARIO'; }catch(_){} return null; },
-  notaPrint(tp,p,d){ try{ if(tp==='notas'&&p&&isComite(p.tipo)&&(p.resumen!=null||p.dictamen!=null)) return comitePrintHTML(p,d); }catch(e){ try{ console.error(e); }catch(_){} } return null; },
+  notaTitle(t){ try{ if(isComite(t)) return 'NOTA DE COMITÉ MULTIDISCIPLINARIO'; if(isResumen(t)) return 'RESUMEN CLÍNICO'; }catch(_){} return null; },
+  notaPrint(tp,p,d){ try{ if(tp==='notas'&&p&&isComite(p.tipo)&&(p.resumen!=null||p.dictamen!=null)) return comitePrintHTML(p,d); if(tp==='notas'&&p&&isResumen(p.tipo)) return resumenPrintHTML(p,d); }catch(e){ try{ console.error(e); }catch(_){} } return null; },
   notaSaved(tp,t0){ try{ if(tp==='notas') setTimeout(()=>{ try{ const id=clinicalEditing.notas, rec=(HIST.notas||[]).find(x=>x.id===id); if(rec&&rec.p&&isComite(rec.p.tipo)&&(rec.ts||0)>=t0-5){ const d=data(); const sinDic=window.hjmComiteSinDictamen(rec.p); const info={exp:String((rec.p.enc&&rec.p.enc.expediente)||d.expediente||'').trim(),id:rec.id,autor:savedBy(rec),fecha:rec.p.fecha,hora:rec.p.hora,parcial:sinDic,dic:sinDic?'':plain(rec.p.dictamen||rec.p.contenido).slice(0,240),nombre:(rec.p.enc&&rec.p.enc.nombreCompleto)||d.nombreCompleto||''}; const h=hostQX(); if(h&&h.noteSaved) h.noteSaved(info); } }catch(_){} },60); }catch(_){} },
   notaDeleted(id){ try{ const h=hostQX(); if(h&&h.noteGone) h.noteGone(id); }catch(_){} },
   recentBefore(){ let was='',top0=null; try{ was=current; top0=(HIST.solCx||[])[0]; }catch(_){} return {was,top0}; },
