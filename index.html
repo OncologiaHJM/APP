@@ -15,7 +15,19 @@
 <script id="hjm-v803-timers">
 (function(){ try{ const si=window.setInterval.bind(window); window.setInterval=function(fn,ms){ const a=[].slice.call(arguments,2); if(typeof fn!=="function"||!(+ms<60000)) return si.apply(window,arguments); let last=0;
   return si(function(){ if(document.hidden){ const n=Date.now(); if(n-last<60000) return; last=n; } else last=Date.now(); return fn.apply(this,a); },ms); }; }catch(_){} })();
-</script><script id="hjm-v803-dmy">
+</script><script id="hjm1225-dictamen">
+/* 12.25 · Nota de sesión de /notion-hjm sin dictamen: se reconoce como «Resumen completo · pendiente dictamen» aunque no traiga el campo dictamen
+   o lo traiga con «PENDIENTE». Una nota vieja con el dictamen dentro del contenido sigue contando como sesionada. */
+window.hjmComiteSinDictamen=function(p){
+  p=p||{}; const pl=v=>String(v==null?"":v).replace(/<br\s*\/?>/gi," ").replace(/<[^>]+>/g," ").replace(/&nbsp;/g," ").replace(/\*\*/g,"").replace(/\s+/g," ").trim();
+  const vacio=t=>!t||/^(pendiente|pendientes?\s+(de\s+)?(dictamen|dictaminar|sesionar)|por\s+(definir|dictaminar|sesionar)|sin\s+dictamen|en\s+espera)\b[\s.:;,-]*$/i.test(t)||/^[-–—.\s]*$/.test(t);
+  if("dictamen" in p) return vacio(pl(p.dictamen));
+  const c=pl(p.contenido||p.texto); const m=/DICTAMEN\s*[:.]?\s*(.*)$/i.exec(c);
+  if(!m) return !!c&&/RESUMEN/i.test(c);
+  return vacio(m[1].replace(/(PARTICIPANTES|OTROS SERVICIOS)[\s\S]*$/i,"").trim());
+};
+</script>
+<script id="hjm-v803-dmy">
 window.hjmDMY=function(v){ const t=String(v==null?"":v).trim(); if(!t) return ""; let m=/^(\d{1,2})[.\/\- ](\d{1,2})[.\/\- ](\d{2}|\d{4})$/.exec(t), d,mo,y;
   if(m){ d=+m[1]; mo=+m[2]; y=+m[3]; } else if((m=/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ].*)?$/.exec(t))){ y=+m[1]; mo=+m[2]; d=+m[3]; } else if((m=/^(\d{2})(\d{2})(\d{2})$/.exec(t))){ d=+m[1]; mo=+m[2]; y=+m[3]; } else return t;
   if(y<100) y+=2000; const x=new Date(Date.UTC(y,mo-1,d)); if(x.getUTCFullYear()!==y||x.getUTCMonth()!==mo-1||x.getUTCDate()!==d) return t;
@@ -337,7 +349,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="12.24">
+<meta name="application-version" content="12.25">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2840,7 +2852,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 12.24 · Fecha de publicación: 08.12.26</div>
+  <div class="app-footer-version">Versión 12.25 · Fecha de publicación: 08.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -12191,7 +12203,7 @@ async function integrarPendientes(id,obj){
     if(res.id&&res.modified) try{ upsertDriveFile(res); }catch(_){}
     /* v2.154 · Notas hechas con el skill notion-hjm: cuentan como «Notas realizadas» del residente asignado a la nota (solo si se guardaron bien y no estaban ya) */
     try{ if(window.__hjmStatsBumpAs) contar.forEach(r=>{ const k=noteStatsUser(r); if(k) window.__hjmStatsBumpAs(k,"nts"); }); }catch(_){}    /* v9.64 · Notas de comité que llegan por PendientesJCF (skill): ligan la agenda de Comité/Quirófano y marcan sesionado, igual que si se guardaran en la app */
-    try{ let q=window.HJM_QX; try{ if(!q&&parent!==window) q=parent.HJM_QX; }catch(_){} if(q&&q.noteSaved) contar.forEach(r=>{ const p=r&&r.p||{}; let isC=false; try{ isC=normalizedNoteType(p.tipo)==="Comité Multidisciplinario"; }catch(_){ isC=/comit|sesi[oó]n multi/i.test(String(p.tipo||"")); } if(!isC) return; const tx=String(p.dictamen||p.contenido||p.texto||"").replace(/<[^>]+>|\*\*/g,"").replace(/\s+/g," ").trim(), sinDic=("dictamen" in p)&&!String(p.dictamen||"").replace(/<[^>]+>|&nbsp;/g," ").trim(); q.noteSaved({exp:String(exp||"").trim(),id:r.id,autor:savedBy(r),fecha:p.fecha,hora:p.hora,parcial:sinDic,dic:sinDic?"":tx.slice(0,240),nombre:(p.enc&&p.enc.nombreCompleto)||""}); }); }catch(_){}
+    try{ let q=window.HJM_QX; try{ if(!q&&parent!==window) q=parent.HJM_QX; }catch(_){} if(q&&q.noteSaved) contar.forEach(r=>{ const p=r&&r.p||{}; let isC=false; try{ isC=normalizedNoteType(p.tipo)==="Comité Multidisciplinario"; }catch(_){ isC=/comit|sesi[oó]n multi/i.test(String(p.tipo||"")); } if(!isC) return; const tx=String(p.dictamen||p.contenido||p.texto||"").replace(/<[^>]+>|\*\*/g,"").replace(/\s+/g," ").trim(), sinDic=window.hjmComiteSinDictamen(p); q.noteSaved({exp:String(exp||"").trim(),id:r.id,autor:savedBy(r),fecha:p.fecha,hora:p.hora,parcial:sinDic,dic:sinDic?"":tx.slice(0,240),nombre:(p.enc&&p.enc.nombreCompleto)||""}); }); }catch(_){}
   }
   for(const pid of listos){ try{ await gcall("hjmBorrarPendiente",pid); }catch(_){} }   // solo después de guardar bien
   if(descartados) try{ mini("Se descartaron "+descartados+" pendiente(s) dañados o vacíos del Exp. "+exp+".","",0); }catch(_){}
@@ -21826,7 +21838,7 @@ window.HJM_EXT=Object.assign(window.HJM_EXT||{},{
   notaMissing(tp,p,out){ try{ if(tp==='notas'&&p&&isComite(p.tipo)&&p.resumen!==undefined){ const has=v=>{ try{ return clinicalRichHasText(v); }catch(_){ return !!plain(v); } }; const o=out.filter(k=>k!=='contenido'); if(!has(p.resumen)) o.push('resumen'); if(!has(p.dictamen)) o.push('dictamen'); if(!String(p.participantes||'').trim()&&!String(p.otrosServ||'').trim()) o.push('participantes'); return o; } }catch(_){} return out; },
   notaTitle(t){ try{ if(isComite(t)) return 'NOTA DE COMITÉ MULTIDISCIPLINARIO'; }catch(_){} return null; },
   notaPrint(tp,p,d){ try{ if(tp==='notas'&&p&&isComite(p.tipo)&&(p.resumen!=null||p.dictamen!=null)) return comitePrintHTML(p,d); }catch(e){ try{ console.error(e); }catch(_){} } return null; },
-  notaSaved(tp,t0){ try{ if(tp==='notas') setTimeout(()=>{ try{ const id=clinicalEditing.notas, rec=(HIST.notas||[]).find(x=>x.id===id); if(rec&&rec.p&&isComite(rec.p.tipo)&&(rec.ts||0)>=t0-5){ const d=data(); const sinDic=('dictamen' in rec.p)&&!plain(rec.p.dictamen).trim(); const info={exp:String((rec.p.enc&&rec.p.enc.expediente)||d.expediente||'').trim(),id:rec.id,autor:savedBy(rec),fecha:rec.p.fecha,hora:rec.p.hora,parcial:sinDic,dic:sinDic?'':plain(rec.p.dictamen||rec.p.contenido).slice(0,240),nombre:(rec.p.enc&&rec.p.enc.nombreCompleto)||d.nombreCompleto||''}; const h=hostQX(); if(h&&h.noteSaved) h.noteSaved(info); } }catch(_){} },60); }catch(_){} },
+  notaSaved(tp,t0){ try{ if(tp==='notas') setTimeout(()=>{ try{ const id=clinicalEditing.notas, rec=(HIST.notas||[]).find(x=>x.id===id); if(rec&&rec.p&&isComite(rec.p.tipo)&&(rec.ts||0)>=t0-5){ const d=data(); const sinDic=window.hjmComiteSinDictamen(rec.p); const info={exp:String((rec.p.enc&&rec.p.enc.expediente)||d.expediente||'').trim(),id:rec.id,autor:savedBy(rec),fecha:rec.p.fecha,hora:rec.p.hora,parcial:sinDic,dic:sinDic?'':plain(rec.p.dictamen||rec.p.contenido).slice(0,240),nombre:(rec.p.enc&&rec.p.enc.nombreCompleto)||d.nombreCompleto||''}; const h=hostQX(); if(h&&h.noteSaved) h.noteSaved(info); } }catch(_){} },60); }catch(_){} },
   notaDeleted(id){ try{ const h=hostQX(); if(h&&h.noteGone) h.noteGone(id); }catch(_){} },
   recentBefore(){ let was='',top0=null; try{ was=current; top0=(HIST.solCx||[])[0]; }catch(_){} return {was,top0}; },
   recentAfter(st){ const was=st&&st.was, top0=st&&st.top0;
@@ -22226,6 +22238,8 @@ function pendingSurgeryRows(st){
 }
 document.addEventListener('toggle',event=>{const el=event.target,st=V.qx;if(el.matches?.('[data-surgery-pending]')&&el.isConnected&&!(st.fad||st.fcl||st.fc))st.pendingExpanded=el.open;},true);
 function pendingSurgeryTable(st,rows){
+  /* 12.25 · Sin pacientes pendientes no se muestra el menú colapsable */
+  if(!rows.length) return '';
   const body=rows.map(e=>item(e,'quirofano')).join('');
   const filtered=!!(st.fad||st.fcl||st.fc);
   return `<details class="qx-panel" data-surgery-pending ${filtered||st.pendingExpanded?'open':''}><summary><span>Pacientes pendientes de fecha quirúrgica</span><b>${rows.length}</b></summary>${body?`<div class="qx-list${isWide()?' rows':''}">${body}</div>`:'<p>Sin pacientes pendientes de fecha quirúrgica.</p>'}</details>`;
@@ -23892,5 +23906,23 @@ body.hjm-child:not(.child-postop-view) #hjmPostopView{display:none!important}
 body.hjm-child .app-footer{display:none!important}
 }
 </style>
+<script id="hjm1225-fechas">
+/* 12.25 · Todos los campos de fecha: DD.MM.AA, puntos automáticos al escribir y fantasma «DD.MM.AA» cuando están vacíos.
+   Aplica a cualquier campo con data-date o con fantasma DD.MM.AA, en toda la app (también los que se crean después). */
+(function(){
+  const esFecha=el=>el&&el.tagName==="INPUT"&&!/^(date|search|hidden|checkbox|radio)$/i.test(el.type||"")&&(el.hasAttribute("data-date")||/^DD\.MM\.AA$/i.test(el.getAttribute("placeholder")||""));
+  const prep=el=>{ if(!esFecha(el)) return; if(!el.getAttribute("placeholder")) el.setAttribute("placeholder","DD.MM.AA"); if(!el.getAttribute("inputmode")) el.setAttribute("inputmode","numeric"); if(!el.maxLength||el.maxLength<0||el.maxLength>8) el.maxLength=8; };
+  document.addEventListener("input",e=>{
+    const el=e.target; if(!esFecha(el)) return;
+    let d=String(el.value||"").replace(/\D/g,""); if(d.length===8&&/^(19|20)/.test(d.slice(4))) d=d.slice(0,4)+d.slice(6);
+    d=d.slice(0,6); const v=d.replace(/^(\d{2})(\d)/,"$1.$2").replace(/^(\d{2}\.\d{2})(\d)/,"$1.$2");
+    if(v!==el.value){ el.value=v; try{ el.setSelectionRange(v.length,v.length); }catch(_){} }
+  },true);
+  document.addEventListener("focusin",e=>prep(e.target),true);
+  const todo=r=>{ try{ (r.querySelectorAll?r.querySelectorAll("input[data-date],input[placeholder]"):[]).forEach(prep); }catch(_){} };
+  const go=()=>{ todo(document); try{ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType===1){ prep(n); todo(n); } }))).observe(document.body,{childList:true,subtree:true}); }catch(_){} };
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",go); else go();
+})();
+</script>
 </body>
 </html>
