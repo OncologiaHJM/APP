@@ -350,7 +350,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="12.26">
+<meta name="application-version" content="12.27">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2853,7 +2853,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 12.26 · Fecha de publicación: 08.12.26</div>
+  <div class="app-footer-version">Versión 12.27 · Fecha de publicación: 08.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -15049,9 +15049,11 @@ async function cenStatBackfill(onTick,have){
    Diagnóstico y fecha de ingreso solo se llenan si están vacíos. No crea pacientes ni cambia camas. Repetirlo no duplica nada. */
 const cenEsImportado=o=>!!(o&&Array.isArray(o.pac)&&o.pac.length&&o.pac.every(r=>/^x\d{6}-\d+$/i.test(String(r?.k||""))));
 function cenFuenteCorte(list,now=Date.now()){
-  const name=cenFile(cenPeriodRaw(now).prev), files=list.filter(e=>cenFromName(e.name));
-  const matches=files.filter(e=>e.name===name);
-  return matches.length===1&&!files.some(e=>cenCut(cenFromName(e.name))>cenCut(cenFromName(name)))?matches[0]:null;
+  const P=cenPeriodRaw(now), files=list.filter(e=>cenFromName(e.name));
+  /* 12.27 · si el censo de esta guardia (corte en curso) ya se cargó desde la hoja antes del corte, él es la fuente; si no, el del último corte */
+  for(const name of [cenFile(P.next),cenFile(P.prev)]){ const matches=files.filter(e=>e.name===name);
+    if(matches.length===1&&!files.some(e=>cenCut(cenFromName(e.name))>cenCut(cenFromName(name)))) return matches[0]; }
+  return null;
 }
 async function cenIntegrarActual(opt){
   opt=opt||{}; const say=typeof opt.say==="function"?opt.say:()=>{};
@@ -15063,10 +15065,13 @@ async function cenIntegrarActual(opt){
   const marca="v993|"+name+"|"+(e.modified||"");
 
   if(!(typeof canPerm!=="function"||canPerm("editar_pacientes"))) return {estado:"permiso",name,fecha:o.fecha};
-  const T=cenCut(cenFromName(name));
+  const T=Math.min(cenCut(cenFromName(name)),Date.parse(e.modified||"")||Infinity);
   const byExp=new Map(); uniqueFiles(DRIVE_FILES).forEach(f=>{ const x=expOf(f); if(x&&!byExp.has(x)) byExp.set(x,f); });
-  const rows=o.pac.filter(p=>p&&(p.sec==="H"||p.sec==="P")), match=[], fuera=[];
-  rows.forEach(p=>{ const f=byExp.get(String(p.exp||"").trim()); if(f) match.push([p,f]); else fuera.push(p); });
+  /* 12.27 · fila sin expediente (o con uno que no existe en la app): se busca al paciente por nombre (sin acentos, en cualquier orden) si hay uno solo */
+  const nnI=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z ]+/g," ").split(" ").filter(Boolean).sort().join(" ");
+  const byNom=new Map(); uniqueFiles(DRIVE_FILES).forEach(f=>{ const k=nnI((f.meta||{}).nombre); if(!k) return; byNom.set(k,byNom.has(k)?null:f); });
+  const rows=o.pac.filter(p=>p&&!p.exc&&(p.sec==="H"||p.sec==="P")), match=[], fuera=[];
+  rows.forEach(p=>{ let f=byExp.get(String(p.exp||"").trim()); if(!f){ const g=byNom.get(nnI(p.nombre)); if(g) f=g; } if(f) match.push([p,f]); else fuera.push(p); });
   CEN.hojaSinArchivo={name,rows:fuera};
   const firma=marca+"|"+match.map(x=>x[1].id).sort().join(",");
   if(!opt.forzar&&localStorage.getItem("cenIntegrado")===firma)return {estado:"hecho",name,fecha:o.fecha};
@@ -15077,9 +15082,12 @@ async function cenIntegrarActual(opt){
   for(const [p,f] of match){
     n++; const d=cenDat(f), mod=Date.parse(f.meta?.modEn||d.modEn||"")||fileTime(f)||0, viejo=!mod||mod<=T, ch={};
     Object.entries(F).forEach(([k,dk])=>{ const v=String(p[k]||"").trim(), cur=String(d[dk]||"").trim(); if(p[k]==null||v===cur)return; if(!cur||viejo)ch[dk]=v; });
-    Object.entries(VAC).forEach(([k,dk])=>{ const v=String(p[k]||(k==="adsRaw"?p.ads:"")||"").trim(),cur=String(d[dk]||"").trim(); if(v&&v!==cur&&(!cur||viejo))ch[dk]=v; });
+    /* 12.27 · ficha (dx, ingreso, adscrito, clínica, nacimiento): la hoja solo LLENA lo vacío; nunca cambia «DR. ERIK EFRÉN SOSA…» por «DR. SOSA» ni «TUMORES MIXTOS» por «TM». Fechas solo si son válidas. */
+    Object.entries(VAC).forEach(([k,dk])=>{ let v=String(p[k]||(k==="adsRaw"?p.ads:"")||"").trim(); const cur=String(d[dk]||"").trim(); if(!v||cur) return;
+      if(k==="ing"||k==="fnac"){ v=v.replace(/([.\/-])[.\/ -]+/g,"$1"); if(!Number.isFinite(cenIngDay(v))) return; }
+      ch[dk]=v; });
     if(viejo&&!(Date.parse(f.meta?.egr||"")>T||Date.parse(f.meta?.def||"")>T)&&p.cama&&String(d.cama||"").trim()!==String(p.cama).trim()){
-      ch.cama=String(p.cama).trim(); if(!camaValida(ch.cama))ch.hospOnco="1";
+      if(camaValida(p.cama)) ch.cama=String(p.cama).trim().toUpperCase();   /* 12.27 · una cama que no es de piso, UCI o Urgencias no hospitaliza a nadie */
     }
     if(Object.keys(ch).length){ pacs++; campos+=Object.keys(ch).length; say("Integrando el censo "+o.fecha+" al Censo actual: paciente "+n+" de "+match.length+"…");
       await new Promise((resolve,reject)=>ppApply(f,ch,{quiet:true,auto:true,save:true,done:err=>err?reject(err):resolve()})); }
@@ -21114,7 +21122,7 @@ try{(function(){
       if(!force&&done.key===key) return;
       const r=await cenReadEntry(last.x), o=r&&r.obj;
       if(!isImported(o)||o.fecha!==cenDot(last.t)){ CEN._hoja={modo:"app",censo:last.x.name}; done={key}; localStorage.setItem(LS,JSON.stringify(done)); return; }
-      const cut=cenCut(last.t), cday=cenIngDay(cenDot(last.t)), byExp=new Map(), PRI={H:1,P:1,E:2,D:3}, secs=new Map();
+      const cut=Math.min(cenCut(last.t),Date.parse(last.x.modified||"")||Infinity), cday=cenIngDay(cenDot(last.t)), byExp=new Map(), PRI={H:1,P:1,E:2,D:3}, secs=new Map();
       const nn=t=>String(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/[^A-Z ]+/g," ").split(" ").filter(Boolean).sort().join(" ");
       (o.pac||[]).forEach(p=>{ if(p.exc) return; const e=String(p.exp||"").trim(); if(!e) return; (secs.get(e)||secs.set(e,new Set()).get(e)).add(p.sec); const q=byExp.get(e); if(!q||(PRI[p.sec]||0)>=(PRI[q.sec]||0)) byExp.set(e,p); });
       const files=uniqueFiles(DRIVE_FILES), cambios=[], respeta=[], notas=[];
@@ -21138,7 +21146,8 @@ try{(function(){
         if(p&&(p.sec==="H"||p.sec==="P")){
           const cama=norm(p.cama); if(!cama) continue;
           if(egr>cut||def>cut) continue;
-          if(norm(m.cama)!==cama){ const ch={cama}; if(!camaValida(cama)) ch.hospOnco="1"; cambios.push({f,ch,t:"cama",txt:(m.nombre||exp)+": cama "+(m.cama||"vacía")+" → "+cama}); }
+          if(!camaValida(cama)){ notas.push((m.nombre||exp)+": la hoja trae la cama «"+cama+"», que no es de piso, UCI ni Urgencias; no se le asignó. Corrígela en la hoja o en la app."); continue; }
+          if(norm(m.cama)!==cama){ const ch={cama}; cambios.push({f,ch,t:"cama",txt:(m.nombre||exp)+": cama "+(m.cama||"vacía")+" → "+cama}); }
         } else if(hosp){
           if(despues) continue;
           if(egr>cut||def>cut) continue;
