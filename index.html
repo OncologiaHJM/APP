@@ -350,7 +350,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="12.36">
+<meta name="application-version" content="12.37">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2853,7 +2853,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 12.36 · Fecha de publicación: 09.12.26</div>
+  <div class="app-footer-version">Versión 12.37 · Fecha de publicación: 09.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -15100,7 +15100,7 @@ async function cenIntegrarActual(opt){
   const r=await cenReadEntry(e), o=r&&r.obj;
   if(!o||!Array.isArray(o.pac)) return {estado:"sin",name};
   if(!cenEsImportado(o)||cenDot(cenFromName(name))!==o.fecha){CEN.hojaSinArchivo=null;return {estado:"propio",name,fecha:o.fecha};}
-  const marca="v993|"+name+"|"+(e.modified||"");
+  const marca="v1236|"+name+"|"+(e.modified||"");
 
   if(!(typeof canPerm!=="function"||canPerm("editar_pacientes"))) return {estado:"permiso",name,fecha:o.fecha};
   const T=Math.min(cenCut(cenFromName(name)),Date.parse(e.modified||"")||Infinity);
@@ -15121,8 +15121,12 @@ async function cenIntegrarActual(opt){
     n++; const d=cenDat(f), mod=Date.parse(f.meta?.modEn||d.modEn||"")||fileTime(f)||0, viejo=!mod||mod<=T, ch={};
     Object.entries(F).forEach(([k,dk])=>{ const v=String(p[k]||"").trim(), cur=String(d[dk]||"").trim(); if(p[k]==null||v===cur)return; if(!cur||viejo)ch[dk]=v; });
     /* 12.27 · ficha (dx, ingreso, adscrito, clínica, nacimiento): la hoja solo LLENA lo vacío; nunca cambia «DR. ERIK EFRÉN SOSA…» por «DR. SOSA» ni «TUMORES MIXTOS» por «TM». Fechas solo si son válidas. */
-    Object.entries(VAC).forEach(([k,dk])=>{ let v=String(p[k]||(k==="adsRaw"?p.ads:"")||"").trim(); const cur=String(d[dk]||"").trim(); if(!v||cur) return;
+    Object.entries(VAC).forEach(([k,dk])=>{ let v=String(p[k]||(k==="adsRaw"?p.ads:"")||"").trim(); const cur=String(d[dk]||"").trim(); if(!v) return;
       if(k==="ing"||k==="fnac"){ v=v.replace(/([.\/-])[.\/ -]+/g,"$1"); if(!Number.isFinite(cenIngDay(v))) return; }
+      /* 12.36 · reingreso: si la hoja trae una fecha de ingreso MÁS RECIENTE (y no posterior al censo), manda la hoja; antes se quedaba la del internamiento anterior */
+      if(cur){ if(k!=="ing") return; const nv=cenIngDay(v), cv=cenIngDay(cur), fc=cenIngDay(o.fecha); if(!(Number.isFinite(nv)&&(!Number.isFinite(cv)||nv>cv)&&(!Number.isFinite(fc)||nv<=fc+864e5))) return; }
+      /* 12.36 · adscrito abreviado en la hoja: se busca el nombre completo en la lista de adscritos */
+      if(k==="adsRaw"){ try{ if(typeof adsClean==="function"){ const c=adsClean(v); if(c) v=c; } }catch(_){} }
       ch[dk]=v; });
     if(viejo&&!(Date.parse(f.meta?.egr||"")>T||Date.parse(f.meta?.def||"")>T)&&p.cama&&String(d.cama||"").trim()!==String(p.cama).trim()){
       if(camaValida(p.cama)) ch.cama=String(p.cama).trim().toUpperCase();   /* 12.27 · una cama que no es de piso, UCI o Urgencias no hospitaliza a nadie */
@@ -24113,6 +24117,31 @@ html body .qx-card .qx-author-row .qx-author-label::after{content:":"}
 html body .qx-card .qx-author-row .qx-author-name{color:#5B6472!important;font-weight:600!important}
 html body .qx-card .qx-author-row .qx-author-date{margin-left:auto!important}
 html body .qx-card .qx-c-act>.qx-btn{border-radius:12px!important}
+/* 12.36 · «Revisar datos del censo»: lista sobria, un renglón por paciente */
+html body details.cen-rv .cen-rv-l{list-style:none!important;margin:0!important;padding:0 10px 10px!important;display:flex;flex-direction:column;gap:6px}
+html body details.cen-rv .cen-rv-l>li{display:flex!important;align-items:center!important;gap:14px!important;padding:10px 12px!important;background:#fff!important;border:1px solid #EDE3D3!important;border-left:0!important;border-radius:10px!important;box-shadow:none!important}
+html body details.cen-rv .cen-rv-l>li::before{display:none!important}
+html body details.cen-rv .cen-rv-tx{flex:1;min-width:0;display:flex!important;flex-direction:column;gap:3px}
+html body details.cen-rv .cen-rv-pt{display:flex!important;align-items:baseline;gap:8px;flex-wrap:wrap;font-weight:400!important}
+html body details.cen-rv .cen-rv-bed{display:inline-block;min-width:38px;text-align:center;padding:1px 6px;border-radius:6px;background:#EEF1F5!important;color:#22324D!important;font:700 12.5px/1.5 var(--rd-sans,system-ui)!important}
+html body details.cen-rv .cen-rv-nm{font:700 14px/1.3 var(--rd-sans,system-ui)!important;color:#14223C!important}
+html body details.cen-rv .cen-rv-pt small{font-size:12px!important;color:#8A94A3!important}
+html body details.cen-rv .cen-rv-pl{list-style:none!important;margin:0!important;padding:0!important;display:flex;flex-direction:column;gap:2px}
+html body details.cen-rv .cen-rv-pl>li{display:flex!important;gap:6px;align-items:baseline;font-size:12.5px!important;color:#5B6472!important;padding:0!important;border:0!important;background:none!important}
+html body details.cen-rv .cen-rv-pl em{all:unset;font-weight:700;color:#A35A12;white-space:nowrap}
+html body details.cen-rv .cen-rv-pl em::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#D98324;margin-right:6px;vertical-align:2px}
+html body details.cen-rv .cen-rv-pl em.cen-rv-e3{color:#B42318}
+html body details.cen-rv .cen-rv-pl em.cen-rv-e3::before{background:#D92D20}
+html body details.cen-rv .cen-rv-pl em+span::before{content:"· ";opacity:.6}
+html body details.cen-rv .cen-rv-b{display:flex!important;gap:6px!important;flex-wrap:wrap;justify-content:flex-end;flex:none}
+html body details.cen-rv .cen-rv-btn{background:#fff!important;color:#22324D!important;border:1px solid #D3DAE4!important;border-radius:9px!important;padding:6px 12px!important;font:600 12.5px/1.2 var(--rd-sans,system-ui)!important;min-height:32px!important;box-shadow:none!important}
+html body details.cen-rv .cen-rv-btn:hover{background:#F2F5F9!important}
+html body details.cen-rv .cen-rv-btn:first-child:not(.cen-rv-q){background:#1F3864!important;border-color:#1F3864!important;color:#fff!important}
+html body details.cen-rv .cen-rv-btn.cen-rv-arm{background:#B42318!important;border-color:#B42318!important;color:#fff!important}
+html body details.cen-rv .cen-rv-c{border-radius:999px!important;padding:2px 10px 2px 3px!important;font-size:12.5px!important;background:#fff!important;border:1px solid #EDE3D3!important;color:#5B6472!important;display:inline-flex;align-items:center;gap:6px}
+html body details.cen-rv .cen-rv-c i{font-style:normal;min-width:20px;height:20px;border-radius:10px;display:inline-grid;place-items:center;background:#D98324;color:#fff;font-weight:700;font-size:11.5px}
+html body details.cen-rv .cen-rv-c.cen-rv3 i{background:#D92D20}
+@media(max-width:700px){html body details.cen-rv .cen-rv-l>li{flex-direction:column;align-items:stretch!important}html body details.cen-rv .cen-rv-b{justify-content:stretch}html body details.cen-rv .cen-rv-btn{flex:1}}
 /* 12.36 · Censo: «Cargar censo» sobrio y aviso de revisión compacto en una línea */
 html body #btnCarCenso.gm-fill{background:#fff!important;background-image:none!important;border:1px solid #D3DAE4!important;color:#22324D!important;box-shadow:none!important;font-weight:700!important;border-radius:12px!important}
 html body #btnCarCenso.gm-fill::before,html body #btnCarCenso.gm-fill::after{display:none!important}
