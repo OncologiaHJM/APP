@@ -350,7 +350,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="12.32">
+<meta name="application-version" content="12.33">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2853,7 +2853,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 12.32 · Fecha de publicación: 09.12.26</div>
+  <div class="app-footer-version">Versión 12.33 · Fecha de publicación: 09.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -16738,7 +16738,7 @@ const dayKey=t=>{ const off=6*36e5, ms=+new Date(t), d=new Date(ms-off); let y=d
 const userName=()=>String(sessionUserName()||"").toLocaleUpperCase("es-MX").trim();
 /* v2.151 · Panel del cangrejo: SOLO el administrador, y solo si su usuario está registrado en la lista de usuarios */
 const isAdmin=()=>['stats','err','cmt','usr','pend'].some(accessPanelTab)||canPerm('descargar_index');
-function persist(){ try{ const keep=dayKey(Date.now()-400*864e5); Object.keys(local).forEach(k=>{ if(k<keep) delete local[k]; }); LS.set(KEY,JSON.stringify(local)); }catch(_){} }
+function persist(){ try{ window.__aggV=(window.__aggV||0)+1; const keep=dayKey(Date.now()-400*864e5); Object.keys(local).forEach(k=>{ if(k<keep) delete local[k]; }); LS.set(KEY,JSON.stringify(local)); }catch(_){} }
 function bump(metric,sub,n){ try{ const u=statUser(userName()); if(!u) return; const d=(local[dayKey(Date.now())]=local[dayKey(Date.now())]||{}), r=(d[u]=d[u]||{}); n=n||1;
   if(sub!=null){ const o=(r[metric]=r[metric]||{}); o[sub]=(o[sub]||0)+n; } else r[metric]=(r[metric]||0)+n; dirty=true; persist(); }catch(_){} }
 const ptNm=()=>["apPaterno","apMaterno","nombres"].map(i=>String((document.getElementById(i)||{}).value||"").trim()).filter(Boolean).join(" ");
@@ -16890,6 +16890,11 @@ function agg(remote,days){
       perDay[dk]=(perDay[dk]||0)+(r.sav||0)+(r.opn||0); }); }));
   return {users,fmt,hr,perDay};
 }
+/* 12.32 · Panel de Control: agg() recorría todo el historial de estadísticas varias veces en cada repintado (periodo, hoy y periodo anterior), y el panel se repinta cada pocos segundos mientras cargan los archivos. Se reutiliza el resultado mientras no cambien los datos. */
+{ const raw=agg, memo=new Map(); let mr=null, mv=-1;
+  agg=function(remote,days){ const v=window.__aggV||0; if(remote!==mr||v!==mv){ memo.clear(); mr=remote; mv=v; }
+    const k=days+'|'+(days===-1?(rangeA||'')+'|'+(rangeB||''):'')+'|'+dayKey(Date.now()); if(memo.has(k)) return memo.get(k);
+    const out=raw(remote,days); memo.set(k,out); return out; }; }
 const pts=o=>o.sav*3+o.opn+Math.floor(o.min/10);
 function fmtLabel(k){ try{ const L={notas:"Notas Médicas",indicaciones:"Indicaciones"}; if(L[k]) return L[k]; if(typeof CAT!=="undefined"&&CAT[k]&&CAT[k].tt) return CAT[k].tt; if(typeof FORMATS!=="undefined"&&FORMATS[k]&&FORMATS[k].title) return FORMATS[k].title; }catch(_){} return k; }
 const hm=m=>m>=60?Math.floor(m/60)+" h "+pad(m%60)+" min":m+" min";
@@ -18906,7 +18911,8 @@ function offUpdWire(root){
   b.onclick=async()=>{ b.disabled=true; m.textContent="Preparando archivo…"; try{ idxSave("index.html",await idxSource()); m.textContent="Descargado index.html. Súbelo a GitHub para publicarlo."; m.style.color="#2E8B57"; }catch(e){ m.textContent="No se pudo preparar el archivo. Recarga la página e inténtalo de nuevo."; m.style.color=""; } b.disabled=false; };
 }
 
-async function render(){
+async function render(){ const __t0=performance.now(); try{ return await renderInner(); } finally{ const ms=Math.round(performance.now()-__t0); if(ms>400) try{ console.info('[Panel] '+tab+' tardó '+ms+' ms en pintarse'); }catch(_){} } }
+async function renderInner(){
   if(CFG_ONLY) return;
   { const cf=document.getElementById("cfgForm"); if(tab==="cfg"&&cf&&cf.contains(document.activeElement)) return; const cw=document.getElementById("cmWrap"); if(tab==="cmt"&&cw&&cw.contains(document.activeElement)) return; const aw=document.getElementById("avWrap"); if(tab==="cmt"&&aw&&(aw.contains(document.activeElement)||AV_BUSY)) return; }   /* no interrumpir mientras se escribe en Configuración */
   const body=$s("stBody");
@@ -19008,7 +19014,7 @@ if(run!==STATS_RUN)return; await render();updStatus();
 const task=async(key,label,fn)=>{if(TASK[key])return;try{await statsWait(Promise.resolve().then(fn),key==='pac'||key==='err'?240000:90000);}catch(error){if(run===STATS_RUN)STATS_ISSUES.push(label+': '+friendly(error));}finally{if(run===STATS_RUN){taskDone(key);if(['stats','pac','err','pend'].includes(tab))render();}}};
 await Promise.all([
  task('stats','Estadísticas',async()=>{await loadRemote();if(syncMsg&&!/^Otro equipo/.test(syncMsg))throw Error(syncMsg);}),
- task('pac','Archivos de pacientes',()=>{ let lastR=0; const P=analyzeAll((d,t)=>{if(run===STATS_RUN){PROG.f={d,t};updStatus(); if(Date.now()-lastR>5000&&d<t&&$s('dlgStats').open&&tab==='stats'){ lastR=Date.now(); try{ render(); }catch(_){} } }}); P.finally(()=>{ if(run===STATS_RUN){ PROG.f=null; STATS_ISSUES=STATS_ISSUES.filter(x=>!/^Archivos de pacientes/.test(x)); TASK.pac=true; updStatus(); if($s('dlgStats').open&&['stats','pac'].includes(tab)){ try{ render(); }catch(_){} } } }); return P; }),
+ task('pac','Archivos de pacientes',()=>{ let lastR=0; const P=analyzeAll((d,t)=>{if(run===STATS_RUN){PROG.f={d,t};updStatus(); if(Date.now()-lastR>15000&&d<t&&$s('dlgStats').open&&tab==='stats'&&!DETV){ lastR=Date.now(); try{ render(); }catch(_){} } }}); P.finally(()=>{ if(run===STATS_RUN){ PROG.f=null; STATS_ISSUES=STATS_ISSUES.filter(x=>!/^Archivos de pacientes/.test(x)); TASK.pac=true; updStatus(); if($s('dlgStats').open&&['stats','pac'].includes(tab)){ try{ render(); }catch(_){} } } }); return P; }),
  task('pend','Pendientes',async()=>{pendData=await scanPend(sink('pend','pendientes'));updPendBadge();}),
  task('err','Revisión de archivos',async()=>{badFiles=await scanBad(sink('err','archivos'),false);})
 ]);
