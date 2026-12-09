@@ -351,7 +351,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="12.59">
+<meta name="application-version" content="12.60">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2854,7 +2854,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 12.59 · Fecha de publicación: 09.12.26</div>
+  <div class="app-footer-version">Versión 12.60 · Fecha de publicación: 09.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -20817,7 +20817,7 @@ const PP_FREQUENT=(()=>{
  function close(focus=false){anchor=null;pop?.remove();pop=null;if(trigger){trigger.setAttribute('aria-expanded','false');if(focus&&trigger.isConnected)trigger.focus({preventScroll:true});}trigger=null;patientId='';group=null;}
  function position(){if(!pop)return;const w=pop.offsetWidth,h=pop.offsetHeight;
   /* v4.21 · La ventana se ancla UNA vez (al abrir, con el tamaño de la ventana principal) y todas las ventanas siguientes (grupos de formatos) se abren en el mismo sitio; ya no depende del botón, que puede volver a dibujarse. */
-  if(!anchor&&trigger&&trigger.isConnected){const r=trigger.getBoundingClientRect();if(r.width||r.height){const hm=Math.max(h,pop.dataset.mainH?Number(pop.dataset.mainH):0);if(!pop.dataset.mainH)pop.dataset.mainH=String(h);anchor={left:Math.max(8,Math.min(r.right-w,innerWidth-w-8)),top:Math.max(8,Math.min(r.bottom+6,innerHeight-hm-8))};}}
+  if(!anchor&&trigger&&trigger.isConnected){const P=window.__pffPt,r=P?{left:P.x,right:P.x+w,top:P.y,bottom:P.y-4,width:1,height:1}:trigger.getBoundingClientRect();if(r.width||r.height){const hm=Math.max(h,pop.dataset.mainH?Number(pop.dataset.mainH):0);if(!pop.dataset.mainH)pop.dataset.mainH=String(h);anchor={left:Math.max(8,Math.min(r.right-w,innerWidth-w-8)),top:Math.max(8,Math.min(r.bottom+6,innerHeight-hm-8))};}}
   if(!anchor)return;pop.style.left=Math.max(8,Math.min(anchor.left,innerWidth-w-8))+'px';pop.style.top=Math.max(8,Math.min(anchor.top,innerHeight-h-8))+'px';}
  function formatButton(key,label,i){return '<button type="button" data-pff-key="'+key+'" class="pff-tone-'+(i%4)+'">'+ppFrequentIcon(key)+'<span>'+esc(label)+'</span></button>';}
  function groupContent(g){
@@ -20833,7 +20833,7 @@ const PP_FREQUENT=(()=>{
  function open(button){if(!ppFrequentAllowed())return;if(trigger===button){close(true);return;}close();const card=button.closest('[data-id]');let pid=card?card.dataset.id:'';if(!pid&&button.closest('#cenWrap')){const f=cenDriveFileOf(button);pid=f?f.id:'';}if(!pid)return;patientId=pid;trigger=button;button.setAttribute('aria-expanded','true');pop=document.createElement('div');pop.id='ppFrequentPop';pop.setAttribute('role','dialog');pop.setAttribute('aria-label','Documentos y formatos');document.body.appendChild(pop);draw(false);
   pop.addEventListener('click',e=>{const b=e.target.closest('[data-pff-key]'),g=e.target.closest('[data-pff-group]');if(b){const id=patientId,key=b.dataset.pffKey;close();if(ppFrequentAllowed()){if(key==="chemoSearch")openChemoSearch(k=>ppFormatWindowOpen(id,k));else ppFormatWindowOpen(id,key);}}else if(g){group=g.dataset.pffGroup;draw();}else if(e.target.closest('[data-pff-back]')){group=null;draw();}else if(e.target.closest('[data-pff-sheet]')){const id=patientId;close();try{if(window.arWinOpen)arWinOpen(id);else openDriveFile(id);}catch(_){}}else if(e.target.closest('[data-pff-close]'))close(true);});pop.querySelector('[data-pff-key]')?.focus({preventScroll:true});
  }
- window.ppFormatsOpen=open;document.addEventListener('click',e=>{const b=e.target.closest?.('#ppList [data-pp-formats],#cenWrap [data-pp-formats],#qxView [data-pp-formats]');if(b){e.preventDefault();e.stopImmediatePropagation();open(b);}},true);
+ window.ppFormatsOpen=open;document.addEventListener('click',e=>{const b=e.target.closest?.('#ppList [data-pp-formats],#cenWrap [data-pp-formats],#qxView [data-pp-formats]');if(b){e.preventDefault();e.stopImmediatePropagation();window.__pffPt=null;open(b);}},true);
  document.addEventListener('pointerdown',e=>{if(pop&&!e.target.closest?.('#ppFrequentPop,[data-pp-formats]')&&!(trigger&&trigger.contains(e.target)))close();},true);
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pop){e.preventDefault();e.stopImmediatePropagation();if(group!==null){group=null;draw();}else close(true);}if(pop&&e.key==='Tab'){const bs=[...pop.querySelectorAll('button')],first=bs[0],last=bs.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}if(e.target.closest?.('[data-pp-formats]')&&['Enter',' '].includes(e.key)){e.preventDefault();e.stopImmediatePropagation();open(e.target.closest('[data-pp-formats]'));}},true);
  addEventListener('resize',()=>close());addEventListener('scroll',e=>{if(pop&&!pop.contains(e.target))close();},true);
@@ -22201,7 +22201,7 @@ try{ let cgQ=0; new MutationObserver(()=>{ if(cgQ) return; cgQ=requestAnimationF
 /* Hoja de datos en ventana aislada: la lista de fondo nunca cambia */
 document.addEventListener('click',e=>{ try{ if(window.__hjmChildFormat||!e.target.closest) return; const nw=e.target.closest('#bandNew'); if(nw&&document.body.classList.contains('pp-browse')&&!nw.disabled){ try{ if(typeof can==='function'&&!can('crear_pacientes')) return; }catch(_){} if(window.hjmDatosWindow&&window.hjmDatosWindow('')){ e.preventDefault(); e.stopImmediatePropagation(); } return; } const it=e.target.closest('#ppList .dlg-item[data-id]'); if(!it||!document.body.classList.contains('pp-browse')||V.view) return;
   if(e.target.closest('button,a,input,textarea,select,label,[contenteditable="true"],.pp-pend,.cpy,[data-pp-formats],[data-ppmenu]')) return;
-  if(it.closest('#ppList.by-cama')&&window.ppFormatsOpen&&typeof ppFrequentAllowed==='function'&&ppFrequentAllowed()){ e.preventDefault(); e.stopImmediatePropagation(); window.ppFormatsOpen(it); return; }
+  if(it.closest('#ppList.by-cama')&&window.ppFormatsOpen&&typeof ppFrequentAllowed==='function'&&ppFrequentAllowed()){ e.preventDefault(); e.stopImmediatePropagation(); window.__pffPt={x:e.clientX,y:e.clientY}; window.ppFormatsOpen(it); return; }
   if(window.hjmDatosWindow&&window.hjmDatosWindow(it.dataset.id)){ e.preventDefault(); e.stopImmediatePropagation(); } }catch(_){} },true);
 function sheetSync(){ if(window.__hjmChildFormat) return; const m=$i('view-data'), b=document.body; let on=false;
   try{ on=!!m&&isWide()&&!b.classList.contains('pp-browse')&&!V.view&&logged()&&!m.hidden&&getComputedStyle(m).display!=='none'; }catch(_){}
