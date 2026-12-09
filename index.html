@@ -350,7 +350,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="12.31">
+<meta name="application-version" content="12.32">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2853,7 +2853,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 12.31 · Fecha de publicación: 08.12.26</div>
+  <div class="app-footer-version">Versión 12.32 · Fecha de publicación: 09.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -20726,6 +20726,51 @@ function postopSaveActions(kind){
 }
 
 
+/* 12.32 · Reporte de cirugía y nota postoperatoria recientes (última hora): antes de crear otro, preguntar si se sigue editando el anterior o es un procedimiento nuevo. */
+const HJM_RECENT_MS=60*60000;
+function hjmIsPostop(r){try{return normalizedNoteType(r?.p?.tipo)==='Nota Postoperatoria';}catch(_){return false;}}
+function hjmRecentRec(tp,pred){const now=Date.now();return (HIST[tp]||[]).filter(r=>r&&!isCx(r)&&now-Number(r.ts||0)<HJM_RECENT_MS&&(!pred||pred(r))).sort((a,b)=>Number(b.ts||0)-Number(a.ts||0))[0]||null;}
+function hjmAgo(r){const m=Math.max(1,Math.round((Date.now()-Number(r.ts||0))/60000));return 'hace '+m+' min';}
+function hjmRecentAsk(msg,acts){notify(msg,'warn',{center:true,ms:60000,actions:acts.concat([{label:'Cancelar',fn:()=>{}}])});}
+function repCxSaveGuard(go){
+ if(current!=='repCx'){go();return;}
+ let entry=null;try{entry=surgeryEntry('repCx');}catch(_){}
+ if(entry?.payload&&postopSame(entry.payload).length){go();return;}
+ const prev=hjmRecentRec('repCx');if(!prev){go();return;}
+ const loaded=loadedFormatRecord(),isLoaded=loaded&&loaded.id===prev.id;
+ hjmRecentAsk((isLoaded?'Este reporte de cirugía se guardó ':'Ya hay un reporte de cirugía de este paciente guardado ')+hjmAgo(prev)+' por '+savedBy(prev)+'. ¿Quieres seguir editando ese reporte con lo que capturaste, o es un procedimiento nuevo?',
+  [{label:'Seguir editando el anterior',fn:()=>{markViewed('repCx','repCx',prev.id);saveLoadedFormat('edit');try{postopPanel();}catch(_){}}},{label:'Es un procedimiento nuevo',fn:go}]);
+}
+try{(function(){
+ const pa=postopAction;
+ postopAction=async function(action){
+  if(action!=='create'||current!=='repCx'||postopAction.busy)return pa(action);
+  if(!postopReport()){const prev=hjmRecentRec('repCx');if(prev&&!postopSame((()=>{try{return surgeryEntry('repCx')?.payload;}catch(_){return null;}})()).length){
+   hjmRecentAsk('Ya hay un reporte de cirugía de este paciente guardado '+hjmAgo(prev)+' por '+savedBy(prev)+'. ¿La nota postoperatoria es de ese mismo procedimiento (se actualiza ese reporte con lo capturado) o de un procedimiento nuevo?',
+    [{label:'Mismo procedimiento',fn:()=>{markViewed('repCx','repCx',prev.id);postopCreateStep2();}},{label:'Procedimiento nuevo',fn:()=>postopCreateStep2()}]);return;}}
+  return postopCreateStep2();
+  function postopCreateStep2(){
+   const rep=postopReport(),linked=rep&&postopLinked(rep);if(linked)return pa('create');
+   const loose=hjmRecentRec('notas',r=>hjmIsPostop(r)&&!r.postop);
+   if(!loose)return pa('create');
+   hjmRecentAsk('Ya existe una nota postoperatoria escrita a mano '+hjmAgo(loose)+' por '+savedBy(loose)+' que no está vinculada a un reporte. ¿Quieres abrir esa nota o crear una nueva vinculada a este reporte?',
+    [{label:'Abrir la nota existente',fn:()=>{try{arViewPop('notas',loose.id);}catch(_){}}},{label:'Crear nota vinculada',fn:()=>pa('create')}]);
+  }
+ };
+ const sc=saveClinicalRecord;
+ saveClinicalRecord=function(tp,printAfter=false,force=false,mode='save'){
+  try{
+   if(tp==='notas'&&mode!=='edit'&&!force&&!saveClinicalRecord.bypass){
+    const p=clinicalPayload('notas',1);
+    if(hjmIsPostop({p})){const prev=hjmRecentRec('notas',hjmIsPostop);
+     if(prev){hjmRecentAsk('Ya hay una nota postoperatoria de este paciente guardada '+hjmAgo(prev)+' por '+savedBy(prev)+' ('+[prev.p?.fecha,prev.p?.hora].filter(Boolean).join(' · ')+'). ¿Quieres seguir editando esa nota con lo que escribiste, o es de un procedimiento nuevo?',
+      [{label:'Seguir editando la anterior',fn:()=>{clinicalEditing.notas=prev.id;clinicalEditingSecond.notas=null;sc('notas',printAfter,false,'edit');}},{label:'Es un procedimiento nuevo',fn:()=>sc(tp,printAfter,force,mode)}]);return;}}
+   }
+  }catch(e){try{console.error(e);}catch(_){}}
+  return sc(tp,printAfter,force,mode);
+ };
+})();}catch(e){try{console.error(e);}catch(_){}}
+
 try{(function(){
  const rel=renderRel;window.renderRel=function(...a){const out=rel.apply(this,a);if(a[0]==='repCx')postopPanel();return out;};
  const cs=syncClinicalSaveButtons;window.syncClinicalSaveButtons=function(...a){const out=cs.apply(this,a);postopSaveActions('clinical');const linked=(HIST.notas||[]).find(r=>r.id===clinicalEditing.notas&&r.postop);if(currentClinical==='notas'&&$('cl-tipo'))$('cl-tipo').disabled=!!linked;return out;};
@@ -20734,8 +20779,8 @@ try{(function(){
  const saveClinical=$('clinicalSaveTop').onclick,editClinicalHandler=$('clinicalEditTop').onclick,saveFormat=$('btnSaveFmt').onclick,editFormat=$('btnEditFmt').onclick;
  $('clinicalSaveTop').onclick=()=>clinicalEditing[currentClinical]?saveClinical():saveClinicalRecord(currentClinical,false,false,'save');
  $('clinicalEditTop').onclick=()=>clinicalEditing[currentClinical]?editClinicalHandler():saveClinicalRecord(currentClinical,false,false,'save');
- $('btnSaveFmt').onclick=()=>saveFormat();
- $('btnEditFmt').onclick=()=>['repCx','alta'].includes(current)&&!loadedFormatRecord()?doSave():editFormat();
+ $('btnSaveFmt').onclick=()=>current==='repCx'?repCxSaveGuard(saveFormat):saveFormat();
+ $('btnEditFmt').onclick=()=>['repCx','alta'].includes(current)&&!loadedFormatRecord()?(current==='repCx'?repCxSaveGuard(doSave):doSave()):editFormat();
  document.addEventListener('click',e=>{const b=e.target.closest('[data-postop]');if(b){e.preventDefault();postopAction(b.dataset.postop);}});
  let queued=false;const schedule=()=>{if(current!=='repCx'||queued)return;queued=true;requestAnimationFrame(()=>{queued=false;postopPanel();});};
  document.addEventListener('input',schedule);document.addEventListener('change',schedule);document.addEventListener('click',e=>{if(e.target.closest('#paper .cb,#paper .pick'))schedule();});
@@ -22276,9 +22321,9 @@ function vpoChip(e){ if(!vpoReq(e)) return ''; return e.vpo==='si'?'<span class=
 function qxCard(e){ if(offE(e)) return offCard(e,'quirofano'); const ci=clinOf(e.clin), age=ageOf(e.fnac,e.fecha), canEd=can('editar_quirofano'), role=isQxRole();
   let act='';
   if(e.res){ act=`<span class="qx-chip ${e.res.v==='operado'?'ok':'warn'}">${e.res.v==='operado'?'Se operó':'Se difirió'}${e.res.motivo?' · '+H(e.res.motivo):''}</span>`; }
-  if(!e.comp&&!e.aut){ act+=canEd?`<button type="button" class="qx-btn pri sm" data-qe="steps" data-id="${H(e.id)}">${IC.folder}Completar expediente</button>`:`<span class="qx-chip warn">Expediente incompleto</span>`; if(role) act+=`<div class="qx-auth-pair"><button type="button" class="qx-btn gold sm" data-qe="auth" data-id="${H(e.id)}">${IC.check}Autorizar</button><button type="button" class="qx-btn sm bad" data-qe="noaut" data-id="${H(e.id)}">${IC.no}No autorizar</button></div>`; }
-  else if(!e.aut){ act+=role?`<div class="qx-auth-pair"><button type="button" class="qx-btn gold sm" data-qe="auth" data-id="${H(e.id)}">${IC.check}Autorizar</button><button type="button" class="qx-btn sm bad" data-qe="noaut" data-id="${H(e.id)}">${IC.no}No autorizar</button></div>`:`<span class="qx-chip warn">Esperando autorización de Jefatura</span>`; }
-  else act+=`<span class="qx-chip ok">${IC.check} Autorizado${e.turno?' · '+TURNO[e.turno]:''}</span>${e.aut.inc&&!e.comp?'<span class="qx-chip warn">Autorizado con expediente incompleto</span>':''}${role&&!e.res?`<button type="button" class="qx-btn sm ed" data-qe="auth" data-id="${H(e.id)}">${IC.edit}Cambiar sala o turno</button>`:''}`;
+  if(!e.comp&&!e.aut){ act+=canEd?`<button type="button" class="qx-btn pri sm" data-qe="steps" data-id="${H(e.id)}">${IC.folder}Completar expediente</button>`:`<span class="qx-chip warn">Expediente incompleto</span>`; if(role) act+=`<button type="button" class="qx-btn sm ed" data-qe="plan" data-id="${H(e.id)}">${IC.edit}Turno, sala y orden</button><div class="qx-auth-pair"><button type="button" class="qx-btn gold sm" data-qe="auth" data-id="${H(e.id)}">${IC.check}Autorizar</button><button type="button" class="qx-btn sm bad" data-qe="noaut" data-id="${H(e.id)}">${IC.no}No autorizar</button></div>`; }
+  else if(!e.aut){ act+=role?`<button type="button" class="qx-btn sm ed" data-qe="plan" data-id="${H(e.id)}">${IC.edit}Turno, sala y orden</button><div class="qx-auth-pair"><button type="button" class="qx-btn gold sm" data-qe="auth" data-id="${H(e.id)}">${IC.check}Autorizar</button><button type="button" class="qx-btn sm bad" data-qe="noaut" data-id="${H(e.id)}">${IC.no}No autorizar</button></div>`:`<span class="qx-chip warn">Esperando autorización de Jefatura</span>`; }
+  else act+=`<span class="qx-chip ok">${IC.check} Autorizado${e.turno?' · '+TURNO[e.turno]:''}</span>${e.aut.inc&&!e.comp?'<span class="qx-chip warn">Autorizado con expediente incompleto</span>':''}<span class="qx-chip">${IC.lock} Turno bloqueado</span>`;
   /* v10.68 · sin nota de comité: agendar a Comité (o mostrar la sesión ya agendada) */
   if(!e.nota&&!e.res&&!e.aut){ const cs=list('comite').filter(c=>nz(c.exp)===nz(e.exp)&&!offE(c)&&!c.nota&&dkey(c.fecha)>=dkey(hoy())).sort((a,b)=>dkey(a.fecha)-dkey(b.fecha))[0];
     if(cs) act+=`<span class="qx-chip qx-cm-chip">${IC.note}En Comité el ${H(cs.fecha)}</span>`; else if(can('editar_comite')) act+=`<button type="button" class="qx-btn sm qx-tocm" data-qe="tocm" data-id="${H(e.id)}">${IC.note}Agendar a Comité</button>`; }
@@ -22425,7 +22470,7 @@ function viewClick(e){ const t=e.target.closest('button'); if(!t) return; const 
   if(t.dataset.qtab){ st.tab=t.dataset.qtab; renderView(); return; }
   if(t.dataset.qa==='add'){ openAdd(T(k),{fecha:k==='qx'?'':st.sel}); return; }
   if(t.dataset.qa==='print'){ printAsk(k); return; }
-  const id=t.dataset.id; if(t.dataset.qe){ const e=AG.quirofano.items[id]; if(!e) return; const a=t.dataset.qe; if(qrAct(a,e)) return; if(a==='tocm'){ openAdd('comite',{exp:e.exp,nombre:e.nombre,fnac:e.fnac,dx:e.dx,ads:e.ads,clin:e.clin,telUno:e.telUno,telDos:e.telDos,fecha:''}); return; } if(a==='steps') openSteps(id); else if(a==='auth') openAuth(id); else if(a==='edit') openAdd('quirofano',e,id); else if(a==='file') openFile(e.exp); else if(a==='del'||a==='delPending') delEntry('quirofano',id,t,a==='delPending'); else if(a==='noaut') reasonAsk('quirofano',id,'noaut'); else if(a==='cancel') reasonAsk('quirofano',id,'can'); else if(a==='unaut') unAuth(id,t); else if(a==='restore') agChange('quirofano',id,e.can?{can:null}:{noaut:null},'Programación restaurada'); return; }
+  const id=t.dataset.id; if(t.dataset.qe){ const e=AG.quirofano.items[id]; if(!e) return; const a=t.dataset.qe; if(qrAct(a,e)) return; if(a==='tocm'){ openAdd('comite',{exp:e.exp,nombre:e.nombre,fnac:e.fnac,dx:e.dx,ads:e.ads,clin:e.clin,telUno:e.telUno,telDos:e.telDos,fecha:''}); return; } if(a==='steps') openSteps(id); else if(a==='auth') openAuth(id); else if(a==='plan') openAuth(id,true); else if(a==='edit') openAdd('quirofano',e,id); else if(a==='file') openFile(e.exp); else if(a==='del'||a==='delPending') delEntry('quirofano',id,t,a==='delPending'); else if(a==='noaut') reasonAsk('quirofano',id,'noaut'); else if(a==='cancel') reasonAsk('quirofano',id,'can'); else if(a==='unaut') unAuth(id,t); else if(a==='restore') agChange('quirofano',id,e.can?{can:null}:{noaut:null},'Programación restaurada'); return; }
   if(t.dataset.ce){ const e=AG.comite.items[id]; if(!e) return; const a=t.dataset.ce;
     if(a==='program'){
       const existing=committeeSurgery(e);
@@ -22484,7 +22529,7 @@ function openAdd(t,pre,editId){
       :`<div class="qd-pat"><span class="av">${H(initials(nombre))}</span><div><b>${H(up(nombre)||'Paciente')}</b><small>Exp. ${H(e.exp||'')}${e.fnac?' · F. nac. '+H(e.fnac)+(ageOf(e.fnac)?' · '+ageOf(e.fnac)+' años':''):''}</small></div>${editId?'':'<button type="button" class="qx-btn sm" data-back>Cambiar</button>'}</div>`;
     const lockedDate=!Q&&editId&&(pre.nota||pre.ses);
     const tur=e.turno||'';
-    const prog=Q?`<div class="qd-grid"><label class="qd-l req s2"><span>Cirugía planeada</span><input id="qaCx" value="${H(e.cx||'')}" autocomplete="off"></label><label class="qd-l req s2"><span>Diagnóstico</span><input id="qaDx" value="${H(e.dx||'')}" autocomplete="off"></label>${adsField('qaAds',e.ads)}${clinSelect('qaCl',e.clin)}${dateInput('qaF',e.fecha,'Fecha de cirugía (opcional)',false)}<label class="qd-l"><span>Turno</span><span class="qd-sg" id="qaT" role="group"><button type="button" data-v="" aria-pressed="${!tur}">Por definir</button><button type="button" data-v="M" aria-pressed="${tur==='M'}">Matutino</button><button type="button" data-v="V" aria-pressed="${tur==='V'}">Vespertino</button></span></label></div>`
+    const prog=Q?`<div class="qd-grid"><label class="qd-l req s2"><span>Cirugía planeada</span><input id="qaCx" value="${H(e.cx||'')}" autocomplete="off"></label><label class="qd-l req s2"><span>Diagnóstico</span><input id="qaDx" value="${H(e.dx||'')}" autocomplete="off"></label>${adsField('qaAds',e.ads)}${clinSelect('qaCl',e.clin)}${dateInput('qaF',e.fecha,'Fecha de cirugía (opcional)',false)}<label class="qd-l"><span>Turno${editId&&pre.aut?' (bloqueado: ya autorizada)':''}</span><span class="qd-sg" id="qaT" role="group"><button type="button" data-v="" aria-pressed="${!tur}"${editId&&pre.aut?' disabled':''}>Por definir</button><button type="button" data-v="M" aria-pressed="${tur==='M'}"${editId&&pre.aut?' disabled':''}>Matutino</button><button type="button" data-v="V" aria-pressed="${tur==='V'}"${editId&&pre.aut?' disabled':''}>Vespertino</button></span></label></div>`
       :`<div class="qd-grid"><label class="qd-l req s2"><span>Diagnóstico</span><input id="qaDx" value="${H(e.dx||'')}" autocomplete="off"></label>${adsField('qaAds',e.ads)}${clinSelect('qaCl',e.clin)}${lockedDate?`<label class="qd-l"><span>Día de la sesión realizada</span><input id="qaF" readonly value="${H(pre.fecha)}"></label>`:dateInput('qaF',e.fecha,'Día de la sesión',true)}</div>`;
     const warn=(()=>{ if(editId||!e.exp) return ''; const ya=list(t).filter(x=>nz(x.exp)===nz(e.exp)&&dkey(x.fecha)>=dkey(hoy())); return ya.length?`<p class="qd-note warn">Este paciente ya está ${Q?'en la programación':'agendado a comité'} el ${ya.map(x=>H(x.fecha)).join(', ')}.</p>`:''; })();
     d.innerHTML=dlgShell(editId?(Q?'Editar programación':'Editar paciente de comité'):(Q?'Agregar a la programación':'Agregar a sesión de comité'),Q?'Corrobora los datos. Si dejas la fecha vacía, el paciente queda pendiente de fecha quirúrgica.':'Corrobora los datos y la fecha de la sesión.',ficha+warn+prog+`<div class="qd-grid"><label class="qd-l"><span>Teléfono 1</span><input type="tel" maxlength="40" id="qaTelUno" value="${H(e.telUno||'')}"></label><label class="qd-l"><span>Teléfono 2</span><input type="tel" maxlength="40" id="qaTelDos" value="${H(e.telDos||'')}"></label></div>`+(Q&&!editId?(()=>{ const hasN=!!pre.nota, ag=parseInt(ageOf(e.fnac),10), req=ag>50;
@@ -22504,7 +22549,7 @@ function openAdd(t,pre,editId){
     d.querySelector('#qaOk').onclick=async()=>{ const g=id=>{ const x=d.querySelector('#'+id); return x?String(x.value||'').trim():''; }, msg=d.querySelector('#qaMsg');
       const x=Object.assign({},pre,{telUno:g('qaTelUno'),telDos:g('qaTelDos'),dx:up(g('qaDx')),ads:up(g('qaAds')),clin:g('qaCl'),fecha:lockedDate?pre.fecha:normDMY(g('qaF'))});
       for(const [field,label,id] of [['telUno','Teléfono 1','qaTelUno'],['telDos','Teléfono 2','qaTelDos']]){if(x[field]&&!/^\d{10}$/.test(x[field])){msg.textContent=label+' incorrecto. Escribe 10 dígitos o deja el campo vacío.';d.querySelector('#'+id).focus();return;}}
-      if(Q){ x.cx=up(g('qaCx')); const p=tg&&tg.querySelector('[aria-pressed="true"]'); x.turno=p?p.dataset.v:''; }
+      if(Q){ x.cx=up(g('qaCx')); const p=tg&&tg.querySelector('[aria-pressed="true"]'); x.turno=editId&&pre.aut?(pre.turno||''):(p?p.dataset.v:''); }
       if(nu){ x.exp=up(g('qaExp')); x.apP=up(g('qaApP')); x.apM=up(g('qaApM')); x.nom=up(g('qaNom')); x.fnac=normDMY(g('qaFn')); x.sexo=g('qaSx'); x.nombre=[x.apP,x.apM,x.nom].filter(Boolean).join(' '); }
       const miss=[]; if(!x.exp) miss.push('expediente'); if(nu&&(!x.apP||!x.nom)) miss.push('nombre'); if(Q&&!x.cx) miss.push('cirugía planeada'); if(!x.dx) miss.push('diagnóstico'); if(x.ads){ try{ const c=adsClean(x.ads); if(c) x.ads=c; else miss.push('adscrito registrado de la lista'); }catch(_){} } if(!x.ads) miss.push('adscrito'); if(!x.clin) miss.push('clínica'); if(!x.fecha&&(!Q||g('qaF'))) miss.push(Q?'fecha de cirugía (DD.MM.AA)':'día de la sesión (DD.MM.AA)');
       if(nu&&g('qaFn')&&!x.fnac) miss.push('fecha de nacimiento válida');
@@ -22609,18 +22654,19 @@ function openSteps(id){ const d=dlg('dlgQxSteps','wide'); const token=Symbol();d
     }).catch(()=>{});
   }
 }
-function openAuth(id){ const e=AG.quirofano.items[id]; if(!e) return; if(!isQxRole()){ say('Solo los usuarios con rol Quirófano pueden autorizar.','warn'); return; }
+function openAuth(id,plan=false){ const e=AG.quirofano.items[id]; if(!e) return; if(!isQxRole()){ say('Solo los usuarios con rol Quirófano pueden autorizar.','warn'); return; }
+  if(e.aut){ say('Esta cirugía ya está autorizada: el turno, la sala y el orden ya no se editan. Para cambiarlos, primero cancela la autorización.','warn'); return; }
   const d=dlg('dlgQxAuth'); const tur=e.turno||'';
   const sel=(id,lab,opts,val)=>`<label class="qd-l"><span>${lab}</span><select id="${id}">${opts.map(o=>`<option value="${o[0]}"${String(val)===o[0]?' selected':''}>${o[1]}</option>`).join('')}</select></label>`;
   const salas=[['','Por definir']].concat(Array.from({length:10},(_,i)=>[String(i+1),'Sala '+(i+1)]));
-  d.innerHTML=dlgShell(e.aut?'Sala y turno quirúrgico':'Autorizar programación',`${H(e.nombre)} · Exp. ${H(e.exp)}`,`${!e.comp&&!e.aut?`<div class="qd-clash" role="alert"><b>El expediente no está completo</b><p>Falta: ${[!e.nota?'nota de comité':'',!e.rev?'expediente revisado':'',!e.comp?'marcar como completo':''].filter(Boolean).join(', ')}. Puedes autorizar de todos modos; quedará registrado que se autorizó con el expediente incompleto.</p></div>`:''}<p class="qd-note">${H(e.cx||'')}<br><b>${H(largo(e.fecha))}</b> · ${H(clinOf(e.clin).n)} · ${H(e.ads||'')}</p>${dateInput('qaAF',e.fecha,'Fecha de cirugía',true)}<label class="qd-l"><span>Turno</span><span class="qd-sg big" id="qaAT" role="group"><button type="button" data-v="M" aria-pressed="${tur==='M'}">Matutino</button><button type="button" data-v="V" aria-pressed="${tur==='V'}">Vespertino</button><button type="button" data-v="" aria-pressed="${!tur}">Por definir</button></span></label><div class="qd-2">${sel('qaAS','Sala',salas,e.aut?(e.sala||''):(e.sala||'10'))}${sel('qaAQ','Turno quirúrgico',[['1','Primer turno'],['2','Segundo turno'],['3','Tercer turno'],['','Por definir']],e.tq||'')}</div><p class="qd-msg" id="qaAM" role="alert"></p><div id="qaAC"></div>`,`<button type="button" class="qx-btn" data-qd-x>Cancelar</button><button type="button" class="qx-btn gold" id="qaAOk">${IC.lock}${e.aut?'Guardar':'Autorizar'}</button>`); show(d);
+  d.innerHTML=dlgShell(plan?'Turno, sala y orden':'Autorizar programación',`${H(e.nombre)} · Exp. ${H(e.exp)}`,`${plan?'<p class="qd-note">Se puede cambiar cuantas veces quieras antes de autorizar. Una vez autorizada, ya no se edita.</p>':''}${!plan&&!e.comp&&!e.aut?`<div class="qd-clash" role="alert"><b>El expediente no está completo</b><p>Falta: ${[!e.nota?'nota de comité':'',!e.rev?'expediente revisado':'',!e.comp?'marcar como completo':''].filter(Boolean).join(', ')}. Puedes autorizar de todos modos; quedará registrado que se autorizó con el expediente incompleto.</p></div>`:''}<p class="qd-note">${H(e.cx||'')}<br><b>${H(largo(e.fecha))}</b> · ${H(clinOf(e.clin).n)} · ${H(e.ads||'')}</p>${dateInput('qaAF',e.fecha,'Fecha de cirugía',true)}<label class="qd-l"><span>Turno</span><span class="qd-sg big" id="qaAT" role="group"><button type="button" data-v="M" aria-pressed="${tur==='M'}">Matutino</button><button type="button" data-v="V" aria-pressed="${tur==='V'}">Vespertino</button><button type="button" data-v="" aria-pressed="${!tur}">Por definir</button></span></label><div class="qd-2">${sel('qaAS','Sala',salas,plan?(e.sala||''):(e.sala||'10'))}${sel('qaAQ','Turno quirúrgico',[['1','Primer turno'],['2','Segundo turno'],['3','Tercer turno'],['','Por definir']],e.tq||'')}</div><p class="qd-msg" id="qaAM" role="alert"></p><div id="qaAC"></div>`,`<button type="button" class="qx-btn" data-qd-x>Cancelar</button><button type="button" class="qx-btn gold" id="qaAOk">${plan?IC.check+'Guardar':IC.lock+'Autorizar'}</button>`); show(d);
   const f=d.querySelector('#qaAF'); f.addEventListener('input',()=>fmtDigits(f)); const tg=d.querySelector('#qaAT'); tg.onclick=ev=>{ const b=ev.target.closest('button'); if(!b) return; tg.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); };
-  const commit=(fe,t,sala,tq,other)=>{ const set={turno:t,sala,tq}; if(!e.aut) set.aut=e.comp?{}:{inc:true}; if(fe!==e.fecha) set.fecha=fe; if(other) agChange('quirofano',other.id,{tq:other.tq},'Turno quirúrgico: '+(TQ[other.tq]||'por definir')); agChange('quirofano',id,set,(e.aut?'Sala y turno':'Autorizado')+(t?' · '+TURNO[t]:'')+(sala?' · Sala '+sala:'')+(tq?' · '+TQ[tq]:'')+(fe!==e.fecha?' · fecha '+fe:'')); d.close(); say(e.aut?'Sala y turno actualizados.':'Programación autorizada.','ok'); };
+  const commit=(fe,t,sala,tq,other)=>{ const set={turno:t,sala,tq}; if(!plan) set.aut=e.comp?{}:{inc:true}; if(fe!==e.fecha) set.fecha=fe; if(other) agChange('quirofano',other.id,{tq:other.tq},'Turno quirúrgico: '+(TQ[other.tq]||'por definir')); agChange('quirofano',id,set,(plan?'Turno, sala y orden':'Autorizado')+(t?' · '+TURNO[t]:'')+(sala?' · Sala '+sala:'')+(tq?' · '+TQ[tq]:'')+(fe!==e.fecha?' · fecha '+fe:'')); d.close(); say(plan?'Turno, sala y orden guardados (aún sin autorizar).':'Programación autorizada.','ok'); };
   d.querySelector('#qaAOk').onclick=()=>{ const fe=normDMY(f.value); if(!fe){ d.querySelector('#qaAM').textContent='Escribe una fecha válida (DD.MM.AA).'; return; } const t=(tg.querySelector('[aria-pressed="true"]')||{dataset:{v:''}}).dataset.v, sala=d.querySelector('#qaAS').value, tq=d.querySelector('#qaAQ').value;
-    const clash=tq&&sala?list('quirofano').find(x=>x.id!==id&&x.aut&&!offE(x)&&!(x.res&&x.res.v==='diferido')&&x.fecha===fe&&(x.turno||'')===t&&String(x.sala||'')===sala&&String(x.tq||'')===tq):null;
+    const clash=tq&&sala?list('quirofano').find(x=>x.id!==id&&(x.aut||x.tq)&&!offE(x)&&!(x.res&&x.res.v==='diferido')&&x.fecha===fe&&(x.turno||'')===t&&String(x.sala||'')===sala&&String(x.tq||'')===tq):null;
     if(!clash){ commit(fe,t,sala,tq); return; }
     const nx=tq==='3'?'':String(+tq+1), nxl=nx?TQ[nx].toLowerCase():'turno por definir', box=d.querySelector('#qaAC');
-    box.innerHTML=`<div class="qd-clash" role="alert"><b>Ya hay un paciente en ${H(TQ[tq].toLowerCase())}</b><p>${H(clash.nombre)} · Sala ${H(sala)}${t?' · '+TURNO[t]:''} · ${H(clash.cx||'')}</p><div><button type="button" class="qx-btn sm" data-k="a">Poner a este paciente en ${H(nxl)}</button><button type="button" class="qx-btn sm" data-k="b">Dejar a este en ${H(TQ[tq].toLowerCase())} y mover al otro a ${H(nxl)}</button></div></div>`;
+    box.innerHTML=`<div class="qd-clash" role="alert"><b>Ya hay un paciente en ${H(TQ[tq].toLowerCase())}</b><p>${H(clash.nombre)} · Sala ${H(sala)}${t?' · '+TURNO[t]:''} · ${H(clash.cx||'')}</p><div><button type="button" class="qx-btn sm" data-k="a">Poner a este paciente en ${H(nxl)}</button>${clash.aut?'<small>El otro paciente ya está autorizado: su turno no se mueve.</small>':`<button type="button" class="qx-btn sm" data-k="b">Dejar a este en ${H(TQ[tq].toLowerCase())} y mover al otro a ${H(nxl)}</button>`}</div></div>`;
     box.onclick=ev=>{ const b=ev.target.closest('button'); if(!b) return; if(b.dataset.k==='a') commit(fe,t,sala,nx); else commit(fe,t,sala,tq,{id:clash.id,tq:nx}); }; };
 }
 /* Notas de comité: crear, editar, ver, imprimir, ligar */
