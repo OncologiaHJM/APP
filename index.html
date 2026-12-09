@@ -351,7 +351,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="12.87">
+<meta name="application-version" content="12.88">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2891,7 +2891,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 12.87 · Fecha de publicación: 09.12.26</div>
+  <div class="app-footer-version">Versión 12.88 · Fecha de publicación: 09.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -3980,7 +3980,9 @@ html body.hjm-child dialog.ar-view::backdrop{background:transparent!important;ba
 html body.hjm-child dialog.ar-view .av-head{padding-left:10px!important}
 html body.hjm-child dialog.ar-view .av-head .av-t{flex:1 1 auto;min-width:0;text-align:left!important;align-items:flex-start!important}
 html body.hjm-child dialog.ar-view .av-x{display:none!important}
-.av-back{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px 0 10px;border:1px solid var(--hj-line,#d4dfeb);border-radius:999px;background:var(--hj-surface,#fff);color:inherit;font:inherit;font-weight:600;cursor:pointer;flex:none;margin-right:10px}
+.av-back{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px 0 10px;border:1px solid var(--hj-line,#d4dfeb);border-radius:999px;background:var(--hj-surface,#fff);color:inherit;font:inherit;font-weight:600;cursor:pointer;flex:none;margin-left:10px;order:99}
+html body dialog.ar-view .av-head{position:sticky!important;top:0!important;z-index:20!important;background:var(--hj-surface,#fff)}
+html[data-theme="dark"] body dialog.ar-view .av-head{background:var(--surface,#1d2733)}
 .av-back svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .av-back:hover{background:rgba(0,0,0,.05)}
 html[data-theme="dark"] .av-back{background:transparent;border-color:rgba(255,255,255,.18)}
@@ -8955,7 +8957,7 @@ function data(){
   d.nombreCompleto=[d.apPaterno,d.apMaterno,d.nombres].filter(Boolean).join(" ").toUpperCase();
   d.edad=edad(d.fnac,d.fecha||todayStr());
   const f=parts(d.fecha); d.mes=f?(MESES[+f.mm-1]||""):""; d.anio=f?"20"+f.yy:"";
-  d.fechaCx=parts(d.fPlan)?d.fPlan:d.fecha; const fc=parts(d.fechaCx); d.mesCx=fc?(MESES[+fc.mm-1]||""):""; d.anioCx=fc?"20"+fc.yy:"";
+  d.fechaCx=parts(d.fPlan)?d.fPlan:((typeof current!=="undefined"&&(current==="solCx"||current==="consInf"))?"":d.fecha); const fc=parts(d.fechaCx); d.mesCx=fc?(MESES[+fc.mm-1]||""):""; d.anioCx=fc?"20"+fc.yy:"";
   return d;
 }
 
@@ -9121,6 +9123,7 @@ function handleCaptureSheetInput(sp,cell){
   cell.setAttribute('data-ov','');shrinkOne(cell);syncCaptureControls();refreshMirror(current);return true;
  }
  const field=cell.dataset.sideDateField||cell.dataset.sync,source=$(field);if(!source)return false;
+ if(current==='solCx'&&field==='fPlan'){ cell.setAttribute('data-ov',''); shrinkOne(cell); refreshMirror(current); return true; }
  const value=sp.textContent.trim(),date=parts(source.value)||(field==='fPlan'?parts($('fecha').value):null)||{dd:'',mm:'',yy:''};
  let result='';if(value){if(part==='full')result=parseFullDate(value);else{
   const component=part==='yyyy'?'yy':part==='monthName'?'mm':part;
@@ -10897,7 +10900,7 @@ function openFormat(key){
  if(!window.__arPass&&!accessCanOpenFormat(key))return;
 
   clearFormatOnOpen(key);delete VIEWED[key];if(key==="alta")ALTA_OWN=null;
-  if(["solCx","consInf","cj","bj","repCx"].includes(key)&&!$("fPlan").value)$("fPlan").value=$("fecha").value||todayStr();
+  if(["cj","bj","repCx"].includes(key)&&!$("fPlan").value)$("fPlan").value=$("fecha").value||todayStr();
   currentClinical=null; current=key; $("btnPrintBlank").hidden=!BLANKS[key]; $("fmtTitle").textContent=(CAT[key]&&CAT[key].tt)||FORMATS[key].title; $("fmtCat").textContent=(CAT[key]&&CAT[key].g)||""; renderRel(key);
   document.body.classList.remove("showing-clinical","showing-archive"); document.body.classList.add("showing-format"); $("bandIdx").hidden=true; $("bandBack").hidden=false; renderFormat(key); if(key==="alta")renderRel(key); updateFormatNotice(key);
   const recentSide=!!RECENT_CFG[key]&&key!=="rx";
@@ -21936,9 +21939,8 @@ function cmpAbsorb(k,all){ const el=$i(k==='part'?'cl-cm-part':'cl-cm-otros'); i
     else if(v.includes('/')){ const sg=v.split('/'), last=sg.pop(); cmpAdd(k,sg,true); const b=cmpAdd.bad||[]; el.value=b.concat([last.replace(/^\s+/,'')]).filter(Boolean).join(' / '); warn(b); } }
   else if(all){ const S=$i('cl-cm-otrosS'), sv=up(String(S&&S.value||'').trim()), nv=up(v.trim()); if(sv){ cmpAdd(k,[nv?nv+' ('+sv+')':sv]); S.value=''; } else cmpAdd(k,otrosList(v)); el.value=''; } }
 function comitePreview(){ const a=$i('cl-cm-part'), b=$i('cl-cm-otros'), pa=$i('cl-cm-part-pv'), pb=$i('cl-cm-otros-pv');
-  if(a&&a.dataset.abs!=='1'){ a.dataset.abs='1'; CMP.part=[]; cmpAdd('part',partList(a.value)); a.value=''; }
-  if(b&&b.dataset.abs!=='1'){ b.dataset.abs='1'; CMP.otros=[]; cmpAdd('otros',otrosList(b.value)); b.value=''; }
-  cmpAbsorb('part',false);
+  const ini=(el,k,fn)=>{ if(!el||el.dataset.abs==='1') return; el.dataset.abs='1'; const d=String(el.getAttribute('value')||''); CMP[k]=[]; cmpAdd(k,fn(d)); const cv=String(el.value||''); el.value=(d&&cv.startsWith(d))?cv.slice(d.length).replace(/^\s*\/?\s*/,''):(d?'':cv); };
+  ini(a,'part',partList); ini(b,'otros',otrosList);
   const chip=(k,n,i)=>`<span class="${k==='otros'?'o':''}">${H(n)}<button type="button" data-cmx="${k}" data-i="${i}" aria-label="Quitar ${H(n)}">×</button></span>`;
   if(pa) pa.innerHTML=CMP.part.map((n,i)=>chip('part',n,i)).join(''); if(pb) pb.innerHTML=CMP.otros.map((n,i)=>chip('otros',n,i)).join(''); }
 function comiteSync(){ const f=$i('clinicalForm'), sel=$i('cl-tipo'), box=$i('clComite'); if(!f||!sel||!box) return; const on=isComite(sel.value), rs=isResumen(sel.value); box.hidden=!(on||rs); f.classList.toggle('is-comite',on); f.classList.toggle('is-resumen',rs); f.classList.toggle('no-allergy',on||rs||/interconsulta/i.test(sel.value));
@@ -21951,7 +21953,7 @@ function comitePrintHTML(p,d){
   d=d||{}; const hjm=(document.querySelector('.home-logo .seal')||document.querySelector('.top .seal')||{}).src||'', crab=(document.querySelector('.top > .seal.crab')||document.querySelector('.top .seal.crab')||{}).src||'';
   const nombre=d.nombreCompleto||[d.apPaterno,d.apMaterno,d.nombres].filter(Boolean).join(' ');
   const age=ageOf(d.fnac,p.fecha)||d.edad||'';
-  const adsSrv=n=>{ try{ const k=normalizeStaffName(n); const a=HJM_STAFF.adscritos.find(x=>normalizeStaffName(x.nombre)===k); return a&&a.servicio||''; }catch(_){ return ''; } };
+  const adsSrv=n=>{ try{ const k=normalizeStaffName(n); const a=HJM_STAFF.adscritos.find(x=>normalizeStaffName(x.nombre)===k); if(a) return a.servicio||''; const sp=residentSpecialty(n); if(sp) return /^Fellow/i.test(sp)?sp:'Residente de '+sp; let r=null; try{ r=userRecord(n); }catch(_){} return r&&r.tipo==='residente'?(r.servicio?'Residente de '+r.servicio:'Residente'):''; }catch(_){ return ''; } };
   const firmas=partList(p.participantes).map(n=>{ const c=partCanon(n); return {n:c,s:adsSrv(c)}; }).concat(otrosList(p.otrosServ).map(x=>{ const m=/^(.*\S)\s*\(([^()]+)\)\s*$/.exec(x); return m?{n:m[1],s:m[2]}:{n:x,s:''}; }));
   const fs=v=>{ try{ return noteFsWrap(p,clinicalRichHTML(v||'')); }catch(_){ return String(v||''); } };
   const td='border:0;padding:2pt 6pt 2pt 0;vertical-align:top', lab='font-size:7.5pt;font-weight:700;display:block;letter-spacing:.02em', h2='font:700 10.5pt Arial,sans-serif;margin:12pt 0 5pt;padding:0 0 2pt;border-bottom:1.4px solid #000;letter-spacing:.03em';
@@ -21973,7 +21975,7 @@ function resumenPrintHTML(p,d){
   d=d||{}; const hjm=(document.querySelector('.home-logo .seal')||document.querySelector('.top .seal')||{}).src||'', crab=(document.querySelector('.top > .seal.crab')||document.querySelector('.top .seal.crab')||{}).src||'';
   const nombre=d.nombreCompleto||[d.apPaterno,d.apMaterno,d.nombres].filter(Boolean).join(' ');
   const age=ageOf(d.fnac,p.fecha)||d.edad||'';
-  const adsSrv=n=>{ try{ const k=normalizeStaffName(n); const a=HJM_STAFF.adscritos.find(x=>normalizeStaffName(x.nombre)===k); return a&&a.servicio||''; }catch(_){ return ''; } };
+  const adsSrv=n=>{ try{ const k=normalizeStaffName(n); const a=HJM_STAFF.adscritos.find(x=>normalizeStaffName(x.nombre)===k); if(a) return a.servicio||''; const sp=residentSpecialty(n); if(sp) return /^Fellow/i.test(sp)?sp:'Residente de '+sp; let r=null; try{ r=userRecord(n); }catch(_){} return r&&r.tipo==='residente'?(r.servicio?'Residente de '+r.servicio:'Residente'):''; }catch(_){ return ''; } };
   const firmas=partList(p.participantes).map(n=>{ const c=partCanon(n); return {n:c,s:adsSrv(c)}; }).concat(otrosList(p.otrosServ).map(x=>{ const m=/^(.*\S)\s*\(([^()]+)\)\s*$/.exec(x); return m?{n:m[1],s:m[2]}:{n:x,s:''}; }));
   const fs=v=>{ try{ return noteFsWrap(p,clinicalRichHTML(v||'')); }catch(_){ return String(v||''); } };
   let sig=''; if(!firmas.length){ try{ sig=clinicalSignatures(p); }catch(_){} }
@@ -21998,7 +22000,7 @@ window.HJM_EXT=Object.assign(window.HJM_EXT||{},{
         if(!f.dataset.qxw){ f.dataset.qxw='1';
         f.addEventListener('change',e=>{ if(e.target&&e.target.id==='cl-tipo') setTimeout(comiteSync,0); });
         f.addEventListener('input',e=>{ if(e.target&&(e.target.id==='cl-cm-part'||e.target.id==='cl-cm-otros')) comitePreview(); });
-        f.addEventListener('focusout',e=>{ const t=e.target; if(!t) return; if(t.id==='cl-cm-otros'||t.id==='cl-cm-otrosS'){ setTimeout(()=>{ const a=document.activeElement; if(a&&(a.id==='cl-cm-otros'||a.id==='cl-cm-otrosS'||(a.dataset&&a.dataset.cmadd==='otros'))) return; cmpAbsorb('otros',true); comitePreview(); },120); } else if(t.id==='cl-cm-part') setTimeout(()=>{ try{ if(document.activeElement!==t&&!String(t.value).trim().length) return; if(String(t.value).includes('/')||document.activeElement!==t){ if(document.activeElement!==t&&!String(t.value).includes('/')&&partResolve(String(t.value).trim())) cmpAbsorb('part',true); comitePreview(); } }catch(_){ comitePreview(); } },250); });
+        /* 12.88: sin agregar por blur; solo Enter o «Agregar» */
         f.addEventListener('keydown',e=>{ const t=e.target; if(t&&e.key==='Enter'&&t.id==='cl-cm-otrosS'){ e.preventDefault(); cmpAbsorb('otros',true); comitePreview(); try{ $i('cl-cm-otros').focus(); }catch(_){} return; } if(!t||e.key!=='Enter'||(t.id!=='cl-cm-part'&&t.id!=='cl-cm-otros')) return; const lst=$i('cl-cm-part-list'); if(t.id==='cl-cm-part'&&lst&&!lst.hidden&&lst.querySelector('[aria-selected="true"]')) return; e.preventDefault(); cmpAbsorb(t.id==='cl-cm-part'?'part':'otros',true); comitePreview(); });
         f.addEventListener('click',e=>{ const x=e.target.closest&&e.target.closest('[data-cmx]'); if(x){ e.preventDefault(); CMP[x.dataset.cmx].splice(+x.dataset.i,1); comitePreview(); return; } const ad=e.target.closest&&e.target.closest('[data-cmadd]'); if(ad){ e.preventDefault(); cmpAbsorb(ad.dataset.cmadd,true); comitePreview(); } }); }
       } comiteSync(); } }catch(e){ try{ console.error(e); }catch(_){} }
@@ -22006,12 +22008,12 @@ window.HJM_EXT=Object.assign(window.HJM_EXT||{},{
   notaPayload(tp,slot,p){
     try{ if(tp==='notas'&&p&&isComite(p.tipo)&&$i('clComite')){
       const rv=id=>{ try{ return clinicalRichValue(id); }catch(_){ const e=$i(id); return e?e.innerHTML.trim():''; } };
-      cmpAbsorb('part',true); cmpAbsorb('otros',true); comitePreview(); const parts=CMP.part.slice(), otros=CMP.otros.slice();
+      comitePreview(); const parts=CMP.part.slice(), otros=CMP.otros.slice();
       p.tipo=COMITE; p.resumen=rv('cl-cm-resumen'); p.dictamen=rv('cl-cm-dictamen'); p.participantes=parts.join(' / '); p.otrosServ=otros.join(' - ');
       p.contenido=`<div><strong>RESUMEN CLÍNICO</strong></div>${p.resumen}<div><br></div><div><strong>DICTAMEN</strong></div>${p.dictamen}`;
       p.tabla='0'; p.adscrito=parts[0]||p.adscrito||''; p.otros=parts.slice(1).concat(otros).join(' / ');
     } else if(tp==='notas'&&p&&isResumen(p.tipo)&&$i('clComite')){
-      cmpAbsorb('part',true); cmpAbsorb('otros',true); comitePreview();
+      comitePreview();
       p.tipo=RESUMEN; p.participantes=CMP.part.slice().join(' / '); p.otrosServ=CMP.otros.slice().join(' - '); p.tabla='0';
     } }catch(_){}
   return p; },
@@ -23406,7 +23408,7 @@ try{(function(){
       try{ if(s.rg){ const g=getSelection(); g.removeAllRanges(); g.addRange(s.rg); } }catch(_){}
       const rs=()=>{ try{ s.sc.forEach(([el,t,l])=>{ if(el.isConnected){ el.scrollTop=t; el.scrollLeft=l; } }); }catch(_){} }; rs(); setTimeout(rs,60); setTimeout(rs,250); }); }
   function deco(d){ const h=d.querySelector('.av-head'); if(!h||h.querySelector('.av-back')) return;
-    const b=document.createElement('button'); b.type='button'; b.className='av-back'; b.setAttribute('data-avx',''); b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Volver'; h.insertBefore(b,h.firstChild); }
+    const b=document.createElement('button'); b.type='button'; b.className='av-back'; b.setAttribute('data-avx',''); b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Volver'; h.appendChild(b); }
   const so=HTMLDialogElement.prototype.showModal;
   HTMLDialogElement.prototype.showModal=function(){ if(this.classList&&this.classList.contains('ar-view')&&!this.open){ if(!saved) keep(); deco(this); tell(true);
       if(!this.__hjmBack){ this.__hjmBack=true; this.addEventListener('close',()=>{ tell(false); back(); }); new MutationObserver(()=>deco(this)).observe(this,{childList:true}); } }
