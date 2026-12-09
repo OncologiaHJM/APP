@@ -351,7 +351,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="12.89">
+<meta name="application-version" content="12.90">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2891,7 +2891,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 12.89 · Fecha de publicación: 09.12.26</div>
+  <div class="app-footer-version">Versión 12.90 · Fecha de publicación: 09.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -23086,6 +23086,10 @@ try{(function(){
   const tipoNota=()=>{ const t=document.getElementById('cl-tipo'); try{ return t?normalizedNoteType(t.value):''; }catch(_){ return ''; } };
   const isEvo=()=>GM_TIPOS.includes(tipoNota());
   const isPrePost=()=>/^Nota (Pre|Post)operatoria$/.test(tipoNota());
+  const isDef=()=>tipoNota()==='Nota de Defunción';
+  /* 12.90 · Nota de Defunción: los 3 diagnósticos del certificado van al pie, diagnóstico a la izquierda, línea punteada y tiempo al margen derecho */
+  const dxRow=(d,t)=>'<div class="def-dx" style="display:flex;align-items:baseline;gap:4px;text-transform:uppercase"><span style="min-width:3em">'+(E(d)||'&nbsp;')+'</span><span aria-hidden="true" style="flex:1 1 auto;min-width:2em;border-bottom:2px dotted currentColor;transform:translateY(-0.25em)"></span><span style="min-width:3em;text-align:right">'+(E(t)||'&nbsp;')+'</span></div>';
+  const defHtml=txt=>{ const rows=[]; const body=String(txt||'').replace(/^\s*(\*\*)?\s*NOTA DE DEFUNCI[OÓ]N[^\n]*\n+/i,'').split('\n').filter(l=>{ const m=/^\s*@@DX:\s*([^|]*)\|?\s*(.*)$/.exec(l); if(m){ rows.push([m[1].replace(/\*/g,'').trim(),m[2].replace(/\*/g,'').trim()]); return false; } return true; }).join('\n').replace(/\s+$/,''); while(rows.length<3) rows.push(['','']); return html(body)+'<div><br></div>'+rows.slice(0,3).map(r=>dxRow(r[0],r[1])).join(''); };
   const lblFor=tp=>tp==='evolucion'&&isPrePost()?'Completar nota':'Generar nota';
   const inl=l=>E(l).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/^#{1,4}\s*/,'');
   const html=txt=>{ const out=[]; let ul=null; String(txt||'').replace(/\r/g,'').replace(/^\s*```\w*\s*|\s*```\s*$/g,'').split('\n').forEach(l0=>{ const l=l0.replace(/^\s*>\s?/,''), m=/^\s*(?:[-•*·]|\u2022)\s+(.*)$/.exec(l); if(m&&!/^\s*\*\*/.test(l)){ (ul=ul||[]).push('<li>'+inl(m[1])+'</li>'); return; } if(ul){ out.push('<ul>'+ul.join('')+'</ul>'); ul=null; } const t=inl(l); out.push('<div>'+(t.trim()?t:'<br>')+'</div>'); }); if(ul) out.push('<ul>'+ul.join('')+'</ul>'); return out.join(''); };
@@ -23099,7 +23103,7 @@ try{(function(){
       const field=ed.closest('.clinical-field')||ed.parentElement; if(!field) return;
       const tools=field.querySelector('.rich-tools'); if(!tools) return;
       let gen=tools.querySelector('.gm-gen'), und=tools.querySelector('.gm-undo');
-      const show=ok&&(tp==='alta'||(tp==='comite'?tipoNota()==='Comité Multidisciplinario':(isEvo()||isPrePost())));
+      const show=ok&&(tp==='alta'||(tp==='comite'?tipoNota()==='Comité Multidisciplinario':(isEvo()||isPrePost()||isDef())));
       if(!show){ if(gen&&!gen.hidden){ gen.hidden=true; und.hidden=true; } return; }
       if(!gen){
         gen=document.createElement('button'); gen.type='button'; gen.className='gm-gen'; gen.dataset.gmTipo=tp; gen.dataset.gmEd=id;
@@ -23116,13 +23120,13 @@ try{(function(){
     });
   }
   async function run(gen){
-    const tn0=tipoNota(), tp=gen.dataset.gmTipo==='alta'?'alta':gen.dataset.gmTipo==='comite'?'comite':(tn0==='Nota de Ingreso'?'ingreso':tn0==='Nota de Interconsulta'?'interconsulta':tn0==='Nota Preoperatoria'?'preop':tn0==='Nota Postoperatoria'?'postop':'evolucion'), ed=document.getElementById(gen.dataset.gmEd); if(!ed||gen.classList.contains('busy')) return;
+    const tn0=tipoNota(), tp=gen.dataset.gmTipo==='alta'?'alta':gen.dataset.gmTipo==='comite'?'comite':(tn0==='Nota de Ingreso'?'ingreso':tn0==='Nota de Interconsulta'?'interconsulta':tn0==='Nota Preoperatoria'?'preop':tn0==='Nota Postoperatoria'?'postop':tn0==='Nota de Defunción'?'defuncion':'evolucion'), ed=document.getElementById(gen.dataset.gmEd); if(!ed||gen.classList.contains('busy')) return;
     if(!can()){ say('Tu usuario no tiene el permiso «Generar nota con Gemini».','warn'); return; }
     if(typeof window.hjmLongCall!=='function'){ say('Sin conexión con el servidor.','warn'); return; }
     const und=gen.parentElement.querySelector('.gm-undo');
     const ind=tp==='alta'?document.getElementById('alta-indicaciones'):null, cres=tp==='comite'?document.getElementById('cl-cm-resumen'):null;
     let mensaje=tp==='comite'?('RESUMEN CLÍNICO escrito por el médico (consérvalo y compleméntalo):\n'+((cres&&cres.innerText)||'').trim()+'\n\nDICTAMEN escrito por el médico (lo que se decidió en la sesión):\n'+(ed.innerText||'').trim()):(ed.innerText||'').trim();
-    if(tp!=='alta'&&tp!=='comite'){ const sv=[...document.querySelectorAll('.clinical-note-vitals input[id^="cl-sv-"]')].filter(i=>String(i.value||'').trim()).map(i=>{ const l=i.closest('label'); return ((l&&l.firstChild&&l.firstChild.textContent)||i.id.replace('cl-sv-','')).trim()+' '+i.value.trim(); }); if(sv.length) mensaje+='\n\nSignos vitales de esta nota (úsalos tal cual en el párrafo de signos vitales): '+sv.join(', '); }
+    if(tp!=='alta'&&tp!=='comite'&&tp!=='defuncion'){ const sv=[...document.querySelectorAll('.clinical-note-vitals input[id^="cl-sv-"]')].filter(i=>String(i.value||'').trim()).map(i=>{ const l=i.closest('label'); return ((l&&l.firstChild&&l.firstChild.textContent)||i.id.replace('cl-sv-','')).trim()+' '+i.value.trim(); }); if(sv.length) mensaje+='\n\nSignos vitales de esta nota (úsalos tal cual en el párrafo de signos vitales): '+sv.join(', '); }
     if(ind&&(ind.innerText||'').trim()) mensaje+='\n\nIndicaciones y medicamentos escritos por el médico:\n'+ind.innerText.trim();
     let pac={}, ed0='', exp0='';
     try{ const c=collect(); pac={datos:c.datos,historial:c.historial}; exp0=String(c.datos.expediente||''); ed0=edad(c.datos.fnac,todayStr()); }catch(_){}
@@ -23130,13 +23134,14 @@ try{(function(){
     gen.classList.add('busy'); gen.disabled=true; lbl.textContent='Generando…';
     try{
       const vv=id=>String((document.getElementById(id)||{}).value||'').trim(), fechaNota=tp==='alta'?(vv('alta-egreso')||todayStr()):(vv('cl-fecha')||todayStr()), fechaIngreso=tp==='alta'?(vv('alta-ingreso')||vv('fIngreso')):vv('fIngreso');
-      const r=await window.hjmLongCall('hjmGenerarNota',{tipo:tp,tipoNota:tp==='alta'?'':tipoNota(),mensaje,edad:ed0?ed0+' años':'',fechaNota,fechaIngreso,paciente:pac},{step:m=>{ lbl.textContent='Reintentando…'; }});
+      const r=await window.hjmLongCall('hjmGenerarNota',{tipo:tp,tipoNota:tp==='alta'?'':tipoNota(),mensaje,edad:ed0?ed0+' años':'',fechaNota,horaNota:tp==='defuncion'?vv('cl-hora'):'',fechaIngreso,paciente:pac},{step:m=>{ lbl.textContent='Reintentando…'; }});
       const ed2=document.getElementById(gen.dataset.gmEd);
       let now=''; try{ now=String((document.getElementById('expediente')||{}).value||''); }catch(_){}
       if(!ed2||!ed2.isConnected||now!==exp0){ say('La nota generada se descartó porque cambiaste de paciente o cerraste la nota.','warn'); return; }
       const txt=String(r&&r.texto||'');
       gen._prev={}; gen._prev[ed2.id]=ed2.innerHTML; if(ind) gen._prev[ind.id]=ind.innerHTML; if(cres) gen._prev[cres.id]=cres.innerHTML;
-      if(tp==='comite'){
+      if(tp==='defuncion'){ put(ed2,defHtml(txt)); }
+      else if(tp==='comite'){
         const m=txt.match(/===\s*RESUMEN\s*===\s*([\s\S]*?)\s*===\s*DICTAMEN\s*===\s*([\s\S]*)$/i);
         if(m){ if(cres&&m[1].trim()) put(cres,html(m[1].trim())); if(m[2].trim()) put(ed2,html(m[2].trim())); else say('Gemini no redactó el dictamen: escribe en Dictamen lo que se decidió en la sesión.','warn'); }
         else put(ed2,html(txt));
