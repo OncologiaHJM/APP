@@ -351,7 +351,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="12.90">
+<meta name="application-version" content="12.91">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2891,7 +2891,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 12.90 · Fecha de publicación: 09.12.26</div>
+  <div class="app-footer-version">Versión 12.91 · Fecha de publicación: 09.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -24332,5 +24332,19 @@ body.hjm-child .app-footer{display:none!important}
 <script>/* 12.72 · «Resumen IA» en el acceso rápido */document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-pff-res]");if(!b)return;e.preventDefault();e.stopImmediatePropagation();const id=b.dataset.pffRes;try{document.getElementById("ppFrequentPop")?.querySelector("[data-pff-close]")?.click();}catch(_){}try{window.__hjmResOpen&&window.__hjmResOpen(id);}catch(err){console.error(err);}},true);</script>
 <script>/* 12.78 · «Resumen IA» en la hoja de datos (solo con permiso «Ver resumen») */(function(){const b=document.querySelector('[data-clinical-res]');if(!b)return;const ok=()=>{try{return typeof canPerm!=='function'||canPerm('ver_resumen');}catch(_){return false;}};const sync=()=>{const v=ok();if(b.hidden===v)b.hidden=!v;if(v&&!b.querySelector('svg')&&window.__gmIco){try{b.insertAdjacentHTML('afterbegin',window.__gmIco());}catch(_){}}};sync();setInterval(sync,1500);b.addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();const exp=(document.getElementById('expediente')||{}).value||'';let W=window;try{if(window.__hjmChildFormat&&parent.__hjmResOpenExp)W=parent;}catch(_){}try{W.__hjmResOpenExp&&W.__hjmResOpenExp(exp);}catch(err){console.error(err);}},true);})();</script>
 <script>/* 12.80 · editor de avisos: seleccionar/borrar imágenes y selección de texto normal */(function(){let sel=null,btn=null;const ed=()=>document.getElementById('avEd');const hide=()=>{if(sel)sel.classList.remove('av-sel');sel=null;if(btn)btn.remove();btn=null;};const save=()=>{try{ed().dispatchEvent(new Event('input',{bubbles:true}));}catch(_){}};const del=()=>{if(!sel)return;const im=sel;hide();im.remove();save();};const place=()=>{if(!sel||!btn)return;const r=sel.getBoundingClientRect();btn.style.top=Math.max(4,r.top+8)+'px';btn.style.left=Math.max(4,r.right-btn.offsetWidth-8)+'px';};document.addEventListener('click',e=>{const E=ed();if(btn&&e.target===btn){e.preventDefault();del();return;}const im=E&&e.target.closest&&e.target.closest('#avEd img');if(!im){if(sel)hide();return;}e.preventDefault();hide();sel=im;im.classList.add('av-sel');try{const r=document.createRange();r.selectNode(im);const s=getSelection();s.removeAllRanges();s.addRange(r);}catch(_){}btn=document.createElement('button');btn.type='button';btn.id='avImgDel';btn.textContent='✕ Quitar imagen';document.body.appendChild(btn);place();},true);document.addEventListener('keydown',e=>{if(!sel)return;if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();del();}else if(e.key==='Escape')hide();},true);document.addEventListener('scroll',place,true);window.addEventListener('resize',place);document.addEventListener('dragstart',e=>{if(e.target&&e.target.closest&&e.target.closest('#avEd img'))e.preventDefault();},true);})();</script>
+<script>
+/* 12.91 · Aviso de Defunción: lo que se escribe en la mitad de arriba se copia a la de abajo (renglón + 24) */
+try{(function(){
+  const done=new WeakSet();
+  const pos=c=>{ const st=c.style; return {l:parseFloat(st.left),t:parseFloat(st.top),w:parseFloat(st.width)}; };
+  function twinOf(root,c){ if(c._dfT!==undefined) return c._dfT; const a=pos(c); let t=null; if(a.t<374) t=[...root.querySelectorAll('.ed')].find(x=>{ const b=pos(x); return Math.abs(b.l-a.l)<.5&&Math.abs(b.w-a.w)<.5&&Math.abs(b.t-a.t-374.1)<1; })||null; c._dfT=t; return t; }
+  function copy(root,c){ const t=twinOf(root,c); if(!t||t===c) return; const a=c.firstElementChild, b=t.firstElementChild; if(!a||!b) return; if(b.innerHTML!==a.innerHTML){ b.innerHTML=a.innerHTML; if(c.hasAttribute('data-ov')) t.setAttribute('data-ov',''); else t.removeAttribute('data-ov'); try{ shrinkOne(t); }catch(_){} } }
+  function hook(){ const root=typeof BUILT!=='undefined'&&BUILT.defuncion; if(!root||done.has(root)) return; done.add(root);
+    const all=()=>root.querySelectorAll('.ed').forEach(c=>copy(root,c));
+    new MutationObserver(ms=>{ const seen=new Set(); ms.forEach(m=>{ const n=m.target.nodeType===1?m.target:m.target.parentElement; const c=n&&n.closest&&n.closest('.ed'); if(c&&!seen.has(c)){ seen.add(c); copy(root,c); } }); }).observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['data-ov']});
+    all(); }
+  setInterval(hook,1000);
+})();}catch(e){try{console.error(e);}catch(_){}}
+</script>
 </body>
 </html>
