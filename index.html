@@ -350,7 +350,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="12.40">
+<meta name="application-version" content="12.41">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2853,7 +2853,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 12.40 · Fecha de publicación: 09.12.26</div>
+  <div class="app-footer-version">Versión 12.41 · Fecha de publicación: 09.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -22255,7 +22255,19 @@ function calHTML(k){ const st=V[k], t=T(k), M=monthOf(st), first=new Date(M.y,M.
     const cl=[...new Set(es.map(e=>clinOf(e.clin).k))].slice(0,5), allOk=es.length&&es.every(e=>t==='quirofano'?!!e.aut:!!e.nota);
     cells+=`<button type="button" class="qc-d${d.getMonth()!==M.m?' out':''}${s===hoy()?' today':''}${s===st.sel?' sel':''}${es.length?' has':''}" data-qday="${s}" aria-label="${H(largo(s))}${es.length?' · '+es.length+' paciente'+(es.length>1?'s':''):''}" aria-pressed="${s===st.sel}"><span class="n">${d.getDate()}</span><span class="dots">${cl.map(c=>`<i style="--c:${clinOf(c).c}"></i>`).join('')}</span>${allOk?'<svg class="ck" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>':''}</button>`; }
   return `<div class="qc"><div class="qc-h"><button type="button" data-qcal="-1" aria-label="Mes anterior">‹</button><b>${MES[M.m]} ${M.y}</b><button type="button" data-qcal="1" aria-label="Mes siguiente">›</button><button type="button" class="qc-today" data-qcal="0">Hoy</button></div><div class="qc-w">${['L','M','M','J','V','S','D'].map(x=>`<span>${x}</span>`).join('')}</div><div class="qc-g">${cells}</div><div class="qc-leg">${CLIN.map(c=>`<span><i style="--c:${c.c}"></i>${H(c.s)}</span>`).join('')}</div></div>`; }
-function renderView(){ try{ qrScanSoon(); }catch(_){} const v=$i('qxView'); if(!v||!V.view) return; const k=V.view, st=V[k], t=T(k), A=AG[t];
+/* 12.41 · Nota de comité hecha a mano (hoja de datos, Notas, otra computadora o skill): la agenda la detecta y la liga sola.
+   Revisa a los pacientes sin nota de Comité (sesión de -7 a +3 días de hoy) y de Quirófano (sin resultado), una vez por versión del expediente. */
+const CMN_SEEN=new Map(); let CMN_T=0, CMN_RUN=false;
+function cmNoteScanSoon(){ clearTimeout(CMN_T); CMN_T=setTimeout(cmNoteScan,1200); }
+async function cmNoteScan(){ if(CMN_RUN) return; if(!(can('editar_comite')||can('editar_quirofano'))) return; CMN_RUN=true;
+  try{ const h=dkey(hoy()), exps=new Map();
+    list('comite').filter(e=>!offE(e)&&!e.nota&&e.fecha&&dkey(e.fecha)>=h-7*864e5&&dkey(e.fecha)<=h+3*864e5).forEach(e=>exps.set(nz(e.exp),e.exp));
+    list('quirofano').filter(e=>!offE(e)&&!e.nota&&!e.res&&(!e.fecha||dkey(e.fecha)>=h-864e5)).forEach(e=>exps.set(nz(e.exp),e.exp));
+    const todo=[...exps.values()].filter(x=>{ const f=fileByExp(x); if(!f) return false; const k=f.id+'|'+(f.modified||fileTime(f)||''); if(CMN_SEEN.get(nz(x))===k) return false; CMN_SEEN.set(nz(x),k); return true; });
+    await ppPool(todo,3,async exp=>{ try{ const {notes}=await patientComiteNotes(exp); const n=notes.find(z=>z.id&&dkey(z.p.fecha)>=h-120*864e5); if(!n) return; const sinDic=window.hjmComiteSinDictamen?window.hjmComiteSinDictamen(n.p):false;
+      noteSaved({exp:String(exp).trim(),id:n.id,autor:savedBy(n),fecha:n.p.fecha,hora:n.p.hora,parcial:sinDic,dic:sinDic?'':plain(n.p.dictamen||n.p.contenido).slice(0,240)}); }catch(_){} });
+  }finally{ CMN_RUN=false; } }
+function renderView(){ try{ qrScanSoon(); }catch(_){} try{ cmNoteScanSoon(); }catch(_){} const v=$i('qxView'); if(!v||!V.view) return; const k=V.view, st=V[k], t=T(k), A=AG[t];
   const sy=window.scrollY; let html='';
   const err=A.err?`<p class="qx-err">${H(A.err)}</p>`:'';
   const pend=A.q.length?`<span class="qx-sync">Guardando ${A.q.length} cambio${A.q.length>1?'s':''}…</span>`:(A.loaded?'':'<span class="qx-sync">Cargando agenda…</span>');
@@ -22719,7 +22731,7 @@ function noteSaved(info){ if(!info||!info.exp) return; const it=window.__qxNoteI
   if(it&&nz(it.exp)===nz(info.exp)&&Date.now()-it.t<6*3600000){ const e=AG[it.tipo]&&AG[it.tipo].items[it.entry]; if(e&&!(e.nota&&e.nota.id===info.id)){ agChange(it.tipo,e.id,it.tipo==='comite'?sesSet:{nota},par?'Resumen de sesión creado (pendiente dictamen)':'Nota de comité creada'); done=true; } window.__qxNoteIntent=null; }
   if(done&&list('comite').some(e=>e.nota&&e.nota.id===info.id)){ renderAll(); return; }
   list('comite').filter(e=>nz(e.exp)===nz(info.exp)&&!e.nota).sort((a,b)=>Math.abs(dkey(a.fecha)-dkey(info.fecha))-Math.abs(dkey(b.fecha)-dkey(info.fecha))).slice(0,1).forEach(e=>{ if(Math.abs(dkey(e.fecha)-dkey(info.fecha))<=45*864e5){ agChange('comite',e.id,sesSet,par?'Resumen de sesión ligado (pendiente dictamen)':'Nota de comité ligada al guardar'); done=true; } });
-  if(!par) list('quirofano').filter(e=>nz(e.exp)===nz(info.exp)&&!e.nota&&!e.res&&dkey(e.fecha)>=dkey(hoy())-864e5).forEach(e=>{ agChange('quirofano',e.id,{nota},'Nota de comité ligada al guardar'); done=true; });
+  if(!par) list('quirofano').filter(e=>nz(e.exp)===nz(info.exp)&&!e.nota&&!e.res&&!offE(e)&&(!e.fecha||dkey(e.fecha)>=dkey(hoy())-864e5)).forEach(e=>{ agChange('quirofano',e.id,{nota},'Nota de comité ligada al guardar'); done=true; });
   if(done) renderAll(); }
 
 /* ---------- Impresión de listas ---------- */
