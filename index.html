@@ -350,7 +350,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="12.42">
+<meta name="application-version" content="12.43">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2853,7 +2853,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 12.42 · Fecha de publicación: 09.12.26</div>
+  <div class="app-footer-version">Versión 12.43 · Fecha de publicación: 09.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -22324,6 +22324,20 @@ function patientField(label, value, icon){
   return `<div><small>${icon}${label}</small>${H(value||'—')}</div>`;
 }
 function telLine(e){ const tels=[e.telUno,e.telDos].filter(Boolean).map(x=>`<a href="tel:${H(x)}">${H(x)}</a>`).join('<i>·</i>'); return tels?`<span class="qx-id-tel">${tels}</span>`:''; }
+function slotPop(btn,id){ document.querySelectorAll('.qx-slotpop').forEach(x=>x.remove()); const e=AG.quirofano.items[id]; if(!e) return; let tu=e.turno||'', sa=String(e.sala||'10'), tq=e.tq||'';
+  const p=document.createElement('div'); p.className='qx-slotpop'; p.setAttribute('role','dialog');
+  const seg=(k,opts,v)=>`<div class="sp-seg" data-k="${k}">${opts.map(([val,l])=>`<button type="button" data-v="${val}" aria-pressed="${val===v}">${l}</button>`).join('')}</div>`;
+  const draw=()=>{ p.innerHTML=`<small>Turno</small>${seg('tu',[['M','Matutino'],['V','Vespertino'],['','Por definir']],tu)}<div class="sp-so"${tu?'':' hidden'}><small>Sala</small><input type="number" min="1" max="30" value="${H(sa)}" class="sp-sala"><small>Orden</small>${seg('tq',[['1','1.º'],['2','2.º'],['3','3.º'],['','?']],tq)}</div><div class="sp-act"><button type="button" class="qx-btn sm" data-sp="x">Cancelar</button><button type="button" class="qx-btn sm pri" data-sp="ok">Guardar</button></div>`; };
+  draw(); document.body.appendChild(p); const r=btn.getBoundingClientRect(); p.style.top=Math.min(innerHeight-p.offsetHeight-8,r.bottom+6)+'px'; p.style.left=Math.max(8,Math.min(innerWidth-p.offsetWidth-8,r.left))+'px';
+  const close=()=>{p.remove();document.removeEventListener('pointerdown',out,true);}; const out=ev=>{ if(!p.contains(ev.target)) close(); }; setTimeout(()=>document.addEventListener('pointerdown',out,true));
+  p.addEventListener('input',ev=>{ if(ev.target.classList.contains('sp-sala')) sa=ev.target.value.trim(); });
+  p.addEventListener('click',ev=>{ const b=ev.target.closest('button'); if(!b) return; const g=b.closest('.sp-seg');
+    if(g){ if(g.dataset.k==='tu') tu=b.dataset.v; else tq=b.dataset.v; draw(); return; }
+    if(b.dataset.sp==='x') return close();
+    if(b.dataset.sp==='ok'){ const set=tu?{turno:tu,sala:sa||'10',tq:tq}:{turno:'',sala:'',tq:''};
+      if(tu&&tq){ const clash=Object.values(AG.quirofano.items).find(o=>o&&o.id!==id&&!o.can&&!o.noaut&&o.fecha===e.fecha&&o.turno===tu&&String(o.sala||'10')===String(set.sala)&&String(o.tq||'')===tq); if(clash){ say(`Ese lugar ya lo tiene ${clash.nombre||'otro paciente'}.`,'warn'); return; } }
+      close(); agChange('quirofano',id,set,'Turno, sala y orden'); } });
+}
 function patientDetails(e,t){
   /* 12.36 · Jerarquía: cirugía y diagnóstico arriba; adscrito y teléfonos en una línea discreta */
   const phone='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 3 4 1 1 5-3 2a14 14 0 0 0 6 6l2-3 5 1 1 4c-1 3-4 3-7 2A22 22 0 0 1 3 8c-1-3 0-5 2-5Z"/></svg>';
@@ -22361,7 +22375,7 @@ function qxCard(e){ if(offE(e)) return offCard(e,'quirofano'); const ci=clinOf(e
   if(!e.fecha&&canEd) act+=`<button type="button" class="qx-btn sm ed qx-fecha" data-qe="edit" data-id="${H(e.id)}">${IC.cal}Asignar fecha de cirugía</button>`;
   if(e.aut?role:(isTec()||role||canEd)) act+=`<div class="qx-cancel-actions"><button type="button" class="qx-btn sm bad" data-qe="cancel" data-id="${H(e.id)}">${IC.cancelCal}Cancelar programación</button>${canDelE(e,'quirofano')?surgeryDeleteButton(e):''}</div>`;
   const more=`<span class="sp"></span>${e.aut&&role&&!e.res?`<button type="button" class="qx-btn ghost sm qx-mini" data-qe="unaut" data-id="${H(e.id)}">Cancelar autorización</button>`:''}`;
-  return `<article class="qx-card col${e.aut?' done':''}${V.open.has(e.id)?' open':''}" style="--c:${ci.c}"><div class="qx-c-top">${slotHTML(e,'big')}<div class="qx-c-id">${nameBtn(e,'qe')}<span>Exp. ${H(e.exp||'—')}${age?' · '+H(age)+' años':''}${e.sol?' · Solicitud de cirugía':''}</span>${telLine(e)}<span class="qx-chip clin qx-id-clin" style="--bg:${ci.bg};--fg:${ci.fg}">${H(ci.n)}</span></div><div class="qx-chips">${e.np?'<span class="qx-chip np">No programada</span>':''}${canEd&&(!e.aut||role)?editDataIcon(e,'qe'):''}${fileBtn(e,'qe')}</div></div>
+  return `<article class="qx-card col${e.aut?' done':''}${V.open.has(e.id)?' open':''}" style="--c:${ci.c}"><div class="qx-c-top">${canEd&&!e.aut&&!e.can&&!e.noaut?`<button type="button" class="qx-slot-btn" data-qe="slot" data-id="${H(e.id)}" title="Asignar turno, sala y orden" aria-label="Asignar turno, sala y orden">${slotHTML(e,'big')}</button>`:slotHTML(e,'big')}<div class="qx-c-id">${nameBtn(e,'qe')}<span>Exp. ${H(e.exp||'—')}${age?' · '+H(age)+' años':''}${e.sol?' · Solicitud de cirugía':''}</span>${telLine(e)}<span class="qx-chip clin qx-id-clin" style="--bg:${ci.bg};--fg:${ci.fg}">${H(ci.n)}</span></div><div class="qx-chips">${e.np?'<span class="qx-chip np">No programada</span>':''}${canEd&&(!e.aut||role)?editDataIcon(e,'qe'):''}${fileBtn(e,'qe')}</div></div>
     ${miniHTML(e,'quirofano')}<div class="qx-c-body qx-patient-fields">${patientDetails(e,'quirofano')}</div>${agPendHTML(e,'quirofano',canEd)}
     ${e.np?'':stepsQx(e)}<div class="qx-who">${whoLine(e,[['creado','Programado por'],['comp','Expediente completado por']])}</div>${e.aut&&e.aut.por?`<div class="qx-autby">${IC.lock}<span>Autorizó: <b>${H(whoName(e.aut.por))}</b> · ${H(tsTxt(e.aut.ts))}</span></div>`:''}${qrHTML(e)}<div class="qx-c-act">${act}${more}</div></article>`; }
 function daySummary(es,t){ es=es.filter(e=>!offE(e)); if(t==='quirofano'){ const a=es.filter(e=>e.aut).length, c=es.filter(e=>e.comp&&!e.aut).length; return `<div class="qx-sum"><div><b>${es.length}</b><small>Tentativos</small></div><div><b>${c}</b><small>Completos</small></div><div><b>${a}</b><small>Autorizados</small></div></div>`; } const s=es.filter(e=>e.nota&&!e.nota.parcial).length; return `<div class="qx-sum"><div><b>${es.length}</b><small>Agendados</small></div><div><b>${s}</b><small>Sesionados</small></div><div><b>${es.length-s}</b><small>Pendientes</small></div></div>`; }
@@ -22500,7 +22514,7 @@ function viewClick(e){ const t=e.target.closest('button'); if(!t) return; const 
   if(t.dataset.qtab){ st.tab=t.dataset.qtab; renderView(); return; }
   if(t.dataset.qa==='add'){ openAdd(T(k),{fecha:k==='qx'?'':st.sel}); return; }
   if(t.dataset.qa==='print'){ printAsk(k); return; }
-  const id=t.dataset.id; if(t.dataset.qe){ const e=AG.quirofano.items[id]; if(!e) return; const a=t.dataset.qe; if(qrAct(a,e)) return; if(a==='tocm'){ openAdd('comite',{exp:e.exp,nombre:e.nombre,fnac:e.fnac,dx:e.dx,ads:e.ads,clin:e.clin,telUno:e.telUno,telDos:e.telDos,fecha:''}); return; } if(a==='steps') openSteps(id); else if(a==='auth') openAuth(id); else if(a==='plan') openAuth(id,true); else if(a==='edit') openAdd('quirofano',e,id); else if(a==='file') openFile(e.exp); else if(a==='del'||a==='delPending') delEntry('quirofano',id,t,a==='delPending'); else if(a==='noaut') reasonAsk('quirofano',id,'noaut'); else if(a==='cancel') reasonAsk('quirofano',id,'can'); else if(a==='unaut') unAuth(id,t); else if(a==='restore') agChange('quirofano',id,e.can?{can:null}:{noaut:null},'Programación restaurada'); return; }
+  const id=t.dataset.id; if(t.dataset.qe){ const e=AG.quirofano.items[id]; if(!e) return; const a=t.dataset.qe; if(qrAct(a,e)) return; if(a==='tocm'){ openAdd('comite',{exp:e.exp,nombre:e.nombre,fnac:e.fnac,dx:e.dx,ads:e.ads,clin:e.clin,telUno:e.telUno,telDos:e.telDos,fecha:''}); return; } if(a==='steps') openSteps(id); else if(a==='auth') openAuth(id); else if(a==='plan') openAuth(id,true); else if(a==='slot') slotPop(t,id); else if(a==='edit') openAdd('quirofano',e,id); else if(a==='file') openFile(e.exp); else if(a==='del'||a==='delPending') delEntry('quirofano',id,t,a==='delPending'); else if(a==='noaut') reasonAsk('quirofano',id,'noaut'); else if(a==='cancel') reasonAsk('quirofano',id,'can'); else if(a==='unaut') unAuth(id,t); else if(a==='restore') agChange('quirofano',id,e.can?{can:null}:{noaut:null},'Programación restaurada'); return; }
   if(t.dataset.ce){ const e=AG.comite.items[id]; if(!e) return; const a=t.dataset.ce;
     if(a==='program'){
       const existing=committeeSurgery(e);
@@ -24195,7 +24209,8 @@ html body details.cen-rv>summary::before{display:none!important}
 html:root body .qx-list.rows .qx-rsel>.qx-row-state{display:flex!important;flex-direction:column!important;align-items:center!important;justify-self:center!important;gap:4px!important;text-align:center}
 html:root body .qx-list.rows .qx-rsel>.qx-row-state>*{margin:0!important;align-self:center!important}
 </style>
-<style id="hjm1242">html:root body .qx-chip.clin{display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:1!important;height:22px!important;padding:0 10px!important;box-sizing:border-box!important;text-align:center!important}html:root body .qx-card .qx-c-id .qx-id-clin{padding:0 10px!important;height:22px!important}html:root body .qx-chip.clin.qx-row-clin{height:20px!important;padding:0 8px!important}.qx-id-tel{display:block;font-size:12px;color:#6B7686}.qx-id-tel a{color:inherit;text-decoration:none}.qx-id-tel a:hover{color:#1F5FAD;text-decoration:underline}.qx-id-tel i{font-style:normal;margin:0 4px;opacity:.5}</style>
+<style id="hjm1242">.qx-slot-btn{all:unset;cursor:pointer;border-radius:50%;display:inline-flex;transition:transform .12s}.qx-slot-btn:hover{transform:scale(1.06)}.qx-slot-btn:focus-visible{outline:2px solid #2F6FB5;outline-offset:2px}.qx-slotpop{position:fixed;z-index:9999;background:#fff;border:1px solid #DDE3EA;border-radius:14px;box-shadow:0 12px 32px rgba(20,34,60,.18);padding:12px;width:260px;display:flex;flex-direction:column;gap:6px;font:13px system-ui}.qx-slotpop small{font-size:11px;font-weight:700;color:#6B7686;text-transform:uppercase;letter-spacing:.03em}.qx-slotpop .sp-so{display:flex;flex-direction:column;gap:6px}.qx-slotpop .sp-so[hidden]{display:none}.sp-seg{display:flex;gap:2px;background:#EEF1F5;border-radius:10px;padding:3px}.sp-seg button{flex:1;border:0;background:none;border-radius:8px;padding:7px 4px;font:600 12px system-ui;color:#5B6472;cursor:pointer}.sp-seg button[aria-pressed=true]{background:#fff;color:#14223C;box-shadow:0 1px 2px rgba(0,0,0,.08)}.sp-sala{height:34px;border:1px solid #D3DAE4;border-radius:10px;padding:0 10px;font:600 13px system-ui}.sp-act{display:flex;justify-content:flex-end;gap:6px;margin-top:4px}
+html:root body .qx-chip.clin{display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:1!important;height:22px!important;padding:0 10px!important;box-sizing:border-box!important;text-align:center!important}html:root body .qx-card .qx-c-id .qx-id-clin{padding:0 10px!important;height:22px!important}html:root body .qx-chip.clin.qx-row-clin{height:20px!important;padding:0 8px!important}.qx-id-tel{display:block;font-size:12px;color:#6B7686}.qx-id-tel a{color:inherit;text-decoration:none}.qx-id-tel a:hover{color:#1F5FAD;text-decoration:underline}.qx-id-tel i{font-style:normal;margin:0 4px;opacity:.5}</style>
 <style id="hjm1223">
 /* 12.23 · En la ventana del paciente solo se ve UNA página a la vez (nada de dos vistas encimadas) */
 @media screen{
