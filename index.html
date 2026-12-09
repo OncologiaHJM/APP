@@ -351,7 +351,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="12.86">
+<meta name="application-version" content="12.87">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2891,7 +2891,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 12.86 · Fecha de publicación: 09.12.26</div>
+  <div class="app-footer-version">Versión 12.87 · Fecha de publicación: 09.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -22405,14 +22405,12 @@ function canDelE(e,t){ if(!e) return false; const locked=!!(e.aut||e.noaut);
 function isMine(e){ const u=me(); if(!(u&&e&&e.creado)) return false; const por=String(e.creado.por||''); if(por.toLowerCase()===String(u).toLowerCase()) return true; if(!e.creado.skill) return false; try{ const r=userRecord(u), n=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,''); return !!(r&&n(por.replace(/^SKILL\s*·\s*/i,''))===n(r.nombre)); }catch(_){ return false; } }
 /* v10.65 · Valoración preoperatoria (VPO): «amerita» por omisión en mayores de 50 años; se puede marcar o desmarcar. vpoReq: 'si'|'no' (vacío = automático); vpo: 'si'|'no' */
 function vpoReq(e){ if(e.vpoReq==='si') return true; if(e.vpoReq==='no') return false; const a=parseInt(ageOf(e.fnac,e.fecha),10); return a>50; }
-function vpoChip(e){ if(!vpoReq(e)) return ''; if(e.vpo==='si') return '<span class="qx-chip ok vpo-chip">Con VPO</span>'; let ed=false; try{ ed=can('editar_quirofano')&&(!e.aut||isQxRole()); }catch(_){} return ed?'<span class="qx-chip warn vpo-chip" role="button" tabindex="0" data-qvpo="'+H(e.id)+'" title="Toca para marcar que ya tiene VPO" style="cursor:pointer">Sin VPO · marcar lista</span>':'<span class="qx-chip warn vpo-chip">Sin VPO</span>'; }
-/* 12.85 · «Sin VPO» del panel: se toca para marcar que la VPO ya llegó (aun con el expediente completo) */
-document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-qvpo]'); if(!b) return; ev.preventDefault(); ev.stopPropagation(); const id=b.dataset.qvpo, e=AG.quirofano.items[id]; if(!e) return; if(!(can('editar_quirofano')&&(!e.aut||isQxRole()))) return; agChange('quirofano',id,{vpo:'si'},'Tiene valoración preoperatoria'); try{ say('VPO marcada como lista.','ok'); }catch(_){} },true);
+function vpoChip(e){ if(!vpoReq(e)) return ''; return e.vpo==='si'?'<span class="qx-chip ok vpo-chip">Con VPO</span>':'<span class="qx-chip warn vpo-chip">Sin VPO</span>'; }
 function qxCard(e){ if(offE(e)) return offCard(e,'quirofano'); const ci=clinOf(e.clin), age=ageOf(e.fnac,e.fecha), canEd=can('editar_quirofano'), role=isQxRole();
   let act='';
   if(e.res){ act=`<span class="qx-chip ${e.res.v==='operado'?'ok':'warn'}">${e.res.v==='operado'?'Se operó':'Se difirió'}${e.res.motivo?' · '+H(e.res.motivo):''}</span>`; }
   if(!e.comp&&!e.aut){ act+=canEd?`<button type="button" class="qx-btn pri sm" data-qe="steps" data-id="${H(e.id)}">${IC.folder}Completar expediente</button>`:`<span class="qx-chip warn">Expediente incompleto</span>`; if(role) act+=`<div class="qx-auth-pair"><button type="button" class="qx-btn gold sm" data-qe="auth" data-id="${H(e.id)}">${IC.check}Autorizar</button><button type="button" class="qx-btn sm bad" data-qe="noaut" data-id="${H(e.id)}">${IC.no}No autorizar</button></div>`; }
-  else if(!e.aut){ act+='<span class="qx-chip qx-complete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Expediente completo</span>'; act+=role?`<div class="qx-auth-pair"><button type="button" class="qx-btn gold sm" data-qe="auth" data-id="${H(e.id)}">${IC.check}Autorizar</button><button type="button" class="qx-btn sm bad" data-qe="noaut" data-id="${H(e.id)}">${IC.no}No autorizar</button></div>`:`<span class="qx-chip warn">Esperando autorización de Jefatura</span>`; }
+  else if(!e.aut){ act+=canEd&&!e.noaut?`<button type="button" class="qx-chip qx-complete" data-qe="steps" data-id="${H(e.id)}" title="Abrir para revisar o editar el expediente" style="cursor:pointer;border:0;font:inherit;width:100%"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Expediente completo</button>`:'<span class="qx-chip qx-complete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Expediente completo</span>'; act+=role?`<div class="qx-auth-pair"><button type="button" class="qx-btn gold sm" data-qe="auth" data-id="${H(e.id)}">${IC.check}Autorizar</button><button type="button" class="qx-btn sm bad" data-qe="noaut" data-id="${H(e.id)}">${IC.no}No autorizar</button></div>`:`<span class="qx-chip warn">Esperando autorización de Jefatura</span>`; }
   else act+=`<span class="qx-chip ok">${IC.check} Autorizado${e.turno?' · '+TURNO[e.turno]:''}</span>${e.aut.inc&&!e.comp?'<span class="qx-chip warn">Autorizado con expediente incompleto</span>':''}<span class="qx-chip">${IC.lock} Turno bloqueado</span>`;
   /* v10.68 · sin nota de comité: agendar a Comité (o mostrar la sesión ya agendada) */
   if(!e.nota&&!e.res&&!e.aut){ const cs=list('comite').filter(c=>nz(c.exp)===nz(e.exp)&&!offE(c)&&!c.nota&&dkey(c.fecha)>=dkey(hoy())).sort((a,b)=>dkey(a.fecha)-dkey(b.fecha))[0];
