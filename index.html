@@ -59,7 +59,7 @@ B.setU=function(u){B.u=u||'';try{if(B.u)sessionStorage.setItem('hjm-beta-u',B.u)
 B.who=function(){if(child()){try{return parent.HJM_BETA.who();}catch(_){return '';}}if(!B.u){try{B.u=sessionStorage.getItem('hjm-beta-u')||'';}catch(_){}}return B.u;};
 B.shared=function(){return !!(B.ses&&B.ses.compartida);};
 B.sinPriv=function(){return B.shared()&&!(B.ses&&B.ses.suplanta);};
-B.pick=function(s){const dlg=shell();if(!dlg)return;B.ses=s;applyUsers(inject(s));try{SESSION_ADSCRITO='';SESSION_RESIDENT='';}catch(_){}
+B.pick=function(s){const dlg=shell();if(!dlg)return;B.ses=s;applyUsers(inject(s));try{SESSION_ADSCRITO='';SESSION_RESIDENT='';SESSION_USR='';}catch(_){}
  dlg.classList.remove('beta-denied');dlg.classList.add('beta-shared');$('betaG').hidden=true;
  let o=$('betaSharedOut');if(!o){o=document.createElement('button');o.type='button';o.id='betaSharedOut';o.className='beta-out';o.textContent='Cerrar sesión';o.onclick=()=>{B.clear();B.out();wipe();location.reload();};const bt=document.querySelector('#dlgResidentGate .resident-gate-buttons');bt.after(o);}
  const n=$('residentGateName');if(n){n.value='';n.required=true;}status('Cuenta del servicio: '+s.email+'. Escribe tu usuario para continuar.','info');if(!dlg.open)dlg.showModal();setTimeout(()=>{try{n.focus();}catch(_){}},80);};
@@ -87,7 +87,7 @@ B.gate0=null;B.gate=function(opt){opt=opt||{};if(B.blocked&&B.token())return;con
  status(opt.msg||'',opt.state);if(!dlg.open)dlg.showModal();$('betaG').hidden=!!opt.lock;
  if(!opt.lock)B.renderBtn();if(!opt.lock&&!opt.keep&&B.token())B.enter();
  else if(!opt.lock&&!B.token()){let o='',sw='';try{o=localStorage.getItem('hjm-beta-out');sw=localStorage.getItem('hjm-beta-switch');localStorage.removeItem('hjm-beta-switch');}catch(_){}B.silent();}};
-B.denied=function(msg,pend,grupal){const em=B.email;B.ses=null;const dd=$('dlgResidentGate');if(B.blocked&&dd&&dd.open&&dd.classList.contains('beta-denied'))return;B.blocked=true;try{SESSION_ADSCRITO='';SESSION_RESIDENT='';}catch(_){}
+B.denied=function(msg,pend,grupal){const em=B.email;B.ses=null;const dd=$('dlgResidentGate');if(B.blocked&&dd&&dd.open&&dd.classList.contains('beta-denied'))return;B.blocked=true;try{SESSION_ADSCRITO='';SESSION_RESIDENT='';SESSION_USR='';}catch(_){}
  const dlg=shell();if(!dlg)return;try{resetTechnicalAdmin();}catch(_){}status('');let f=$('betaFinal');
  if(!f){f=document.createElement('div');f.id='betaFinal';f.innerHTML='<p class="gate-final-title">Versión de Prueba Finalizada</p><p class="resident-gate-legal gate-final-note">Aplicación Web en espera de autorización por la División Médica del Hospital Juárez de México para su uso</p><p class="beta-g-who" id="betaFinalWho"></p><button type="button" class="beta-out" id="betaFinalOut">Cerrar sesión</button><button type="button" class="beta-req-link" id="betaReqOpen">Solicitar acceso a versión de prueba</button><div id="betaReq" hidden><label class="resident-gate-field beta-req-field"><span>Usuario</span><input id="betaReqQ" autocomplete="off" placeholder="Escribe tu nombre" role="combobox" aria-autocomplete="list" aria-controls="betaReqSug"><div id="betaReqSug" class="gate-suggestions" role="listbox" hidden></div></label><div class="resident-gate-buttons"><button type="button" class="resident-gate-submit" id="betaReqGo">Solicitar acceso</button></div><p class="beta-req-msg" id="betaReqMsg" role="alert"></p></div>';$('betaG').before(f);
   let lista=null,elegido='';const nz=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
@@ -351,7 +351,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="12.63">
+<meta name="application-version" content="12.64">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2854,7 +2854,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 12.63 · Fecha de publicación: 09.12.26</div>
+  <div class="app-footer-version">Versión 12.64 · Fecha de publicación: 09.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -8608,11 +8608,15 @@ function applyUsers(list){
     else if(p.autoClinic)HJM_STAFF.adscritos.forEach(a=>{if(a.clinica&&!p.opts.includes(a.clinica))p.opts.push(a.clinica);});
   });}catch(_){}
   try{if(typeof syncAltaClinicFromAdscrito==="function"&&BUILT.alta)syncAltaClinicFromAdscrito();}catch(_){}
+  /* 12.64 · si cambió el nombre completo de quien está en sesión, la sesión se pone al día (se identifica por su usuario, no por el nombre viejo) */
+  try{const k=SESSION_USR;const rec=k?userRecord(k):null;if(rec){const ad=rec.tipo==="adscrito";const na=ad?rec.nombre:"",nr=ad?"":printName(rec);SESSION_USR=rec.usuario;if(na!==SESSION_ADSCRITO||nr!==SESSION_RESIDENT){SESSION_ADSCRITO=na;SESSION_RESIDENT=nr;try{applySessionResident();}catch(_){}}}}catch(_){}
   return true;
 }
 function userRecord(v){
   const raw=normalizeStaffName(v), t=raw==="NIMCY"?"NIMCY LUCAS":raw;if(!t)return null;
-  return HJM_USERS.find(u=>normalizeStaffName(u.usuario)===t)||HJM_USERS.find(u=>normalizeStaffName(u.nombre)===t)||HJM_USERS.find(u=>normalizeStaffName(printName(u))===t)||null;
+  const r=HJM_USERS.find(u=>normalizeStaffName(u.usuario)===t)||HJM_USERS.find(u=>normalizeStaffName(u.nombre)===t)||HJM_USERS.find(u=>normalizeStaffName(printName(u))===t);if(r)return r;
+  /* 12.64 · el servidor puede dar el usuario con «R5OCYC» (p. ej. «URIEL R5OCYC») y la lista local lo guarda sin él: se busca también sin el sufijo, para que el usuario ligado a su correo siempre se reconozca */
+  const t2=t.replace(/\s+R\s*[1-9]\s*(OCYC|CYC|CO|GO|OM)$/,"").trim();return t2&&t2!==t?(HJM_USERS.find(u=>normalizeStaffName(u.usuario)===t2)||null):null;
 }
 /* ---- Lista vigente = lista incrustada + cambios pendientes de integrar (los que viven en Drive) ----
    Cada cambio: clave del usuario → {op:"set"|"del", ts, u:{usuario,nombre,tipo,servicio}}. El más reciente por usuario gana. */
@@ -8796,7 +8800,7 @@ function installStaffDatalists(){
   const medico=$("medico"),residente=$("residente");if(medico){medico.removeAttribute("list");medico.setAttribute("autocomplete","off");}if(residente){residente.setAttribute("list","hjm-residentes");residente.setAttribute("autocomplete","off");}
 }
 installStaffDatalists();
-let SESSION_RESIDENT="",SESSION_ADSCRITO="";
+let SESSION_RESIDENT="",SESSION_ADSCRITO="",SESSION_USR="";
 function currentResidentName(){return String(SESSION_ADSCRITO||SESSION_RESIDENT||($("residente")&&$("residente").value)||"").trim();}
 function sessionUserName(){return String(SESSION_ADSCRITO||SESSION_RESIDENT||"").trim();}
 function currentAuthorRole(){return SESSION_ADSCRITO||staffAdscrito(currentResidentName())?"adscrito":"residente";}
@@ -11332,7 +11336,7 @@ function applyGateUser(name){
   const entered=String(name||"").trim().toLocaleUpperCase("es-MX"),rec=userRecord(entered),adscrito=rec?(rec.tipo==="adscrito"?{nombre:rec.nombre}:null):staffAdscritoLoose(entered);
   TECH_ADMIN_SESSION="";
   /* Registrado: queda en sesión su NOMBRE COMPLETO (el que se imprime). Nombre libre: se usa tal cual. */
-  SESSION_ADSCRITO=adscrito?adscrito.nombre:"";SESSION_RESIDENT=adscrito?"":(rec?printName(rec):entered);applySessionResident();
+  SESSION_USR=rec?rec.usuario:"";SESSION_ADSCRITO=adscrito?adscrito.nombre:"";SESSION_RESIDENT=adscrito?"":(rec?printName(rec):entered);applySessionResident();
   if(BUILT.alta&&typeof syncAltaClinicFromAdscrito==="function")syncAltaClinicFromAdscrito();
   refresh();
   if(currentClinical&&typeof renderClinicalRecents==="function")renderClinicalRecents(currentClinical);
@@ -11356,7 +11360,7 @@ function idleLock(){   if(window.__hjmChildFormat)return hjmChildIdleLock(); if(
   if(Date.now()-LAST_ACTIVITY<IDLE_MS)return false;
   LAST_ACTIVITY=Date.now();
   if(current){try{captureCurrentRecent();}catch(_){}}
-  SESSION_ADSCRITO="";SESSION_RESIDENT="";IDLE_LOCKED=true;try{ppFiltClear();}catch(_){}
+  SESSION_ADSCRITO="";SESSION_RESIDENT="";SESSION_USR="";IDLE_LOCKED=true;try{ppFiltClear();}catch(_){}
   HJM_BETA.idle();openResidentGate({keep:true});
   gateStatus("La sesión se cerró por 10 minutos sin uso.","info");
   return true;
@@ -11379,7 +11383,7 @@ $("bandExit").onclick=async()=>{ try{ppFiltClear();}catch(_){}
     try{ if(typeof ARW!=="undefined"&&ARW.open&&typeof arWinClose==="function")arWinClose(true); }catch(_){}
     ["dlgArView","dlgStats"].forEach(id=>{ try{ const d=document.getElementById(id); if(d&&d.open)d.close(); }catch(_){} });
     window.scrollTo(0,0);
-    SESSION_ADSCRITO="";SESSION_RESIDENT="";
+    SESSION_ADSCRITO="";SESSION_RESIDENT="";SESSION_USR="";
     try{ admvSync(); }catch(_){}
     HJM_BETA.lockUI();
     let ok=true;
@@ -19124,7 +19128,7 @@ document.addEventListener("click",e=>{ if(e.target.closest&&e.target.closest("#b
 /* ---------- v3.06 · Configuración: el engrane la abre a todos; al administrador le queda como última pestaña del Panel de Control ---------- */
 let CFG_ONLY=false, cfgPer=7, cfgLoadAt=0;
 const CFG_COLS=[["opn","Pacientes abiertos"],["crt","Pacientes creados"],["upd","Pacientes actualizados"],["nts","Notas realizadas"],["ia","Notas con IA"],["ind","Indicaciones realizadas"],["prt","Impresiones"]];
-function cfgRec(){ try{ return userRecord(sessionUserName()); }catch(_){ return null; } }
+function cfgRec(){ try{ return (SESSION_USR&&userRecord(SESSION_USR))||userRecord(sessionUserName())||(window.HJM_BETA&&HJM_BETA.ses&&HJM_BETA.ses.usuario?userRecord(HJM_BETA.ses.usuario):null); }catch(_){ return null; } }
 const HOME_PERM={hospitalizados:["ver_hospitalizados"],todos:["ver_expedientes"],censo:["ver_censo","ver_censos_archivados"],quirofano:["ver_quirofano"],comite:["ver_comite"],nuevo:["crear_pacientes"]};
 function homeAllowed(u,v){ try{ if(!u) return true; const e=accessEffective(u); return (HOME_PERM[v]||[]).some(k=>e[k]===true); }catch(_){ return true; } }
 function homeFor(u){ if(u&&u.tipo==="administrativo"&&!u.inicio&&homeAllowed(u,"censo")) return "censo"; const want=u&&["todos","censo","quirofano","comite","hospitalizados"].includes(u.inicio)?u.inicio:"hospitalizados"; if(!u||homeAllowed(u,want)) return want; return ["censo","hospitalizados","todos","quirofano","comite"].find(v=>homeAllowed(u,v))||want; }
@@ -19179,7 +19183,7 @@ function cfgSave(patch){
   if(!usersChange(ch)) return {ok:false,err:"La lista debe conservar al usuario administrador."};
   const rec=userRecord(usuario);
   if(rec){   /* la sesión sigue con el nombre nuevo */
-    if(rec.tipo==="adscrito"){ SESSION_ADSCRITO=rec.nombre; SESSION_RESIDENT=""; } else { SESSION_RESIDENT=printName(rec); SESSION_ADSCRITO=""; }
+    SESSION_USR=rec.usuario; if(rec.tipo==="adscrito"){ SESSION_ADSCRITO=rec.nombre; SESSION_RESIDENT=""; } else { SESSION_RESIDENT=printName(rec); SESSION_ADSCRITO=""; }
     try{ applySessionResident(); }catch(_){}
     try{ if(BUILT.alta&&typeof syncAltaClinicFromAdscrito==="function") syncAltaClinicFromAdscrito(); }catch(_){}
     try{ refresh(); }catch(_){}
@@ -23675,7 +23679,7 @@ try{(function(){
   function ponerAlDia(){ try{ if(window.CEN) CEN.listAt=0; }catch(_){} setTimeout(()=>{ try{ window.cenHojaSync&&window.cenHojaSync(true); }catch(_){} },1500); }
   const pref=()=>{ try{ return localStorage.getItem('hjmPrefCargarCenso')!=='0'; }catch(_){ return true; } };
   function sync(){ const sg=$('cenSeg'), tb=sg&&sg.parentNode; let b=$('btnCarCenso'); const ver=tec()&&pref()&&!!sg&&!sg.hidden;
-    if(!b){ if(!tb) return; b=document.createElement('button'); b.type='button'; b.id='btnCarCenso'; b.className='gm-fill cc-open'; b.title='Carga un censo desde su hoja de Google Sheets: se copia verificado, se revisa que cuadre y se pone al día a los pacientes'; b.innerHTML=ico()+'<span>Cargar censo</span>'; b.addEventListener('click',e=>{ e.preventDefault(); abrir(); }); }
+    if(!b){ if(!tb) return; b=document.createElement('button'); b.type='button'; b.id='btnCarCenso'; b.className='gm-fill cc-open'; b.title='Carga un censo desde su hoja de Google Sheets: se copia verificado, se revisa que cuadre y se pone al día a los pacientes'; b.innerHTML=ico()+'<span>Cargar censo</span><span class="cc-ia" aria-label="usa IA">IA</span>'; b.addEventListener('click',e=>{ e.preventDefault(); abrir(); }); }
     if(tb&&b.parentNode!==tb) tb.insertBefore(b,sg);
     if(b.hidden!==!ver) b.hidden=!ver; }
   setInterval(sync,1000); new MutationObserver(()=>{ const sg=$('cenSeg'), b=$('btnCarCenso'); if(sg&&(!b||b.parentNode!==sg.parentNode)) sync(); }).observe(document.body,{childList:true,subtree:true});
@@ -24217,6 +24221,15 @@ html:root body .qx-card .qx-c-top:has(>.qx-slot-btn){grid-template-columns:auto 
 html:root body .qx-chip.clin{display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:1!important;height:22px!important;padding:0 10px!important;box-sizing:border-box!important;text-align:center!important}html:root body .qx-card .qx-c-id .qx-id-clin{padding:0 10px!important;height:22px!important}html:root body .qx-chip.clin.qx-row-clin{height:20px!important;padding:0 8px!important}.qx-id-tel{display:block;font-size:12px;color:#6B7686}.qx-id-tel a{color:inherit;text-decoration:none}.qx-id-tel a:hover{color:#1F5FAD;text-decoration:underline}.qx-id-tel i{font-style:normal;margin:0 4px;opacity:.5}</style>
 <style id="hjm1260">html:root body #ppFrequentPop#ppFrequentPop{width:min(340px,calc(100vw - 16px))!important;padding:8px 10px!important;border-radius:14px!important}html:root body #ppFrequentPop#ppFrequentPop .pff-title b{font-size:13.5px!important}html:root body #ppFrequentPop#ppFrequentPop .pff-primary button{padding:5px 8px!important;gap:8px!important;border-radius:10px!important}html:root body #ppFrequentPop#ppFrequentPop .pff-primary button svg{width:24px!important;height:24px!important;padding:4px!important}html:root body #ppFrequentPop#ppFrequentPop .pff-primary button span,html:root body #ppFrequentPop#ppFrequentPop .pff-groups button span:not(.pff-arrow){font-size:12.5px!important}html:root body #ppFrequentPop#ppFrequentPop .pff-groups button{padding:5px 10px!important;gap:8px!important}html:root body #ppFrequentPop#ppFrequentPop .pff-groups button svg{width:17px!important;height:17px!important}html:root body #ppFrequentPop#ppFrequentPop .pff-title{padding-bottom:6px!important;margin-bottom:6px!important}html:root body #ppFrequentPop#ppFrequentPop .pff-primary{margin-bottom:6px!important;gap:5px!important}html:root body #ppFrequentPop#ppFrequentPop .pff-primary button{padding:6px 10px!important}html:root body #ppFrequentPop#ppFrequentPop .pff-primary button svg{width:28px!important;height:28px!important;padding:5px!important}html:root body #ppFrequentPop#ppFrequentPop .pff-groups button{padding:6px 12px!important}html:root body #ppFrequentPop#ppFrequentPop .pff-title{padding-bottom:8px!important;margin-bottom:8px!important}html:root body #ppFrequentPop#ppFrequentPop .pff-primary{margin-bottom:8px!important;gap:6px!important}html:root body #ppFrequentPop#ppFrequentPop{padding:10px 12px!important}</style>
 </style><style id="hjm1263">html:root body div#ppFrequentPop#ppFrequentPop{width:min(360px,calc(100vw - 16px))!important;padding:10px!important}html:root body div#ppFrequentPop#ppFrequentPop .pff-primary{display:grid!important;grid-template-columns:1fr 1fr!important;gap:6px!important;margin:0 0 8px!important}html:root body div#ppFrequentPop#ppFrequentPop .pff-primary button{min-height:0!important;height:auto!important;padding:6px 8px!important;gap:8px!important;align-items:center!important}html:root body div#ppFrequentPop#ppFrequentPop .pff-primary button svg{width:18px!important;height:18px!important;flex:0 0 18px!important;padding:6px!important}html:root body div#ppFrequentPop#ppFrequentPop .pff-primary button span,html:root body div#ppFrequentPop#ppFrequentPop .pff-groups button span:not(.pff-arrow){font-size:13.5px!important;line-height:1.2!important}html:root body div#ppFrequentPop#ppFrequentPop .pff-groups button{min-height:0!important;height:auto!important;padding:7px 12px!important}html:root body div#ppFrequentPop#ppFrequentPop .pff-groups button svg{width:18px!important;height:18px!important}html:root body div#ppFrequentPop#ppFrequentPop .pff-title{padding:0 0 8px!important;margin:0 0 8px!important}html:root body div#ppFrequentPop#ppFrequentPop .pff-title b{font-size:14px!important}</style>
+<style id="hjm1264">/* 12.64 · Indicador de guardado con su propio espacio (no se empalma con «Censo Actual» en ningún ancho) */
+html:root body.pp-browse .band:has(>#syncSt:not(.conn):not([hidden])){position:relative!important;padding-left:32px!important}
+html:root body.pp-browse .band>#syncSt:not(.conn){position:absolute!important;left:13px!important;top:50%!important;transform:translateY(-50%)!important;margin:0!important}
+@media screen and (max-width:700px){html:root body .band:has(>#syncSt:not(.conn):not([hidden])){position:relative!important;padding-left:30px!important}html:root body .band>#syncSt:not(.conn){position:absolute!important;left:12px!important;top:50%!important;transform:translateY(-50%)!important;margin:0!important;width:9px!important;height:9px!important}}
+/* 12.64 · «Cargar censo»: logo de Gemini pequeño y etiqueta «IA» discreta, sin arcoíris */
+html body #btnCarCenso.gm-fill{display:inline-flex!important;align-items:center!important;gap:7px!important}
+html body #btnCarCenso.gm-fill svg.gm-ico{display:inline-block!important;width:15px!important;height:15px!important;flex:none!important}
+html body #btnCarCenso .cc-ia{font:700 10px/1 var(--rd-sans,system-ui);letter-spacing:.04em;color:#5B6B82;background:#EEF2F7;border:1px solid #DCE3EC;border-radius:6px;padding:3px 5px;flex:none}
+</style>
 <style id="hjm1223">
 /* 12.23 · En la ventana del paciente solo se ve UNA página a la vez (nada de dos vistas encimadas) */
 @media screen{
