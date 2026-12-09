@@ -351,7 +351,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="12.88">
+<meta name="application-version" content="12.89">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2891,7 +2891,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 12.88 · Fecha de publicación: 09.12.26</div>
+  <div class="app-footer-version">Versión 12.89 · Fecha de publicación: 09.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -14388,6 +14388,11 @@ function cenRevisa(per,cen){
   return out.sort((a,b)=>b.lv-a.lv);
 }
 const CENRV={cat:"",lv:0,q:"",hid:false,arm:""};
+/* v12.89 · «Asignar clínica»: mini ventana solo con la clínica; el aviso se quita al confirmar y el guardado sigue en segundo plano (si falla, se restaura y avisa) */
+async function cenRvClinica(id){ const f=uniqueFiles(DRIVE_FILES).find(z=>z.id===id); if(!f){ try{ notify("No se encontró el expediente en Drive.","warn"); }catch(_){} return; } const p=f.meta||{};
+  const v=await ppAsk({title:"Asignar clínica",text:(p.nombre||"Paciente")+(p.exp?" · Exp. "+p.exp:""),input:true,value:"",ph:"Ej. MAMA",list:clinCatalog().map(c=>c.n),ok:"Guardar",validate:v=>{ const parts=v.split("/").map(x=>x.trim()).filter(Boolean); if(!parts.length) return "Elige una clínica."; return parts.every(x=>clinMatch(x))?"":"Elige clínicas de la lista ("+parts.filter(x=>!clinMatch(x)).join(", ")+" no existe)."; }});
+  if(v==null) return; const nv=clinClean(v); if(!nv) return;
+  cenLiveApply(f,{clinica:nv}); }
 const cenRvKey=x=>x.cat+"|"+((x.r&&(x.r.exp||x.r.k))||x.txt);
 
 
@@ -14419,7 +14424,7 @@ try{(function(){
     if(t.hasAttribute("data-rvclr")){ CENRV.lv=0; CENRV.cat=""; CENRV.q=""; return rr(); }
     const x=get(t.dataset.rvedit!==undefined?t.dataset.rvedit:t.dataset.rvqa); if(!x) return;
     if(!accessCensusWrite()) return;
-    if(t.dataset.rvedit!==undefined){ try{ cenEditOpen(x.r.k); }catch(_){} return; }
+    if(t.dataset.rvedit!==undefined){ if(x.cat==="Sin clínica"){ cenRvClinica(x.r.k); return; } try{ cenEditOpen(x.r.k); }catch(_){} return; }
     const k=cenRvKey(x); if(CENRV.arm!==k){ CENRV.arm=k; rr(); setTimeout(()=>{ if(CENRV.arm===k){ CENRV.arm=""; rr(); } },6000); return; }
     CENRV.arm=""; CENRV.done=CENRV.done||new Set(); if(CENRV.done.has(k)) return; CENRV.done.add(k); setTimeout(()=>CENRV.done.delete(k),20000); const f=uniqueFiles(DRIVE_FILES).find(z=>z.id===x.r.k); if(!f){ try{ notify("No se encontró el expediente en Drive; usa «Corregir».","warn"); }catch(_){} return; }
     const now0=Date.now(), prev=String(x.r.cama||(f.meta&&f.meta.cama)||"").trim().toUpperCase();
@@ -23718,7 +23723,7 @@ try{(function(){
   function ponerAlDia(){ try{ if(window.CEN) CEN.listAt=0; }catch(_){} setTimeout(()=>{ try{ window.cenHojaSync&&window.cenHojaSync(true); }catch(_){} },1500); }
   const pref=()=>{ try{ return localStorage.getItem('hjmPrefCargarCenso')!=='0'; }catch(_){ return true; } };
   function sync(){ const sg=$('cenSeg'), tb=sg&&sg.parentNode; let b=$('btnCarCenso'); const ver=tec()&&pref()&&!!sg&&!sg.hidden;
-    if(!b){ if(!tb) return; b=document.createElement('button'); b.type='button'; b.id='btnCarCenso'; b.className='gm-fill cc-open'; b.title='Carga un censo desde su hoja de Google Sheets: se copia verificado, se revisa que cuadre y se pone al día a los pacientes'; b.innerHTML=ico()+'<span>Cargar censo</span><span class="cc-ia" aria-label="usa IA">IA</span>'; b.addEventListener('click',e=>{ e.preventDefault(); abrir(); }); }
+    if(!b){ if(!tb) return; b=document.createElement('button'); b.type='button'; b.id='btnCarCenso'; b.className='gm-fill cc-open'; b.title='Carga un censo desde su hoja de Google Sheets: se copia verificado, se revisa que cuadre y se pone al día a los pacientes'; b.innerHTML=ico()+'<span>Cargar censo</span>'; b.addEventListener('click',e=>{ e.preventDefault(); abrir(); }); }
     if(tb&&b.parentNode!==tb) tb.insertBefore(b,sg);
     if(b.hidden!==!ver) b.hidden=!ver; }
   setInterval(sync,1000); new MutationObserver(()=>{ const sg=$('cenSeg'), b=$('btnCarCenso'); if(sg&&(!b||b.parentNode!==sg.parentNode)) sync(); }).observe(document.body,{childList:true,subtree:true});
@@ -23988,8 +23993,26 @@ try{(function(){
       guardaPrev(); pintar(colorProt(a1.md),a2.md); $i('dlgResAdd').close();
       const nu=n-comp; say([nu?(nu===1?'Se agregó 1 entrada':'Se agregaron '+nu+' entradas')+' en su lugar por fecha':'',comp?(comp===1?'se completó 1 entrada existente':'se completaron '+comp+' entradas existentes'):''].filter(Boolean).join(' y ')+'. Revísalas.'+(r&&r.sinId?' No se pudo confirmar el paciente en '+r.sinId+' documento(s): verifícalo.':''));
       try{ window.__hjmStatsBump&&window.__hjmStatsBump('ia'); }catch(_){}
+      try{ censoLabsExtra(id0,p,lb,pr); }catch(_){}
     }catch(e){ m.textContent='No se pudo integrar: '+String(e&&e.message||e); }
     finally{ b.classList.remove('busy'); b.disabled=!S.files.length; sp.textContent='Integrar al resumen'; }
+  }
+  /* 12.89 · Extra: lo agregado (labs y estudios de imagen) también actualiza LABS del censo. Gemini fusiona sin perder datos; vista previa editable antes de guardar. */
+  const IMG_RX=/\b(TAC|TC|ANGIOTAC|USG|ULTRASONIDO|ECO(GRAF[IÍ]A)?|RM|RMN|RESONANCIA|PET|RX|RADIOGRAF|GAMMAGRAM|MASTOGRAF|MAMOGRAF|ENDOSCOP|COLONOSCOP|SERIE ESOFAGOGASTRO|UROTAC|DOPPLER)/i;
+  async function censoLabsExtra(rid,p,lb,pr){
+    const nuevos=(lb||[]).concat((pr||[]).filter(x=>IMG_RX.test(String(x||'').replace(/\*/g,'')))); if(!nuevos.length) return;
+    if(typeof accessCensusWrite!=='function'||!accessCensusWrite()) return;
+    const f=(typeof DRIVE_FILES!=='undefined'&&DRIVE_FILES||[]).find(x=>x&&x.id===rid); if(!f) return;
+    let act=''; try{ act=String((cenDat(f)||{}).censoLabs||'').trim(); }catch(_){ act=String(((p&&p.datos)||{}).censoLabs||'').trim(); }
+    let r; try{ r=await window.hjmLongCall('hjmCensoLabs',{actual:act,nuevos:nuevos,paciente:p,exp:S.exp}); }catch(e){ try{ notify('No se pudo preparar LABS del censo: '+String(e&&e.message||e),'warn'); }catch(_){} return; }
+    let nv=String(r&&r.labs||'').trim(); if(!nv) return;
+    /* verificación: cada fecha que había y cada fecha nueva deben seguir presentes, salvo la toma previa de laboratorios sustituida */
+    const fechas=t=>(String(t).match(/\d{2}\.\d{2}\.\d{2}/g)||[]);
+    const nf=new Set(fechas(nuevos.join(' '))), faltan=fechas(nuevos.join(' ')).filter(x=>nv.indexOf(x)<0);
+    const perdidas=fechas(act).filter(x=>nv.indexOf(x)<0&&!nf.has(x));
+    const v=await ppAsk({title:'Actualizar LABS del censo',text:'Antes: '+(act||'(vacío)')+(faltan.length?' · Ojo: falta la fecha '+faltan.join(', ')+'.':'')+(perdidas.length>1?' · Ojo: se quitaron entradas del '+perdidas.join(', ')+'; revisa.':'')+' Revisa o corrige y guarda.',input:true,multi:true,max:1500,value:nv,ok:'Guardar en el censo'});
+    if(v==null) return; nv=String(v).trim().toUpperCase(); if(!nv||nv===act) return;
+    try{ cenLiveApply(f,{censoLabs:nv}); notify('LABS del censo actualizado.','ok'); }catch(e){ try{ notify('No se pudo guardar LABS del censo: '+String(e&&e.message||e),'warn'); }catch(_){} }
   }
   window.__hjmResOpen=abrir; window.__hjmResOpenExp=exp=>{ const k=String(exp||'').replace(/\D/g,''); const f=(typeof DRIVE_FILES!=='undefined'&&DRIVE_FILES||[]).find(x=>x&&x.meta&&String(x.meta.exp||'').replace(/\D/g,'')===k&&k); if(!f){ try{ notify('No encontré a este paciente en la lista para abrir su resumen.','warn'); }catch(_){} return; } abrir(f.id); }; window.__hjmResIns=insertar; window.__hjmResLab=insLab; window.__hjmResPartir=partir; window.__hjmResMd={toHTML,toMd};
 })();}catch(e){try{console.error(e);}catch(_){}}
@@ -24267,6 +24290,10 @@ html:root body.pp-browse .band>#syncSt:not(.conn){margin-right:6px!important}
 html body #btnCarCenso.gm-fill{display:inline-flex!important;align-items:center!important;gap:7px!important}
 html body #btnCarCenso.gm-fill svg.gm-ico{display:inline-block!important;width:15px!important;height:15px!important;flex:none!important}
 html body #btnCarCenso .cc-ia{font:700 10px/1 var(--rd-sans,system-ui);letter-spacing:.04em;color:#5B6B82;background:#EEF2F7;border:1px solid #DCE3EC;border-radius:6px;padding:3px 5px;flex:none}
+/* 12.89 · «Cargar censo» con logo de Gemini y el marco de degradado de los botones IA */
+html:root body #btnCarCenso.gm-fill{background:linear-gradient(#fff,#fff) padding-box,linear-gradient(110deg,#33B76C,#E2C028,#F0464A,#3186FF) border-box!important;border:1.5px solid transparent!important;border-radius:999px!important;color:#14223C!important;font-weight:700!important;box-shadow:none!important}
+html:root body #btnCarCenso.gm-fill:hover{background:linear-gradient(#F6F9FE,#F6F9FE) padding-box,linear-gradient(110deg,#33B76C,#E2C028,#F0464A,#3186FF) border-box!important}
+html:root body #btnCarCenso .cc-ia{display:none!important}
 </style>
 <style id="hjm1223">
 /* 12.23 · En la ventana del paciente solo se ve UNA página a la vez (nada de dos vistas encimadas) */
