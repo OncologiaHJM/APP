@@ -351,7 +351,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="12.97">
+<meta name="application-version" content="12.98">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2891,7 +2891,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 12.97 · Fecha de publicación: 09.12.26</div>
+  <div class="app-footer-version">Versión 12.98 · Fecha de publicación: 09.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -19157,12 +19157,15 @@ async function renderInner(){
   const allowed=tabs.filter(([k])=>accessPanelTab(k));
   const keys=allowed.map(([k])=>k).join("|");
   if(sectionBar.dataset.keys!==keys){
-    sectionBar.innerHTML=allowed.map(([k,l])=>`<button type="button" role="tab" data-tab="${k}">${l}</button>`).join("");
-    sectionPicker.replaceChildren(...Array.from(sectionBar.children,b=>new Option(b.textContent.trim(),b.dataset.tab)));
+    const GRP=[["Consulta",["stats","ownStats","ownFiles","pac"]],["Gestión",["usr","pend","cmt"]],["Sistema",["err","idx","cfg"]]];   /* 12.97 · menú lateral agrupado */
+    const lbl=new Map(allowed), seen=new Set(); let html="", opts=[];
+    GRP.forEach(([g,ks])=>{ const its=ks.filter(k=>lbl.has(k)); if(!its.length) return; html+=`<div class="st-grp" aria-hidden="true">${g}</div>`; const og=document.createElement("optgroup"); og.label=g; its.forEach(k=>{ seen.add(k); html+=`<button type="button" role="tab" data-tab="${k}">${lbl.get(k)}</button>`; const t=document.createElement("div"); t.innerHTML=lbl.get(k); og.appendChild(new Option(t.textContent.trim(),k)); }); opts.push(og); });
+    allowed.forEach(([k,l])=>{ if(seen.has(k)) return; html+=`<button type="button" role="tab" data-tab="${k}">${l}</button>`; const t=document.createElement("div"); t.innerHTML=l; opts.push(new Option(t.textContent.trim(),k)); });
+    sectionBar.innerHTML=html; sectionPicker.replaceChildren(...opts);
     sectionBar.dataset.keys=keys;
   }
   allowed.forEach(([k,label],i)=>{
-    const button=sectionBar.children[i];
+    const button=sectionBar.querySelector(`:scope > [data-tab="${k}"]`); if(!button) return;
     if(button.dataset.label!==label){button.innerHTML=label;button.dataset.label=label;}
     button.setAttribute("aria-selected",String(k===tab));
   });
@@ -23248,7 +23251,40 @@ html body #dlgStats #stBody{display:block!important;min-height:0;overflow:auto}
 html body #dlgStats #stBody>.st-tabs{display:none!important}
 html body #dlgStats #stBody>select.st-mobile-sections{display:block!important;position:static;width:100%;box-sizing:border-box;min-height:44px;margin:0 0 14px;padding:8px 12px;border:1px solid #bdcee1;border-radius:12px;background:#edf4fa;color:#183958;font:600 1rem/1.4 system-ui}
 html body #dlgStats #stBody #stTab :is(.st-per,.sv-nav){position:static!important;display:flex!important;height:auto!important;max-height:none!important;flex-wrap:wrap!important;margin:0 0 12px!important;overflow:visible!important}
-}</style><script>
+}@media screen and (min-width:901px){
+html:root body dialog#dlgStats{width:min(1220px,96vw)!important;max-width:none!important}
+html:root body #dlgStats #stBody{display:grid!important;grid-template-columns:188px minmax(0,1fr)!important;column-gap:20px!important;row-gap:0!important;align-items:start!important}
+html:root body #dlgStats #stBody>.st-tabs{grid-column:1!important;grid-row:1!important;display:flex!important;flex-flow:column nowrap!important;position:sticky!important;top:0!important;gap:2px!important;border:0!important;padding:0 0 8px!important;margin:0!important;align-self:start!important;z-index:2;background:transparent!important}
+html:root body #dlgStats #stBody>.st-tabs>button{flex:0 0 auto!important;width:100%!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px;text-align:left!important;padding:9px 12px!important;border-radius:10px!important;font-size:13px!important;white-space:nowrap}
+html:root body #dlgStats #stBody>#stTab{grid-column:2!important;grid-row:1!important;min-width:0}
+}
+#dlgStats .st-grp{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:#7B7E81;font-weight:800;padding:14px 12px 5px}
+#dlgStats .st-grp:first-child{padding-top:2px}
+@media screen and (max-width:900px){ #dlgStats .st-grp{display:none} }
+@media screen and (min-width:760px){
+html:root body #dlgUsr .usr-form{grid-template-columns:1fr 1fr;column-gap:16px;align-items:start}
+html:root body #dlgUsr .usr-form>:is(h3,p,#usrfHF,.access-editor,.usr-btns,.usr-chk,label:has(#usrfI)){grid-column:1/-1}
+html:root body #dlgUsr .usr-form>label:not(.usr-chk),html:root body #dlgUsr #usrfRW>label{grid-template-columns:minmax(0,1fr)!important;justify-content:stretch!important;width:auto!important}
+html:root body #dlgUsr .usr-form>label>:is(input,select),html:root body #dlgUsr #usrfRW select{width:100%!important;max-width:none!important;box-sizing:border-box}
+html:root body #dlgUsr #usrfRW:not([hidden]){display:block}
+html:root body #dlgUsr .access-editor>div{grid-template-columns:1fr 1fr}
+html:root body #dlgUsr .access-editor>div>label:last-child{grid-column:1/-1;margin-top:0!important}
+}
+html:root body #dlgStats .pm-hero{display:flex!important;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:10px 14px!important}
+html:root body #dlgStats .pm-hero h3{margin:0 0 2px}
+html:root body #dlgStats .pm-hero p{margin:0}
+html:root body #dlgStats .pm-hero .pm-steps{margin:0!important;gap:6px!important}
+@media screen and (max-width:700px){
+html:root body #dlgStats #stTab .usr-tabs.usr-tabs{display:flex!important;flex-wrap:wrap!important;overflow:visible!important;justify-content:flex-start!important;gap:2px!important;border-bottom:1px solid #E4E6E8;padding-bottom:2px}
+html:root body #dlgStats #stTab .usr-tabs.usr-tabs>button{flex:0 0 auto!important;width:auto!important;min-width:0!important;padding:8px 10px!important;font-size:13px!important;white-space:nowrap!important;margin:0!important}
+html:root body #dlgStats .pm-hero .pm-steps>li{padding:4px 10px 4px 4px!important;font-size:12px!important;min-height:0!important}
+html:root body #dlgStats .pm-hero .pm-steps>li>b{width:20px!important;height:20px!important;font-size:11px!important}
+}
+@media screen and (min-width:901px){
+html:root body #dlgStats #stTab>.st-per{position:sticky;top:0;z-index:4;background:var(--hj-wash,#F5F8FC);box-shadow:0 -20px 0 var(--hj-wash,#F5F8FC);padding:2px 0 6px;margin:0}
+html:root body #dlgStats #stTab>.sv-nav{top:38px!important;margin-top:0!important}
+}
+</style><script>
 /* v10.60 · Censo: barra horizontal flotante sincronizada con la tabla (siempre visible al pie de la pantalla) */
 try{(function(){ const sync=()=>{ try{ document.querySelectorAll('#cenWrap .cen-scroll, dialog.cen-vw .av-tab').forEach(sc=>{ let b=sc.nextElementSibling; if(!b||!b.classList||!b.classList.contains('cen-hbar')){ b=document.createElement('div'); b.className='cen-hbar'; b.setAttribute('aria-hidden','true'); b.innerHTML='<div></div>'; sc.after(b);
         let lock=0; b.addEventListener('scroll',()=>{ if(lock===1) return; lock=2; sc.scrollLeft=b.scrollLeft; requestAnimationFrame(()=>lock=0); },{passive:true}); sc.addEventListener('scroll',()=>{ if(lock===2) return; lock=1; b.scrollLeft=sc.scrollLeft; requestAnimationFrame(()=>lock=0); },{passive:true}); }
@@ -24487,6 +24523,12 @@ html:root body.pp-browse .band>#syncSt:not(.conn){margin-right:6px!important}
 /* 12.64 · «Cargar censo»: logo de Gemini pequeño y etiqueta «IA» discreta, sin arcoíris */
 html body #btnCarCenso.gm-fill{display:inline-flex!important;align-items:center!important;gap:7px!important}
 html body #btnCarCenso.gm-fill svg.gm-ico{display:inline-block!important;width:15px!important;height:15px!important;flex:none!important}
+html:root body #cenToolbar#cenToolbar #btnCarCenso#btnCarCenso svg.gm-ico{display:inline-block!important;width:15px!important;height:15px!important;flex:none!important}   /* 12.98 · el logo de Gemini sí se ve en «Cargar censo» */
+html:root body #cenWrap div.cen-rv.cen-rv-okk{background:#EEF8F1!important;border:1px solid #BFE3CB!important;border-left:5px solid #2E8B57!important;color:#1E6B3A!important}
+html:root body #cenWrap div.cen-rv.cen-rv-okk b{color:#1E6B3A!important}
+html:root body #cenWrap div.cen-rv.cen-rv-wait{border-left:5px solid #2F6FA7!important;background:#EEF4FA!important}
+@media screen and (prefers-color-scheme:dark){html:root:not([data-theme="light"]) body #cenWrap div.cen-rv.cen-rv-okk{background:#18261e!important;border-color:#2c5a3e!important;border-left-color:#3FA46A!important;color:#cfe9d8!important}html:root:not([data-theme="light"]) body #cenWrap div.cen-rv.cen-rv-okk b{color:#cfe9d8!important}html:root:not([data-theme="light"]) body #cenWrap div.cen-rv.cen-rv-wait{background:#1a2430!important}}
+@media screen and (min-width:701px) and (max-width:1100px){html:root body.pp-browse #pPanel #ppList#ppList#ppList#ppList.by-record:not(.hx)>.dlg-item.dlg-item{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) auto!important}html:root body.pp-browse #pPanel #ppList#ppList#ppList#ppList.by-record:not(.hx)>.dlg-item.dlg-item>.pp-row-actions{flex-direction:row!important;width:auto!important;height:auto!important}}@media screen and (min-width:1101px){html:root body.pp-browse #pPanel #ppList#ppList#ppList#ppList.by-record:not(.hx)>.dlg-item.dlg-item{grid-template-columns:minmax(0,1.2fr) minmax(0,2fr) minmax(0,1fr) 112px!important}html:root body.pp-browse #pPanel #ppList#ppList#ppList#ppList.by-record:not(.hx)>.dlg-item.dlg-item>.pp-row-actions{flex-direction:row!important;width:auto!important;height:auto!important;justify-content:flex-end!important}}   /* 12.98 · Archivo: botones en fila, tarjetas sin espacio muerto */
 html body #btnCarCenso .cc-ia{font:700 10px/1 var(--rd-sans,system-ui);letter-spacing:.04em;color:#5B6B82;background:#EEF2F7;border:1px solid #DCE3EC;border-radius:6px;padding:3px 5px;flex:none}
 /* 12.89 · «Cargar censo» con logo de Gemini y el marco de degradado de los botones IA */
 html:root body #btnCarCenso.gm-fill{background:linear-gradient(#fff,#fff) padding-box,linear-gradient(110deg,#33B76C,#E2C028,#F0464A,#3186FF) border-box!important;border:1.5px solid transparent!important;border-radius:999px!important;color:#14223C!important;font-weight:700!important;box-shadow:none!important}
