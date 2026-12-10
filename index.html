@@ -352,7 +352,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.08">
+<meta name="application-version" content="13.09">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2914,7 +2914,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.08 · Fecha de publicación: 10.12.26</div>
+  <div class="app-footer-version">Versión 13.09 · Fecha de publicación: 10.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -11640,7 +11640,15 @@ const isTransient=e=>{ const m=String(e&&e.message); return m==="red"||m==="tiem
 /* El Codigo.gs anterior no conoce hjmInit / hjmReadFull / hjmStamp: se usan las llamadas de antes */
 let SRV_OLD=false;
 const isOldServer=e=>{ const o=!!e&&(e.code==="accion"||/Acci[oó]n no permitida/.test(String(e.message||""))); if(o) SRV_OLD=true; return o; };
-async function call(fn,...args){
+/* 13.09 · hjmStamp lo preguntan varios relojes (lista, censo, mensajes): si ya hay una pregunta en curso o una respuesta de hace menos de 2 s, se comparte */
+let STAMP_P=null, STAMP_V=null, STAMP_AT=0;
+function call(fn,...args){
+  if(fn==="hjmStamp"&&!args.length){ if(STAMP_P) return STAMP_P; if(STAMP_V&&Date.now()-STAMP_AT<2000) return Promise.resolve(STAMP_V);
+    STAMP_P=call0(fn).then(v=>{ STAMP_V=v; STAMP_AT=Date.now(); return v; }).finally(()=>{ STAMP_P=null; }); return STAMP_P; }
+  if(fn==="hjmSave"){ STAMP_V=null; }
+  return call0(fn,...args);
+}
+async function call0(fn,...args){
   const u=apiUrl(); if(!u) throw new Error("nourl");
   const read=SRV_READS.has(fn), ms=fn==="hjmSave"?60000:30000;
   for(let i=0;;i++){
@@ -12756,9 +12764,22 @@ try{ LS.del("hjm-pp-cen-v1"); }catch(_){}
 (function(){ try{ const o=JSON.parse(LS.get(PP_CEN_LSK)||"{}"); Object.keys(o).forEach(id=>{ const e=o[id]; if(!e||!e[1]||typeof e[1]!=="object") return; PP_CEN_CACHE.set(id+"|"+e[0],e[1]); PP_CEN_LAST.set(id,e[1]); }); }catch(_){} })();
 function ppCenSave(){ clearTimeout(PP_CEN_T); PP_CEN_T=setTimeout(()=>{ try{ const o={}; PP_CEN_CACHE.forEach((d,k)=>{ const i=k.lastIndexOf("|"); const r={}; PP_CEN_KEYS.forEach(c=>{ if(d[c]!==undefined&&d[c]!==null&&d[c]!=="") r[c]=d[c]; }); o[k.slice(0,i)]=[k.slice(i+1),r]; }); const ids=Object.keys(o); if(ids.length>400) ids.slice(0,ids.length-400).forEach(k=>delete o[k]); LS.set(PP_CEN_LSK,JSON.stringify(o)); }catch(_){} },1500); }
 function ppCensusSync(on){ const w=$("ppCensus"); if(w) w.hidden=!on; }
+/* 13.09 · Lectura agrupada: las peticiones de datos de varios pacientes se juntan en lotes de hasta 8 (hjmLeerVarios, una sola llamada al servidor por lote, hasta 4 lotes a la vez). Si el servidor no la conoce, se vuelve a leer uno por uno. */
+const PPB={q:[],lq:[],t:0,run:0,off:false,inf:new Map()};
+function ppBatchKick(){ if(PPB.t) return; PPB.t=setTimeout(ppBatchFlush,30); }
+function ppBatchFlush(){ PPB.t=0;
+  while((PPB.q.length||PPB.lq.length)&&PPB.run<(PPB.q.length?4:3)){ const lote=PPB.q.length?PPB.q.splice(0,8):PPB.lq.splice(0,8); PPB.run++;   /* primero lo que se ve en pantalla (censo, hospitalizados); el análisis en segundo plano después */
+    (async()=>{ let rs=null;
+      if(!PPB.off&&lote.length>1){ try{ rs=await gcall("hjmLeerVarios",lote.map(x=>x.id)); }catch(e){ if(e&&(e.code==="accion"||/Acci[oó]n no permitida/.test(String(e.message||"")))) PPB.off=true; rs=null; } }
+      const m=new Map((Array.isArray(rs)?rs:[]).filter(r=>r&&r.id&&typeof r.content==="string").map(r=>[r.id,r]));
+      await Promise.all(lote.map(async x=>{ let r=m.get(x.id); if(!r){ try{ r=await gcall("hjmReadFull",x.id); }catch(e){ r=null; } } x.res(r); }));
+    })().finally(()=>{ PPB.run--; if(PPB.q.length||PPB.lq.length) ppBatchFlush(); }); } }
+function ppReadBatched(id,low){ if(PPB.inf.has(id)){ if(!low){ const i=PPB.lq.findIndex(x=>x.id===id); if(i>=0) PPB.q.push(PPB.lq.splice(i,1)[0]); } return PPB.inf.get(id); }
+  const p=new Promise(res=>{ (low?PPB.lq:PPB.q).push({id,res}); ppBatchKick(); }).finally(()=>PPB.inf.delete(id)); PPB.inf.set(id,p); return p; }
+window.__hjmReadBatched=ppReadBatched;
 async function ppCensusDatos(f){
   const key=f.id+"|"+(f.modified||""); if(PP_CEN_CACHE.has(key)) return PP_CEN_CACHE.get(key);
-  let d=null; try{ const r=await gcall("hjmReadFull",f.id); const o=JSON.parse(r&&r.content); d=(o&&o.datos)||null; }catch(_){ d=null; }
+  let d=null; try{ const r=await ppReadBatched(f.id); const o=JSON.parse(r&&r.content); d=(o&&o.datos)||null; }catch(_){ d=null; }
   if(d){ PP_CEN_CACHE.set(key,d); PP_CEN_LAST.set(f.id,d); ppCenSave(); } return d;
 }
 /* Pendientes: caché local inmediata (hjm-pp-pend-v1) + lectura del JSON del paciente */
@@ -12807,7 +12828,7 @@ async function ppCensusPrint(){
     const filt=f=>(!(PP_FILT.ads.length||PP_FILT.clin.length))||ppFiltMatch(f);
     const hosp=all.filter(f=>metaHosp(f.meta)&&now-fileTime(f)<=PP_RECENT_MS).filter(filt).sort(camaOrder);
     const todos=hosp, datos=new Map(); let fallos=0;
-    await ppPool(todos,6,async f=>{ const d=await ppCensusDatos(f); if(d) datos.set(f.id,d); else fallos++; });
+    await ppPool(todos,32,async f=>{ const d=await ppCensusDatos(f); if(d) datos.set(f.id,d); else fallos++; });
     const row=f=>{ const m=f.meta||{}, d=datos.get(f.id)||{}, fn=String(d.fnac||"").trim(), ing=String(d.fIngreso||"").trim();
       let ed=""; try{ ed=edad(fn,todayStr()); }catch(_){}
       const cama=String(m.cama||"").trim().replace(/^UCI\s*/i,"UCI ");
@@ -12892,7 +12913,7 @@ async function ppRowFill(on,list){ if(!on||!list||!list.length) return; const no
   const need=list.filter(f=>f&&f.id&&!ppRowD(f)&&!PP_ROW_BUSY.has(f.id)&&!(PP_ROW_BAD.get(f.id)>now));
   need.forEach(f=>{ ppRowPaint(f); });
   if(!need.length) return; need.forEach(f=>PP_ROW_BUSY.add(f.id));
-  await ppPool(need,6,async f=>{ const d=await ppCensusDatos(f); PP_ROW_BUSY.delete(f.id); if(d) ppRowPaint(f); else PP_ROW_BAD.set(f.id,Date.now()+60000); }); }
+  await ppPool(need,32,async f=>{ const d=await ppCensusDatos(f); PP_ROW_BUSY.delete(f.id); if(d) ppRowPaint(f); else PP_ROW_BAD.set(f.id,Date.now()+60000); }); }
 async function ppChangeDx(id){ const f=DRIVE_FILES.find(x=>x.id===id); if(!f) return; const p=f.meta||{};
   const v=await ppAsk({title:"Cambiar diagnóstico",text:(p.nombre||"Paciente")+" · Exp. "+(p.exp||ppExp(f)),input:true,value:p.dx||"",ph:"Diagnóstico",multi:true,max:80,ok:"Guardar",validate:v=>v?"":"Escribe el diagnóstico."});
   if(v==null||v===String(p.dx||"").trim().toUpperCase()) return;
@@ -14578,7 +14599,7 @@ const cenRvKey=x=>x.cat+"|"+((x.r&&(x.r.exp||x.r.k))||x.txt);
 
 const CEN_RV_BTN={"Cama repetida":"Cambiar cama","Paciente repetido":"Revisar paciente","Sin cama":"Asignar cama","Defunción sin egreso":"Revisar datos","Sin expediente":"Capturar expediente","Sin clínica":"Asignar clínica","Sin adscrito":"Asignar adscrito","Sin diagnóstico":"Capturar diagnóstico","Sin fecha de ingreso":"Capturar fecha de ingreso","Fecha de ingreso inválida":"Corregir fecha de ingreso","Fecha de ingreso futura":"Corregir fecha de ingreso","Marcado ALTA":"Cambiar estatus","INGRESO antiguo":"Cambiar estatus","Egreso con cama ocupada":"Revisar datos"};
 function cenRevisaHTML(per,cen,extra){
-  let L=[]; try{ L=cenRevisa(per,cen); }catch(_){ L=[]; } L=(extra||[]).concat(L).sort((a,b)=>b.lv-a.lv); CEN._rv=L; if(!L.length) return `<div class="cen-rv cen-rv-okk" role="status"><b>✓ Censo revisado</b><span>Sin datos por corregir.</span></div>`;
+  let L=[]; try{ L=cenRevisa(per,cen); }catch(_){ L=[]; } L=(extra||[]).concat(L).sort((a,b)=>b.lv-a.lv); CEN._rv=L; if(!L.length){ const np=((cen&&cen.pac)||[]).length; return `<div class="cen-rv cen-rv-okk" role="status"><i class="cen-rv-ic" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 12.5l3.6 3.6 7.4-8.2"/></svg></i><div class="cen-rv-tt"><b>Censo revisado</b><span>Sin datos por corregir${np?` · ${np} paciente${np===1?"":"s"}`:""}</span></div><em class="cen-rv-tag">Al día</em></div>`; }
   const w=accessCensusWrite(), n3=L.filter(x=>x.lv===3).length, n2=L.length-n3, show=L.filter(x=>!CENRV.lv||x.lv===CENRV.lv);
   const chip=(lv,n,t)=>n?`<button type="button" class="cen-rv-c cen-rv${lv}" data-rvlv="${lv}" aria-pressed="${CENRV.lv===lv&&!!CEN._rvOpen}"><i>${n}</i>${t}</button>`:"";
   const btns=(x,i)=>{ const b=[]; if(x.bh) return w?x.bh:""; if(!w||!x.r) return "";
@@ -14594,7 +14615,7 @@ function cenRevisaHTML(per,cen,extra){
     const seen=new Set(), bt=a.map(x=>{ const h=btns(x,L.indexOf(x)); return h.split(/(?=<button)/).filter(b=>{ const t=b.replace(/<[^>]+>/g,"").trim(); if(!t||seen.has(t)) return false; seen.add(t); return true; }).join(""); }).join("");
     const aa=a;
     return `<li class="cen-rv${lv}"><div class="cen-rv-tx"><b class="cen-rv-pt">${headH(x0.r)}</b><ul class="cen-rv-pl">${aa.map(x=>`<li><em class="${x.lv===3?"cen-rv-e3":""}">${esc(x.cat)}</em>${/^falta /.test(strip(x))?"":`<span>${esc(strip(x))}</span>`}</li>`).join("")}</ul></div><div class="cen-rv-b">${bt}</div></li>`; }).join("");
-  return `<details class="cen-rv" data-rvbox${CEN._rvOpen?" open":""}><summary><b>Revisar censo</b><span class="cen-rv-sum">${chip(3,n3,n3===1?"error":"errores")}${chip(2,n2,n2===1?"dato incompleto":"datos incompletos")}</span><small class="cen-rv-hint">Ver y corregir ›</small></summary><ul class="cen-rv-l">${items}</ul></details>`;
+  return `<details class="cen-rv" data-rvbox${CEN._rvOpen?" open":""}><summary><i class="cen-rv-ic" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.2v5.2M12 16.6v.2"/></svg></i><b>Revisar censo</b><span class="cen-rv-sum">${chip(3,n3,n3===1?"error":"errores")}${chip(2,n2,n2===1?"dato incompleto":"datos incompletos")}</span><small class="cen-rv-hint">Ver y corregir ›</small></summary><ul class="cen-rv-l">${items}</ul></details>`;
 }
 try{(function(){
   const rr=()=>{ try{ cenRender(); }catch(_){} }, get=i=>(CEN._rv||[])[+i];
@@ -14622,7 +14643,8 @@ function cenContHTML(per,cen){
      Así no aparece un número provisional que cambia al terminar de cargar. */
   const fecha=cenDot(per.next), pvName=cenFile(cenDay(per.next.y,per.next.m,per.next.d,-1));
   const ready=CEN._rvReady===fecha||(CEN.prevSets&&CEN.prevSets.has(pvName)&&CEN.prevSets.get(pvName)!==undefined&&(typeof DRIVE_FILES!=="undefined"&&DRIVE_FILES.length>0)&&!(cen.pac||[]).some(r=>!r.ok));
-  if(!ready) return `<div class="cen-rv cen-rv-wait" role="status"><b>Revisando el censo…</b><span>Los avisos aparecen al terminar de cargar a todos los pacientes y el censo anterior.</span></div>`;
+  if(!ready){ const P=(cen&&cen.pac)||[], tot=P.length, lis=P.filter(r=>r.ok).length, pct=tot?Math.round(lis/tot*100):0;
+    return `<div class="cen-rv cen-rv-wait" role="status"><i class="cen-rv-ic" aria-hidden="true"></i><div class="cen-rv-tt"><b>Revisando el censo…</b><span>${tot&&lis<tot?`Leyendo pacientes · ${lis} de ${tot}`:"Comparando con el censo anterior"}</span></div><span class="cen-rv-bar" aria-hidden="true"><i style="width:${tot&&lis<tot?Math.max(6,pct):100}%"></i></span></div>`; }
   CEN._rvReady=fecha;
   const pv=cenDot(cenDay(per.next.y,per.next.m,per.next.d,-1)), w=accessCensusWrite(), extra=[];
   const C=cenContinuidad(per,cen); CEN._cont=C;
@@ -14676,7 +14698,8 @@ const cenWait=ms=>new Promise(r=>setTimeout(r,ms));
 function cenEH(ing,o){ const p=parts(ing); if(!p) return ""; const a=Date.UTC(o.y,o.m,o.d), b=Date.UTC(2000+ +p.yy,+p.mm-1,+p.dd), n=Math.round((a-b)/864e5); return n>=0&&n<1000?String(n):""; }
 
 /* ---------- Drive: carpeta de censos ---------- */
-async function cenList(force){ if(!force&&CEN.list&&Date.now()-CEN.listAt<20000) return CEN.list; const r=await gcall("hjmCensoList"); CEN.list=Array.isArray(r)?r:[]; CEN.listAt=Date.now(); try{ const ln=localStorage.getItem("cenSentName"),at=+localStorage.getItem("cenSentAt")||0; if(ln&&!CEN.list.some(x=>x.name===ln)&&Date.now()-at>6e5&&!Object.keys(cenQFinAll()||{}).length){ localStorage.removeItem("cenSentName"); localStorage.removeItem("cenSentAt"); } }catch(_){} try{ const sd=cenSentDay(); if(sd) localStorage.setItem("cenSentName",cenFile(sd)); }catch(_){} return CEN.list; }   /* v3.46 · se recuerda el último censo final enviado: al recargar, el corte vigente no avanza (altas, defunciones e ingresos se conservan hasta guardar el censo final) */
+async function cenList(force){ if(CEN.list&&Date.now()-CEN.listAt<(force?2500:20000)) return CEN.list; if(CEN._lp) return CEN._lp; CEN._lp=cenList0().finally(()=>{ CEN._lp=null; }); return CEN._lp; }   /* 13.09 · varias partes del censo pedían la lista a la vez: ahora comparten una sola llamada */
+async function cenList0(){ const r=await gcall("hjmCensoList"); CEN.list=Array.isArray(r)?r:[]; CEN.listAt=Date.now(); try{ const ln=localStorage.getItem("cenSentName"),at=+localStorage.getItem("cenSentAt")||0; if(ln&&!CEN.list.some(x=>x.name===ln)&&Date.now()-at>6e5&&!Object.keys(cenQFinAll()||{}).length){ localStorage.removeItem("cenSentName"); localStorage.removeItem("cenSentAt"); } }catch(_){} try{ const sd=cenSentDay(); if(sd) localStorage.setItem("cenSentName",cenFile(sd)); }catch(_){} return CEN.list; }   /* v3.46 · se recuerda el último censo final enviado: al recargar, el corte vigente no avanza (altas, defunciones e ingresos se conservan hasta guardar el censo final) */
 async function cenReadEntry(e){ const k=e.id+"|"+e.modified; if(CEN.cache.has(k)) return CEN.cache.get(k);
   const r=await gcall("hjmCensoRead",e.id); let o=null; try{ o=JSON.parse(r.content); }catch(_){}
   const v={obj:o,id:r.id,name:r.name,modified:r.modified}; CEN.cache.set(k,v); CEN.cache.set(r.id+"|"+r.modified,v); return v; }
@@ -14861,7 +14884,7 @@ function cenBuild(Td,now,opt){
   let shown=CEN.showEx?rows:rows.filter(r=>!r.exc); if(exc.length){ rows.forEach(r=>{ if(exc.includes(cenExKey(r))) r.exc=1; }); shown=CEN.showEx?rows:rows.filter(r=>!r.exc); }
   const out={ app:"censo-hjm", v:1, fecha:hoy, corte:new Date(Td.ts).toISOString(), pac:shown.filter(r=>!r.auto||CEN.showEx), nexc:rows.filter(r=>r.exc&&!r.auto).length, nauto:rows.filter(r=>r.auto).length, res:"", rev:{f:{}}, _files:{H:fs.H,E:fs.E,D:fs.D} }; Object.defineProperty(out,"_all",{value:rows,enumerable:false}); return out;
 }
-async function cenLoadDatos(files){ let fallos=0; await ppPool(files,6,async f=>{ if(ppRowD(f)) return; const d=await ppCensusDatos(f); if(!d) fallos++; }); return fallos; }
+async function cenLoadDatos(files){ let fallos=0; await ppPool(files,32,async f=>{ if(ppRowD(f)) return; const d=await ppCensusDatos(f); if(!d) fallos++; }); return fallos; }
 
 /* ---------- Censo en curso: archivo compartido con residentes de guardia y reverso (lo demás sale de cada paciente) ---------- */
 async function cenActualRaw(){ const list=await cenList(true), e=list.find(x=>x.name===CEN_ACT); if(!e) return null; const r=await cenReadEntry(e); return r.obj; }
@@ -15232,7 +15255,7 @@ const Td0=per=>per.next;
 function cenFillMissing(files){
   const now=Date.now(), need=files.filter(f=>f&&f.id&&!ppRowD(f)&&!CEN.busyFill.has(f.id)&&!(PP_ROW_BAD.get(f.id)>now)); if(!need.length) return;
   need.forEach(f=>CEN.busyFill.add(f.id));
-  ppPool(need,6,async f=>{ const d=await ppCensusDatos(f); CEN.busyFill.delete(f.id); if(!d) PP_ROW_BAD.set(f.id,Date.now()+60000); clearTimeout(CEN._rt); CEN._rt=setTimeout(()=>{ try{ cenRender(); }catch(_){} },250); });
+  ppPool(need,32,async f=>{ const d=await ppCensusDatos(f); CEN.busyFill.delete(f.id); if(!d) PP_ROW_BAD.set(f.id,Date.now()+60000); clearTimeout(CEN._rt); CEN._rt=setTimeout(()=>{ try{ cenRender(); }catch(_){} },250); });
 }
 /* ----- Censos (lista) y edición de un censo ya guardado ----- */
 async function cenRenderList(w){
@@ -18400,7 +18423,7 @@ function adsOf(v){ const out=[]; String(v||"").split("/").map(x=>x.trim()).filte
 const INFL={}, READFAIL={};
 const fresh=f=>PCACHE[f.id]&&PCACHE[f.id].m===String(f.modified||"")&&PCACHE[f.id].nd!==undefined;
 function getEntry(f){ if(fresh(f)) return Promise.resolve(PCACHE[f.id]); if(INFL[f.id]) return INFL[f.id];
-  return INFL[f.id]=(async()=>{ try{ const r=await G("hjmReadFull",f.id); const c=(r&&r.content)||""; let o=null; try{ o=JSON.parse(c); }catch(_){}
+  return INFL[f.id]=(async()=>{ try{ const r=typeof window.__hjmReadBatched==="function"?await window.__hjmReadBatched(f.id,true):await G("hjmReadFull",f.id); if(!r) throw new Error("red"); const c=(r&&r.content)||"";   /* 13.09 · lectura agrupada en lotes */ let o=null; try{ o=JSON.parse(c); }catch(_){}
     const d=(o&&o.datos)||{}, h=(o&&o.historial)||{};
     let bad=""; if(!o) bad="JSON ilegible o incompleto"; else if(o.app!=="solicitudes-hjm") bad="no es un expediente de la app"; else { const ex=String(d.expediente||"").trim(); const me=f.meta&&f.meta.exp&&String(f.meta.exp).trim(); if(!ex) bad="sin número de expediente"; else if(me&&expKey(me)!==expKey(ex)) bad=`expediente del archivo (${ex}) distinto al de la lista (${me})`; }
     if(!bad&&c.length>1500000) bad=`archivo muy grande (${kb(c.length)}, límite ≈1.9 MB)`;
@@ -18417,7 +18440,7 @@ async function analyzeAll(onTick,force){
     const fs=DRIVE_FILES; fs.forEach(f=>{ const c=PCACHE[f.id]; if(c&&c.m===String(f.modified||"")) DET[f.id]={size:c.sz,ed:c.ed,edTs:0}; });
     const todo=fs.filter(f=>!fresh(f)); let i=0,done=0; if(onTick) onTick(0,todo.length);
     const w=async()=>{ while(i<todo.length){ const f=todo[i++]; try{ await getEntry(f); }catch(_){} done++; if(onTick&&(done%8===0||done===todo.length)) onTick(done,todo.length); } };
-    await Promise.all([w(),w(),w(),w(),w(),w()]); const ids=new Set(DRIVE_FILES.map(f=>f.id)); Object.keys(PCACHE).forEach(k=>{ if(!ids.has(k)) delete PCACHE[k]; }); pcSave();
+    await Promise.all(Array.from({length:typeof window.__hjmReadBatched==="function"?24:6},w)); const ids=new Set(DRIVE_FILES.map(f=>f.id)); Object.keys(PCACHE).forEach(k=>{ if(!ids.has(k)) delete PCACHE[k]; }); pcSave();
   } finally{ ANA_RUN=false; } }
 const topN=(o,n)=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,n);
 function bars(list,empty){ if(!list.length) return `<div class="st-msg">${empty||"Sin datos."}</div>`; const mx=list[0][1]||1; return list.map(([k,n])=>`<div class="frow"><span title="${esc(k)}">${esc(k.length>34?k.slice(0,33)+"…":k)}</span><div class="bar"><i style="width:${Math.round(n/mx*100)}%"></i></div><b>${n}</b></div>`).join(""); }
@@ -24907,6 +24930,66 @@ body.hjm-child .app-footer{display:none!important}
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",go); else go();
 })();
 </script>
+<style id="hjm1309-revision">
+/* 13.09 · Indicador de revisión del censo: tarjeta compacta con ícono, título y detalle (revisado · revisando · por corregir) */
+html:root body #cenWrap div.cen-rv.cen-rv.cen-rv-okk,html:root body #cenWrap div.cen-rv.cen-rv.cen-rv-wait{position:relative;display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:12px!important;margin:0 0 10px!important;padding:8px 14px 8px 10px!important;min-height:0!important;border-radius:14px!important;border:1px solid #CFE8D8!important;border-left:1px solid #CFE8D8!important;background:linear-gradient(90deg,#EAF7EF,#F6FBF8 60%)!important;color:#1E5A35!important;box-shadow:0 1px 2px rgba(16,24,40,.04)!important;overflow:hidden;font:500 12.5px/1.35 var(--rd-sans,system-ui)!important}
+html:root body #cenWrap div.cen-rv.cen-rv .cen-rv-ic{flex:none;width:30px;height:30px;border-radius:50%;display:inline-grid;place-items:center;background:#2E9D5E;color:#fff;box-shadow:0 0 0 4px rgba(46,157,94,.14)}
+html:root body #cenWrap div.cen-rv.cen-rv .cen-rv-ic svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+html:root body #cenWrap div.cen-rv.cen-rv .cen-rv-tt{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1 1 auto}
+html:root body #cenWrap div.cen-rv.cen-rv .cen-rv-tt b{font:700 13.5px/1.25 var(--rd-sans,system-ui)!important;color:#14532D!important;letter-spacing:-.005em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html:root body #cenWrap div.cen-rv.cen-rv .cen-rv-tt span{font:500 12px/1.3 var(--rd-sans,system-ui)!important;color:#4B7A5C!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html:root body #cenWrap div.cen-rv.cen-rv .cen-rv-tag{flex:none;font:700 11.5px/1 var(--rd-sans,system-ui);font-style:normal;padding:6px 10px;border-radius:999px;background:#fff;border:1px solid #BFE3CB;color:#1E6B3A}
+html:root body #cenWrap div.cen-rv.cen-rv.cen-rv-wait{border-color:#CBDCEE!important;background:linear-gradient(90deg,#EAF2FB,#F6F9FD 60%)!important;color:#22456B!important}
+html:root body #cenWrap div.cen-rv.cen-rv.cen-rv-wait .cen-rv-ic{background:transparent;box-shadow:none;border:3px solid #CFE0F3;border-top-color:#2F6FA7;width:26px;height:26px;margin:2px;animation:cenRvSpin .9s linear infinite}
+html:root body #cenWrap div.cen-rv.cen-rv.cen-rv-wait .cen-rv-tt b{color:#1F3F66!important}
+html:root body #cenWrap div.cen-rv.cen-rv.cen-rv-wait .cen-rv-tt span{color:#4E6A8A!important}
+html:root body #cenWrap div.cen-rv.cen-rv .cen-rv-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(47,111,167,.12)}
+html:root body #cenWrap div.cen-rv.cen-rv .cen-rv-bar i{display:block;height:100%;background:linear-gradient(90deg,#2F6FA7,#5B9BD5);border-radius:0 3px 3px 0;transition:width .4s ease}
+@keyframes cenRvSpin{to{transform:rotate(360deg)}}
+html:root body details.cen-rv.cen-rv>summary .cen-rv-ic{flex:none;width:26px;height:26px;border-radius:50%;display:inline-grid;place-items:center;background:#D98324;color:#fff;box-shadow:0 0 0 4px rgba(217,131,36,.15)}
+html:root body details.cen-rv.cen-rv>summary .cen-rv-ic svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round}
+html:root body details.cen-rv.cen-rv{border-left:1px solid #F1D3A8!important;border-radius:14px!important}
+@media (max-width:560px){html:root body #cenWrap div.cen-rv.cen-rv.cen-rv-okk,html:root body #cenWrap div.cen-rv.cen-rv.cen-rv-wait{gap:10px!important;padding:7px 10px 7px 8px!important}html:root body #cenWrap div.cen-rv.cen-rv .cen-rv-ic{width:26px;height:26px}html:root body #cenWrap div.cen-rv.cen-rv .cen-rv-tag{display:none}}
+@media (prefers-reduced-motion:reduce){html:root body #cenWrap div.cen-rv.cen-rv.cen-rv-wait .cen-rv-ic{animation-duration:2.4s}}
+html[data-theme="dark"]:root body #cenWrap div.cen-rv.cen-rv.cen-rv-okk{background:linear-gradient(90deg,#243A2E,#2A332E 60%)!important;border-color:#3A5A47!important;color:#CFEBD9!important;box-shadow:none!important}
+html[data-theme="dark"]:root body #cenWrap div.cen-rv.cen-rv.cen-rv-okk .cen-rv-ic{background:#3FAF6E;box-shadow:0 0 0 4px rgba(63,175,110,.18)}
+html[data-theme="dark"]:root body #cenWrap div.cen-rv.cen-rv.cen-rv-okk .cen-rv-tt b{color:#DDF3E5!important}
+html[data-theme="dark"]:root body #cenWrap div.cen-rv.cen-rv.cen-rv-okk .cen-rv-tt span{color:#A9CDB6!important}
+html[data-theme="dark"]:root body #cenWrap div.cen-rv.cen-rv .cen-rv-tag{background:#2F3A33;border-color:#3A5A47;color:#BDE5CC}
+html[data-theme="dark"]:root body #cenWrap div.cen-rv.cen-rv.cen-rv-wait{background:linear-gradient(90deg,#26354A,#2B313A 60%)!important;border-color:#3D5675!important;color:#D5E4F5!important;box-shadow:none!important}
+html[data-theme="dark"]:root body #cenWrap div.cen-rv.cen-rv.cen-rv-wait .cen-rv-ic{border-color:#3D5675;border-top-color:#A3C7F0}
+html[data-theme="dark"]:root body #cenWrap div.cen-rv.cen-rv.cen-rv-wait .cen-rv-tt b{color:#E3EEFA!important}
+html[data-theme="dark"]:root body #cenWrap div.cen-rv.cen-rv.cen-rv-wait .cen-rv-tt span{color:#A8BED8!important}
+html[data-theme="dark"]:root body #cenWrap div.cen-rv.cen-rv .cen-rv-bar{background:rgba(163,199,240,.14)}
+html[data-theme="dark"]:root body #cenWrap div.cen-rv.cen-rv .cen-rv-bar i{background:linear-gradient(90deg,#6FA3DA,#A3C7F0)}
+</style>
+<style id="hjm1309-gemini">
+/* 13.09 · Todos los botones de Gemini: logo + marco de colores de IA; al pasar el cursor o tocar, el marco recorre sus colores y el logo gira un poco; trabajando, el fondo se anima (gmFillBg) */
+html:root body button:has(> .gm-ico):not(.gm-undo):not(.busy):not(:disabled){--gmb:#fff;border:1.5px solid transparent!important;background:linear-gradient(var(--gmb),var(--gmb)) padding-box,linear-gradient(110deg,#3186FF,#33B76C,#E2C028,#F0464A,#9B72CB,#3186FF) border-box!important;background-size:100% 100%,260% 100%!important;background-position:0 0,0 0!important;transition:background-position .7s ease,box-shadow .2s ease,transform .12s ease!important}
+html:root body button.pp-res:has(> .gm-ico):not(.busy):not(:disabled){--gmb:#F5F6FF}
+html:root body button:has(> .gm-ico):not(.gm-undo):not(.busy):not(:disabled):hover,html:root body button:has(> .gm-ico):not(.gm-undo):not(.busy):not(:disabled):focus-visible{background-position:0 0,100% 0!important;box-shadow:0 2px 12px rgba(49,134,255,.20)!important}
+html:root body button:has(> .gm-ico):not(.gm-undo):not(.busy):not(:disabled):active{transform:scale(.97)}
+html:root body button:has(> .gm-ico) > .gm-ico{transition:transform .5s cubic-bezier(.3,1.4,.5,1)}
+html:root body button:has(> .gm-ico):not(.busy):hover > .gm-ico,html:root body button:has(> .gm-ico):not(.busy):focus-visible > .gm-ico{transform:rotate(-14deg) scale(1.12)}
+html:root body button.busy:has(> .gm-ico):not(.gm-undo){cursor:progress;background:linear-gradient(110deg,#EAF2FF,#FFF7DA,#FFE6E7,#E7F7EE,#EAF2FF) padding-box,linear-gradient(110deg,#33B76C,#E2C028,#F0464A,#3186FF) border-box;background-size:300% 100%,100% 100%;border:1.5px solid transparent;animation:gmFillBg 1.6s linear infinite}
+html:root body button.busy:has(> .gm-ico) > .gm-ico{animation:gmSpin 1.4s linear infinite}
+html[data-theme="dark"]:root body button:has(> .gm-ico):not(.gm-undo):not(.busy):not(:disabled){--gmb:#33373D}
+html[data-theme="dark"]:root body button:has(> .gm-ico):not(.gm-undo):not(.busy):not(:disabled):hover{box-shadow:0 2px 14px rgba(111,163,218,.22)!important}
+@media (prefers-reduced-motion:reduce){html:root body button:has(> .gm-ico),html:root body button:has(> .gm-ico) > .gm-ico{transition:none!important}html:root body button:has(> .gm-ico):hover > .gm-ico{transform:none}}
+html:root body #cenToolbar#cenToolbar #btnCarCenso#btnCarCenso#btnCarCenso.gm-fill:not(.busy):not(:disabled){--gmb:#fff;border:1.5px solid transparent!important;background:linear-gradient(var(--gmb),var(--gmb)) padding-box,linear-gradient(110deg,#3186FF,#33B76C,#E2C028,#F0464A,#9B72CB,#3186FF) border-box!important;background-size:100% 100%,260% 100%!important;background-position:0 0,0 0!important;border-radius:999px!important}
+html:root body #cenToolbar#cenToolbar #btnCarCenso#btnCarCenso#btnCarCenso.gm-fill:not(.busy):not(:disabled):hover,html:root body #cenToolbar#cenToolbar #btnCarCenso#btnCarCenso#btnCarCenso.gm-fill:not(.busy):not(:disabled):focus-visible{background-position:0 0,100% 0!important;box-shadow:0 2px 12px rgba(49,134,255,.20)!important}
+html[data-theme="dark"]:root body #cenToolbar#cenToolbar #btnCarCenso#btnCarCenso#btnCarCenso.gm-fill:not(.busy):not(:disabled){--gmb:#33373D;color:#DCE3EE!important}
+/* 13.09 · «Cargar» (Cargar censo) y «Leer» (Cargar notas e indicaciones) usan Gemini: logo y marco como los demás (el logo va en ::before porque el texto del botón cambia mientras trabaja) */
+html:root body #dlgCarCenso #ccGo#ccGo:not(.busy):not(:disabled), html:root body #dlgIngDoc #idLeer#idLeer:not(.busy):not(:disabled){--gmb:#fff;color:#14223C!important;border:1.5px solid transparent!important;background:linear-gradient(var(--gmb),var(--gmb)) padding-box,linear-gradient(110deg,#3186FF,#33B76C,#E2C028,#F0464A,#9B72CB,#3186FF) border-box!important;background-size:100% 100%,260% 100%!important;background-position:0 0,0 0!important;transition:background-position .7s ease,box-shadow .2s ease!important}
+html:root body #dlgCarCenso #ccGo#ccGo:not(.busy):not(:disabled):hover, html:root body #dlgIngDoc #idLeer#idLeer:not(.busy):not(:disabled):hover{background-position:0 0,100% 0!important;box-shadow:0 2px 12px rgba(49,134,255,.20)!important}
+html:root body #dlgCarCenso #ccGo#ccGo::before, html:root body #dlgIngDoc #idLeer#idLeer::before{content:"";display:inline-block;width:16px;height:16px;margin-right:7px;vertical-align:-3px;background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><defs><clipPath id='c'><path d='M12 .5C13.2 5.2 18.8 10.8 23.5 12 18.8 13.2 13.2 18.8 12 23.5 10.8 18.8 5.2 13.2 .5 12 5.2 10.8 10.8 5.2 12 .5Z'/></clipPath><filter id='f' x='-50%25' y='-50%25' width='200%25' height='200%25'><feGaussianBlur stdDeviation='2.2'/></filter></defs><g clip-path='url%28%23c%29'><rect width='24' height='24' fill='%233186FF'/><g filter='url%28%23f%29'><path d='M3 -3H21L11 10Z' fill='%23F84645'/><path d='M-3 3V21L10 12Z' fill='%23F8BD14'/><path d='M3 27H21L11 14Z' fill='%2310B866'/><circle cx='6' cy='6' r='3.5' fill='%23F27D2E'/><circle cx='6' cy='18' r='3.5' fill='%238CC63F'/></g></g></svg>") center/contain no-repeat;transition:transform .5s cubic-bezier(.3,1.4,.5,1)}
+html:root body #dlgCarCenso #ccGo#ccGo:hover::before, html:root body #dlgIngDoc #idLeer#idLeer:hover::before{transform:rotate(-14deg) scale(1.12)}
+html:root body #dlgCarCenso #ccGo#ccGo.busy::before, html:root body #dlgIngDoc #idLeer#idLeer.busy::before{animation:gmSpin 1.4s linear infinite}
+html:root body #dlgCarCenso #ccGo#ccGo:disabled{opacity:1!important;cursor:progress;color:#1d2733!important;border:1.5px solid transparent!important;background:linear-gradient(110deg,#EAF2FF,#FFF7DA,#FFE6E7,#E7F7EE,#EAF2FF) padding-box,linear-gradient(110deg,#33B76C,#E2C028,#F0464A,#3186FF) border-box!important;background-size:300% 100%,100% 100%!important;animation:gmFillBg 1.6s linear infinite}
+html:root body #dlgCarCenso #ccGo#ccGo:disabled::before{animation:gmSpin 1.4s linear infinite}
+html[data-theme="dark"]:root body #dlgCarCenso #ccGo#ccGo:disabled{color:#DADCDF!important;background:linear-gradient(110deg,#253448,#574B1D,#531C1E,#2B4737,#253448) padding-box,linear-gradient(110deg,#33B76C,#E2C028,#873638,#3186FF) border-box!important}
+html[data-theme="dark"]:root body #dlgCarCenso #ccGo#ccGo:not(.busy):not(:disabled),html[data-theme="dark"]:root body #dlgIngDoc #idLeer#idLeer:not(.busy):not(:disabled){--gmb:#33373D;color:#E3EAF3!important}
+</style>
 <style id="hjm1306-usuarios">/* 13.06 · Usuarios: Personas (lista por grupo + ficha lateral + cambios a varios) y Permisos por grupo (tabla con interruptores) */
 html:root body #dlgStats .ux{--ux-ln:var(--rd-line,#E7E8E9);--ux-ln2:var(--rd-line2,#D3D5D6);--ux-sf:var(--rd-surface,#fff);--ux-tn:var(--rd-tint,#EDF1F4);--ux-ink:var(--rd-ink,#1C1E21);--ux-ink2:var(--rd-ink2,#54575A);--ux-mu:var(--rd-mute,#797C7E);--ux-acc:#2F6FA7;--ux-acc2:#E8F0F8;--ux-ok:#1E7B45;--ux-ok2:#E4F3EA;--ux-wa:#8A5A00;--ux-wa2:#FFF1D6;container:ux/inline-size;display:flex;flex-direction:column;gap:10px;padding:16px 18px;min-width:0;box-sizing:border-box}html:where([data-theme="dark"]):root body #dlgStats .ux:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){--ux-acc:#90B5D5;--ux-acc2:#2F3742;--ux-ok:#A6E0BE;--ux-ok2:#2F4638;--ux-wa:#916512;--ux-wa2:#58441D}
 [data-theme="dark"] html:root body #dlgStats .ux,html:root[data-theme="dark"] body #dlgStats .ux{--ux-acc:#9DC4EB;--ux-acc2:rgba(127,178,229,.14);--ux-ok:#A5DBB8;--ux-ok2:rgba(124,203,152,.14);--ux-wa:#F2C46B;--ux-wa2:rgba(242,196,107,.14)}
