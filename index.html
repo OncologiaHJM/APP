@@ -351,7 +351,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.05">
+<meta name="application-version" content="13.06">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2891,7 +2891,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.05 · Fecha de publicación: 10.12.26</div>
+  <div class="app-footer-version">Versión 13.06 · Fecha de publicación: 10.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -18781,38 +18781,86 @@ function drawBakCard(body){
   draw(); if(bakData===null&&!bakBusy&&!bakMsg) loadBak().then(draw);
 }
 
-/* ---------- v2.154 · Pestaña «Usuarios»: lista por Residentes y Adscritos; Editar abre una ventana encima; todo se guarda solo ---------- */
-let usrQ="",usrSub="residente";
+/* ---------- 13.06 · Pestaña «Usuarios» rediseñada: «Personas» (lista por grupo, ficha lateral, cambios a varios a la vez) y «Permisos por grupo» (una tabla con interruptores por grupo y plantillas). Los permisos siguen guardándose igual (perfiles por grupo). ---------- */
+let usrQ="",usrSub="personas",usrF="todos";
+const USR_SEL=new Set();
 const USR_CLIN=["TUMORES MIXTOS","MAMA","TUMORES GINECOLÓGICOS","ONCOLOGÍA MÉDICA","CABEZA Y CUELLO","RADIO ONCOLOGÍA"];
 const USR_SERV=["Cirugía Oncológica","Ginecología Oncológica","Oncología Cabeza y Cuello","Oncología Médica"];
 const upc=v=>String(v||"").toLocaleUpperCase("es-MX");
 const usrSortKey=u=>normalizeStaffName(u.nombre).replace(/^DRA? /,"");
-function usrGroup(tipo){
-  const q=normalizeStaffName(usrQ);
-  return HJM_USERS.filter(u=>u.tipo===tipo&&(!q||normalizeStaffName(u.usuario+" "+u.nombre+" "+u.servicio).includes(q))).sort((a,b)=>(usrPend(b)?1:0)-(usrPend(a)?1:0)||usrSortKey(a).localeCompare(usrSortKey(b),"es"));
+const UX_TIPOS=[["residente","Residentes","Residente"],["adscrito","Adscritos","Adscrito"],["administrativo","Administrativos","Administrativo"]];
+const UX_FILT=[["todos","Todos"],["residente","Residentes"],["adscrito","Adscritos"],["administrativo","Administrativos"],["admin","Administradores"],["quirofano","Rol Quirófano"]];
+const uxIni=n=>{ const w=String(n||"").replace(/^DRA?\.?\s+/i,"").trim().split(/\s+/).filter(Boolean); return ((w[0]||"")[0]||"")+((w[1]||"")[0]||""); };
+const uxTipoL=t=>(UX_TIPOS.find(x=>x[0]===t)||[])[2]||"";
+function uxCanEdit(){ try{ return isTechnicalAdmin()||canPerm('gestionar_usuarios'); }catch(_){ return false; } }
+function usrMatch(u,f){ if(f==="todos") return true; if(f==="admin") return u.admin===true||u.tecnico===true; if(f==="quirofano") return u.quirofano===true; return u.tipo===f; }
+function usrGroup(f){
+  const q=normalizeStaffName(usrQ), grp=!!(window.HJM_GRP&&HJM_GRP.on);
+  return HJM_USERS.filter(u=>usrMatch(u,f)&&(!grp||u.grupal===true)&&(!q||normalizeStaffName(u.usuario+" "+u.nombre+" "+(u.servicio||"")+" "+(u.sad||"")).includes(q)))
+    .sort((a,b)=>(usrPend(b)?1:0)-(usrPend(a)?1:0)||(a.tipo==="residente"&&b.tipo==="residente"?(+b.anio||0)-(+a.anio||0):0)||usrSortKey(a).localeCompare(usrSortKey(b),"es"));
 }
 /* v2.157 · Usuario aún no integrado al index (solo en este equipo / Drive): "nuevo" si no está en el HTML, "edit" si cambia uno que sí está */
 function usrPend(u){ const k=ukey(u.usuario), o=HJM_OPS[k]; if(!o||o.op!=="set") return ""; const b=BASE_MAP.get(k); return b?(sameUser(b,u)?"":"edit"):"nuevo"; }
 function usrItem(u){
-  const k=ukey(u.usuario);
-  const pd=usrPend(u), tag=pd?`<span class="usr-pend" title="Está guardado en este equipo y en Drive, pero el HTML (index) todavía no lo trae: descarga el Index actualizado y súbelo a GitHub.">${pd==="nuevo"?"Nuevo · sin integrar al Index":"Editado · sin integrar al Index"}</span>`:"";
-  return `<div class="usr-item${pd?" usr-pd":""}" data-k="${esc(k)}"><div class="usr-nm">${tag}<b>${esc(u.nombre)}</b>${adminRank(u)?`<span class="hjm-user-role">${esc(adminRank(u))}</span>`:""}${u.grupal===true?`<span class="usr-grp" title="Acceso desde cuenta grupal activo · lo activó ${u.grupalPor==="usuario"?"el usuario":"el Técnico"}" aria-label="Acceso desde cuenta grupal activo">${(window.HJM_GRP||{}).ic||""}</span>`:""}<small>${u.tipo==="adscrito"?(u.servicio?esc(u.servicio)+" · ":"Sin clínica · ")+(u.sad?"Servicio: "+esc(u.sad):"<span class=\"usr-nosad\">Sin servicio</span>"):esc(u.servicio||"Sin servicio")}${resSuf(u)?" · "+esc(resSuf(u).trim()):""}${u.usuario!==u.nombre?" · Usuario: "+esc(u.usuario):""}${u.cp?" · CP "+esc(u.cp):""}${u.inicio?" · Inicio: "+(({nuevo:"Nuevo Paciente",censo:"Censo",quirofano:"Quirófano",comite:"Comité",hospitalizados:"Hospitalizados"})[u.inicio]||"Archivo"):""}${u.inicio!=="nuevo"&&((u.fclin&&u.fclin.length)||(u.fads&&u.fads.length))?" · Filtro: "+[(u.fclin&&u.fclin.length)?u.fclin.join(", "):"",(u.fads&&u.fads.length)?u.fads.length+(u.fads.length===1?" adscrito":" adscritos"):""].filter(Boolean).join(" · "):""}${u.quirofano===true?" · Rol Quirófano":""}</small></div><div class="usr-act"><button type="button" class="st-btn st-sm" data-edit="${esc(k)}">Editar</button>${isTechnicalAdmin()?`<button type="button" class="st-btn st-sm" data-del="${esc(k)}">Borrar</button>`:""}</div></div>`;
+  const k=ukey(u.usuario), pd=usrPend(u), sel=USR_SEL.has(k), ed=uxCanEdit(), gi=(window.HJM_GRP||{}).ic||"";
+  const sub=u.tipo==="adscrito"?[u.servicio||"Sin clínica",u.sad?"Servicio: "+u.sad:""]:[u.servicio||"",resSuf(u).trim()];
+  if(u.usuario!==u.nombre) sub.push("Usuario: "+u.usuario);
+  const b=[`<span class="ux-b t-${esc(u.tipo)}">${esc(uxTipoL(u.tipo))}</span>`];
+  if(u.tecnico===true) b.push('<span class="ux-b r-tec">Técnico</span>'); else if(u.admin===true) b.push('<span class="ux-b r-adm">Administrador</span>');
+  if(u.quirofano===true) b.push('<span class="ux-b r-qx">Quirófano</span>');
+  if(u.grupal===true) b.push(`<span class="ux-b r-grp" title="Acceso desde cuenta grupal activo · lo activó ${u.grupalPor==="usuario"?"el usuario":"el Técnico"}">${gi}Grupal</span>`);
+  if(pd) b.push(`<span class="usr-pend" title="Guardado en este equipo y en Drive, todavía no en el Index.">${pd==="nuevo"?"Nuevo":"Editado"} · sin integrar</span>`);
+  return `<div class="usr-item ux-row${sel?" is-sel":""}${pd?" usr-pd":""}" data-k="${esc(k)}">${ed?`<label class="ux-ck" title="Seleccionar para cambiar a varios a la vez"><input type="checkbox" data-sel="${esc(k)}"${sel?" checked":""} aria-label="Seleccionar a ${esc(u.nombre)}"></label>`:""}<span class="ux-av t-${esc(u.tipo)}" aria-hidden="true">${esc(uxIni(u.nombre))}</span><div class="usr-nm"><b>${esc(u.nombre)}</b><small>${sub.filter(Boolean).map(esc).join(" · ")}</small><span class="ux-bs">${b.join("")}</span></div><div class="usr-act"><button type="button" class="st-btn st-sm ux-edit" data-edit="${esc(k)}">Editar</button></div></div>`;
+}
+function uxBulkDraw(){
+  const l=$s("stUsrList"), c=l&&l.closest&&l.closest(".ux"), b=c&&c.querySelector(".ux-bulk"); if(!b) return;
+  const n=USR_SEL.size; b.hidden=!n||usrSub!=="personas"; if(b.hidden){ b.innerHTML=""; return; }
+  let ra=false; try{ ra=isRealAdmin(); }catch(_){}
+  b.innerHTML=`<span class="ux-bn"><b>${n}</b> ${n===1?"persona elegida":"personas elegidas"}</span>`+
+    (ra?'<span class="ux-bg"><em>Administrador</em><button type="button" data-bulk="adm1">Dar</button><button type="button" data-bulk="adm0">Quitar</button></span>':"")+
+    '<span class="ux-bg"><em>Rol Quirófano</em><button type="button" data-bulk="qx1">Dar</button><button type="button" data-bulk="qx0">Quitar</button></span>'+
+    '<span class="ux-bg"><em>Cuenta grupal</em><button type="button" data-bulk="g1">Permitir</button><button type="button" data-bulk="g0">Quitar</button></span>'+
+    '<span class="ux-bx"><button type="button" data-bulk="all">Elegir todos</button><button type="button" data-bulk="clr">Cancelar</button></span>';
+}
+function uxBulk(act){
+  const l=$s("stUsrList");
+  if(act==="clr"){ USR_SEL.clear(); usrDraw(); return; }
+  if(act==="all"){ if(l) l.querySelectorAll("[data-sel]").forEach(c=>USR_SEL.add(c.dataset.sel)); usrDraw(); return; }
+  const own=ownUserKey(), ch=[], skip=[];
+  USR_SEL.forEach(k=>{ const cur=HJM_USERS.find(u=>ukey(u.usuario)===k); if(!cur) return; const u=JSON.parse(JSON.stringify(cur));
+    if(act==="adm1"){ if(u.admin===true) return; u.admin=true; }
+    else if(act==="adm0"){ if(u.admin!==true) return; if(u.tecnico===true||k===own){ skip.push(cur.nombre); return; } delete u.admin; }
+    else if(act==="qx1"){ if(u.quirofano===true) return; u.quirofano=true; }
+    else if(act==="qx0"){ if(u.quirofano!==true) return; delete u.quirofano; }
+    else if(act==="g1"){ if(u.grupal===true) return; u.grupal=true; u.grupalPor="tecnico"; }
+    else if(act==="g0"){ if(u.grupal!==true) return; if(u.grupalPor==="usuario"){ skip.push(cur.nombre); return; } delete u.grupal; delete u.grupalPor; }
+    else return;
+    ch.push({k,op:"set",u}); });
+  const m=$s("stUsrState"), why=act==="g0"?" (lo activó la propia persona: quítalo desde su ficha)":" (Técnico o tu propio usuario)";
+  if(!ch.length){ if(m){ m.textContent=skip.length?"No se cambió a: "+skip.join(", ")+why+".":"Las personas elegidas ya estaban así."; m.classList.toggle("warn",!!skip.length); } return; }
+  if(!usersChange(ch)){ if(m){ m.textContent="⚠ "+(USERS_DENY||"No se pudo aplicar el cambio."); m.classList.add("warn"); } return; }
+  USR_SEL.clear(); usrDraw();
+  try{ toast("Cambio aplicado a "+ch.length+(ch.length===1?" persona":" personas")+".",skip.length?"Sin cambiar: "+skip.join(", ")+why+".":""); }catch(_){}
 }
 function usrDraw(){
   const l=$s("stUsrList"); if(!l) return;
-  if(usrSub==="actualizar"||(usrSub==="permisos"&&!isTechnicalAdmin())) usrSub="residente";
-  if(usrSub==="permisos"){accessProfilesDraw(l);}else if(usrSub==="actualizar"){ l.innerHTML=offUpdHTML(); offUpdWire(l); } else { const L=usrGroup(usrSub).filter(u=>!(window.HJM_GRP&&HJM_GRP.on)||u.grupal===true);
-  l.innerHTML=L.length?L.map(usrItem).join(""):'<div class="st-msg">Sin resultados.</div>'; }
-  { const q=document.getElementById("stUsrQ"), ad=document.getElementById("stUsrAdd"), u=usrSub==="actualizar"||usrSub==="permisos"; if(q) q.hidden=u; if(ad) ad.hidden=u; }
-  { const tu=document.getElementById("stUsrTU"); if(tu) tu.hidden=true; else if(false){ const np=opsPendN(); tu.innerHTML=`Actualizar${np?` <span class="usr-dot" title="${np} sin integrar al Index">${np}</span>`:""}`; tu.classList.toggle("on",usrSub==="actualizar"); tu.setAttribute("aria-selected",usrSub==="actualizar"?"true":"false"); } }
-  [["residente","stUsrTR","Residentes"],["adscrito","stUsrTA","Adscritos"],["administrativo","stUsrTD","Administrativos"]].forEach(([t,id,nm])=>{
-    const b=$s(id); if(!b) return; const all=HJM_USERS.filter(u=>u.tipo===t), np=all.filter(usrPend).length;
-    b.innerHTML=`${nm} <span class="st-cnt">${all.length}</span>${np?` <span class="usr-dot" title="${np} sin integrar al Index">${np}</span>`:""}`;
-    b.classList.toggle("on",usrSub===t); b.setAttribute("aria-selected",usrSub===t?"true":"false");
-  });
+  const c=l.closest(".ux");
+  if(usrSub!=="permisos") usrSub="personas";
+  if(c){ c.dataset.view=usrSub; c.querySelectorAll(".usr-tab[data-sub]").forEach(b=>{ const on=b.dataset.sub===usrSub; b.classList.toggle("on",on); b.setAttribute("aria-selected",on?"true":"false"); }); }
+  { const q=$s("stUsrQ"), ad=$s("stUsrAdd"); if(q) q.hidden=false; if(ad) ad.hidden=false; }
+  if(usrSub==="permisos"){ if(!uxDirtyN()) uxPermLoad(); uxPermsDraw(l); }
+  else {
+    [...USR_SEL].forEach(k=>{ if(!HJM_USERS.some(u=>ukey(u.usuario)===k)) USR_SEL.delete(k); });
+    const ch=c&&c.querySelector(".ux-chips");
+    if(ch) ch.innerHTML=UX_FILT.map(([f,n])=>{ const all=HJM_USERS.filter(u=>usrMatch(u,f)), np=f==="todos"?0:all.filter(usrPend).length; return `<button type="button" class="ux-chip${usrF===f?" on":""}" data-f="${f}" aria-pressed="${usrF===f}">${n}<span>${all.length}</span>${np?`<i class="ux-dot" title="${np} sin integrar al Index"></i>`:""}</button>`; }).join("");
+    let h="";
+    if(usrF==="todos") UX_TIPOS.forEach(([t,n])=>{ const L=usrGroup(t); if(L.length) h+=`<h4 class="ux-sh">${n}<span>${L.length}</span></h4>`+L.map(usrItem).join(""); });
+    else h=usrGroup(usrF).map(usrItem).join("");
+    l.innerHTML=h||'<div class="st-msg">Sin resultados.</div>';
+  }
+  uxBulkDraw();
   const t=document.querySelector('#dlgStats [data-tab="usr"]'); if(t) t.innerHTML=`Usuarios <span class="st-cnt">${HJM_USERS.length}</span>`;
-  { const dd=document.getElementById("stUsrDiscard"); if(dd) dd.hidden=!opsPendN(); }
-  const ap=$s("stUsrTP");if(ap)ap.hidden=!isTechnicalAdmin();if(ap){ap.classList.toggle("on",usrSub==="permisos");ap.setAttribute("aria-selected",usrSub==="permisos"?"true":"false");}
+  { const dd=$s("stUsrDiscard"); if(dd) dd.hidden=!opsPendN(); }
   usersStateDraw();
 }
 function usrOptions(tipo){
@@ -18820,87 +18868,211 @@ function usrOptions(tipo){
   HJM_USERS.filter(u=>u.tipo===tipo&&u.servicio).forEach(u=>set.add(u.servicio));
   return [...set];
 }
-/* Ventana de edición (encima del panel). key=null → usuario nuevo. */
+/* «Lo que puede hacer»: permisos efectivos de la persona según su grupo y roles, por módulo de la app */
+function uxCanHTML(u){
+  let eff={}; try{ eff=accessEffective(u); }catch(_){}
+  const M=uxPermMeta(), on=[], off=[];
+  uxMods().forEach(([t,,ks])=>{ const s=ks.filter(k=>eff[k]===true); if(s.length) on.push(`<div class="ux-cm"><b>${esc(t)}</b><span>${s.map(k=>`<em>${esc(M[k]?M[k].l:k)}</em>`).join("")}</span></div>`); else off.push(t); });
+  const role=u.tecnico===true?"":(u.tipo||"residente"), rn=(UX_TIPOS.find(x=>x[0]===role)||[])[1]||"";
+  return (u.tecnico===true?'<p class="ux-hint">El Técnico tiene todos los permisos.</p>':"")+on.join("")+(off.length?`<p class="ux-hint">Sin acceso a: ${esc(off.join(", "))}.</p>`:"")+
+    (rn&&uxCanEdit()?`<button type="button" class="ux-link" data-goperm="${role}">Ajustar permisos de ${esc(rn)}${u.admin===true?" y Administradores":""} →</button>`:"");
+}
+/* Ficha de la persona (encima del panel). key=null → usuario nuevo. Mismos campos y reglas de siempre, ordenados en secciones. */
 function usrEditor(key,tipoNuevo){
-  if(!isTechnicalAdmin()&&!canPerm('gestionar_usuarios'))return;
+  if(!uxCanEdit())return;
   const cur=key?HJM_USERS.find(u=>ukey(u.usuario)===key):null;
   let dlg=document.getElementById("dlgUsr"); if(!dlg){ dlg=document.createElement("dialog"); dlg.id="dlgUsr"; document.body.appendChild(dlg); }
-  const tipo=cur?cur.tipo:(tipoNuevo||"residente");
-  dlg.innerHTML=`<form class="usr-form" id="usrForm" autocomplete="off" novalidate>
-    <h3>${cur?"Editar usuario":"Agregar usuario"}</h3>${cur&&isTechAdminRecord(cur)?'<p class="st-msg">Técnico: mantenimiento de la app. Usuarios y Administrar requieren la clave de sesión.</p>':""}
+  dlg.classList.add("ux-sheet");
+  const tipo=cur?cur.tipo:(tipoNuevo||"residente"), isRoot=(()=>{ try{ return accessRoot(cur); }catch(_){ return false; } })();
+  dlg.innerHTML=`<form class="usr-form ux-form" id="usrForm" autocomplete="off" novalidate>
+    <header class="ux-fh"><span class="ux-av t-${esc(tipo)}" id="usrfAv" aria-hidden="true">${esc(uxIni(cur?cur.nombre:""))||"+"}</span><div class="ux-fht"><h3 id="usrfH">${cur?esc(cur.nombre):"Agregar usuario"}</h3><small>${cur?esc(adminRank(cur)||uxTipoL(cur.tipo)):"Llena sus datos y elige su grupo"}</small></div><button type="button" class="ux-x" id="usrfX" aria-label="Cerrar">×</button></header>
+    <div class="ux-fb">${cur&&isTechAdminRecord(cur)?'<p class="st-msg">Técnico: mantenimiento de la app. Usuarios y Administrar requieren la clave de sesión.</p>':""}
+    <section class="ux-sec" data-sec="datos"><h4>Datos</h4><div class="ux-g2">
     <label><span>Usuario <small>(lo que se escribe al ingresar${cur&&!isTechnicalAdmin()?" · solo lo cambia el Técnico":""})</small></span><input id="usrfU" value="${esc(cur?cur.usuario:"")}" autocomplete="off" spellcheck="false"${cur&&!isTechnicalAdmin()?" readonly disabled":""}></label>
     <label><span>Nombre completo <small>(el que se llena e imprime en los formatos)</small></span><input id="usrfN" value="${esc(cur?cur.nombre:"")}" autocomplete="off" spellcheck="false"></label>
-    <label><span>Tipo</span><select id="usrfT"><option value="residente"${tipo==="residente"?" selected":""}>Residente</option><option value="adscrito"${tipo==="adscrito"?" selected":""}>Adscrito</option><option value="administrativo"${tipo==="administrativo"?" selected":""}>Administrativo</option></select></label>
+    <label><span>Cédula profesional <small>(solo en Notas Médicas, Indicaciones y Nota de Alta)</small></span><input id="usrfP" value="${esc(cur&&cur.cp?cur.cp:"")}" inputmode="text" autocomplete="off" spellcheck="false" maxlength="16"></label>
+    </div></section>
+    <section class="ux-sec" data-sec="grupo"><h4>Grupo</h4><p class="ux-hint">El grupo decide qué puede ver y hacer (se ajusta en «Permisos por grupo»).</p>
+    <div class="ux-seg" id="usrfTS" role="group" aria-label="Grupo">${UX_TIPOS.map(([v,,n])=>`<button type="button" data-tv="${v}" aria-pressed="${v===tipo}">${n}</button>`).join("")}</div>
+    <select id="usrfT" hidden aria-hidden="true" tabindex="-1"><option value="residente"${tipo==="residente"?" selected":""}>Residente</option><option value="adscrito"${tipo==="adscrito"?" selected":""}>Adscrito</option><option value="administrativo"${tipo==="administrativo"?" selected":""}>Administrativo</option></select>
+    <div class="ux-g2">
     <label><span id="usrfSL">${tipo==="adscrito"?"Clínica":"Servicio"}</span><input id="usrfS" list="usrfList" value="${esc(cur?cur.servicio:"")}" autocomplete="off"${tipo==="residente"?" hidden":""}><select id="usrfSS"${tipo==="residente"?"":" hidden"}><option value="">—</option>${(()=>{ const L=[...USR_SERV,"Fellow de Laparoscopia Avanzada"], v=cur&&cur.tipo==="residente"?cur.servicio:""; if(v&&!L.includes(v)) L.push(v); return L.map(x=>`<option value="${esc(x)}"${x===v?" selected":""}>${esc(x)}</option>`).join(""); })()}</select></label><datalist id="usrfList"></datalist>
-    <label id="usrfSAL"${tipo==="adscrito"?"":" hidden"}><span>Servicio <small>(se imprime bajo su nombre en la Nota de Comité; la clínica sigue mandando en todo lo demás)</small></span><input id="usrfSA" list="usrfSAList" value="${esc(cur&&cur.sad?cur.sad:"")}" autocomplete="off"><datalist id="usrfSAList">${["CIRUGÍA ONCOLÓGICA","GINECOLOGÍA ONCOLÓGICA","ONCOLOGÍA MÉDICA","RADIO ONCOLOGÍA","RADIOLOGÍA INTERVENCIONISTA","CABEZA Y CUELLO","PATOLOGÍA","RADIOLOGÍA"].map(x=>`<option value="${x}"></option>`).join("")}</datalist></label>
-    <div class="usr-two" id="usrfRW"${tipo==="residente"?"":" hidden"}><label><span>Año de Residencia <small>(se imprime tras el nombre junto con la especialidad: R5CO)</small></span><select id="usrfY"><option value="">—</option>${[1,2,3,4,5,6,7].map(n=>`<option value="${n}"${cur&&String(cur.anio||"")===String(n)?" selected":""}>R${n}</option>`).join("")}</select></label></div>
-    <label><span>Cédula profesional <small>(se imprime solo en Notas Médicas, Indicaciones y Nota de Alta)</small></span><input id="usrfP" value="${esc(cur&&cur.cp?cur.cp:"")}" inputmode="text" autocomplete="off" spellcheck="false" maxlength="16"></label>
+    <div class="usr-two" id="usrfRW"${tipo==="residente"?"":" hidden"}><label><span>Año de Residencia <small>(se imprime junto con la especialidad: R5CO)</small></span><select id="usrfY"><option value="">—</option>${[1,2,3,4,5,6,7].map(n=>`<option value="${n}"${cur&&String(cur.anio||"")===String(n)?" selected":""}>R${n}</option>`).join("")}</select></label></div>
+    <label id="usrfSAL"${tipo==="adscrito"?"":" hidden"}><span>Servicio <small>(se imprime bajo su nombre en la Nota de Comité)</small></span><input id="usrfSA" list="usrfSAList" value="${esc(cur&&cur.sad?cur.sad:"")}" autocomplete="off"><datalist id="usrfSAList">${["CIRUGÍA ONCOLÓGICA","GINECOLOGÍA ONCOLÓGICA","ONCOLOGÍA MÉDICA","RADIO ONCOLOGÍA","RADIOLOGÍA INTERVENCIONISTA","CABEZA Y CUELLO","PATOLOGÍA","RADIOLOGÍA"].map(x=>`<option value="${x}"></option>`).join("")}</datalist></label>
+    </div></section>
+    <section class="ux-sec ux-can" data-sec="puede"><h4>Lo que puede hacer</h4><div id="usrfCan"></div></section>
+    <section class="ux-sec" data-sec="inicio"><h4>Al entrar</h4>
     <label><span>Página de inicio <small>(la que ve al ingresar)</small></span>${homeSegHTML("usrfI",cur&&cur.inicio)}</label>
-    <div class="cfg-hf" id="usrfHF" hidden></div>
-    <label class="usr-chk"><input type="checkbox" id="usrfA"${cur&&admRec(cur)?' checked':''}><span>Administrador</span></label>
-    <p class="usr-err" id="usrfE" role="alert"></p>
-    <div class="usr-btns">${cur&&usrPend(cur)==="edit"?'<button type="button" class="st-btn" id="usrfR" title="Vuelve a los datos que ya trae el Index. Después presiona Guardar para quitar el cambio pendiente de Drive.">Restablecer</button>':""}<button type="button" class="st-btn" id="usrfC">Cancelar</button><button type="submit" class="st-btn usr-ok">Guardar</button></div></form>`;
-  const U=dlg.querySelector("#usrfU"),N=dlg.querySelector("#usrfN"),T=dlg.querySelector("#usrfT"),S=dlg.querySelector("#usrfS"),E=dlg.querySelector("#usrfE");
+    <div class="cfg-hf" id="usrfHF" hidden></div></section>
+    <label class="usr-chk" hidden><input type="checkbox" id="usrfA"${cur&&admRec(cur)?' checked':''}><span>Administrador</span></label>
+    <p class="usr-err" id="usrfE" role="alert"></p></div>
+    <div class="usr-btns">${cur&&isTechnicalAdmin()&&!isRoot?'<button type="button" class="st-btn ux-del" id="usrfD">Borrar usuario</button>':""}<span class="ux-sp"></span>${cur&&usrPend(cur)==="edit"?'<button type="button" class="st-btn" id="usrfR" title="Vuelve a los datos que ya trae el Index. Después presiona Guardar para quitar el cambio pendiente de Drive.">Restablecer</button>':""}<button type="button" class="st-btn" id="usrfC">Cancelar</button><button type="submit" class="st-btn usr-ok">Guardar</button></div></form>`;
+  const U=dlg.querySelector("#usrfU"),N=dlg.querySelector("#usrfN"),T=dlg.querySelector("#usrfT"),S=dlg.querySelector("#usrfS"),E=dlg.querySelector("#usrfE"),TS=dlg.querySelector("#usrfTS");
   let linked=cur?cur.nombre===cur.usuario:true;
   const lists=()=>{ dlg.querySelector("#usrfList").innerHTML=usrOptions(T.value).map(x=>`<option value="${esc(x)}"></option>`).join(""); dlg.querySelector("#usrfSL").textContent=T.value==="adscrito"?"Clínica":"Servicio"; };
   lists();
-  U.oninput=()=>{ if(linked) N.value=upc(U.value); };
-  N.oninput=()=>{ linked=upc(N.value.trim())===upc(U.value.trim()); };
+  const head=()=>{ const n=upc(N.value.trim())||upc(U.value.trim()), av=dlg.querySelector("#usrfAv"); if(av){ av.textContent=uxIni(n)||"+"; av.className="ux-av t-"+T.value; } if(!cur){ const h=dlg.querySelector("#usrfH"); if(h) h.textContent=n||"Agregar usuario"; } };
+  U.oninput=()=>{ if(linked) N.value=upc(U.value); head(); };
+  N.oninput=()=>{ linked=upc(N.value.trim())===upc(U.value.trim()); head(); };
   /* v3.11 · En residentes el Servicio es una lista y de ahí sale la especialidad que se imprime (CO, GO, OCyC, OM) */
   const SERV_ESP={"Cirugía Oncológica":"CO","Ginecología Oncológica":"GO","Oncología Cabeza y Cuello":"OCyC","Oncología Médica":"OM"}, RW=dlg.querySelector("#usrfRW"), SS=dlg.querySelector("#usrfSS");
-  /* v3.61 · Administradores y administrativos no tienen página de inicio ni filtros predeterminados */
-  const noHome=()=>{ const A=dlg.querySelector("#usrfA"); return false; };
-  const vis=()=>{ const r=T.value==="residente", ad=T.value==="administrativo"; { const sa=dlg.querySelector("#usrfSAL"); if(sa) sa.hidden=T.value!=="adscrito"; } S.hidden=r||ad; SS.hidden=!r; RW.hidden=!r; const sl=dlg.querySelector("#usrfSL"); if(sl&&sl.parentNode) sl.parentNode.hidden=ad; { const l=dlg.querySelector("#usrfP"); const lb=l&&l.closest("label"); if(lb) lb.hidden=ad; } const nh=noHome(); { const l=dlg.querySelector("#usrfI"); const lb=l&&l.closest("label"); if(lb) lb.hidden=nh; } const hf=dlg.querySelector("#usrfHF"); if(hf&&nh) hf.hidden=true; };
-  T.onchange=()=>{ if(T.value==="adscrito") S.value=upc(S.value); vis(); lists(); }; vis();
+  const noHome=()=>false;
+  const vis=()=>{ const r=T.value==="residente", ad=T.value==="administrativo"; { const sa=dlg.querySelector("#usrfSAL"); if(sa) sa.hidden=T.value!=="adscrito"; } S.hidden=r||ad; SS.hidden=!r; RW.hidden=!r; const sl=dlg.querySelector("#usrfSL"); if(sl&&sl.parentNode) sl.parentNode.hidden=ad; { const l=dlg.querySelector("#usrfP"); const lb=l&&l.closest("label"); if(lb) lb.hidden=ad; } TS.querySelectorAll("[data-tv]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.tv===T.value))); };
+  const can=()=>{ const box=dlg.querySelector("#usrfCan"); if(!box) return; const RA=dlg.querySelector("#usrfRA"), RT=dlg.querySelector("#usrfRT"); const u=Object.assign({},cur||{},{tipo:T.value,admin:RA?RA.checked:!!(cur&&cur.admin===true),tecnico:RT?RT.checked:!!(cur&&cur.tecnico===true)}); if(!u.admin) delete u.admin; if(!u.tecnico) delete u.tecnico; box.innerHTML=uxCanHTML(u); };
+  T.onchange=()=>{ if(T.value==="adscrito") S.value=upc(S.value); vis(); lists(); head(); can(); }; vis();
+  TS.addEventListener("click",e=>{ const b=e.target.closest("[data-tv]"); if(!b||T.value===b.dataset.tv) return; T.value=b.dataset.tv; T.dispatchEvent(new Event("change",{bubbles:true})); });
   /* v3.13 · El administrador también define la página de inicio y los filtros (Clínica / Adscrito) de cada usuario */
   const UHF={clin:cur&&Array.isArray(cur.fclin)?cur.fclin.slice():[],ads:cur&&Array.isArray(cur.fads)?cur.fads.slice():[],open:""}, HF=dlg.querySelector("#usrfHF"), UI=dlg.querySelector("#usrfI");
   const hfShow=()=>{ HF.hidden=UI.value==="nuevo"||noHome(); if(!HF.hidden) hfRender(HF,UHF); };
-  hfWire(HF,UHF); UI.addEventListener("change",hfShow); { const A=dlg.querySelector("#usrfA"); if(A) A.addEventListener("change",()=>{ vis(); hfShow(); }); } vis(); hfShow();
+  hfWire(HF,UHF); UI.addEventListener("change",hfShow); vis(); hfShow();
   dlg.querySelector("#usrfC").onclick=()=>dlg.close();
+  dlg.querySelector("#usrfX").onclick=()=>dlg.close();
+  { const D=dlg.querySelector("#usrfD"); if(D) D.onclick=()=>{ if(!D.dataset.ok){ D.dataset.ok="1"; D.textContent="¿Seguro? Toca otra vez para borrar"; D.classList.add("st-danger"); setTimeout(()=>{ if(D.isConnected){ delete D.dataset.ok; D.textContent="Borrar usuario"; D.classList.remove("st-danger"); } },4000); return; }
+    if(!usersChange([{k:key,op:"del"}])){ E.textContent=USERS_DENY||"No se puede borrar a este usuario."; return; }
+    USR_SEL.delete(key); dlg.close(); usrDraw(); try{ toast("Usuario borrado."); }catch(_){} }; }
   { const R=dlg.querySelector("#usrfR"); if(R) R.onclick=()=>{ const b=BASE_MAP.get(key); if(!b) return;
-    U.value=b.usuario; N.value=b.nombre; linked=b.nombre===b.usuario; T.value=b.tipo; vis(); lists();
+    U.value=b.usuario; N.value=b.nombre; linked=b.nombre===b.usuario; T.value=b.tipo; vis(); lists(); head();
     if(b.tipo==="adscrito") S.value=b.servicio||""; else SS.value=b.servicio||"";
     dlg.querySelector("#usrfY").value=b.anio||""; dlg.querySelector("#usrfP").value=b.cp||"";
     UI.value=b.inicio||"hospitalizados"; homeSegSync(dlg);
     const A=dlg.querySelector("#usrfA"); if(A&&!A.disabled) A.checked=!!b.admin;
-    UHF.clin=(b.fclin||[]).slice(); UHF.ads=(b.fads||[]).slice(); hfShow(); E.textContent="";
+    UHF.clin=(b.fclin||[]).slice(); UHF.ads=(b.fads||[]).slice(); hfShow(); E.textContent=""; setTimeout(can,0);
     try{ toast("Restablecido a lo del Index. Presiona Guardar para aplicarlo."); }catch(_){} }; }
   dlg.querySelector("#usrForm").onsubmit=e=>{
     e.preventDefault();
     const u=upc(U.value).trim(), n=upc(N.value).trim()||u, t=T.value, sv=(t==="adscrito"?upc(S.value):(t==="administrativo"?"":SS.value)).trim(), k=ukey(u);
-    const fail=m=>{ E.textContent=m; };
+    const fail=m=>{ E.textContent=m; try{ E.scrollIntoView({block:"nearest"}); }catch(_){} };
     if(!u||!k) return fail("Escribe el usuario.");
     if(HJM_USERS.some(x=>ukey(x.usuario)===k&&ukey(x.usuario)!==key)) return fail("Ya existe un usuario «"+u+"».");
     const ch=[]; if(key&&k!==key) ch.push({k:key,op:"del"}); ch.push({k,op:"set",u:Object.assign({},cur||{},{usuario:u,nombre:n,tipo:t,servicio:sv},t==="adscrito"?{sad:upc(dlg.querySelector("#usrfSA").value).trim()}:{},((dlg.querySelector("#usrfA").checked&&!dlg.querySelector("#usrfA").disabled))?{admin:true}:{},{cp:dlg.querySelector("#usrfP").value},t==="residente"?{anio:dlg.querySelector("#usrfY").value,esp:SERV_ESP[sv]||""}:{},{inicio:noHome()?"":dlg.querySelector("#usrfI").value},{fclin:noHome()?[]:UHF.clin,fads:noHome()?[]:UHF.ads})});
     Object.assign(ch[ch.length-1].u,dlg.__accessValues());
     if(!usersChange(ch)) return fail(USERS_DENY||"La lista debe conservar al usuario administrador.");
-    usrSub=t; dlg.close(); usrDraw();
+    if(key&&k!==key&&USR_SEL.delete(key)) USR_SEL.add(k);
+    if(UX_TIPOS.some(x=>x[0]===usrF)&&usrF!==t) usrF=t;
+    usrSub="personas"; dlg.close(); usrDraw();
   };
-  accessEditorMount(dlg,cur);dlg.showModal(); U.focus();
+  accessEditorMount(dlg,cur);
+  /* Roles y acceso justo después del grupo; «Lo que puede hacer» se recalcula con cada cambio */
+  { const ae=dlg.querySelector(".access-editor"), g=dlg.querySelector('[data-sec="grupo"]');
+    if(ae&&g){ ae.classList.add("ux-sec"); g.after(ae); const h=ae.querySelector("h4"); if(h) h.textContent="Roles y acceso"; const hi=ae.querySelector(".access-hint"); if(hi) hi.textContent="Administrador suma la columna «Administradores» de Permisos por grupo; Quirófano autoriza la programación quirúrgica; el Técnico tiene todo."; }
+    ["#usrfRA","#usrfRT"].forEach(q=>{ const x=dlg.querySelector(q); if(x) x.addEventListener("change",()=>setTimeout(can,0)); }); }
+  if(!dlg.__uxGo){ dlg.__uxGo=1; dlg.addEventListener("click",e=>{ const g=e.target.closest&&e.target.closest("[data-goperm]"); if(!g) return; e.preventDefault(); uxPR=g.dataset.goperm; usrSub="permisos"; dlg.close(); usrDraw(); }); }
+  can();
+  dlg.showModal(); if(!cur) U.focus(); else { try{ dlg.querySelector(".ux-fb").scrollTop=0; }catch(_){} }
+}
+/* ---------- Permisos por grupo: una tabla (filas = permisos por módulo, columnas = grupos) ---------- */
+let uxPR="residente", uxPV=null, uxPB=null, uxPMsg="";
+const UX_ROLES=[["residente","Residentes"],["adscrito","Adscritos"],["administrativo","Administrativos"],["admin","Administradores"]];
+const UX_MODS=[
+ ["Quirófano","Agenda de programación. Autorizar cirugías es del rol «Quirófano» de cada persona.",["ver_quirofano","editar_quirofano","imprimir_programacion"]],
+ ["Comité","",["ver_comite","editar_comite","imprimir_comite"]],
+ ["Censo","",["ver_censo","editar_censo","agregar_censo","guardar_censo","imprimir_censo","ver_censos_archivados","editar_censos_archivados"]],
+ ["Hospitalizados","",["ver_hospitalizados","editar_pendientes"]],
+ ["Pacientes y Archivo clínico","",["ver_expedientes","ver_datos","crear_pacientes","editar_pacientes","ver_archivo","editar_documentos","cancelar_documentos","restaurar_documentos"]],
+ ["Notas, formatos e impresión","",["crear_notas","crear_formatos","imprimir_documentos","imprimir_listas"]],
+ ["Resumen e IA","A Gemini va solo lo clínico, sin nombre, expediente ni fecha de nacimiento.",["ver_resumen","editar_resumen","generar_gemini","cargar_ingreso"]],
+ ["Búsqueda y descargas","",["buscar_diagnostico","descargar_diagnostico","descargar_bases"]],
+ ["Panel de Control","",["ver_estadisticas","ver_errores","responder_comentarios"]]
+];
+function uxBaseKeys(){ return ACCESS_BASE_GROUPS.flatMap(g=>g[2].map(x=>x[0])); }
+function uxPermMeta(){ const m={}; ACCESS_BASE_GROUPS.forEach(g=>g[2].forEach(x=>m[x[0]]={l:x[1],h:x[2]})); ACCESS_ADMIN_GROUPS.forEach(g=>g[1].forEach(x=>{ if(!m[x[0]]) m[x[0]]={l:x[1],h:x[2]}; })); return m; }
+function uxApplies(r,k){ if(r==="admin") return ACCESS_ADMIN_KEYS.includes(k); if(!uxBaseKeys().includes(k)) return false; return !(r==="administrativo"&&(k==="buscar_diagnostico"||k==="descargar_diagnostico")); }
+function uxKeys(r){ return r==="admin"?ACCESS_ADMIN_KEYS.slice():uxBaseKeys(); }
+function uxMods(){ const used=new Set(UX_MODS.flatMap(m=>m[2])), rest=[...new Set([...uxBaseKeys(),...ACCESS_ADMIN_KEYS])].filter(k=>!used.has(k)); return rest.length?UX_MODS.concat([["Otros","",rest]]):UX_MODS; }
+function uxFix(r,v){ for(let i=0;i<4;i++) for(const [k,ds] of Object.entries(ACCESS_REQUIRES)) if(uxApplies(r,k)&&v[k]&&ds.some(d=>uxApplies(r,d)&&!v[d])) v[k]=false; return v; }
+function uxPermLoad(){ uxPV={}; UX_ROLES.forEach(([r])=>{ let s={}; try{ s=pmValues(r)||{}; }catch(_){} const v={}; uxKeys(r).forEach(k=>v[k]=uxApplies(r,k)&&!!s[k]); uxPV[r]=uxFix(r,v); }); uxPB=JSON.parse(JSON.stringify(uxPV)); }
+function uxDiff(r){ return uxPV&&uxPB?uxKeys(r).filter(k=>!!uxPV[r][k]!==!!uxPB[r][k]).length:0; }
+function uxDirtyN(){ return uxPV?UX_ROLES.reduce((n,[r])=>n+uxDiff(r),0):0; }
+function uxSet(r,k,on){ const v=uxPV[r]; if(!uxApplies(r,k)) return; v[k]=!!on;
+  if(on){ const ensure=x=>{ for(const d of ACCESS_REQUIRES[x]||[]) if(uxApplies(r,d)&&!v[d]){ v[d]=true; ensure(d); } }; ensure(k); } else uxFix(r,v); }
+function uxPreset(r,p){ const v=uxPV[r];
+  uxKeys(r).forEach(k=>{ if(!uxApplies(r,k)) return;
+    if(p==="def") v[k]=r==="admin"?ACCESS_ADMIN_DEFAULT.includes(k):!!accessDefaults(r)[k];
+    else if(p==="all") v[k]=true; else if(p==="none") v[k]=false;
+    else if(p==="read") v[k]=/^(ver_|imprimir_|buscar_)/.test(k);
+    else if(p.startsWith("copy:")){ const s=uxPV[p.slice(5)]; v[k]=!!(s&&s[k]); } });
+  uxFix(r,v); }
+function uxPermLeave(){ return !uxDirtyN()||confirm("Hay cambios de permisos sin guardar. ¿Descartarlos?"); }
+function uxPermsDraw(host){
+  if(!uxPV) uxPermLoad();
+  const tec=isTechnicalAdmin(), M=uxPermMeta(), kid=new Set(Object.values(ACCESS_TREE).flat()), RN=Object.fromEntries(UX_ROLES);
+  const cnt=r=>{ try{ return r==="admin"?HJM_USERS.filter(u=>u.admin===true).length:HJM_USERS.filter(u=>u.tipo===r).length; }catch(_){ return 0; } };
+  const per=n=>n+(n===1?" persona":" personas");
+  const sw=(r,k)=>uxApplies(r,k)?`<td data-r="${r}"><label class="ux-sw"><input type="checkbox" role="switch" data-pr="${r}" data-pk="${k}"${uxPV[r][k]?" checked":""}${tec?"":" disabled"} aria-label="${esc((M[k]||{}).l||k)} · ${esc(RN[r])}"><i aria-hidden="true"></i></label></td>`
+    :`<td data-r="${r}" class="ux-na" title="${r==="admin"?"Los administradores conservan lo de su grupo":(r==="administrativo"&&uxBaseKeys().includes(k)?"No disponible para Administrativos":"Solo Administradores")}">·</td>`;
+  let rows="";
+  uxMods().forEach(([t,d,ks],mi)=>{
+    rows+=`<tbody class="ux-mod"><tr class="ux-mh"><th scope="rowgroup"><span>${esc(t)}</span>${d?`<small>${esc(d)}</small>`:""}</th>${UX_ROLES.map(([r])=>{ const ap=ks.filter(k=>uxApplies(r,k)); return ap.length?`<td data-r="${r}"><button type="button" class="ux-mb" data-mr="${r}" data-mi="${mi}"${tec?"":" disabled"}></button></td>`:`<td data-r="${r}" class="ux-na">·</td>`; }).join("")}</tr>`+
+      ks.map(k=>`<tr class="ux-pr${kid.has(k)?" is-kid":""}"><th scope="row"><b>${esc((M[k]||{}).l||k)}</b>${(M[k]||{}).h?`<small>${esc(M[k].h)}</small>`:""}</th>${UX_ROLES.map(([r])=>sw(r,k)).join("")}</tr>`).join("")+`</tbody>`;
+  });
+  const al=ACCESS_ALWAYS.filter(k=>k!=="descargar_aplicacion").map(k=>(typeof PM_ALWAYS_LBL==="object"&&PM_ALWAYS_LBL[k])||ACCESS_LABELS[k]||k), te=ACCESS_TECH_GROUP[1].map(x=>x[1]);
+  host.innerHTML=`<section class="ux-pm" data-cur="${uxPR}">
+    <p class="ux-pi">Cada persona tiene los permisos de <b>su grupo</b>. Quien es <b>Administrador</b> conserva los de su grupo y suma la última columna. El Técnico tiene todo.</p>
+    ${tec?"":'<p class="ux-ro">Solo el Técnico cambia los permisos. Aquí puedes consultarlos.</p>'}
+    <div class="ux-pg" role="tablist" aria-label="Grupo">${UX_ROLES.map(([r,n])=>`<button type="button" role="tab" class="ux-gc${uxPR===r?" on":""}" data-psel="${r}" aria-selected="${uxPR===r}"><b>${n}</b><small>${per(cnt(r))}</small><i class="ux-dot" data-pdot="${r}" hidden></i></button>`).join("")}</div>
+    ${tec?`<div class="ux-tpl"><span>Plantilla para <b>${esc(RN[uxPR])}</b></span><button type="button" data-pp="def" title="Los permisos con los que viene la app">De fábrica</button><button type="button" data-pp="read" title="Ver e imprimir, sin editar">Solo consultar</button><button type="button" data-pp="all">Todo</button><button type="button" data-pp="none">Nada</button>${uxPR!=="admin"?`<select data-pcopy aria-label="Copiar permisos de otro grupo"><option value="">Igual que…</option>${UX_ROLES.filter(([r])=>r!=="admin"&&r!==uxPR).map(([r,n])=>`<option value="${r}">${n}</option>`).join("")}</select>`:""}<em>Después ajusta lo que quieras y pulsa Guardar.</em></div>`:""}
+    <div class="ux-tw"><table class="ux-tbl"><thead><tr><th class="ux-pc">Permiso</th>${UX_ROLES.map(([r,n])=>`<th data-r="${r}"><button type="button" data-psel="${r}" title="Elegir ${esc(n)}"><b>${n}</b><small>${per(cnt(r))}</small></button><button type="button" class="ux-see" data-pgo="${r}">ver quiénes</button></th>`).join("")}</tr></thead>${rows}</table></div>
+    <p class="ux-pf"><b>Siempre permitido para todos:</b> ${esc(al.join(", "))}. <b>Solo el Técnico:</b> ${esc(te.join(", "))}.</p>
+    ${tec?'<div class="ux-save" role="region" aria-label="Guardar permisos"><span class="ux-ps" role="status"></span><button type="button" class="st-btn" data-psave="undo">Descartar</button><button type="button" class="st-btn usr-ok" data-psave="ok">Guardar permisos</button></div>':""}
+  </section>`;
+  const pm=host.querySelector(".ux-pm");
+  const sync=()=>{
+    pm.querySelectorAll("input[data-pr]").forEach(i=>{ const v=!!uxPV[i.dataset.pr][i.dataset.pk]; if(i.checked!==v) i.checked=v; i.closest("td").classList.toggle("is-ch",v!==!!uxPB[i.dataset.pr][i.dataset.pk]); });
+    const mods=uxMods();
+    pm.querySelectorAll("[data-mr]").forEach(b=>{ const r=b.dataset.mr, ap=mods[+b.dataset.mi][2].filter(k=>uxApplies(r,k)), on=ap.filter(k=>uxPV[r][k]).length; b.textContent=on+" de "+ap.length; b.className="ux-mb"+(on===ap.length?" full":on?" some":" zero"); b.title=(on===ap.length?"Quitar todo":"Activar todo")+" · "+RN[r]; });
+    UX_ROLES.forEach(([r])=>{ const d=pm.querySelector('[data-pdot="'+r+'"]'); if(d) d.hidden=!uxDiff(r); });
+    const st=pm.querySelector(".ux-ps"), n=uxDirtyN(), sv=pm.querySelector('[data-psave="ok"]'), un=pm.querySelector('[data-psave="undo"]'), box=pm.querySelector(".ux-save");
+    if(st){ const g=UX_ROLES.filter(([r])=>uxDiff(r)).map(([,x])=>x); st.textContent=uxPMsg||(n?n+(n===1?" cambio sin guardar":" cambios sin guardar")+" · "+g.join(", "):"Sin cambios"); st.classList.toggle("ok",!!uxPMsg); }
+    if(sv) sv.disabled=!n; if(un) un.disabled=!n; if(box) box.classList.toggle("dirty",!!n);
+  };
+  const sel=r=>{ uxPR=r; uxPermsDraw(host); const t=host.querySelector('.ux-gc.on'); try{ t&&t.scrollIntoView({block:"nearest",inline:"center"}); }catch(_){} };
+  pm.addEventListener("change",e=>{ const i=e.target.closest("input[data-pr]"); if(i){ if(!tec){ i.checked=!i.checked; return; } uxPMsg=""; uxSet(i.dataset.pr,i.dataset.pk,i.checked); sync(); return; }
+    const c=e.target.closest("[data-pcopy]"); if(c&&c.value){ uxPMsg=""; uxPreset(uxPR,"copy:"+c.value); c.value=""; sync(); } });
+  pm.addEventListener("click",e=>{
+    const s=e.target.closest("[data-psel]"); if(s){ sel(s.dataset.psel); return; }
+    const go=e.target.closest("[data-pgo]"); if(go){ if(!uxPermLeave()) return; if(uxDirtyN()) uxPermLoad(); uxPMsg=""; usrF=go.dataset.pgo==="admin"?"admin":go.dataset.pgo; usrSub="personas"; usrDraw(); return; }
+    if(!tec) return;
+    const mb=e.target.closest("[data-mr]"); if(mb){ const r=mb.dataset.mr, ap=uxMods()[+mb.dataset.mi][2].filter(k=>uxApplies(r,k)), all=ap.every(k=>uxPV[r][k]); uxPMsg=""; ap.forEach(k=>uxSet(r,k,!all)); sync(); return; }
+    const pp=e.target.closest("[data-pp]"); if(pp){ uxPMsg=""; uxPreset(uxPR,pp.dataset.pp); sync(); return; }
+    const ps=e.target.closest("[data-psave]"); if(!ps) return;
+    if(ps.dataset.psave==="undo"){ uxPMsg=""; uxPV=JSON.parse(JSON.stringify(uxPB)); sync(); return; }
+    const root=HJM_USERS.find(accessRoot); if(!root){ uxPMsg="No se encontró la cuenta principal del Técnico."; sync(); uxPMsg=""; return; }
+    const perfiles=Object.assign({},root.perfiles||{}), dr=UX_ROLES.filter(([r])=>uxDiff(r)).map(([r])=>r);
+    dr.forEach(r=>{ const vals={}; uxKeys(r).forEach(k=>vals[k]=!!uxPV[r][k]); perfiles[r]=vals; if(r==="admin"){ delete perfiles.medico_admin; delete perfiles.administrativo_admin; } });
+    if(!usersChange([{k:ukey(root.usuario),op:"set",u:Object.assign({},root,{perfiles})}])){ uxPMsg="⚠ "+(USERS_DENY||"No se pudieron guardar los permisos."); sync(); uxPMsg=""; return; }
+    uxPB=JSON.parse(JSON.stringify(uxPV)); uxPMsg="Permisos de "+dr.map(r=>RN[r]).join(", ")+" guardados ✓"; sync();
+    pm.querySelectorAll("td.is-ch").forEach(td=>td.classList.remove("is-ch"));
+    setTimeout(()=>{ uxPMsg=""; try{ if(pm.isConnected) sync(); }catch(_){} },3500); });
+  sync();
 }
 function renderUsr(host){
-  if(!isTechnicalAdmin()&&!canPerm("gestionar_usuarios"))return;
-  host.innerHTML=`<div class="st-card"><h3>Usuarios de la app</h3>
-    <div class="st-msg" style="margin:0 0 10px"><b>Nombre completo</b> es el que se llena e imprime en los formatos.</div>
-    <div class="usr-bar"><input class="st-in" id="stUsrQ" type="search" placeholder="Buscar por nombre, usuario o servicio…" value="${esc(usrQ)}" autocomplete="off" aria-label="Buscar usuario"><button type="button" class="st-btn" id="stUsrAdd">+ Agregar usuario</button><button type="button" class="st-btn" id="stUsrDiscard" hidden>Descartar cambios</button></div>
+  if(!uxCanEdit())return;
+  host.innerHTML=`<div class="st-card ux" data-view="${usrSub==="permisos"?"permisos":"personas"}">
+    <div class="ux-top"><div class="ux-tt"><h3>Usuarios</h3><p>Quiénes entran a la app y qué puede hacer cada grupo. <b>Nombre completo</b> es el que se llena e imprime en los formatos.</p></div><button type="button" class="st-btn usr-ok ux-add" id="stUsrAdd">+ Agregar usuario</button></div>
+    <div class="usr-tabs ux-tabs" role="tablist"><button type="button" role="tab" class="usr-tab" data-sub="personas">Personas</button><button type="button" role="tab" class="usr-tab" data-sub="permisos">Permisos por grupo</button></div>
     <div class="usr-state" id="stUsrState" role="status"></div>
-    <div class="usr-tabs" role="tablist"><button type="button" role="tab" class="usr-tab" id="stUsrTR" data-sub="residente"></button><button type="button" role="tab" class="usr-tab" id="stUsrTA" data-sub="adscrito"></button><button type="button" role="tab" class="usr-tab" id="stUsrTD" data-sub="administrativo"></button><button type="button" role="tab" class="usr-tab" id="stUsrTP" data-sub="permisos">Permisos</button><button type="button" role="tab" class="usr-tab" id="stUsrTU" data-sub="actualizar">Actualizar</button></div>
-    <div class="usr-list" id="stUsrList"></div></div>`;
+    <div class="ux-bar usr-bar"><input class="st-in" id="stUsrQ" type="search" placeholder="Buscar por nombre, usuario o servicio…" value="${esc(usrQ)}" autocomplete="off" aria-label="Buscar usuario"><button type="button" class="st-btn" id="stUsrDiscard" hidden>Descartar cambios</button></div>
+    <div class="ux-chips" role="group" aria-label="Mostrar"></div>
+    <div class="usr-list ux-list" id="stUsrList"></div>
+    <div class="ux-bulk" role="region" aria-label="Cambiar a varias personas" hidden></div></div>`;
+  const card=host.querySelector(".ux");
   usrDraw();
   $s("stUsrQ").oninput=e=>{ usrQ=e.target.value; usrDraw(); };
-  $s("stUsrAdd").onclick=()=>usrEditor(null,usrSub);
+  $s("stUsrAdd").onclick=()=>usrEditor(null,UX_TIPOS.some(x=>x[0]===usrF)?usrF:"residente");
   $s("stUsrDiscard").onclick=async e=>{ const b=e.currentTarget, rst=()=>{ if(b.isConnected){ delete b.dataset.ok; b.textContent="Descartar cambios"; b.classList.remove("st-danger"); } };
     if(!b.dataset.ok){ b.dataset.ok="1"; b.textContent="¿Seguro? Se pierden los cambios sin integrar"; b.classList.add("st-danger"); setTimeout(rst,5000); return; }
     rst(); b.disabled=true; const ok=await usersDiscard(); b.disabled=false; usrDraw();
     if(ok){ const m=$s("stUsrState"); if(m){ m.textContent="✓ Cambios descartados. Se restauró la lista del index."; m.classList.remove("warn"); } } };
-  host.addEventListener("click",e=>{
-    const sb=e.target.closest("[data-sub]"); if(sb){ usrSub=sb.dataset.sub; usrDraw(); return; }
+  card.addEventListener("click",e=>{
+    const sb=e.target.closest("[data-sub]"); if(sb){ if(usrSub==="permisos"&&sb.dataset.sub!=="permisos"){ if(!uxPermLeave()) return; if(uxDirtyN()) uxPermLoad(); } usrSub=sb.dataset.sub; usrDraw(); return; }
+    if(e.target.closest(".ux-pm")) return;
+    const fb=e.target.closest("[data-f]"); if(fb){ usrF=fb.dataset.f; usrDraw(); return; }
+    const bk=e.target.closest("[data-bulk]"); if(bk){ uxBulk(bk.dataset.bulk); return; }
     const ed=e.target.closest("[data-edit]"); if(ed){ usrEditor(ed.dataset.edit); return; }
-    const b=e.target.closest("[data-del]"); if(!b) return;
-    if(!b.dataset.ok){ b.dataset.ok="1"; b.textContent="¿Seguro?"; b.classList.add("st-danger"); setTimeout(()=>{ if(b.isConnected){ delete b.dataset.ok; b.textContent="Borrar"; b.classList.remove("st-danger"); } },4000); return; }
-    if(!usersChange([{k:b.dataset.del,op:"del"}])){ const m=$s("stUsrState"); if(m){ m.textContent="⚠ "+(USERS_DENY||"No se puede borrar al usuario administrador."); m.classList.add("warn"); } return; }
-    usrDraw();
+    if(e.target.closest(".ux-ck,.beta-mail,button,a,input,select,label")) return;
+    const row=e.target.closest(".ux-row[data-k]"); if(row&&!(getSelection&&String(getSelection()).trim())) usrEditor(row.dataset.k);
   });
+  card.addEventListener("change",e=>{ const c=e.target.closest("input[data-sel]"); if(!c) return; if(c.checked) USR_SEL.add(c.dataset.sel); else USR_SEL.delete(c.dataset.sel); const r=c.closest(".ux-row"); if(r) r.classList.toggle("is-sel",c.checked); uxBulkDraw(); });
 }
 
 /* ---------- v2.154 · Pestaña «Index»: descarga del HTML con la lista de usuarios actual incrustada ---------- */
@@ -24657,6 +24829,225 @@ body.hjm-child .app-footer{display:none!important}
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",go); else go();
 })();
 </script>
+<style id="hjm1306-usuarios">/* 13.06 · Usuarios: Personas (lista por grupo + ficha lateral + cambios a varios) y Permisos por grupo (tabla con interruptores) */
+html:root body #dlgStats .ux{--ux-ln:var(--rd-line,#E7E8E9);--ux-ln2:var(--rd-line2,#D3D5D6);--ux-sf:var(--rd-surface,#fff);--ux-tn:var(--rd-tint,#EDF1F4);--ux-ink:var(--rd-ink,#1C1E21);--ux-ink2:var(--rd-ink2,#54575A);--ux-mu:var(--rd-mute,#797C7E);--ux-acc:#2F6FA7;--ux-acc2:#E8F0F8;--ux-ok:#1E7B45;--ux-ok2:#E4F3EA;--ux-wa:#8A5A00;--ux-wa2:#FFF1D6;container:ux/inline-size;display:flex;flex-direction:column;gap:10px;padding:16px 18px;min-width:0;box-sizing:border-box}
+[data-theme="dark"] html:root body #dlgStats .ux,html:root[data-theme="dark"] body #dlgStats .ux{--ux-acc:#7FB2E5;--ux-acc2:rgba(127,178,229,.14);--ux-ok:#7CCB98;--ux-ok2:rgba(124,203,152,.14);--ux-wa:#F2C46B;--ux-wa2:rgba(242,196,107,.14)}
+@media (prefers-color-scheme:dark){html:root:not([data-theme="light"]) body #dlgStats .ux{--ux-acc:#7FB2E5;--ux-acc2:rgba(127,178,229,.14);--ux-ok:#7CCB98;--ux-ok2:rgba(124,203,152,.14);--ux-wa:#F2C46B;--ux-wa2:rgba(242,196,107,.14)}}
+html:root body #dlgStats .ux *{box-sizing:border-box}
+html:root body #dlgStats .ux-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px 16px;flex-wrap:wrap}
+html:root body #dlgStats .ux-tt{flex:1 1 280px;min-width:0}
+html:root body #dlgStats .ux-tt h3{margin:0;font-size:17px;color:var(--ux-ink)}
+html:root body #dlgStats .ux-tt p{margin:3px 0 0;font-size:12.5px;line-height:1.4;color:var(--ux-mu)}
+html:root body #dlgStats .ux-add{flex:none;white-space:nowrap}
+html:root body #dlgStats #stTab .ux .usr-tabs.usr-tabs{margin:0!important}
+html:root body #dlgStats .ux .usr-state{margin:0;min-height:0}
+html:root body #dlgStats .ux .usr-state:empty{display:none}
+html:root body #dlgStats .ux-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0}
+html:root body #dlgStats .ux-bar .st-in{flex:1 1 240px;min-width:0;width:auto}
+html:root body #dlgStats .ux-chips{display:flex;flex-wrap:wrap;gap:6px}
+html:root body #dlgStats .ux-chip{position:relative;display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:12.5px;font-weight:650;padding:5px 11px;border-radius:999px;border:1px solid var(--ux-ln2);background:var(--ux-sf);color:var(--ux-ink2);cursor:pointer;min-height:32px}
+html:root body #dlgStats .ux-chip span{font-size:11px;font-weight:800;color:var(--ux-mu)}
+html:root body #dlgStats .ux-chip.on{background:var(--ux-ink);border-color:var(--ux-ink);color:var(--ux-sf)}
+html:root body #dlgStats .ux-chip.on span{color:inherit;opacity:.75}
+html:root body #dlgStats .ux .ux-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#E5532D;flex:none}
+html:root body #dlgStats .ux .ux-dot[hidden]{display:none}
+html:root body #dlgStats .ux[data-view="permisos"] :is(.ux-bar,.ux-chips,.ux-bulk,.ux-add,.usr-grpf){display:none!important}
+html:root body #dlgStats .ux:has(#betaAcc) :is(.ux-chips,.ux-bulk,.ux-add){display:none!important}
+html:root body #dlgStats .ux .ux-list.usr-list{display:flex;flex-direction:column;gap:6px;max-height:none!important;overflow:visible!important;padding:0}
+html:root body #dlgStats .ux-sh{display:flex;align-items:center;gap:8px;margin:10px 2px 2px;font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--ux-mu)}
+html:root body #dlgStats .ux-sh:first-child{margin-top:2px}
+html:root body #dlgStats .ux-sh span{font-size:10.5px;letter-spacing:0;padding:1px 7px;border-radius:999px;background:var(--ux-tn)}
+html:root body #dlgStats .ux .usr-item.ux-row{display:flex!important;flex-wrap:nowrap!important;align-items:center;gap:12px;padding:9px 12px;border:1px solid var(--ux-ln);border-radius:12px;background:var(--ux-sf);cursor:pointer;min-width:0;height:auto!important;transition:border-color .15s,background .15s}
+html:root body #dlgStats .ux .usr-item.ux-row:hover{border-color:var(--ux-ln2);background:var(--ux-tn)}
+html:root body #dlgStats .ux .usr-item.ux-row.is-sel{border-color:var(--ux-acc);background:var(--ux-acc2)}
+html:root body #dlgStats .ux .usr-item.ux-row.usr-pd{border-color:#F2D79A}
+html:root body #dlgStats .ux .ux-row .usr-nm{flex:1 1 auto!important;min-width:0;display:flex;flex-direction:column;gap:2px}
+html:root body #dlgStats .ux .ux-row .usr-nm>b{display:block;font-size:13.5px;line-height:1.25;color:var(--ux-ink);overflow-wrap:anywhere}
+html:root body #dlgStats .ux .ux-row .usr-nm>small{display:block;font-size:11.5px;line-height:1.3;color:var(--ux-mu);overflow-wrap:anywhere}
+html:root body #dlgStats .ux .ux-row .usr-nm>small:empty{display:none}
+html:root body #dlgStats .ux .ux-row .usr-act{flex:none;min-height:0!important;align-self:center}
+html:root body #dlgStats .ux .ux-row .usr-pend{margin:0}
+html:root body #dlgStats .ux .ux-row .beta-mail{margin-top:2px;font-size:11px}
+html:root body #dlgStats .ux-ck{flex:none;display:flex;align-items:center;justify-content:center;width:28px;height:28px;margin:-4px -4px -4px -6px;cursor:pointer}
+html:root body #dlgStats .ux-ck input{width:18px;height:18px;margin:0;cursor:pointer;accent-color:var(--ux-acc)}
+html:root body #dlgStats .ux-av{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;font-size:12.5px;font-weight:800;letter-spacing:.02em;background:#E3EEF9;color:#245C93}
+html:root body #dlgStats .ux-av.t-adscrito,html:root body #dlgUsr.ux-sheet .ux-av.t-adscrito{background:#ECE7F7;color:#5B3F96}
+html:root body #dlgStats .ux-av.t-administrativo,html:root body #dlgUsr.ux-sheet .ux-av.t-administrativo{background:#FBEFD9;color:#87570A}
+html:root body #dlgStats .ux-bs{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+html:root body #dlgStats .ux-b{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:999px;font-size:10.5px;font-weight:750;line-height:1.6;background:var(--ux-tn);color:var(--ux-ink2);white-space:nowrap}
+html:root body #dlgStats .ux-b svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2}
+html:root body #dlgStats .ux-b.t-residente{background:#E3EEF9;color:#245C93}
+html:root body #dlgStats .ux-b.t-adscrito{background:#ECE7F7;color:#5B3F96}
+html:root body #dlgStats .ux-b.t-administrativo{background:#FBEFD9;color:#87570A}
+html:root body #dlgStats .ux-b.r-adm{background:#E4F3EA;color:#1E7B45}
+html:root body #dlgStats .ux-b.r-tec{background:#EFE6F7;color:#6B3E9E}
+html:root body #dlgStats .ux-b.r-qx{background:#FDE7E1;color:#B4401D}
+html:root body #dlgStats .ux-b.r-grp{background:#E6F2F3;color:#1F6E75}
+[data-theme="dark"] html:root body #dlgStats .ux :is(.ux-av,.ux-b),html:root[data-theme="dark"] body #dlgStats .ux :is(.ux-av,.ux-b){background:rgba(255,255,255,.08);color:var(--ux-ink2)}
+[data-theme="dark"] html:root body #dlgStats .ux .ux-b.r-adm,html:root[data-theme="dark"] body #dlgStats .ux .ux-b.r-adm{color:#7CCB98}
+[data-theme="dark"] html:root body #dlgStats .ux .ux-b.r-qx,html:root[data-theme="dark"] body #dlgStats .ux .ux-b.r-qx{color:#FF9C7E}
+@media (prefers-color-scheme:dark){html:root:not([data-theme="light"]) body #dlgStats .ux :is(.ux-av,.ux-b){background:rgba(255,255,255,.08);color:var(--ux-ink2)}}
+html:root body #dlgStats .ux-bulk{position:sticky;bottom:0;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 12px;border:1px solid var(--ux-acc);border-radius:14px;background:var(--ux-sf);box-shadow:0 -8px 24px -12px rgba(20,40,80,.35)}
+html:root body #dlgStats .ux-bulk[hidden]{display:none}
+html:root body #dlgStats .ux-bn{font-size:12.5px;color:var(--ux-ink)}
+html:root body #dlgStats .ux-bg{display:inline-flex;align-items:center;gap:4px;padding:3px 4px 3px 10px;border-radius:999px;background:var(--ux-tn)}
+html:root body #dlgStats .ux-bg em{font-style:normal;font-size:11.5px;font-weight:700;color:var(--ux-ink2);margin-right:2px}
+html:root body #dlgStats .ux-bulk button{font:inherit;font-size:12px;font-weight:700;padding:5px 11px;border-radius:999px;border:1px solid var(--ux-ln2);background:var(--ux-sf);color:var(--ux-ink);cursor:pointer;min-height:30px}
+html:root body #dlgStats .ux-bulk button:hover{border-color:var(--ux-acc);color:var(--ux-acc)}
+html:root body #dlgStats .ux-bx{display:inline-flex;gap:6px;margin-left:auto}
+@container ux (max-width:560px){
+ html:root body #dlgStats .ux .ux-row .usr-act{display:none}
+ html:root body #dlgStats .ux-bx{margin-left:0}
+ html:root body #dlgStats .ux-bulk{display:grid;grid-template-columns:auto 1fr;gap:6px;padding:8px 10px}
+ html:root body #dlgStats .ux-bulk[hidden]{display:none}
+ html:root body #dlgStats .ux-bx{grid-column:2;grid-row:1;justify-self:end}
+ html:root body #dlgStats .ux-bg{grid-column:1/-1;justify-content:space-between;padding:2px 3px 2px 10px}
+ html:root body #dlgStats .ux-bulk button{min-height:28px;padding:4px 10px}
+ html:root body #dlgStats .ux-save:not(.dirty){display:none}
+}
+/* Permisos por grupo */
+html:root body #dlgStats .ux-pm{display:flex;flex-direction:column;gap:10px;min-width:0}
+html:root body #dlgStats .ux-pi,html:root body #dlgStats .ux-pf{margin:0;font-size:12.5px;line-height:1.45;color:var(--ux-ink2)}
+html:root body #dlgStats .ux-pf{font-size:11.5px;color:var(--ux-mu)}
+html:root body #dlgStats .ux-ro{margin:0;padding:8px 12px;border-radius:10px;background:var(--ux-wa2);color:var(--ux-wa);font-size:12px;font-weight:700}
+html:root body #dlgStats .ux-pg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+html:root body #dlgStats .ux-gc{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:1px;font:inherit;text-align:left;padding:8px 12px;border-radius:12px;border:1px solid var(--ux-ln2);background:var(--ux-sf);color:var(--ux-ink);cursor:pointer;min-width:0}
+html:root body #dlgStats .ux-gc b{font-size:13px;overflow:hidden;text-overflow:ellipsis;max-width:100%;white-space:nowrap}
+html:root body #dlgStats .ux-gc small{font-size:11px;color:var(--ux-mu)}
+html:root body #dlgStats .ux-gc.on{border-color:var(--ux-acc);background:var(--ux-acc2);box-shadow:inset 0 0 0 1px var(--ux-acc)}
+html:root body #dlgStats .ux-gc .ux-dot{position:absolute;top:8px;right:8px}
+html:root body #dlgStats .ux-tpl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;border-radius:12px;background:var(--ux-tn)}
+html:root body #dlgStats .ux-tpl>span{font-size:12px;color:var(--ux-ink2);margin-right:4px}
+html:root body #dlgStats .ux-tpl button,html:root body #dlgStats .ux-tpl select{font:inherit;font-size:12px;font-weight:700;padding:5px 11px;border-radius:999px;border:1px solid var(--ux-ln2);background:var(--ux-sf);color:var(--ux-ink);cursor:pointer;min-height:30px;width:auto}
+html:root body #dlgStats .ux-tpl button:hover{border-color:var(--ux-acc);color:var(--ux-acc)}
+html:root body #dlgStats .ux-tpl em{flex-basis:100%;font-style:normal;font-size:11px;color:var(--ux-mu)}
+html:root body #dlgStats .ux-tw{min-width:0;border:1px solid var(--ux-ln);border-radius:14px;background:var(--ux-sf);overflow:clip}
+html:root body #dlgStats .ux-tbl{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}
+html:root body #dlgStats .ux-tbl col,html:root body #dlgStats .ux-tbl th,html:root body #dlgStats .ux-tbl td{box-sizing:border-box}
+html:root body #dlgStats .ux-tbl thead th{position:sticky;top:0;z-index:2;background:var(--ux-sf);border-bottom:1px solid var(--ux-ln2);padding:8px 6px;font-size:12px;vertical-align:bottom;text-align:center}
+html:root body #dlgStats .ux-tbl thead th.ux-pc{text-align:left;padding-left:14px;color:var(--ux-mu);font-weight:700}
+html:root body #dlgStats .ux-tbl thead th[data-r]{width:104px}
+html:root body #dlgStats .ux-tbl thead th button[data-psel]{display:flex;flex-direction:column;align-items:center;width:100%;gap:1px;font:inherit;border:0;background:none;color:var(--ux-ink);cursor:pointer;padding:2px}
+html:root body #dlgStats .ux-tbl thead th button b{font-size:12.5px}
+html:root body #dlgStats .ux-tbl thead th button small{font-size:10.5px;color:var(--ux-mu);font-weight:500}
+html:root body #dlgStats .ux-see{display:block;margin:3px auto 0;font:inherit;font-size:10.5px;font-weight:700;border:0;background:none;color:var(--ux-acc);cursor:pointer;padding:0;text-decoration:underline;text-underline-offset:2px}
+html:root body #dlgStats .ux-tbl th[scope="row"],html:root body #dlgStats .ux-tbl th[scope="rowgroup"]{text-align:left;font-weight:400;padding:8px 10px 8px 14px;min-width:0}
+html:root body #dlgStats .ux-tbl tr.ux-pr>*{border-top:1px solid var(--ux-ln)}
+html:root body #dlgStats .ux-tbl th[scope="row"] b{display:block;font-size:12.5px;font-weight:650;color:var(--ux-ink);overflow-wrap:anywhere}
+html:root body #dlgStats .ux-tbl th[scope="row"] small{display:block;margin-top:1px;font-size:11px;line-height:1.35;color:var(--ux-mu);overflow-wrap:anywhere}
+html:root body #dlgStats .ux-tbl tr.is-kid th[scope="row"]{padding-left:32px;position:relative}
+html:root body #dlgStats .ux-tbl tr.is-kid th[scope="row"]::before{content:"";position:absolute;left:18px;top:8px;width:8px;height:10px;border-left:2px solid var(--ux-ln2);border-bottom:2px solid var(--ux-ln2);border-bottom-left-radius:4px}
+html:root body #dlgStats .ux-tbl tr.ux-mh>*{background:var(--ux-tn);border-top:1px solid var(--ux-ln2);padding-top:9px;padding-bottom:9px}
+html:root body #dlgStats .ux-tbl tbody:first-of-type tr.ux-mh>*{border-top:0}
+html:root body #dlgStats .ux-tbl tr.ux-mh th span{display:block;font-size:13px;font-weight:800;color:var(--ux-ink)}
+html:root body #dlgStats .ux-tbl tr.ux-mh th small{display:block;font-size:11px;color:var(--ux-mu);line-height:1.35;margin-top:1px}
+html:root body #dlgStats .ux-tbl td{text-align:center;vertical-align:middle;padding:6px 4px}
+html:root body #dlgStats .ux-tbl td.ux-na{color:var(--ux-ln2);font-weight:800;cursor:default}
+html:root body #dlgStats .ux-tbl td.is-ch{background:rgba(229,83,45,.08)}
+html:root body #dlgStats .ux-pm[data-cur="residente"] .ux-tbl [data-r="residente"],html:root body #dlgStats .ux-pm[data-cur="adscrito"] .ux-tbl [data-r="adscrito"],html:root body #dlgStats .ux-pm[data-cur="administrativo"] .ux-tbl [data-r="administrativo"],html:root body #dlgStats .ux-pm[data-cur="admin"] .ux-tbl [data-r="admin"]{box-shadow:inset 1px 0 0 var(--ux-acc2),inset -1px 0 0 var(--ux-acc2)}
+html:root body #dlgStats .ux-pm[data-cur="residente"] .ux-tbl thead [data-r="residente"],html:root body #dlgStats .ux-pm[data-cur="adscrito"] .ux-tbl thead [data-r="adscrito"],html:root body #dlgStats .ux-pm[data-cur="administrativo"] .ux-tbl thead [data-r="administrativo"],html:root body #dlgStats .ux-pm[data-cur="admin"] .ux-tbl thead [data-r="admin"]{background:var(--ux-acc2);box-shadow:inset 0 -3px 0 var(--ux-acc)}
+html:root body #dlgStats .ux-mb{font:inherit;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;border:1px solid transparent;cursor:pointer;white-space:nowrap;background:var(--ux-acc2);color:var(--ux-acc)}
+html:root body #dlgStats .ux-mb.full{background:var(--ux-ok2);color:var(--ux-ok)}
+html:root body #dlgStats .ux-mb.zero{background:transparent;border-color:var(--ux-ln2);color:var(--ux-mu)}
+html:root body #dlgStats .ux-mb:disabled{cursor:default}
+html:root body #dlgStats .ux-sw{position:relative;display:inline-block;width:40px;height:23px;vertical-align:middle}
+html:root body #dlgStats .ux-sw input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:1}
+html:root body #dlgStats .ux-sw input:disabled{cursor:default}
+html:root body #dlgStats .ux-sw i{position:absolute;inset:0;border-radius:999px;background:#C9D1DA;transition:background .18s}
+html:root body #dlgStats .ux-sw i::after{content:"";position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .18s cubic-bezier(.3,.7,.4,1)}
+html:root body #dlgStats .ux-sw input:checked+i{background:var(--ux-ok)}
+html:root body #dlgStats .ux-sw input:checked+i::after{transform:translateX(17px)}
+html:root body #dlgStats .ux-sw input:focus-visible+i{box-shadow:0 0 0 3px var(--ux-acc2),0 0 0 5px var(--ux-acc)}
+html:root body #dlgStats .ux-sw input:disabled+i{opacity:.55}
+[data-theme="dark"] html:root body #dlgStats .ux-sw i,html:root[data-theme="dark"] body #dlgStats .ux-sw i{background:#4A535C}
+@media (prefers-color-scheme:dark){html:root:not([data-theme="light"]) body #dlgStats .ux-sw i{background:#4A535C}}
+html:root body #dlgStats .ux-save{position:sticky;bottom:0;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--ux-ln2);border-radius:14px;background:var(--ux-sf);box-shadow:0 -8px 24px -14px rgba(20,40,80,.3)}
+html:root body #dlgStats .ux-save.dirty{border-color:#E5532D}
+html:root body #dlgStats .ux-ps{flex:1 1 200px;min-width:0;font-size:12.5px;font-weight:650;color:var(--ux-mu)}
+html:root body #dlgStats .ux-save.dirty .ux-ps{color:#C2410C}
+html:root body #dlgStats .ux-ps.ok{color:var(--ux-ok)}
+@container ux (max-width:640px){
+ html:root body #dlgStats .ux-pg{grid-template-columns:repeat(2,minmax(0,1fr))}
+ html:root body #dlgStats .ux-tbl thead th[data-r]{width:96px}
+ html:root body #dlgStats .ux-pm[data-cur="residente"] .ux-tbl [data-r]:not([data-r="residente"]),html:root body #dlgStats .ux-pm[data-cur="adscrito"] .ux-tbl [data-r]:not([data-r="adscrito"]),html:root body #dlgStats .ux-pm[data-cur="administrativo"] .ux-tbl [data-r]:not([data-r="administrativo"]),html:root body #dlgStats .ux-pm[data-cur="admin"] .ux-tbl [data-r]:not([data-r="admin"]){display:none}
+ html:root body #dlgStats .ux-tbl th[scope="row"],html:root body #dlgStats .ux-tbl th[scope="rowgroup"]{padding-left:12px}
+ html:root body #dlgStats .ux-tbl tr.is-kid th[scope="row"]{padding-left:28px}
+ html:root body #dlgStats .ux-tbl tr.is-kid th[scope="row"]::before{left:14px}
+ html:root body #dlgStats .ux{padding:12px}
+}
+/* Ficha de la persona: hoja lateral en pantallas anchas, pantalla completa en el teléfono */
+html:root body #dlgUsr.ux-sheet{position:fixed;inset:0 0 0 auto;margin:0 0 0 auto;width:min(620px,100vw);max-width:100vw;height:100dvh;max-height:100dvh;padding:0;border:0;border-left:1px solid var(--rd-line,#E7E8E9);border-radius:20px 0 0 20px;overflow:hidden;background:var(--rd-surface,#fff);color:var(--rd-ink,#1C1E21);box-shadow:-24px 0 60px -20px rgba(20,40,80,.45)}
+html:root body #dlgUsr.ux-sheet[open]{display:flex;flex-direction:column;align-items:stretch;left:auto!important;right:0!important;top:0!important;transform:none!important;translate:none!important;box-sizing:border-box;animation:uxIn .22s cubic-bezier(.2,.7,.3,1)}
+@keyframes uxIn{from{transform:translateX(28px);opacity:.4}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){html:root body #dlgUsr.ux-sheet[open]{animation:none}}
+html:root body #dlgUsr.ux-sheet .usr-form.ux-form{display:flex!important;flex-direction:column;align-items:stretch!important;width:100%!important;box-sizing:border-box;gap:0;padding:0!important;height:100%;min-height:0;max-width:none}
+html:root body #dlgUsr.ux-sheet .ux-fh{width:100%;box-sizing:border-box;max-width:none;margin:0;display:flex;align-items:center;gap:12px;padding:16px 18px 14px;border-bottom:1px solid var(--rd-line,#E7E8E9);flex:none}
+html:root body #dlgUsr.ux-sheet .ux-av{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;font-size:15px;font-weight:800;background:#E3EEF9;color:#245C93}
+html:root body #dlgUsr.ux-sheet .ux-fht{flex:1;min-width:0}
+html:root body #dlgUsr.ux-sheet .ux-fht h3{margin:0;font-size:16px;line-height:1.25;overflow-wrap:anywhere}
+html:root body #dlgUsr.ux-sheet .ux-fht small{display:block;margin-top:2px;font-size:12px;color:var(--rd-mute,#797C7E)}
+html:root body #dlgUsr.ux-sheet .ux-x{flex:none;width:36px;height:36px;border-radius:50%;border:1px solid var(--rd-line2,#D3D5D6);background:var(--rd-surface,#fff);color:inherit;font-size:20px;line-height:1;cursor:pointer}
+html:root body #dlgUsr.ux-sheet .ux-fb{width:100%;box-sizing:border-box;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:6px 18px 16px;display:flex;flex-direction:column;gap:0}
+html:root body #dlgUsr.ux-sheet .ux-sec{display:flex;flex-direction:column;gap:10px;padding:14px 0;margin:0;border:0;border-bottom:1px solid var(--rd-line,#E7E8E9)}
+html:root body #dlgUsr.ux-sheet .ux-sec:last-of-type{border-bottom:0}
+html:root body #dlgUsr.ux-sheet .ux-sec>h4{margin:0;font-size:11.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--rd-mute,#797C7E)}
+html:root body #dlgUsr.ux-sheet .ux-hint,html:root body #dlgUsr.ux-sheet .access-hint{margin:0;font-size:12px;line-height:1.4;color:var(--rd-mute,#797C7E)}
+html:root body #dlgUsr.ux-sheet .ux-g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+html:root body #dlgUsr.ux-sheet .ux-g2>[hidden]{display:none!important}
+html:root body #dlgUsr.ux-sheet .ux-g2 .usr-two{display:block}
+html:root body #dlgUsr.ux-sheet label:not(.usr-chk){display:grid;gap:4px;min-width:0;font-size:12px;font-weight:700}
+html:root body #dlgUsr.ux-sheet label[hidden]{display:none!important}
+html:root body #dlgUsr.ux-sheet label:not(.usr-chk)>:is(input,select){width:100%!important;max-width:none!important}
+html:root body #dlgUsr.ux-sheet .ux-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:12px;background:var(--rd-tint,#EDF1F4)}
+html:root body #dlgUsr.ux-sheet .ux-seg button{font:inherit;font-size:13px;font-weight:700;padding:8px 6px;border:0;border-radius:9px;background:transparent;color:var(--rd-ink2,#54575A);cursor:pointer;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html:root body #dlgUsr.ux-sheet .ux-seg button[aria-pressed="true"]{background:var(--rd-surface,#fff);color:var(--rd-ink,#1C1E21);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+html:root body #dlgUsr.ux-sheet .access-editor{margin:0;padding:14px 0;border-top:0}
+html:root body #dlgUsr.ux-sheet .access-editor>h4{margin:0;font:800 11.5px/1.2 var(--rd-sans,system-ui);letter-spacing:.07em;text-transform:uppercase;color:var(--rd-mute,#797C7E)}
+html:root body #dlgUsr.ux-sheet .access-editor>div{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+html:root body #dlgUsr.ux-sheet .access-editor>div>label:last-child{grid-column:1/-1;margin-top:0!important}
+html:root body #dlgUsr.ux-sheet .access-editor .usr-chk{display:flex!important;flex-direction:row!important;align-items:center!important;gap:10px!important;padding:10px 12px!important;border:1px solid var(--rd-line,#E1E6ED)!important;border-radius:12px!important;background:var(--rd-surface,#fff)!important;cursor:pointer;min-width:0}
+html:root body #dlgUsr.ux-sheet .access-editor .usr-chk>span{flex:1;min-width:0;font-size:12px!important;font-weight:500!important;color:var(--rd-mute,#6E7781)!important;line-height:1.35}
+html:root body #dlgUsr.ux-sheet .access-editor .usr-chk>span b{display:block;font-size:13px;font-weight:700!important;color:var(--rd-ink,#1C2B42)!important}
+html:root body #dlgUsr.ux-sheet .access-editor .usr-chk>span small{font-size:11.5px}
+html:root body #dlgUsr.ux-sheet .access-editor .usr-chk input{order:2;appearance:none;-webkit-appearance:none;flex:none;width:40px!important;height:23px!important;min-height:0!important;min-width:0!important;max-height:23px!important;margin:0!important;box-shadow:none!important;outline-offset:2px;border-radius:999px;background:#C9D1DA;position:relative;cursor:pointer;transition:background .18s;padding:0!important;border:0!important}
+html:root body #dlgUsr.ux-sheet .access-editor .usr-chk input::after{content:"";position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .18s}
+html:root body #dlgUsr.ux-sheet .access-editor .usr-chk input:checked{background:#1E7B45}
+html:root body #dlgUsr.ux-sheet .access-editor .usr-chk input:checked::after{transform:translateX(17px)}
+html:root body #dlgUsr.ux-sheet .access-editor .usr-chk input:disabled{opacity:.5;cursor:not-allowed}
+html:root body #dlgUsr.ux-sheet .access-editor .usr-chk input:focus-visible{outline:2px solid #2F6FA7;outline-offset:2px}
+html:root body #dlgUsr.ux-sheet .access-editor .usr-chk:has(input:checked){border-color:rgba(30,123,69,.45)!important;background:rgba(30,123,69,.05)!important}
+html:root body #dlgUsr.ux-sheet .ux-can #usrfCan{display:flex;flex-direction:column;gap:6px}
+html:root body #dlgUsr.ux-sheet .ux-cm{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 10px;align-items:baseline;padding:6px 0;border-bottom:1px dashed var(--rd-line,#E7E8E9)}
+html:root body #dlgUsr.ux-sheet .ux-cm b{font-size:12.5px}
+html:root body #dlgUsr.ux-sheet .ux-cm span{display:flex;flex-wrap:wrap;gap:4px}
+html:root body #dlgUsr.ux-sheet .ux-cm em{font-style:normal;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;background:rgba(30,123,69,.1);color:#1E7B45}
+html:root body #dlgUsr.ux-sheet .ux-link{align-self:flex-start;font:inherit;font-size:12.5px;font-weight:700;padding:4px 0;border:0;background:none;color:#2F6FA7;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+html:root body #dlgUsr.ux-sheet .usr-err{margin:6px 0 0}
+html:root body #dlgUsr.ux-sheet .usr-err:empty{display:none}
+html:root body #dlgUsr.ux-sheet .usr-btns{position:static!important;flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0!important;padding:12px 18px calc(12px + env(safe-area-inset-bottom))!important;border-top:1px solid var(--rd-line,#E7E8E9)!important;background:var(--rd-surface,#fff)!important}
+html:root body #dlgUsr.ux-sheet .ux-sp{flex:1 1 auto}
+html:root body #dlgUsr.ux-sheet .ux-del{color:#B3261E;border-color:rgba(179,38,30,.35)}
+html:root body #dlgUsr.ux-sheet .ux-del.st-danger{background:#B3261E;color:#fff;border-color:#B3261E}
+html:root body #dlgUsr.ux-sheet .cfg-hf{margin-top:0}
+[data-theme="dark"] html:root body #dlgUsr.ux-sheet :is(.ux-av,.ux-cm em),html:root[data-theme="dark"] body #dlgUsr.ux-sheet :is(.ux-av,.ux-cm em){background:rgba(255,255,255,.08);color:#C1C3C5}
+[data-theme="dark"] html:root body #dlgUsr.ux-sheet .ux-cm em,html:root[data-theme="dark"] body #dlgUsr.ux-sheet .ux-cm em{color:#7CCB98}
+[data-theme="dark"] html:root body #dlgUsr.ux-sheet .access-editor .usr-chk input,html:root[data-theme="dark"] body #dlgUsr.ux-sheet .access-editor .usr-chk input{background:#4A535C}
+[data-theme="dark"] html:root body #dlgUsr.ux-sheet .access-editor .usr-chk input:checked,html:root[data-theme="dark"] body #dlgUsr.ux-sheet .access-editor .usr-chk input:checked{background:#3E9B63}
+[data-theme="dark"] html:root body #dlgUsr.ux-sheet :is(.ux-link),html:root[data-theme="dark"] body #dlgUsr.ux-sheet .ux-link{color:#7FB2E5}
+@media (max-width:640px){
+ html:root body #dlgUsr.ux-sheet{width:100vw;border-radius:0;border-left:0}
+ html:root body #dlgUsr.ux-sheet .ux-g2,html:root body #dlgUsr.ux-sheet .access-editor>div{grid-template-columns:minmax(0,1fr)!important}
+ html:root body #dlgUsr.ux-sheet .ux-cm{grid-template-columns:minmax(0,1fr)}
+ html:root body #dlgUsr.ux-sheet .ux-fb{padding:4px 14px 14px}
+ html:root body #dlgUsr.ux-sheet .ux-fh{padding:12px 14px}
+ html:root body #dlgUsr.ux-sheet .usr-btns{padding:10px 14px calc(10px + env(safe-area-inset-bottom))!important}
+}
+
+html:root body #dlgStats .ux-tbl th,html:root body #dlgStats .ux-tbl th *,html:root body #dlgStats .ux-tbl td{text-transform:none!important;letter-spacing:normal}
+html:root body #dlgUsr.ux-sheet .ux-fb :is(input:not([type=checkbox]):not([type=radio]),select){width:100%!important;max-width:none!important;box-sizing:border-box}
+html:root[data-theme="dark"] body #dlgStats .ux :is(.usr-grpf:not(:has(input:checked)),.beta-mail button,.beta-mail-e){background:var(--ux-sf)!important;border-color:var(--ux-ln2)!important;color:var(--ux-ink)!important}
+@media (prefers-color-scheme:dark){html:root:not([data-theme="light"]) body #dlgStats .ux :is(.usr-grpf:not(:has(input:checked)),.beta-mail button,.beta-mail-e){background:var(--ux-sf)!important;border-color:var(--ux-ln2)!important;color:var(--ux-ink)!important}}
+</style>
 <script>/* 12.72 · «Resumen IA» en el acceso rápido */document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-pff-res]");if(!b)return;e.preventDefault();e.stopImmediatePropagation();const id=b.dataset.pffRes;try{document.getElementById("ppFrequentPop")?.querySelector("[data-pff-close]")?.click();}catch(_){}try{window.__hjmResOpen&&window.__hjmResOpen(id);}catch(err){console.error(err);}},true);</script>
 <script>/* 12.78 · «Resumen IA» en la hoja de datos (solo con permiso «Ver resumen») */(function(){const b=document.querySelector('[data-clinical-res]');if(!b)return;const ok=()=>{try{return typeof canPerm!=='function'||canPerm('ver_resumen');}catch(_){return false;}};const sync=()=>{const v=ok();if(b.hidden===v)b.hidden=!v;if(v&&!b.querySelector('svg')&&window.__gmIco){try{b.insertAdjacentHTML('afterbegin',window.__gmIco());}catch(_){}}};sync();setInterval(sync,1500);b.addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();const exp=(document.getElementById('expediente')||{}).value||'';let W=window;try{if(window.__hjmChildFormat&&parent.__hjmResOpenExp)W=parent;}catch(_){}try{W.__hjmResOpenExp&&W.__hjmResOpenExp(exp);}catch(err){console.error(err);}},true);})();</script>
 <script>/* 12.80 · editor de avisos: seleccionar/borrar imágenes y selección de texto normal */(function(){let sel=null,btn=null;const ed=()=>document.getElementById('avEd');const hide=()=>{if(sel)sel.classList.remove('av-sel');sel=null;if(btn)btn.remove();btn=null;};const save=()=>{try{ed().dispatchEvent(new Event('input',{bubbles:true}));}catch(_){}};const del=()=>{if(!sel)return;const im=sel;hide();im.remove();save();};const place=()=>{if(!sel||!btn)return;const r=sel.getBoundingClientRect();btn.style.top=Math.max(4,r.top+8)+'px';btn.style.left=Math.max(4,r.right-btn.offsetWidth-8)+'px';};document.addEventListener('click',e=>{const E=ed();if(btn&&e.target===btn){e.preventDefault();del();return;}const im=E&&e.target.closest&&e.target.closest('#avEd img');if(!im){if(sel)hide();return;}e.preventDefault();hide();sel=im;im.classList.add('av-sel');try{const r=document.createRange();r.selectNode(im);const s=getSelection();s.removeAllRanges();s.addRange(r);}catch(_){}btn=document.createElement('button');btn.type='button';btn.id='avImgDel';btn.textContent='✕ Quitar imagen';document.body.appendChild(btn);place();},true);document.addEventListener('keydown',e=>{if(!sel)return;if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();del();}else if(e.key==='Escape')hide();},true);document.addEventListener('scroll',place,true);window.addEventListener('resize',place);document.addEventListener('dragstart',e=>{if(e.target&&e.target.closest&&e.target.closest('#avEd img'))e.preventDefault();},true);})();</script>
