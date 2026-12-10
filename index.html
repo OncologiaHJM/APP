@@ -351,7 +351,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="12.98">
+<meta name="application-version" content="12.99">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2891,7 +2891,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 12.98 · Fecha de publicación: 09.12.26</div>
+  <div class="app-footer-version">Versión 12.99 · Fecha de publicación: 10.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -7269,7 +7269,7 @@ html:root body #btnClear{background:var(--u-surf)!important;border-color:var(--u
   html:root body.pp-browse #pPanel #ppList>.dlg-item:hover{transform:none}
 }
 @media (max-width:1023px){
-  html:root body.pp-browse #cenWrap .cen-scroll,html:root body.pp-browse #cenWrap .cen-rev,html:root body .secnav{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent)}
+  html:root body .secnav{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent)}
   html:root body .top h1{font-size:clamp(17px,5.6vw,26px)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   html:root body .top .brand{min-width:0}
   html:root body .band #ppBandTitle,html:root body .band .band-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -15043,7 +15043,7 @@ function cenHistoryFloat(){
  const active=document.body.classList.contains('pp-browse')&&document.getElementById('pPanel')?.classList.contains('cen-on')&&!!accessCensusWrite()&&!(CEN.mode==='hist'&&!CEN.edit);
  if(box.hidden===active)box.hidden=!active;
  box.querySelector('[data-cenundo]').disabled=!cenUndoCount();box.querySelector('[data-cenredo]').disabled=!cenRedoList().length;
- if(active){const band=document.querySelector('.band'),safe=Math.max(8,(band?band.getBoundingClientRect().bottom:0)+6),table=document.querySelector('#cenWrap .cen-scroll table.cen'),top=table?table.getBoundingClientRect().top+4:safe;box.style.top=Math.max(safe,top)+'px';box.style.right=Math.max(8,table?innerWidth-table.getBoundingClientRect().right+6:12)+'px';}
+ if(active){const band=document.querySelector('.band'),safe=Math.max(8,(band?band.getBoundingClientRect().bottom:0)+6),table=document.querySelector('#cenWrap .cen-scroll table.cen'),top=table?table.getBoundingClientRect().top+4:safe;const tp=Math.round(Math.max(safe,top))+'px',rt=Math.round(Math.max(8,table?innerWidth-table.getBoundingClientRect().right+6:12))+'px';if(box.style.top!==tp)box.style.top=tp;if(box.style.right!==rt)box.style.right=rt;}
 }
 try{document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("[data-cenundo]"); if(b&&!b.disabled) cenUndo(); });
 }catch(e){try{console.error(e);}catch(_){}}
@@ -15853,7 +15853,7 @@ async function listPoll(cheap){
 }
 try{setInterval(()=>{ try{ if(pendViewOn()) pendPoll(); }catch(_){} },15000);
 }catch(e){try{console.error(e);}catch(_){}}
-try{setInterval(()=>{ try{ if(pendViewOn()&&!cenDirtyFocus($("cenWrap"))) listPoll(); }catch(_){} },30000);
+try{setInterval(()=>{ try{ if(window.__hjmScrolling&&window.__hjmScrolling()) return; if(pendViewOn()&&!cenDirtyFocus($("cenWrap"))) listPoll(); }catch(_){} },30000);
 }catch(e){try{console.error(e);}catch(_){}}
 try{document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&pendViewOn()){ setTimeout(pendPoll,300); setTimeout(listPoll,600); } });
 }catch(e){try{console.error(e);}catch(_){}}
@@ -15877,8 +15877,15 @@ async function cenSentPoll(){
     if(!cenDirtyFocus($("cenWrap"))) cenRender(); else CEN.pend=true; }
   else if(had&&n0!==n1){ if(!cenDirtyFocus($("cenWrap"))) cenRender(); else CEN.pend=true; }
 }
+/* 12.99 · No refrescar ni redibujar mientras la persona desplaza la pantalla (el redibujo cortaba el desplazamiento) */
+let HJM_SCR_AT=0, HJM_TOUCH=0;
+try{ ["scroll","wheel","touchmove"].forEach(t=>addEventListener(t,()=>{ HJM_SCR_AT=Date.now(); },{passive:true,capture:true}));
+  addEventListener("touchstart",()=>{ HJM_TOUCH=1; HJM_SCR_AT=Date.now(); },{passive:true,capture:true});
+  ["touchend","touchcancel"].forEach(t=>addEventListener(t,()=>{ HJM_TOUCH=0; HJM_SCR_AT=Date.now(); },{passive:true,capture:true})); }catch(_){}
+window.__hjmScrolling=()=>!!HJM_TOUCH||Date.now()-HJM_SCR_AT<1500;
 async function cenRealtime(){
   if(CEN_RT_BUSY||document.hidden||!document.body.classList.contains("pp-browse")) return;
+  if(window.__hjmScrolling()) return;
   if(PP_VIEW==="hospitalizados"||PP_VIEW==="cama"){   /* v3.40 · Hospitalizados casi en tiempo real: lista cada ~3 s y pendientes de Claude cada ~6 s; no se interrumpe lo que se está escribiendo */
     const ae=document.activeElement; if(ae&&$("ppList")&&$("ppList").contains(ae)&&ae.matches("input,textarea,[contenteditable]")) return;
     CEN_RT_BUSY=true; try{ await listPoll(true); if((++CEN_RT_N)%2===0) await pendPoll(); }catch(_){} finally{ CEN_RT_BUSY=false; } return; }
@@ -16940,8 +16947,9 @@ function taskDone(k){ TASK[k]=true; PROG.cur=""; updStatus(); }
 const sink=(k,lbl)=>({set textContent(v){ const m=/(\d+) de (\d+)/.exec(String(v)); if(m&&k==="pend"){ PROG.p={d:+m[1],t:+m[2]}; updStatus(); } },get textContent(){ return ""; }});
 let MEDMSG="", _mini=null, _miniT=0;
 function mini(text,state){ try{ if(!_mini){ _mini=document.createElement("div"); _mini.id="hjmCamaMini"; _mini.setAttribute("role","status"); try{ _mini.setAttribute("popover","manual"); }catch(_){} document.body.appendChild(_mini); }
-  clearTimeout(_miniT); if(!text){ _mini.classList.remove("on","ok"); try{ _mini.hidePopover&&_mini.hidePopover(); }catch(_){} return; }
-  _mini.innerHTML=(state==="ok"?"✓ ":'<span class="sp"></span>')+"<span></span>"; _mini.lastChild.textContent=text; _mini.classList.add("on"); _mini.classList.toggle("ok",state==="ok");
+  clearTimeout(_miniT); if(!text){ _mini._t=""; if(_mini.classList.contains("on")||_mini.classList.contains("ok")) _mini.classList.remove("on","ok"); try{ _mini.hidePopover&&_mini.hidePopover(); }catch(_){} return; }
+  const st0=state==="ok"?"ok":"", same=_mini.classList.contains("on")&&_mini._t===text&&_mini._s===st0;
+  if(!same){ _mini.innerHTML=(st0?"✓ ":'<span class="sp"></span>')+"<span></span>"; _mini.lastChild.textContent=text; _mini._t=text; _mini._s=st0; if(!_mini.classList.contains("on")) _mini.classList.add("on"); if(_mini.classList.contains("ok")!==!!st0) _mini.classList.toggle("ok",!!st0); }   /* 12.99 · no rehacer el aviso si no cambió */
   try{ if(_mini.showPopover&&!_mini.matches(":popover-open")) _mini.showPopover(); }catch(_){}
   if(state==="ok") _miniT=setTimeout(()=>mini(""),6000); }catch(_){} }
 let JOBS=0; const G=(...a)=>{ const w=!/^hjm(Read|ReadFull|List|Pendientes)$/.test(a[0]); if(w) JOBS++; return (/^hjm(Read|ReadFull|List|Pendientes|PendientesExtra)$/.test(a[0])?statsWait(gcall(...a),a[0]==="hjmList"?120000:60000):gcall(...a)).finally(()=>{ if(w) JOBS--; }); };
@@ -21494,7 +21502,7 @@ try{(function(){
     }catch(_){ } finally{ busy=false; }
   };
   /* cuándo corre: al ver Censo u Hospitalizados, cada vez que cambia la carpeta de Censos y al volver a la app */
-  setInterval(()=>{ try{ if(!document.hidden&&document.body.classList.contains("pp-browse")&&(PP_VIEW==="censoActual"||PP_VIEW==="cama"||PP_VIEW==="hospitalizados")) cenHojaSync(); }catch(_){} },15000);
+  setInterval(()=>{ try{ if(window.__hjmScrolling&&window.__hjmScrolling()) return; if(!document.hidden&&document.body.classList.contains("pp-browse")&&(PP_VIEW==="censoActual"||PP_VIEW==="cama"||PP_VIEW==="hospitalizados")) cenHojaSync(); }catch(_){} },15000);
   document.addEventListener("visibilitychange",()=>{ if(!document.hidden) setTimeout(()=>{ try{ cenHojaSync(); }catch(_){} },1500); });
   setTimeout(()=>{ try{ cenHojaSync(); }catch(_){} },6000);
   /* aviso discreto en el Censo Actual con lo que se integró */
@@ -23061,17 +23069,17 @@ const RV_GROUPS=[
   {k:'tr',btns:[['tr','Hemotransfusión','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5c3 4 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2.5-6 5.5-10z"/></svg>']]}];
 function revGd(){ try{ const f=normDMY(CEN.cur&&CEN.cur.fecha); if(f) return addDays(f,-1); }catch(_){} try{ const T0=cenPeriod().next; return dDMY(new Date(T0.y,T0.m,T0.d-1,12)); }catch(_){ return addDays(hoy(),-1); } }
 function revSide(){ const rv=document.querySelector('#cenWrap .cen-rev'); if(!rv) return; const live=(()=>{ try{ return CEN.mode==='live'&&accessCensusWrite(); }catch(_){ return false; } })(); let s=rv.querySelector('.qx-revside');
-  if(!live){ if(s) s.remove(); rv.classList.remove('qx-revpos'); return; }
+  if(!live){ if(s) s.remove(); if(rv.classList.contains('qx-revpos')) rv.classList.remove('qx-revpos'); return; }
   const tbl=rv.querySelector('table.rev'); if(!tbl) return;
   if(!s){ s=document.createElement('aside'); s.className='qx-revside'; s.setAttribute('aria-label','Agregar al reverso (no se imprime)');
     s.innerHTML=RV_GROUPS.map(g=>`<div class="qx-rvg" data-g="${g.k}">${g.btns.map(([a,l,ic])=>`<button type="button" class="qx-btn sm" data-rv="${a}">${ic}${l}</button>`).join('')}</div>`).join('');
     rv.appendChild(s); s.onclick=ev=>{ const b=ev.target.closest('[data-rv]'); if(!b) return; ({prog:revProg,cx:revCx,pend:revPend,proc:revProc,tr:revTr})[b.dataset.rv](); }; }
-  rv.classList.add('qx-revpos');
+  if(!rv.classList.contains('qx-revpos')) rv.classList.add('qx-revpos');   /* 12.99 · sin reescrituras repetidas: provocaban un ciclo continuo de redibujo */
   const R=rv.getBoundingClientRect(), TR=tbl.getBoundingClientRect(), room=R.right-TR.right;
-  const side=room>=250; s.classList.toggle('stack',!side);
+  const side=room>=250; if(s.classList.contains('stack')===side) s.classList.toggle('stack',!side);
   if(side){ const left=Math.round(TR.right-R.left+16);
     s.querySelectorAll('.qx-rvg').forEach(g=>{ const inp=tbl.querySelector('[data-rk^="'+g.dataset.g+'.0"]'), tr=inp&&inp.closest('tr'); if(!tr) return; const top=Math.round(tr.getBoundingClientRect().top-R.top); if(g.style.top!==top+'px') g.style.top=top+'px'; if(g.style.left!==left+'px') g.style.left=left+'px'; }); }
-  else { s.querySelectorAll('.qx-rvg').forEach(g=>{ g.style.top=''; g.style.left=''; }); } }
+  else { s.querySelectorAll('.qx-rvg').forEach(g=>{ if(g.style.top) g.style.top=''; if(g.style.left) g.style.left=''; }); } }
 function revProg(){ const d=dlg('dlgQxRevProg','wide'); let day=revGd(); const MOT=['Falta de tiempo quirúrgico','Falta de hemoderivados','Condición clínica del paciente','Falta de material o equipo','Paciente no acudió','Falta de anestesiología'];
   const st={};
   const draw=()=>{ const es=list('quirofano').filter(e=>e.fecha===day&&!e.np&&!offE(e)).sort((a,b)=>(a.aut?0:1)-(b.aut?0:1)||String(a.turno||'Z').localeCompare(String(b.turno||'Z')));
@@ -23285,12 +23293,16 @@ html:root body #dlgStats #stTab>.st-per{position:sticky;top:0;z-index:4;backgrou
 html:root body #dlgStats #stTab>.sv-nav{top:38px!important;margin-top:0!important}
 }
 </style><script>
-/* v10.60 · Censo: barra horizontal flotante sincronizada con la tabla (siempre visible al pie de la pantalla) */
-try{(function(){ const sync=()=>{ try{ document.querySelectorAll('#cenWrap .cen-scroll, dialog.cen-vw .av-tab').forEach(sc=>{ let b=sc.nextElementSibling; if(!b||!b.classList||!b.classList.contains('cen-hbar')){ b=document.createElement('div'); b.className='cen-hbar'; b.setAttribute('aria-hidden','true'); b.innerHTML='<div></div>'; sc.after(b);
-        let lock=0; b.addEventListener('scroll',()=>{ if(lock===1) return; lock=2; sc.scrollLeft=b.scrollLeft; requestAnimationFrame(()=>lock=0); },{passive:true}); sc.addEventListener('scroll',()=>{ if(lock===2) return; lock=1; b.scrollLeft=sc.scrollLeft; requestAnimationFrame(()=>lock=0); },{passive:true}); }
-      const need=sc.offsetParent&&sc.scrollWidth>sc.clientWidth+4; const r=sc.getBoundingClientRect(); const own=need&&r.bottom>innerHeight-4&&r.top<innerHeight-60&&!document.querySelector('dialog[open]:not(.cen-vw)'); b.hidden=!own; if(own){ b.firstElementChild.style.width=sc.scrollWidth+'px'; b.style.width=sc.clientWidth+'px'; b.style.left=Math.round(r.left+sc.clientLeft)+'px'; if(Math.abs(b.scrollLeft-sc.scrollLeft)>1) b.scrollLeft=sc.scrollLeft; } }); }catch(_){} };
-  let raf=0; const q=()=>{ if(raf) return; raf=requestAnimationFrame(()=>{ raf=0; sync(); }); };
-  addEventListener('scroll',q,{passive:true,capture:true}); addEventListener('resize',q); setInterval(sync,1000); })();
+/* v10.60 · Censo: barra horizontal flotante sincronizada con la tabla (siempre visible al pie de la pantalla) · 12.99: primero se lee y luego se escribe, sin trabajo al desplazar la tabla */
+try{(function(){ const mk=sc=>{ const b=document.createElement('div'); b.className='cen-hbar'; b.setAttribute('aria-hidden','true'); b.innerHTML='<div></div>'; sc.after(b);
+        let lock=0; b.addEventListener('scroll',()=>{ if(lock===1) return; lock=2; sc.scrollLeft=b.scrollLeft; requestAnimationFrame(()=>lock=0); },{passive:true}); sc.addEventListener('scroll',()=>{ if(lock===2) return; lock=1; b.scrollLeft=sc.scrollLeft; requestAnimationFrame(()=>lock=0); },{passive:true}); return b; };
+  const sync=()=>{ try{ const L=document.querySelectorAll('#cenWrap .cen-scroll, dialog.cen-vw .av-tab'); if(!L.length) return; const blk=!!document.querySelector('dialog[open]:not(.cen-vw)'), H=innerHeight, R=[];
+      L.forEach(sc=>{ let b=sc.nextElementSibling; if(!b||!b.classList||!b.classList.contains('cen-hbar')) b=mk(sc);
+        if(!sc.offsetParent){ R.push({b,own:false}); return; } const sw=sc.scrollWidth, cw=sc.clientWidth; let own=false, r=null; if(sw>cw+4&&!blk){ r=sc.getBoundingClientRect(); own=r.bottom>H-4&&r.top<H-60; }
+        R.push({b,own,sw,cw,l:own?Math.round(r.left+sc.clientLeft):0,sl:sc.scrollLeft,bl:own?b.scrollLeft:0,sc}); });
+      R.forEach(o=>{ const b=o.b; if(b.hidden!==!o.own) b.hidden=!o.own; if(!o.own) return; const w1=o.sw+'px', w2=o.cw+'px', l=o.l+'px'; if(b.firstElementChild.style.width!==w1) b.firstElementChild.style.width=w1; if(b.style.width!==w2) b.style.width=w2; if(b.style.left!==l) b.style.left=l; if(Math.abs(o.bl-o.sl)>1) b.scrollLeft=o.sl; }); }catch(_){} };
+  let raf=0; const q=e=>{ const t=e&&e.target; if(t&&t.nodeType===1&&t.classList&&(t.classList.contains('cen-scroll')||t.classList.contains('cen-hbar')||t.classList.contains('av-tab'))) return; if(raf) return; raf=requestAnimationFrame(()=>{ raf=0; sync(); }); };
+  addEventListener('scroll',q,{passive:true,capture:true}); addEventListener('resize',q); setInterval(()=>{ if(!document.hidden) sync(); },1000); })();
 }catch(e){try{console.error(e);}catch(_){}}
 </script>
 <script>
@@ -23690,10 +23702,10 @@ try{(function(){
       let k=act.querySelector(":scope > .av2-kebab");
       if(!k){ k=document.createElement("button"); k.type="button"; k.className="av2-kebab av2-keep"; k.title="Más acciones"; k.setAttribute("aria-label","Más acciones"); k.setAttribute("aria-haspopup","menu"); k.setAttribute("aria-expanded","false"); k.innerHTML=DOTS; act.appendChild(k); }
       else if(k.nextElementSibling) act.appendChild(k);
-      k.hidden=!items(act).length;
+      const kh=!items(act).length; if(k.hidden!==kh) k.hidden=kh;
     });
     const secs=[...R.querySelectorAll("details.av2-sec")], t=R.querySelector("[data-ar2-all]");
-    if(t){ const all=secs.length&&secs.every(x=>x.open); t.dataset.ar2All=all?"0":"1"; t.textContent=all?"Contraer todo":"Expandir todo"; t.hidden=!secs.length; }
+    if(t){ const all=secs.length&&secs.every(x=>x.open), v=all?"0":"1", tx=all?"Contraer todo":"Expandir todo", th=!secs.length; if(t.dataset.ar2All!==v) t.dataset.ar2All=v; if(t.textContent!==tx) t.textContent=tx; if(t.hidden!==th) t.hidden=th; }   /* 12.99 · solo escribe si cambia */
   }
   let q=0; const sched=()=>{ if(q) return; q=requestAnimationFrame(()=>{ q=0; deco(); }); };
   new MutationObserver(sched).observe(root(),{childList:true,subtree:true});
@@ -24523,12 +24535,15 @@ html:root body.pp-browse .band>#syncSt:not(.conn){margin-right:6px!important}
 /* 12.64 · «Cargar censo»: logo de Gemini pequeño y etiqueta «IA» discreta, sin arcoíris */
 html body #btnCarCenso.gm-fill{display:inline-flex!important;align-items:center!important;gap:7px!important}
 html body #btnCarCenso.gm-fill svg.gm-ico{display:inline-block!important;width:15px!important;height:15px!important;flex:none!important}
+html body .cen-hbar{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:var(--surface,#fff)!important}   /* 12.99 · sin desenfoque sobre la tabla al desplazar */
 html:root body #cenToolbar#cenToolbar #btnCarCenso#btnCarCenso svg.gm-ico{display:inline-block!important;width:15px!important;height:15px!important;flex:none!important}   /* 12.98 · el logo de Gemini sí se ve en «Cargar censo» */
 html:root body #cenWrap div.cen-rv.cen-rv-okk{background:#EEF8F1!important;border:1px solid #BFE3CB!important;border-left:5px solid #2E8B57!important;color:#1E6B3A!important}
 html:root body #cenWrap div.cen-rv.cen-rv-okk b{color:#1E6B3A!important}
 html:root body #cenWrap div.cen-rv.cen-rv-wait{border-left:5px solid #2F6FA7!important;background:#EEF4FA!important}
 @media screen and (prefers-color-scheme:dark){html:root:not([data-theme="light"]) body #cenWrap div.cen-rv.cen-rv-okk{background:#18261e!important;border-color:#2c5a3e!important;border-left-color:#3FA46A!important;color:#cfe9d8!important}html:root:not([data-theme="light"]) body #cenWrap div.cen-rv.cen-rv-okk b{color:#cfe9d8!important}html:root:not([data-theme="light"]) body #cenWrap div.cen-rv.cen-rv-wait{background:#1a2430!important}}
 @media screen and (min-width:701px) and (max-width:1100px){html:root body.pp-browse #pPanel #ppList#ppList#ppList#ppList.by-record:not(.hx)>.dlg-item.dlg-item{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) auto!important}html:root body.pp-browse #pPanel #ppList#ppList#ppList#ppList.by-record:not(.hx)>.dlg-item.dlg-item>.pp-row-actions{flex-direction:row!important;width:auto!important;height:auto!important}}@media screen and (min-width:1101px){html:root body.pp-browse #pPanel #ppList#ppList#ppList#ppList.by-record:not(.hx)>.dlg-item.dlg-item{grid-template-columns:minmax(0,1.2fr) minmax(0,2fr) minmax(0,1fr) 112px!important}html:root body.pp-browse #pPanel #ppList#ppList#ppList#ppList.by-record:not(.hx)>.dlg-item.dlg-item>.pp-row-actions{flex-direction:row!important;width:auto!important;height:auto!important;justify-content:flex-end!important}}   /* 12.98 · Archivo: botones en fila, tarjetas sin espacio muerto */
+@keyframes pffIn12{from{opacity:0}to{opacity:1}}@media (max-width:900px),(pointer:coarse) and (max-width:1024px){html:root body div#ppFrequentPop#ppFrequentPop#ppFrequentPop#ppFrequentPop{box-shadow:0 0 0 100vmax rgba(15,23,42,.2),0 18px 48px rgba(0,0,0,.22)!important;animation:pffIn12 .16s ease-out both!important;transition:none!important}}@media (prefers-reduced-motion:reduce){html:root body div#ppFrequentPop#ppFrequentPop#ppFrequentPop#ppFrequentPop{animation:none!important}}   /* 12.99 · panel rápido en móvil: aparece con un desvanecido corto y un fondo más tenue, sin oscurecer la pantalla de golpe */
+/* 12.99 · Archivo Clínico: copiar a la izquierda del nombre (misma línea) y tarjeta compacta en tableta */html:root body.pp-browse #pPanel #ppList#ppList#ppList#ppList.by-record:not(.hx)>.dlg-item.dlg-item .nmw{flex-wrap:nowrap!important;align-items:flex-start!important;gap:8px!important}html:root body.pp-browse #pPanel #ppList#ppList#ppList#ppList.by-record:not(.hx)>.dlg-item.dlg-item .nmw>.cpy{flex:none!important}html:root body.pp-browse #pPanel #ppList#ppList#ppList#ppList.by-record:not(.hx)>.dlg-item.dlg-item .nmw>b{flex:1 1 auto!important;min-width:0!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere;line-height:1.25!important;padding-top:1px}@media screen and (min-width:701px) and (max-width:1100px){html:root body.pp-browse #pPanel #ppList#ppList#ppList#ppList.by-record:not(.hx)>.dlg-item.dlg-item{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto!important;grid-template-areas:"nom nom act" "tags meta act" "dx dx act" "pend pend act"!important;grid-template-rows:auto!important;row-gap:6px!important;align-items:start!important}html:root body.pp-browse #pPanel #ppList#ppList#ppList#ppList.by-record:not(.hx)>.dlg-item.dlg-item>.pp-row-actions{align-self:center!important}html:root body.pp-browse #pPanel #ppList#ppList#ppList#ppList.by-record:not(.hx)>.dlg-item.dlg-item .pmeta{align-self:start!important}}
 html body #btnCarCenso .cc-ia{font:700 10px/1 var(--rd-sans,system-ui);letter-spacing:.04em;color:#5B6B82;background:#EEF2F7;border:1px solid #DCE3EC;border-radius:6px;padding:3px 5px;flex:none}
 /* 12.89 · «Cargar censo» con logo de Gemini y el marco de degradado de los botones IA */
 html:root body #btnCarCenso.gm-fill{background:linear-gradient(#fff,#fff) padding-box,linear-gradient(110deg,#33B76C,#E2C028,#F0464A,#3186FF) border-box!important;border:1.5px solid transparent!important;border-radius:999px!important;color:#14223C!important;font-weight:700!important;box-shadow:none!important}
