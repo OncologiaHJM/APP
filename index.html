@@ -352,7 +352,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.10">
+<meta name="application-version" content="13.11">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2920,7 +2920,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.10 · Fecha de publicación: 10.12.26</div>
+  <div class="app-footer-version">Versión 13.11 · Fecha de publicación: 10.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -25443,6 +25443,9 @@ try{(function(){
   const fuera=c=>/^(?:CE|RIP)$/i.test(T(c));
   const consulta=c=>/^(?:CE|C\.?\s*E\.?|C\s*\/\s*E|C\.?\s*EX\.?|C\.?\s*EXT\w*\.?|EXT(?:ERNA)?\.?|CONS(?:ULTA)?\.?(?:\s*EXT\w*\.?)?|CONSULTA\s+EXTERNA)$/i.test(T(c).replace(/\s+/g,' '));
   const hosp=(c,h)=>valida(c)||(T(h)==='1'&&T(c)!==''&&!fuera(c)&&!consulta(c));
+  /* como la lista de Hospitalizados: solo cuenta si el servicio es Oncología (una interconsulta trae la cama de otro servicio) */
+  const onco=v=>{ try{ return typeof srvIsOnco==='function'?srvIsOnco(T(v)):/ONCOL/i.test(T(v)); }catch(_){ return true; } };
+  const srvV=()=>T(($('servicio')||{}).value);
   const ICO_SI='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V7m0 7h18v4M7 11h4a3 3 0 0 1 3 3H3m14-3h2a2 2 0 0 1 2 2v1"/></svg>';
   const ICO_NO='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V9l8-5 8 5v12"/><path d="M9 21v-6h6v6"/></svg>';
   let pend=false, expPrev=null;
@@ -25469,15 +25472,15 @@ try{(function(){
   function paint(){
     const w=ensure(); if(!w) return; const c=$('cama'), h=$('hospOnco'), f=c.closest('.f');
     const ex=T(($('expediente')||{}).value); if(expPrev!==null&&ex!==expPrev) pend=false; expPrev=ex;
-    const cv=T(c.value), si=hosp(cv,h&&h.value)||(pend&&!fuera(cv)&&!consulta(cv));
+    const cv=T(c.value), sv=srvV(), otro=!onco(sv), si=!otro&&(hosp(cv,h&&h.value)||(pend&&!fuera(cv)&&!consulta(cv)));
     if(!si) pend=false;
     w.querySelectorAll('.hsw-seg button').forEach(b=>set(b,'aria-checked',(b.dataset.h==='1')===si?'true':'false'));
     cls(f,'hsw-no',!si); cls(f,'hsw-si',si);
     const ce=$('hospSwCE'), cb=ce&&ce.querySelector('b'), cs=ce&&ce.querySelector('span');
-    if(!si){ const u=cv.toUpperCase(); txt(cb,u==='RIP'?'RIP':consulta(u)?'CE':u?u:'CE'); txt(cs,u==='RIP'?'Defunción · no aparece en Hospitalizados ni en el Censo':u&&!consulta(u)?'No cuenta como hospitalizado':'Consulta externa · no aparece en Hospitalizados ni en el Censo'); }
+    if(!si){ const u=cv.toUpperCase(); txt(cb,u==='RIP'?'RIP':consulta(u)?'CE':u?u:'CE'); txt(cs,u==='RIP'?'Defunción · no aparece en Hospitalizados ni en el Censo':otro&&u&&!consulta(u)?'A cargo de '+(sv?sv.toUpperCase():'otro servicio')+' · no aparece en Hospitalizados ni en el Censo':u&&!consulta(u)?'No cuenta como hospitalizado':'Consulta externa · no aparece en Hospitalizados ni en el Censo'); }
     const m=si?msgDe(cv):''; txt($('hospSwMsg'),m); cls(f,'hsw-falta',si&&!cv);
   }
-  function guardadoHosp(){ try{ const b=(typeof LOADED_BASE!=='undefined'&&LOADED_BASE&&LOADED_BASE.datos)||null; if(!b) return false; const ex=T(($('expediente')||{}).value); if(ex&&T(b.expediente)&&T(b.expediente).replace(/\D/g,'').replace(/^0+/,'')!==ex.replace(/\D/g,'').replace(/^0+/,'')) return false; return hosp(b.cama,b.hospOnco); }catch(_){ return false; } }
+  function guardadoHosp(){ try{ const b=(typeof LOADED_BASE!=='undefined'&&LOADED_BASE&&LOADED_BASE.datos)||null; if(!b) return false; if(b.servicio!=null&&!onco(b.servicio)) return false; const ex=T(($('expediente')||{}).value); if(ex&&T(b.expediente)&&T(b.expediente).replace(/\D/g,'').replace(/^0+/,'')!==ex.replace(/\D/g,'').replace(/^0+/,'')) return false; return hosp(b.cama,b.hospOnco); }catch(_){ return false; } }
   function aCE(error){
     const c=$('cama'); if(!c) return; c.value='CE'; fire(c);
     if(error){ const a=$('altaEn'), cp=$('camaPrevia'); if(a&&a.dataset.auto==='1'){ a.value=''; delete a.dataset.auto; fire(a); } if(cp&&cp.dataset.auto==='1'){ cp.value=''; delete cp.dataset.auto; fire(cp); }
@@ -25495,8 +25498,9 @@ try{(function(){
     try{ d.showModal(); }catch(_){ if(confirm('¿Fue un error de captura (no se registra alta)? Aceptar = error · Cancelar = alta')) aCE(true); else aCE(false); }
   }
   document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('#hospSw .hsw-seg button'); if(!b) return; e.preventDefault();
-    const c=$('cama'), h=$('hospOnco'); if(!c) return; const cv=T(c.value), si=hosp(cv,h&&h.value)||pend;
+    const c=$('cama'), h=$('hospOnco'); if(!c) return; const otro=!onco(srvV()), cv=T(c.value), si=!otro&&(hosp(cv,h&&h.value)||pend);
     if(b.dataset.h==='1'){ if(si){ c.focus(); return; }
+      if(otro){ const s=$('servicio'); if(s){ const prev=srvV(); s.value='ONCOLOGÍA'; fire(s); try{ notify('Servicio cambiado'+(prev?' de '+prev.toUpperCase():'')+' a ONCOLOGÍA: queda a cargo de nuestro servicio.','ok',{ms:6000}); }catch(_){} } if(hosp(cv,h&&h.value)){ sinAltaAuto(); paint(); c.focus(); return; } }
       if(cv&&!fuera(cv)&&!consulta(cv)){ if(h){ h.value='1'; fire(h); } sinAltaAuto(); try{ if(typeof cenStampMod==='function') cenStampMod(); }catch(_){} paint(); return; }
       pend=true; if(cv){ c.value=''; try{ c.dispatchEvent(new Event('input',{bubbles:true})); }catch(_){} } paint();   /* solo «input»: vaciar la CE para escribir la cama no es un alta */ setTimeout(()=>{ try{ c.focus(); }catch(_){} },30); return; }
     if(!si){ return; }
@@ -25511,7 +25515,7 @@ try{(function(){
     if(cv) pend=false;
     setTimeout(paint,0);
   });
-  document.addEventListener('input',e=>{ const t=e.target; if(t&&(t.id==='cama'||t.id==='hospOnco'||t.id==='expediente')) setTimeout(paint,0); },true);
+  document.addEventListener('input',e=>{ const t=e.target; if(t&&(t.id==='cama'||t.id==='hospOnco'||t.id==='expediente'||t.id==='servicio')) setTimeout(paint,0); },true);
   /* Agregar paciente al censo: aviso de que solo es para hospitalizados */
   function avisoCenAdd(){ const d=$('dlgCenAdd'); if(!d) return; const bed=d.querySelector('.ca-bed'); if(!bed||bed.querySelector('.ca-hosp-aviso')) return; const a=document.createElement('div'); a.className='ca-hosp-aviso'; a.innerHTML=ICO_SI+'<span><b>Solo pacientes hospitalizados en Oncología.</b> Si lo viste en consulta externa o es interconsulta de otro servicio, no lo agregues aquí: créalo con «Nuevo paciente» y deja la cama en CE.</span>'; bed.insertBefore(a,bed.firstChild); }
   /* la ventana de la hoja de datos apaga setInterval: se usa setTimeout; solo escribe si algo cambió */
