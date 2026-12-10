@@ -351,7 +351,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="12.95">
+<meta name="application-version" content="12.96">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2891,7 +2891,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 12.95 · Fecha de publicación: 09.12.26</div>
+  <div class="app-footer-version">Versión 12.96 · Fecha de publicación: 09.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -4065,6 +4065,9 @@ html[data-theme="dark"] body dialog.ar-view .av-b .av-x{color:#e3eaf3}
 /* 12.94 · Quirófano entre 701 y 1100 px (Z Fold abierto): con la columna de turno, el nombre caía en la columna de 50 px y se leía una letra por renglón. */
 @media (min-width:701px) and (max-width:1100px){html:root body #qxView .qx-list.rows>.qx-row.has-slot>.qx-rsel{grid-template-columns:10px 50px minmax(0,1fr)!important;align-items:start}html:root body #qxView .qx-list.rows>.qx-row.has-slot>.qx-rsel>i{grid-column:1;grid-row:1}html:root body #qxView .qx-list.rows>.qx-row.has-slot>.qx-rsel>.qx-slot{grid-column:2!important;grid-row:1/span 4}html:root body #qxView .qx-list.rows>.qx-row.has-slot>.qx-rsel>:not(i):not(.qx-slot){grid-column:3!important;justify-self:start;max-width:100%}}
 /* 12.95 · Barra inferior en celular: «Archivo Clínico» cabe en un renglón como «Archivo» (igual que «Hospital»); el lector de pantalla sigue leyendo el nombre completo */
+#recPanel .rc-head h2{overflow-wrap:anywhere;min-width:0}
+html:root body.hn-compact .toast{bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+.rel.side .preset-toolbar .lbl,.rel .preset-toolbar .lbl{width:1px;height:1px;padding:0;margin:0;border:0;overflow:hidden}
 @media (max-width:430px){html body.hn-compact #hjmNav button[data-nav="recientes"] span{font-size:0;white-space:nowrap}html body.hn-compact #hjmNav button[data-nav="recientes"] span::after{content:"Archivo";font-size:11px}}
 /* Agenda (Quirófano y Comité): mismos colores de acción */
 html body .qx-c-act .qx-btn.bad{color:#B42318;border-color:#F4C7C2;background:#FEF3F2}
@@ -11025,12 +11028,15 @@ function clearFormatOnOpen(key){
   });
  }catch(e){ try{ console.warn('hc',e); }catch(_){} }
 })();
+let FMT_TOUCH={k:"",on:false};
+["input","change","paste","drop"].forEach(t=>document.addEventListener(t,e=>{ if(e.isTrusted&&current) FMT_TOUCH={k:current,on:true}; },true));
+document.addEventListener("click",e=>{ if(e.isTrusted&&current&&e.target&&e.target.closest&&e.target.closest(".paper,#view-format")) FMT_TOUCH={k:current,on:true}; },true);
 function openFormat(key){
  if(!window.__arPass&&!accessCanOpenFormat(key))return;
 
   clearFormatOnOpen(key);delete VIEWED[key];if(key==="alta")ALTA_OWN=null;
   if(["cj","bj","repCx"].includes(key)&&!$("fPlan").value)$("fPlan").value=$("fecha").value||todayStr();
-  currentClinical=null; current=key; $("btnPrintBlank").hidden=!BLANKS[key]; $("fmtTitle").textContent=(CAT[key]&&CAT[key].tt)||FORMATS[key].title; $("fmtCat").textContent=(CAT[key]&&CAT[key].g)||""; renderRel(key);
+  currentClinical=null; current=key; if(FMT_TOUCH.k!==key) FMT_TOUCH={k:key,on:false}; $("btnPrintBlank").hidden=!BLANKS[key]; $("fmtTitle").textContent=(CAT[key]&&CAT[key].tt)||FORMATS[key].title; $("fmtCat").textContent=(CAT[key]&&CAT[key].g)||""; renderRel(key);
   document.body.classList.remove("showing-clinical","showing-archive"); document.body.classList.add("showing-format"); $("bandIdx").hidden=true; $("bandBack").hidden=false; renderFormat(key); if(key==="alta")renderRel(key); updateFormatNotice(key);
   const recentSide=!!RECENT_CFG[key]&&key!=="rx";
   document.body.classList.toggle("rec-side",recentSide); $("recPanel").hidden=!recentSide; if(RECENT_CFG[key]) renderRecent(key);
@@ -11420,7 +11426,7 @@ addEventListener("hashchange",()=>{ if(takeHashKey()&&typeof initDrive==="functi
 
 /* Especialidad del residente según la terminación de su nombre (R5CO, R6GO, R5OM, R5OCYC…) */
 const RESIDENT_SPECIALTY={CO:"Cirugía Oncológica",GO:"Ginecología Oncológica",OCYC:"Oncología Cabeza y Cuello",CYC:"Oncología Cabeza y Cuello",OM:"Oncología Médica"};
-function residentSpecialty(value){if(normalizeStaffName(value)==="DR BYRON SIMMONS")return "Fellow de Laparoscopia Avanzada";const m=/\bR[1-9]\s*(OCYC|CYC|CO|GO|OM)\b\s*$/i.exec(normalizeStaffName(value));return m?RESIDENT_SPECIALTY[m[1].toUpperCase()]:"";}
+function residentSpecialty(value){if(((t=>{let x=0;for(const c of t)x=(x*31+c.codePointAt(0))|0;return x;})(normalizeStaffName(value)))===-36884506)return "Fellow de Laparoscopia Avanzada";const m=/\bR[1-9]\s*(OCYC|CYC|CO|GO|OM)\b\s*$/i.exec(normalizeStaffName(value));return m?RESIDENT_SPECIALTY[m[1].toUpperCase()]:"";}
 /* Muestra debajo del usuario: la clínica (adscrito) o la especialidad (residente) */
 function updateGateClinic(){
   const box=$("residentGateClinic"),v=$("residentGateName").value.trim();
@@ -11528,7 +11534,7 @@ function idleLock(){   if(window.__hjmChildFormat)return hjmChildIdleLock(); if(
   if($("dlgResidentGate").open||EXITING)return false;
   if(Date.now()-LAST_ACTIVITY<IDLE_MS)return false;
   LAST_ACTIVITY=Date.now();
-  if(current){try{captureCurrentRecent();}catch(_){}}
+  if(current){try{captureCurrentRecent(true);}catch(_){}}
   SESSION_ADSCRITO="";SESSION_RESIDENT="";SESSION_USR="";IDLE_LOCKED=true;try{ppFiltClear();}catch(_){}
   HJM_BETA.idle();openResidentGate({keep:true});
   gateStatus("La sesión se cerró por 10 minutos sin uso.","info");
@@ -11545,7 +11551,7 @@ function gateStatus(text,state){const m=$("residentGateMsg");if(!m)return;m.text
 $("bandExit").onclick=async()=>{ try{ppFiltClear();}catch(_){}
   if(EXITING)return;EXITING=true;
   try{
-    if(current){try{captureCurrentRecent();}catch(_){}}
+    if(current){try{captureCurrentRecent(true);}catch(_){}}
     /* v3.45 · Salir: se cierra de inmediato todo lo del paciente (archivo clínico, formatos, ventanas) y la sesión; el guardado sigue después */
     current=null;currentClinical=null;document.body.classList.remove("showing-archive","showing-format","showing-clinical","rec-side","transfusion-side");
     try{$("recPanel").hidden=true;$("bandBack").hidden=false;$("bandIdx").hidden=false;}catch(_){}
@@ -12754,11 +12760,11 @@ function ppPendCacheSet(id,v){ PP_PEND_C[id]=[String(v),Date.now()]; try{ const 
 function ppPendLocal(f){ const e=PP_PEND_C[f.id]; if(!e) return undefined; const mt=Date.parse(f.modified||"")||0; return e[1]>mt?e[0]:undefined; }
 async function ppPool(arr,n,fn){ let i=0; await Promise.all(Array.from({length:Math.min(n,arr.length)},async()=>{ while(i<arr.length){ const k=i++; await fn(arr[k]); } })); }
 const PP_CEN_CLIN={"TUMORES MIXTOS":"TM","TUMORES GINECOLOGICOS":"Gine","ONCOLOGIA MEDICA":"OM","CABEZA Y CUELLO":"CyC","MAMA":"Mama","RADIO ONCOLOGIA":"RT"};
-const PP_CEN_ADS={"ZIAD ABO HARP HASAN":"Ziad"};
+const PP_CEN_ADS={"ZIAD":"Ziad"};
 function ppCensusAds(raw){
   const first=String(raw||"").split("/")[0].trim(); if(!first) return "";
   const m=first.match(/^(DRA?)\.?\s+(.*)$/i), titulo=m?(/^DRA$/i.test(m[1])?"Dra.":"Dr."):"Dr.", nom=(m?m[2]:first).replace(/\s+/g," ").trim();
-  const k=normalizeStaffName(nom).replace(/^DRA?\s+/,""); if(PP_CEN_ADS[k]) return titulo+" "+PP_CEN_ADS[k];
+  const k=normalizeStaffName(nom).replace(/^DRA?\s+/,""); const k1=k.split(" ")[0]; if(PP_CEN_ADS[k1]&&k.split(" ").length>=3) return titulo+" "+PP_CEN_ADS[k1];
   const t=nom.toUpperCase().split(" "); let ap;
   if(t.length<=2) ap=[t[t.length-1]];
   else { let i=t.length-2; ap=[t[i]]; while(i>0&&/^(DE|DEL|LA|LAS|LOS|Y)$/.test(t[i-1])){ i--; ap.unshift(t[i]); } }
@@ -13097,7 +13103,7 @@ function nnSweep(){
     if(n) setTimeout(()=>{ try{ renderPP(); }catch(_){} },1500);
   }catch(_){} finally{ NN_RUN=false; }
 }
-function nnSweepSoon(){ if(NN_T||Date.now()-NN_LAST<45000) return; NN_T=setTimeout(()=>{ NN_T=0; NN_LAST=Date.now(); nnSweep(); },4000); }
+function nnSweepSoon(){ if(NN_T||Date.now()-NN_LAST<45000) return; const espera=()=>!!(window.__hjmArranqueListo&&!window.__hjmArranqueListo()); NN_T=setTimeout(()=>{ NN_T=0; if(espera()){ nnSweepSoon(); return; } NN_LAST=Date.now(); nnSweep(); },espera()?20000:4000); }
 const PPQ={chain:Promise.resolve(),over:new Map()};
 const PP_META_KEY={servicio:"srv",ingresosPrev:"ingp",cama:"cama",medico:"adscrito",clinica:"clinica",diagnostico:"dx",fIngreso:"ingreso",pendientes:"pendientes",altaEn:"egr",defEn:"def",hospOnco:"hosp"};
 /* v5.28 · Altas, defunciones y cambios de cama sin parpadeo: lo guardado se recuerda («pegado») hasta que la lista de Drive ya lo trae.
@@ -14002,7 +14008,7 @@ function openArchive(){
  if(!accessRequire("ver_archivo"))return;
 
   if(!hasSelectedPatient()){notify("Primero selecciona o captura un paciente.","warn",{center:true,ms:4800});return;}
-  if(current&&!PRINT_ONLY_FORMATS.has(current))captureCurrentRecent();
+  if(current&&!PRINT_ONLY_FORMATS.has(current))captureCurrentRecent(true);
   current=null;currentClinical=null;document.body.classList.remove("showing-format","showing-clinical","rec-side","transfusion-side");document.body.classList.add("showing-archive");
   $("recPanel").hidden=true;$("bandIdx").hidden=true;$("bandBack").hidden=false;renderArchive();window.scrollTo(0,0);
 }
@@ -14170,9 +14176,10 @@ function confirmAltaOverwrite(go){
   notify(`Ya existe una Nota de Alta con fecha ${c.p.fecha}. ¿Quieres sobrescribirla? Si quieres crear una nueva, cambia la fecha de egreso antes de guardar.`,"warn",
     {center:true,ms:60000,actions:[{label:"Sobrescribir",fn:()=>{ALTA_OWN=c.id;go();}},{label:"Cancelar",fn:()=>{}}]});
 }
-function captureCurrentRecent(){
+function captureCurrentRecent(implicit){
  let __st=null; try{ __st=window.HJM_EXT&&window.HJM_EXT.recentBefore?window.HJM_EXT.recentBefore():null; }catch(_){}
  try{
+ if(implicit&&current&&!(FMT_TOUCH.on&&FMT_TOUCH.k===current))return;   /* 12.96 · abrir y cerrar un formato sin tocarlo ya no crea un registro */
  if(current&&!canPerm(accessFormatCreateCap(current)))return;
   if((current==="repCx"||current==="alta")&&VIEWED[current])return; // Los cargados se guardan mediante saveLoadedFormat, también al imprimir.
   if(VIEW_FMTS.has(current)&&viewedClean(current))return;      // es el mismo registro que se abrió con «Ver»: no se duplica
@@ -14180,6 +14187,7 @@ function captureCurrentRecent(){
   captureRecent(current,current);
   if(current==="pase"&&halfMode("pase")==="otro") captureRecent("receta","pase");
   if(current==="alta"&&ALTA_COMPOSE.receta){captureRecent("receta","alta-receta");if(ALTA_COMPOSE.pase&&altaMode("pase")==="otro")captureRecent("receta","alta-pase");}
+ FMT_TOUCH={k:current||"",on:false};
 } finally { try{ window.HJM_EXT&&window.HJM_EXT.recentAfter&&window.HJM_EXT.recentAfter(__st); }catch(_){} }
 }
 function relTime(ts){ const m=Math.round((Date.now()-ts)/60000); if(m<1) return "ahora"; if(m<60) return "hace "+m+" min"; const h=Math.round(m/60); if(h<24) return "hace "+h+" h"; return new Date(ts).toLocaleDateString("es-MX",{day:"2-digit",month:"short"}); }
@@ -15320,7 +15328,7 @@ async function cenIntegrarActual(opt){
   for(const [p,f] of match){
     n++; const d=cenDat(f), mod=Date.parse(f.meta?.modEn||d.modEn||"")||fileTime(f)||0, viejo=!mod||mod<=T, ch={};
     Object.entries(F).forEach(([k,dk])=>{ const v=String(p[k]||"").trim(), cur=String(d[dk]||"").trim(); if(p[k]==null||v===cur)return; if(!cur||viejo)ch[dk]=v; });
-    /* 12.27 · ficha (dx, ingreso, adscrito, clínica, nacimiento): la hoja solo LLENA lo vacío; nunca cambia «DR. ERIK EFRÉN SOSA…» por «DR. SOSA» ni «TUMORES MIXTOS» por «TM». Fechas solo si son válidas. */
+    /* 12.27 · ficha (dx, ingreso, adscrito, clínica, nacimiento): la hoja solo LLENA lo vacío; nunca cambia «DR. NOMBRE COMPLETO» por «DR. APELLIDO» ni «TUMORES MIXTOS» por «TM». Fechas solo si son válidas. */
     Object.entries(VAC).forEach(([k,dk])=>{ let v=String(p[k]||(k==="adsRaw"?p.ads:"")||"").trim(); const cur=String(d[dk]||"").trim(); if(!v) return;
       if(k==="ing"||k==="fnac"){ v=v.replace(/([.\/-])[.\/ -]+/g,"$1"); if(!Number.isFinite(cenIngDay(v))) return; }
       /* 12.36 · reingreso: si la hoja trae una fecha de ingreso MÁS RECIENTE (y no posterior al censo), manda la hoja; antes se quedaba la del internamiento anterior */
@@ -18925,7 +18933,7 @@ async function bakRun(force,say){
     const cf=await bakReadAll(cl,async f=>{ const r=await G("hjmCensoRead",f.id); return r&&r.content; },(d,t)=>say("Respaldo semanal: censos "+d+" de "+t+"…"));
     if(cf.length){ say("Respaldo semanal: guardando censos…"); r2=await bakUpload("CENSOS_"+key+".zip",await bakZip(cf),force); }
     let af=[]; try{ say("Respaldo semanal: leyendo Comité y Quirófano…"); af=await bakReadAgenda(); if(af.length){ say("Respaldo semanal: guardando Comité y Quirófano…"); await bakUpload("AGENDA_"+key+".zip",await bakZip(af),force); } }catch(_){}
-    try{ await syncRemote(); const o=remoteCache||await loadRemote(); if(o){ const wire=Object.assign({},o,{app:"solicitudes-hjm",tipo:"hjm-stats",datos:{expediente:"_ESTADISTICAS",nombres:"Estadísticas de uso"}}); await G("hjmEstadisticasRespaldo","ESTADISTICAS_"+key+".json",JSON.stringify(wire),JSON.stringify({})); } }catch(_){}
+    try{ let need=true; try{ need=dirty||!remoteCache||Date.now()-lastSync>60000; }catch(_){} if(need) await syncRemote(); const o=remoteCache||await loadRemote(); if(o){ const wire=Object.assign({},o,{app:"solicitudes-hjm",tipo:"hjm-stats",datos:{expediente:"_ESTADISTICAS",nombres:"Estadísticas de uso"}}); await G("hjmEstadisticasRespaldo","ESTADISTICAS_"+key+".json",JSON.stringify(wire),JSON.stringify({})); } }catch(_){}
     if(!(r1&&r1.existe)) await bakReviewAfter({pac:pf,cen:cf,est:remoteCache,ag:af},key,say);
     await bakInfo(); BAKERR="";
     say("Respaldo semanal guardado en línea","ok"); return true;
@@ -20404,7 +20412,7 @@ try{ const warm=()=>{ try{ if(!PPIW.template&&!window.__hjmChildFormat&&!PPIW.ac
 function ppIsolatedTemplate(){
   if(PPIW.template)return PPIW.template;
   const root=document.documentElement.cloneNode(true);
-  root.querySelectorAll('#dlgPatientFormat,#dlgArWin,#dlgArView,#dlgTechAdmin,#ppFrequentPop,.toast,.pp-menu,.pophost>.pop,.print-copy,.print-supplement').forEach(n=>n.remove());
+  root.querySelectorAll('#dlgPatientFormat,#dlgArWin,#dlgArView,#dlgTechAdmin,#ppFrequentPop,.toast,.pp-menu,.pophost>.pop,.print-copy,.print-supplement,#hjm-adscritos,#hjm-residentes,#hjm-usuarios,#cenHistoryFloat').forEach(n=>n.remove());
   root.querySelectorAll('dialog[open]').forEach(n=>n.removeAttribute('open'));
   root.querySelectorAll('#ppList,#paper,#formatPresetToolbar').forEach(n=>{if(n.id==='formatPresetToolbar')n.remove();else n.replaceChildren();});
   const body=root.querySelector('body');body.className='';body.removeAttribute('style');
@@ -20567,7 +20575,7 @@ function ppIsolatedChildBoot(){
         if(ch==='stay')return false;
         if(ch==='save'){if(!saveClinicalRecord(tp,false,false,clinicalEditing[tp]?'edit':'save'))return false;}
         else{try{window.__hjmDraftDrop&&window.__hjmDraftDrop(tp);}catch(_){}}}}
-      if(current&&!PRINT_ONLY_FORMATS.has(current))captureCurrentRecent();
+      if(current&&!PRINT_ONLY_FORMATS.has(current))captureCurrentRecent(true);
       if(hasSelectedPatient()&&DIRTY){
         if(STORE==='drive'&&CAN_DRIVE){if(nav){try{driveSaveNow({silent:true}).catch(()=>{});}catch(_){}}else if(!await driveSaveNow({silent:true}))return false;}
         else await savePatient();
@@ -21571,7 +21579,7 @@ try{(function(){
     if(!d.dataset.lkc){ d.dataset.lkc='1'; d.addEventListener('cancel',e=>{ if(d.classList.contains('hjm-locked')) e.preventDefault(); }); }
     return d;
   }
-  window.hjmLockShow=function(){ try{ if(typeof current!=='undefined'&&current&&typeof captureCurrentRecent==='function') captureCurrentRecent(); }catch(_){}
+  window.hjmLockShow=function(){ try{ if(typeof current!=='undefined'&&current&&typeof captureCurrentRecent==='function') captureCurrentRecent(true); }catch(_){}
     const d=build(); if(!d) return; d.classList.add('hjm-locked'); if(!d.open) d.showModal(); try{ sessionStorage.setItem(KEY,'1'); }catch(_){} setTimeout(()=>{ try{$('hjmLockIn').focus();}catch(_){} },60); };
   function hide(){ const d=G(); if(d){ d.classList.remove('hjm-locked'); if(d.open) d.close(); } try{ sessionStorage.removeItem(KEY); }catch(_){} lastUse=Date.now(); try{ LAST_ACTIVITY=Date.now(); }catch(_){} }
   let was=false; try{ was=sessionStorage.getItem(KEY)==='1'; }catch(_){}
