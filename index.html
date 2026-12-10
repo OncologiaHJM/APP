@@ -353,6 +353,18 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
 }
 </script>
 <meta name="application-version" content="13.17">
+<style id="hjm1317">
+/* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
+#dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
+/* 13.17 · Pacientes creados sin nota de ingreso: «Cargar ingreso» a la izquierda de Descartar */
+.pp-nj td.pp-nj-act{white-space:nowrap}
+.pp-nj td.pp-nj-act>button{vertical-align:middle}
+.pp-nj td.pp-nj-act>.pp-nj-ing{display:inline-flex;align-items:center;gap:6px;margin-right:8px;border-radius:8px;padding:3px 10px;font-weight:700;font-size:12px;cursor:pointer}
+.pp-nj td.pp-nj-act>.pp-nj-ing[hidden]{display:none}
+html body .pp-nj td.pp-nj-act>.pp-nj-ing{white-space:nowrap;line-height:1.2;min-height:26px}
+html body .pp-nj td.pp-nj-act>.pp-nj-ing>svg.gm-ico{display:inline-block!important;width:15px!important;height:15px!important;flex:none!important}
+@media screen and (max-width:767px){html body .pp-nj tr[data-file] td.pp-nj-act{display:flex!important;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-start;grid-template-columns:none!important}html body .pp-nj tr[data-file] td.pp-nj-act::before{display:none!important}html body .pp-nj td.pp-nj-act>.pp-nj-ing{margin:0!important;flex:1 1 auto;justify-content:center}html body .pp-nj td.pp-nj-act>.pp-nj-b{margin:0!important;flex:0 0 auto}}
+</style>
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -8671,9 +8683,9 @@ function accessAdminSet(){const o=Object.fromEntries(ACCESS_ADMIN_KEYS.map(k=>[k
 const ACCESS_REQUIRES={cargar_ingreso:['generar_gemini','editar_pacientes'],editar_resumen:['ver_resumen'],editar_quirofano:['ver_quirofano'],imprimir_programacion:['ver_quirofano'],editar_comite:['ver_comite'],imprimir_comite:['ver_comite'],imprimir_censo:['ver_censo'],descargar_diagnostico:['buscar_diagnostico'],descargar_bases:['ver_descargas'],crear_pacientes:['ver_datos'],editar_pacientes:['ver_datos'],editar_censo:['ver_censo'],agregar_censo:['editar_censo','editar_pacientes'],guardar_censo:['ver_censo'],editar_censos_archivados:['ver_censos_archivados'],editar_pendientes:['ver_hospitalizados'],editar_documentos:['ver_archivo'],cancelar_documentos:['ver_archivo'],restaurar_documentos:['ver_archivo'],borrar_documentos:['ver_archivo']};
 function accessEffective(u,roleOverride){const role=roleOverride||accessRole(u);if(role==='tecnico')return accessDefaults(role);
  const adm=role.endsWith('_admin'),base=role.startsWith('administrativo')?'administrativo':(role.startsWith('residente')?'residente':'adscrito'),pf=accessProfiles(),out=Object.assign({},accessRoleDefaults(base));
- if(adm){if(pf[role]&&!pf.admin)Object.assign(out,accessDefaults(role),pf[role]);else{const a=accessAdminSet();for(const k of ACCESS_ADMIN_KEYS)if(a[k])out[k]=true;if(base==='administrativo')for(const k of ACCESS_ADMINISTRATIVO_EXTRA)out[k]=true;}}
+ if(adm){if(pf[role]&&!pf.admin)Object.assign(out,accessDefaults(role),pf[role]);else{const a=accessAdminSet();for(const k of Object.keys(a))if(a[k]&&ACCESS_KEYS.includes(k))out[k]=true;if(base==='administrativo')for(const k of ACCESS_ADMINISTRATIVO_EXTRA)out[k]=true;}}
  for(const k of ACCESS_TECH_ONLY)out[k]=false;if(adm&&base!=='administrativo')out.gestionar_usuarios=true;for(const k of ACCESS_ALWAYS)out[k]=true;
- if(!adm){out.descargar_bases=false;out.descargar_index=false;if(base==='administrativo'){out.buscar_diagnostico=false;out.descargar_diagnostico=false;}}
+ if(!adm){out.descargar_index=false;}   /* 13.17 · Descargar bases y la búsqueda por diagnóstico ya se pueden dar a cualquier grupo */
  for(let i=0;i<3;i++)for(const [k,deps] of Object.entries(ACCESS_REQUIRES))if(deps.some(d=>!out[d]))out[k]=false;return out;}
 /* Administrador (rol) y Técnico. El Técnico puede apagar sus permisos especiales de borrado (Configuración › Permitir borrar entradas): entonces borra como su tipo de usuario. */
 function isRealAdmin(){try{if(window.__hjmChildFormat)return parent!==window&&parent.isRealAdmin();const r=userRecord(sessionUserName());return !!r&&r.admin===true&&!(window.HJM_BETA&&HJM_BETA.ses&&HJM_BETA.ses.compartida&&!HJM_BETA.ses.suplanta);}catch(_){return false;}}
@@ -13095,8 +13107,12 @@ async function pendingAdmissionToggle(panel){
     for(const [id,r] of existing)if(!ids.has(id))r.remove();
     for(const f of pending){
       let r=existing.get(f.id);const hide=hidden.has(f.id),target=hide?discarded:active;
-      if(!r){r=document.createElement("tr");r.dataset.file=f.id;r.innerHTML='<td></td><td></td><td><button type="button" class="pp-nj-b"></button></td>';}
-      const btn=r.querySelector("button");
+      if(!r){r=document.createElement("tr");r.dataset.file=f.id;r.innerHTML='<td></td><td></td><td class="pp-nj-act"><button type="button" class="pp-nj-ing" hidden></button><button type="button" class="pp-nj-b"></button></td>';}
+      const btn=r.querySelector(".pp-nj-b");
+      /* 13.17 · «Cargar ingreso» (Gemini) junto a Descartar: abre la ventana de cargar notas e indicaciones de este paciente */
+      { const ib=r.querySelector(".pp-nj-ing"); if(ib){ let ok=false; try{ ok=!hide&&typeof window.__hjmIngresoDocPara==="function"&&canPerm("cargar_ingreso"); }catch(_){}
+        if(ib.hidden===ok) ib.hidden=!ok; if(ok&&!ib.dataset.on){ ib.dataset.on="1"; let ic=""; try{ ic=window.__gmIco?window.__gmIco():""; }catch(_){} ib.innerHTML=ic+"<span>Cargar ingreso</span>"; ib.title="Pega el link del Google Doc y carga la nota de ingreso e indicaciones de este paciente"; }
+        ib.onclick=()=>{ try{ window.__hjmIngresoDocPara(f.id); }catch(e){ try{ console.error(e); }catch(_){} } }; } }
       [f.meta?.nombre||"—",String(expOf(f))].forEach((v,i)=>{if(r.cells[i].textContent!==v)r.cells[i].textContent=v;});
       const label=hide?"Volver a mostrar":"Descartar";if(btn.textContent!==label)btn.textContent=label;
       btn.onclick=()=>{if(!pendingVisible()||sessionUserName()!==actor)return;const saved=new Set(JSON.parse(localStorage.getItem(storeKey)||"[]"));if(hide)saved.delete(f.id);else saved.add(f.id);localStorage.setItem(storeKey,JSON.stringify([...saved]));pendingAdmissionToggle(panel);};
@@ -19076,12 +19092,14 @@ const UX_MODS=[
  ["Notas, formatos e impresión","",["crear_notas","crear_formatos","imprimir_documentos","imprimir_listas"]],
  ["Resumen e IA","A Gemini va solo lo clínico, sin nombre, expediente ni fecha de nacimiento.",["ver_resumen","editar_resumen","generar_gemini","cargar_ingreso"]],
  ["Búsqueda y descargas","",["buscar_diagnostico","descargar_diagnostico","descargar_bases"]],
- ["Panel de Control","",["ver_estadisticas","ver_errores","responder_comentarios"]]
+ ["Panel de Control","Estadísticas: siempre para todos (no se puede quitar).",["ver_errores","responder_comentarios"]]
 ];
 function uxBaseKeys(){ return ACCESS_BASE_GROUPS.flatMap(g=>g[2].map(x=>x[0])); }
 function uxPermMeta(){ const m={}; ACCESS_BASE_GROUPS.forEach(g=>g[2].forEach(x=>m[x[0]]={l:x[1],h:x[2]})); ACCESS_ADMIN_GROUPS.forEach(g=>g[1].forEach(x=>{ if(!m[x[0]]) m[x[0]]={l:x[1],h:x[2]}; })); return m; }
-function uxApplies(r,k){ if(r==="admin") return ACCESS_ADMIN_KEYS.includes(k); if(!uxBaseKeys().includes(k)) return false; return !(r==="administrativo"&&(k==="buscar_diagnostico"||k==="descargar_diagnostico")); }
-function uxKeys(r){ return r==="admin"?ACCESS_ADMIN_KEYS.slice():uxBaseKeys(); }
+/* 13.17 · todos los permisos se pueden dar o quitar a cualquier grupo (salvo Estadísticas, siempre para todos, y lo exclusivo del Técnico) */
+function uxAllKeys(){ return [...new Set([...uxBaseKeys(),...ACCESS_ADMIN_KEYS])].filter(k=>k!=="ver_estadisticas"&&!ACCESS_TECH_ONLY.has(k)); }
+function uxApplies(r,k){ return uxAllKeys().includes(k); }
+function uxKeys(r){ return uxAllKeys(); }
 function uxMods(){ const used=new Set(UX_MODS.flatMap(m=>m[2])), rest=[...new Set([...uxBaseKeys(),...ACCESS_ADMIN_KEYS])].filter(k=>!used.has(k)); return rest.length?UX_MODS.concat([["Otros","",rest]]):UX_MODS; }
 function uxFix(r,v){ for(let i=0;i<4;i++) for(const [k,ds] of Object.entries(ACCESS_REQUIRES)) if(uxApplies(r,k)&&v[k]&&ds.some(d=>uxApplies(r,d)&&!v[d])) v[k]=false; return v; }
 function uxPermLoad(){ uxPV={}; UX_ROLES.forEach(([r])=>{ let s={}; try{ s=pmValues(r)||{}; }catch(_){} const v={}; uxKeys(r).forEach(k=>v[k]=uxApplies(r,k)&&!!s[k]); uxPV[r]=uxFix(r,v); }); uxPB=JSON.parse(JSON.stringify(uxPV)); }
@@ -19111,7 +19129,7 @@ function uxPermsDraw(host){
   });
   const al=ACCESS_ALWAYS.filter(k=>k!=="descargar_aplicacion").map(k=>(typeof PM_ALWAYS_LBL==="object"&&PM_ALWAYS_LBL[k])||ACCESS_LABELS[k]||k), te=ACCESS_TECH_GROUP[1].map(x=>x[1]);
   host.innerHTML=`<section class="ux-pm" data-cur="${uxPR}">
-    <p class="ux-pi">Cada persona tiene los permisos de <b>su grupo</b>. Quien es <b>Administrador</b> conserva los de su grupo y suma la última columna. El Técnico tiene todo.</p>
+    <p class="ux-pi">Cada permiso se puede dar o quitar a <b>cualquier grupo</b>. Cada persona tiene los de <b>su grupo</b>; quien es <b>Administrador</b> conserva los de su grupo y suma lo marcado en la última columna. Las Estadísticas las ven todos. El Técnico tiene todo.</p>
     ${tec?"":'<p class="ux-ro">Solo el Técnico cambia los permisos. Aquí puedes consultarlos.</p>'}
     <div class="ux-pg" role="tablist" aria-label="Grupo">${UX_ROLES.map(([r,n])=>`<button type="button" role="tab" class="ux-gc${uxPR===r?" on":""}" data-psel="${r}" aria-selected="${uxPR===r}"><b>${n}</b><small>${per(cnt(r))}</small><i class="ux-dot" data-pdot="${r}" hidden></i></button>`).join("")}</div>
     ${tec?`<div class="ux-tpl"><span>Plantilla para <b>${esc(RN[uxPR])}</b></span><button type="button" data-pp="def" title="Los permisos con los que viene la app">De fábrica</button><button type="button" data-pp="read" title="Ver e imprimir, sin editar">Solo consultar</button><button type="button" data-pp="all">Todo</button><button type="button" data-pp="none">Nada</button>${uxPR!=="admin"?`<select data-pcopy aria-label="Copiar permisos de otro grupo"><option value="">Igual que…</option>${UX_ROLES.filter(([r])=>r!=="admin"&&r!==uxPR).map(([r,n])=>`<option value="${r}">${n}</option>`).join("")}</select>`:""}<em>Después ajusta lo que quieras y pulsa Guardar.</em></div>`:""}
@@ -19642,12 +19660,15 @@ TASK={stats:!driveOK(),pac:!driveOK()||!canPerm('ver_estadisticas'),pend:!driveO
 setTimeout(()=>{try{cenAutoImport(true);}catch(_){}},1500);
 if(!dlg.open)dlg.showModal();try{updStatus();}catch(_){} await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));   /* 10.91 · la ventana se pinta antes de calcular */
 if(run!==STATS_RUN)return; await render();updStatus();
-const task=async(key,label,fn)=>{if(TASK[key])return;try{await statsWait(Promise.resolve().then(fn),key==='pac'||key==='err'?240000:90000);}catch(error){if(run===STATS_RUN)STATS_ISSUES.push(label+': '+friendly(error));}finally{if(run===STATS_RUN){taskDone(key);if(['stats','pac','err','pend'].includes(tab))render();}}};
+/* 13.17 · el Panel abre al instante: lo pesado (leer todos los pacientes, revisar archivos) arranca escalonado y los repintados se juntan en un cuadro */
+let rq=0; const renderSoon=()=>{ if(rq) return; rq=requestAnimationFrame(()=>{ rq=0; if(run===STATS_RUN&&$s('dlgStats').open) try{ render(); }catch(_){} }); };
+const later=(ms,fn)=>()=>new Promise(r=>setTimeout(r,ms)).then(()=>run===STATS_RUN&&$s('dlgStats').open?fn():null);
+const task=async(key,label,fn)=>{if(TASK[key])return;try{await statsWait(Promise.resolve().then(fn),key==='pac'||key==='err'?240000:90000);}catch(error){if(run===STATS_RUN)STATS_ISSUES.push(label+': '+friendly(error));}finally{if(run===STATS_RUN){taskDone(key);if(['stats','pac','err','pend'].includes(tab))renderSoon();}}};
 await Promise.all([
  task('stats','Estadísticas',async()=>{await loadRemote();if(syncMsg&&!/^Otro equipo/.test(syncMsg))throw Error(syncMsg);}),
- task('pac','Archivos de pacientes',()=>{ let lastR=0; const P=analyzeAll((d,t)=>{if(run===STATS_RUN){PROG.f={d,t};updStatus(); if(Date.now()-lastR>15000&&d<t&&$s('dlgStats').open&&tab==='stats'&&!DETV){ lastR=Date.now(); try{ render(); }catch(_){} } }}); P.finally(()=>{ if(run===STATS_RUN){ PROG.f=null; STATS_ISSUES=STATS_ISSUES.filter(x=>!/^Archivos de pacientes/.test(x)); TASK.pac=true; updStatus(); if($s('dlgStats').open&&['stats','pac'].includes(tab)){ try{ render(); }catch(_){} } } }); return P; }),
- task('pend','Pendientes',async()=>{pendData=await scanPend(sink('pend','pendientes'));updPendBadge();}),
- task('err','Revisión de archivos',async()=>{badFiles=await scanBad(sink('err','archivos'),false);})
+ task('pac','Archivos de pacientes',later(1200,()=>{ let lastR=0; const P=analyzeAll((d,t)=>{if(run===STATS_RUN){PROG.f={d,t};updStatus(); if(Date.now()-lastR>15000&&d<t&&$s('dlgStats').open&&tab==='stats'&&!DETV){ lastR=Date.now(); try{ render(); }catch(_){} } }}); P.finally(()=>{ if(run===STATS_RUN){ PROG.f=null; STATS_ISSUES=STATS_ISSUES.filter(x=>!/^Archivos de pacientes/.test(x)); TASK.pac=true; updStatus(); if($s('dlgStats').open&&['stats','pac'].includes(tab)){ renderSoon(); } } }); return P; })),
+ task('pend','Pendientes',later(600,async()=>{pendData=await scanPend(sink('pend','pendientes'));updPendBadge();})),
+ task('err','Revisión de archivos',later(tab==='err'?0:3500,async()=>{badFiles=await scanBad(sink('err','archivos'),false);}))
 ]);
 }
 {const c=$s("stClose");if(c)c.onclick=()=>$s("dlgStats").close();}
@@ -22755,7 +22776,10 @@ function navBuild(){
   const mq=matchMedia('(max-width:700px), (max-width:1180px) and (hover:none) and (pointer:coarse)'); const cmp=()=>{ document.body.classList.toggle('hn-compact',mq.matches); navSync(); }; try{ mq.addEventListener('change',cmp); }catch(_){ mq.addListener(cmp); } cmp();
   addEventListener('resize',()=>navIndicator());
 }
-function navIndicator(){ const nav=$i('hjmNav'); if(!nav||nav.hidden) return; const ind=nav.querySelector('.hn-ind'), a=nav.querySelector('button[aria-current="page"]'); if(!ind) return; if(!a){ ind.style.opacity='0'; return; } const ib=nav.querySelector('.hn-in').getBoundingClientRect(), r=a.getBoundingClientRect(); ind.style.left=(r.left-ib.left+nav.querySelector('.hn-in').scrollLeft+10)+'px'; ind.style.width=Math.max(0,r.width-20)+'px'; ind.style.opacity='1'; }
+function navIndicator(){ const nav=$i('hjmNav'); if(!nav||nav.hidden) return; const ind=nav.querySelector('.hn-ind'), a=nav.querySelector('button[aria-current="page"]'); if(!ind) return; if(!a){ if(ind.style.opacity!=='0') ind.style.opacity='0'; return; }
+  /* 13.17 · con una ventana modal abierta (Panel de Control…) no se mide: medir forzaba a recalcular toda la página en cada cambio del panel */
+  try{ if(document.querySelector('dialog[open]:modal')) return; }catch(_){}
+  const inn=nav.querySelector('.hn-in'), ib=inn.getBoundingClientRect(), r=a.getBoundingClientRect(), L=(r.left-ib.left+inn.scrollLeft+10)+'px', W=Math.max(0,r.width-20)+'px'; if(ind.style.left!==L) ind.style.left=L; if(ind.style.width!==W) ind.style.width=W; if(ind.style.opacity!=='1') ind.style.opacity='1'; }
 function navSync(){
   const nav=$i('hjmNav'); if(!nav) return;
   const on=logged(); nav.hidden=!on;
@@ -23654,7 +23678,9 @@ function qrAct(a,e){ const c=QR.cache.get(e.id)||{};
 function renderAll(){ const __k=agPendKeep(); qrScanSoon(); try{ if(V.view&&document.body.classList.contains('pp-browse')) renderView(); }catch(e){ try{ console.error(e); }catch(_){} } agPendRestore(__k); try{ requestAnimationFrame(()=>document.querySelectorAll('.ag-pt').forEach(agPendFit)); }catch(_){} try{ navSync(); }catch(_){} try{ solButtons(); }catch(_){} }
 window.HJM_QX={noteSaved,rsSaved,noteGone,askFromSol,openAdd,openEntry,solEntry,navGo,agenda:AG,reload:()=>{ agLoad('quirofano',true); agLoad('comite',true); }};
 navBuild();
-let fr=0; const mo=new MutationObserver(()=>{ if(fr) return; fr=requestAnimationFrame(()=>{ fr=0; try{ bedColors(); }catch(_){} try{ hxSync(); }catch(_){} try{ sheetSync(); }catch(_){} try{ solButtons(); }catch(_){} try{ revSide(); }catch(_){} try{ cenNavPlace(); }catch(_){} try{ navSync(); }catch(_){} mo.takeRecords(); }); }); mo.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+let fr=0; const mo=new MutationObserver(recs=>{ if(fr) return;
+  /* 13.17 · cambios solo dentro del Panel de Control: no tocan camas, censo ni la barra de secciones */
+  try{ if(recs.length&&recs.every(m=>{ const t=m.target&&(m.target.nodeType===1?m.target:m.target.parentElement); return !!(t&&t.closest&&t.closest('#dlgStats')); })) return; }catch(_){} fr=requestAnimationFrame(()=>{ fr=0; try{ bedColors(); }catch(_){} try{ hxSync(); }catch(_){} try{ sheetSync(); }catch(_){} try{ solButtons(); }catch(_){} try{ revSide(); }catch(_){} try{ cenNavPlace(); }catch(_){} try{ navSync(); }catch(_){} mo.takeRecords(); }); }); mo.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
 let lastLog=false;
 setInterval(()=>{ const on=logged(); if(on&&!lastLog){ agLoad('quirofano'); agLoad('comite'); ['quirofano','comite'].forEach(agFlush); } lastLog=on; navSync(); },1500);
 setInterval(()=>{ if(!logged()||document.hidden) return; const vis=V.view&&document.body.classList.contains('pp-browse'); ['quirofano','comite'].forEach(t=>{ if(AG[t].q.length) agFlush(t); if(vis||Date.now()-AG[t].at>180000) agLoad(t); }); },45000);
@@ -23930,7 +23956,7 @@ try{(function(){
   const ORDEN=['Pacientes','Hospitalizados','Censo','Censos anteriores','Archivo clínico','Documentos clínicos','Impresión','Quirófano','Comité multidisciplinario','Resumen e inteligencia artificial','Búsqueda por diagnóstico','Panel de control','Descargas','Documentos','Censo (adicional para administradores)','Solo Técnico'];
   const ABIERTAS=new Set();
   const CHEV='<svg class="pm-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  try{ if(typeof PM_ALWAYS_LBL==='object'){ PM_ALWAYS_LBL.ver_estadisticas='Sus estadísticas'; } }catch(_){}
+  try{ if(typeof PM_ALWAYS_LBL==='object'){ PM_ALWAYS_LBL.ver_estadisticas='Estadísticas'; } }catch(_){}
   function titulo(c){ const h=c.querySelector('h5'); return h?h.textContent.trim():''; }
   function contar(c){
     const all=[...c.querySelectorAll('[data-permission]')].filter(i=>!i.dataset.blocked&&!i.dataset.locked), on=all.filter(i=>i.checked).length, el=c.querySelector('[data-pm-cnt]');
