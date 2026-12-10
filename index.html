@@ -352,7 +352,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.16">
+<meta name="application-version" content="13.17">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2920,7 +2920,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.16 · Fecha de publicación: 10.12.26</div>
+  <div class="app-footer-version">Versión 13.17 · Fecha de publicación: 10.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -12411,6 +12411,11 @@ function pendNormalizar(o){
 }
 function pendTexto(p){ const q=Object.assign({},p||{}); ["enc","by","byRole","createdBy","ts","id","t"].forEach(k=>delete q[k]); const vals=[]; const walk=v=>{ if(v==null) return; if(typeof v==="object") Object.keys(v).sort().forEach(k=>walk(v[k])); else vals.push(String(v)); }; walk(q);
   return vals.join(" ").replace(/&lt;/gi,"<").replace(/&gt;/gi,">").replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/&quot;/gi,'"').replace(/&#39;/g,"'").replace(/<[^>]*>/g," ").normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/[^A-Z0-9]+/g," ").trim(); }
+/* 13.17 · duplicados por contenido: el mismo registro con otra hora (o sin hora) no se agrega dos veces */
+function pendCuerpo(p){ const q=p||{}; const parts=("contenido" in q||"resumen" in q||"dictamen" in q)?[q.contenido,q.resumen,q.dictamen]:[q.dieta,q.soluciones,q.medicamentos,q.cuidados]; return pendTexto({x:parts.map(v=>v==null?"":String(v)).join(" \n ")}); }
+function pendGemelo(lista,r,k){ const p=(r&&r.p)||{}, tn=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().trim(), b=pendCuerpo(p); if(b.length<20) return null; const ing=k==="notas"&&/INGRESO/.test(tn(p.tipo));
+  for(const x of (Array.isArray(lista)?lista:[])){ const q=x&&x.p; if(!q||q.fecha!==p.fecha||(k==="notas"&&tn(q.tipo)!==tn(p.tipo))) continue; const a=pendCuerpo(q); if(a===b||(Math.min(a.length,b.length)>=40&&(a.includes(b)||b.includes(a)))||pendParecido(a,b)>=(ing?0.8:0.97)) return x; }
+  return null; }
 function pendParecido(a,b){ if(a===b) return 1; const A=a.split(" ").filter(Boolean), B=b.split(" ").filter(Boolean); if(!A.length||!B.length) return 0; const m=new Map(); A.forEach(w=>m.set(w,(m.get(w)||0)+1)); let c=0; B.forEach(w=>{ const n=m.get(w)||0; if(n){ c++; m.set(w,n-1); } }); return 2*c/(A.length+B.length); }
 /* Revisión local 2026-10-28: conservar pendientes inválidos, ambiguos o mixtos. */
 async function integrarPendientes(id,obj){
@@ -12460,17 +12465,25 @@ async function integrarPendientes(id,obj){
     const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
     const semantic=p=>{ const q=Object.assign({},p||{}); delete q.enc; return JSON.stringify(canonical(q)); };
     void semantic;
-    const variantes=[], conflictos=[];
+    const variantes=[], conflictos=[], gemelos=new Set();
     if(!badData&&!badRecords) ["notas","indicaciones"].forEach(k=>{
       if(!Array.isArray(o[k])) return;
       const prev=new Map(); (Array.isArray(h[k])?h[k]:[]).forEach(x=>{ const key=clave(x); if(!prev.has(key)) prev.set(key,x); });
-      o[k].forEach(r=>{ const key=clave(r), x=prev.get(key); if(!x){ prev.set(key,r); return; }
+      o[k].forEach(r=>{ const key=clave(r), x=prev.get(key);
+        if(!x&&!r.reemplaza){ const g=pendGemelo(h[k],r,k); if(g&&g.p){ gemelos.add(r); const ca=pendCuerpo(g.p), cb=pendCuerpo(r.p); if(ca===cb||ca.includes(cb)) return;   /* 13.17 · ya está (otra hora): no se duplica */
+          const vs=g.variantes=Array.isArray(g.variantes)?g.variantes:[];
+          if(cb.includes(ca)&&cb.length>ca.length){ vs.push({p:JSON.parse(JSON.stringify(g.p)),archivo:"(versión anterior)",ts:Date.now()}); g.p=Object.assign(JSON.parse(JSON.stringify(r.p)),{hora:g.p.hora}); }
+          else if(!vs.some(v=>pendTexto(v&&v.p)===pendTexto(r.p))) vs.push({p:JSON.parse(JSON.stringify(r.p)),archivo:f.name||"",ts:Date.now()});
+          if(vs.length>5) vs.splice(0,vs.length-5); nd++; return; } }
+        if(!x){ prev.set(key,r); return; }
         /* v10.64 · nota de comité solo con resumen (comando Sesión) + la misma nota con dictamen (comando Dictamen): se completa el mismo registro */
         try{ const isC=q=>{ try{ return normalizedNoteType(q&&q.tipo)==="Comité Multidisciplinario"; }catch(_){ return /comit/i.test(String(q&&q.tipo||"")); } }, txt=v=>String(v||"").replace(/<[^>]*>/g," ").replace(/&nbsp;/g," ").trim();
           if(k==="notas"&&x.p&&r.p&&isC(x.p)&&isC(r.p)&&!txt(x.p.dictamen)&&txt(r.p.dictamen)&&!(x.cx&&x.cx.on)){ const keepRes=txt(r.p.resumen)?r.p.resumen:x.p.resumen; x.p=Object.assign({},x.p,JSON.parse(JSON.stringify(r.p)),{resumen:keepRes}); x.t=r.t||x.t; nd++; contar.push(x); return; } }catch(_){}
         if(r.reemplaza){ const vs=x.variantes=Array.isArray(x.variantes)?x.variantes:[]; if(pendTexto(x.p)!==pendTexto(r.p)){ vs.push({p:JSON.parse(JSON.stringify(x.p)),archivo:"(versión sobrescrita)",ts:Date.now()}); if(vs.length>5) vs.splice(0,vs.length-5); x.p=JSON.parse(JSON.stringify(r.p)); x.t=r.t||x.t; nd++; } return; }   /* 12.01 · «Cargar ingreso» con «Sobrescribir»: reemplaza la nota del mismo día y guarda la anterior como versión */
         const a=pendTexto(x.p), b=pendTexto(r.p); if(a===b) return;
-        if(pendParecido(a,b)>=0.8) variantes.push({x,r}); else conflictos.push({x,r,lbl:(r.p.tipo||k)+" "+r.p.fecha+(r.p.hora?" "+r.p.hora:"")}); });
+        const ca2=pendCuerpo(x.p), cb2=pendCuerpo(r.p); if(cb2.length>=40&&ca2.includes(cb2)) return;   /* 13.17 · versión igual o más corta de lo que ya está */
+        if(ca2.length>=40&&cb2.length>ca2.length&&cb2.includes(ca2)) conflictos.push({x,r,lbl:(r.p.tipo||k)+" "+r.p.fecha+(r.p.hora?" "+r.p.hora:"")});   /* 13.17 · más completa: reemplaza y la anterior queda como versión */
+        else if(pendParecido(a,b)>=0.8) variantes.push({x,r}); else conflictos.push({x,r,lbl:(r.p.tipo||k)+" "+r.p.fecha+(r.p.hora?" "+r.p.hora:"")}); });
     });
     if(badData||badRecords){ notify("Pendiente conservado: tiene datos que la app no puede leer (fecha u hora irreconocibles o campos que no son texto). Revisa el archivo.","err"); continue; }
     /* v8.20 · conflicto (mismo tipo, fecha y hora con texto distinto) se resuelve solo, sin perder nada:
@@ -12478,10 +12491,10 @@ async function integrarPendientes(id,obj){
        - si el del expediente está contenido en el del pendiente → el pendiente lo reemplaza (es más completo) y el anterior queda como versión alterna;
        - si son distintos → se conserva el del expediente y el del pendiente se guarda como versión alterna del mismo registro (no se imprime, se puede consultar). */
     let alternas=0;
-    for(const c of conflictos){ const x=c.x, r=c.r, a=pendTexto(x.p), b=pendTexto(r.p), na=String(a).replace(/\s+/g," ").trim(), nb=String(b).replace(/\s+/g," ").trim();
-      if(na.includes(nb)) continue;
+    for(const c of conflictos){ const x=c.x, r=c.r, a=pendTexto(x.p), b=pendTexto(r.p), na=String(a).replace(/\s+/g," ").trim(), nb=String(b).replace(/\s+/g," ").trim(), ca=pendCuerpo(x.p), cb=pendCuerpo(r.p);
+      if(na.includes(nb)||(cb.length>=40&&ca.includes(cb))) continue;   /* 13.17 · se compara también solo el texto clínico */
       const vs=x.variantes=Array.isArray(x.variantes)?x.variantes:[];
-      if(nb.includes(na)){ if(!vs.some(v=>pendTexto(v&&v.p)===a)) vs.push({p:JSON.parse(JSON.stringify(x.p)),archivo:"(versión anterior)",ts:Date.now()}); x.p=JSON.parse(JSON.stringify(r.p)); nd++; }
+      if(nb.includes(na)||(ca.length>=40&&cb.length>ca.length&&cb.includes(ca))){ if(!vs.some(v=>pendTexto(v&&v.p)===a)) vs.push({p:JSON.parse(JSON.stringify(x.p)),archivo:"(versión anterior)",ts:Date.now()}); x.p=JSON.parse(JSON.stringify(r.p)); nd++; }
       else if(!vs.some(v=>pendTexto(v&&v.p)===b)){ vs.push({p:JSON.parse(JSON.stringify(r.p)),archivo:f.name||"",ts:Date.now(),conflicto:true}); alternas++; nd++; }
       if(vs.length>5) vs.splice(0,vs.length-5); }
     if(alternas) try{ mini("Se guardó "+alternas+" versión(es) alterna(s) de "+conflictos.filter(c=>c.r).map(c=>c.lbl).slice(0,2).join(", ")+" (no se perdió nada).","",0); }catch(_){}
@@ -12495,7 +12508,7 @@ async function integrarPendientes(id,obj){
       const lista=h[clase]=Array.isArray(h[clase])?h[clase]:[]; const ya=new Set(lista.map(clave));
       for(const r0 of o[clase]){
         if(!r0||!r0.p) continue;
-        if(ya.has(clave(r0))) continue;                               // ya estaba (p. ej. integrada antes): no se duplica
+        if(ya.has(clave(r0))||gemelos.has(r0)) continue;   /* 13.17 · gemelo por contenido ya resuelto arriba */                               // ya estaba (p. ej. integrada antes): no se duplica
         const r=JSON.parse(JSON.stringify(r0));
         if(!(Number(r.ts)<=Date.now())) r.ts=Date.now();             // v2.57 · ts = momento de guardado, nunca en el futuro
         if(!r.id||ids.has(r.id)){ const ts=Number(r.ts)||Date.now(); do{ r.id="h"+ts.toString(36)+Math.random().toString(36).slice(2,5); }while(ids.has(r.id)); }
