@@ -351,7 +351,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.04">
+<meta name="application-version" content="13.05">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2891,7 +2891,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.04 · Fecha de publicación: 10.12.26</div>
+  <div class="app-footer-version">Versión 13.05 · Fecha de publicación: 10.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -13049,12 +13049,14 @@ const PP_ICO={bed:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V6M
 const PP_MENU=(()=>{ let el=null,btn=null;
   function close(){ if(el){ el.remove(); el=null; } if(btn){ btn.setAttribute("aria-expanded","false"); btn=null; } }
   function open(b){ close(); const card=b.closest("[data-id]"); if(!card) return; const id=card.dataset.id; btn=b; b.setAttribute("aria-expanded","true");
-    el=document.createElement("div"); el.className="pp-menu"; el.setAttribute("role","menu");
-    el.innerHTML=`<button type="button" role="menuitem" data-act="cama">${PP_ICO.bed}<span>Cambiar cama</span></button><button type="button" role="menuitem" data-act="adscrito">${PP_ICO.ads}<span>Cambiar adscrito</span></button><button type="button" role="menuitem" data-act="clinica">${PP_ICO.clin}<span>Cambiar clínica</span></button><button type="button" role="menuitem" data-act="dx">${PP_ICO.dx}<span>Cambiar diagnóstico</span></button><button type="button" role="menuitem" data-act="ing">${PP_ICO.ing}<span>Cambiar F. Ingreso</span></button><button type="button" role="menuitem" class="danger" data-act="alta">${PP_ICO.out}<span>Dar de alta</span></button><button type="button" role="menuitem" class="danger def" data-act="def">${PP_ICO.def}<span>Defunción</span></button>`;
+    el=document.createElement("div"); el.className="pp-menu cen-hm pp-hm"; el.setAttribute("role","menu");   /* 13.05 · menú agrupado como el del Censo: Cambiar · Copiar · Salida */
+    const F=(typeof DRIVE_FILES!=="undefined"?DRIVE_FILES:[]).find(x=>x&&x.id===id)||{}, M=F.meta||{}, nom=String(M.nombre||"").trim(), exp=(()=>{ try{ return ppExp(F); }catch(_){ return String(M.exp||""); } })(), cama=String(M.cama||"").trim();
+    const I=(i,t,a,c)=>`<button type="button" role="menuitem" data-act="${a}"${c?` class="${c}"`:""}>${i}<span>${t}</span></button>`, G=t=>`<div class="cen-hm-g" role="presentation">${t}</div>`, CP='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>';
+    el.innerHTML=(nom?`<div class="cen-chip-h"><small>${cama?"Cama "+esc(cama):"Paciente"}${exp?" · Exp. "+esc(exp):""}</small><b>${esc(nom)}</b></div>`:"")+G("Cambiar")+I(PP_ICO.bed,"Cama","cama")+I(PP_ICO.ads,"Adscrito","adscrito")+I(PP_ICO.clin,"Clínica","clinica")+I(PP_ICO.dx,"Diagnóstico","dx")+I(PP_ICO.ing,"Fecha de ingreso","ing")+(nom||exp?G("Copiar")+(nom&&exp?I(CP,"Nombre y expediente","copy2"):"")+(exp?I(CP,"Expediente","copyx"):""):"")+G("Salida")+I(PP_ICO.out,"Dar de alta","alta","danger")+I(PP_ICO.def,"Defunción","def","danger def");
     document.body.appendChild(el);
     const r=b.getBoundingClientRect(), w=el.offsetWidth, h=el.offsetHeight; let x=Math.min(Math.max(8,r.right-w),innerWidth-w-8), y=r.bottom+4; if(y+h>innerHeight-8) y=Math.max(8,r.top-h-4);
     el.style.left=Math.round(x)+"px"; el.style.top=Math.round(y)+"px";
-    el.onclick=e=>{ const a=e.target.closest("[data-act]"); if(!a) return; const act=a.dataset.act; close(); if(act==="cama") ppChangeBed(id); else if(act==="adscrito") ppChangeAds(id); else if(act==="clinica") ppChangeClinic(id); else if(act==="dx") ppChangeDx(id); else if(act==="ing") ppChangeIng(id); else if(act==="def") ppDefuncion(id); else ppDischarge(id); };
+    el.onclick=e=>{ const a=e.target.closest("[data-act]"); if(!a) return; const act=a.dataset.act; close(); if(act==="copy2"||act==="copyx"){ const t=act==="copyx"?exp:nom+" "+exp; try{ cenCopyTxt(t,act==="copyx"?"Expediente copiado":"Nombre y expediente copiados"); }catch(_){ try{ navigator.clipboard.writeText(t); }catch(__){} } return; } if(act==="cama") ppChangeBed(id); else if(act==="adscrito") ppChangeAds(id); else if(act==="clinica") ppChangeClinic(id); else if(act==="dx") ppChangeDx(id); else if(act==="ing") ppChangeIng(id); else if(act==="def") ppDefuncion(id); else ppDischarge(id); };
     const f=el.querySelector("button"); if(f) f.focus(); }
   const toggle=b=>{ if(btn===b) close(); else open(b); };
   document.addEventListener("pointerdown",e=>{ if(el&&!e.target.closest(".pp-menu,.pp-kebab")) close(); },true);
