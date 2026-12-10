@@ -352,7 +352,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.11">
+<meta name="application-version" content="13.12">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2920,7 +2920,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.11 · Fecha de publicación: 10.12.26</div>
+  <div class="app-footer-version">Versión 13.12 · Fecha de publicación: 10.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -20010,7 +20010,7 @@ const AVV={file:AVV_FILE,tipo:"hjm-avisos-vistos",exp:"_AVISOS_VISTOS",nom:"Avis
   empty:()=>({v:{}}),
   clean:o=>{ const v={}; const src=o&&o.vistos&&typeof o.vistos==="object"?o.vistos:{}; Object.entries(src).slice(0,800).forEach(([u,m])=>{ if(!m||typeof m!=="object") return; const r={}; Object.keys(m).slice(0,600).forEach(i=>{ if(/^[\w-]{4,40}$/.test(i)) r[i]=+m[i]||1; }); v[String(u).slice(0,120)]=r; }); return {v}; },
   merge:(a,b)=>{ const v={}; new Set([...Object.keys(a.v),...Object.keys(b.v)]).forEach(u=>{ const r=Object.assign({},a.v[u]||{}); Object.entries(b.v[u]||{}).forEach(([i,t])=>{ r[i]=Math.max(+r[i]||0,+t||0); }); v[u]=r; }); return {v}; },
-  same:(a,b)=>{ const ka=Object.keys(a.v); return ka.length===Object.keys(b.v).length&&ka.every(u=>b.v[u]&&Object.keys(a.v[u]).length===Object.keys(b.v[u]).length&&(+a.v[u]._avleido||0)===(+b.v[u]._avleido||0)); },
+  same:(a,b)=>{ const ka=Object.keys(a.v); return ka.length===Object.keys(b.v).length&&ka.every(u=>{ const x=a.v[u], y=b.v[u]; if(!y) return false; const kx=Object.keys(x); return kx.length===Object.keys(y).length&&kx.every(i=>(+x[i]||0)===(+y[i]||0)); }); },   /* 13.12 · compara cada fecha: volver a ocultar un aviso editado también se guarda en Drive */
   keep:d=>d, wire:d=>({vistos:d.v}), canWrite:()=>true};
 [CH,AV,AVV].forEach(st=>{ st.d=st.empty(); st.dirty=false; st.ver=0; st.busy=false; st.again=false; st.err=""; st.ok=false; st.lk=""; st.t=0; });
 const xLsKey=st=>"hjm-x-"+st.file+(st.own?"-"+meK():"");
@@ -20105,8 +20105,11 @@ document.addEventListener("click",e=>{ const im=e.target&&e.target.closest&&e.ta
 /* Ventana del aviso: «Cerrar» = vuelve a salir la próxima vez que abran la app; «No volver a mostrar» = se guarda en Drive para ese usuario */
 const AV_CLOSED=new Set(); try{ JSON.parse(sessionStorage.getItem("hjm-av-closed")||"[]").forEach(x=>AV_CLOSED.add(x)); }catch(_){}
 function avQueue(){ return avItems().filter(a=>a&&a.id&&!avDismissed(a)&&!AV_CLOSED.has(a.id+":"+(+a.rv||0))); }
+const AV_T0=Date.now();
 function avPopCheck(){
-  xLoad(AV); xLoad(AVV); if(document.hidden||!userName()||!(AV.ok||AV.cache)||!(AVV.ok||AVV.cache)||AVV.lk!==xLsKey(AVV)) return;
+  xLoad(AV); xLoad(AVV); if(document.hidden||!userName()||!(AV.ok||AV.cache)||AVV.lk!==xLsKey(AVV)) return;
+  /* 13.12 · lo ocultado en otro equipo llega de Drive: con conexión se espera a leerlo (la copia del equipo puede estar vieja); sin conexión o si Drive no responde en 20 s, se usa la copia */
+  if(!AVV.ok&&!(AVV.cache&&(navigator.onLine===false||Date.now()-AV_T0>20000))) return;
   if(document.querySelector("dialog[open]")||document.querySelector("#dlgResidentGate[open]")) return;
   const q=avQueue(); if(q.length) avPopShow(q[0],{n:q.length});
 }
@@ -20127,7 +20130,7 @@ function avPopClose(dismiss){
   const d=document.getElementById("avPop"); if(!d) return; const id=d.dataset.id, mode=d.dataset.mode;
   if(id&&(mode==="view"||(mode==="new"&&dismiss))){ try{ const a=AV.d.av[id]; if(a&&avListSeen()<avT(a)) avMarkSeen(avT(a)); }catch(_){} }
   if(mode==="new"&&id){
-    if(dismiss){ const me=meK(); AVV.d.v[me]=Object.assign({},AVV.d.v[me]||{},{[id]:Date.now()}); xTouch(AVV); }
+    if(dismiss){ const me=meK(), a1=AV.d.av[id]||{}; AVV.d.v[me]=Object.assign({},AVV.d.v[me]||{},{[id]:Math.max(Date.now(),+a1.rv||0,+a1.ts||0)}); xTouch(AVV); }   /* 13.12 · nunca menor que el último envío: un reloj atrasado no lo vuelve a mostrar */
     else { const a0=AV.d.av[id]; AV_CLOSED.add(id+":"+(+(a0&&a0.rv)||0)); try{ sessionStorage.setItem("hjm-av-closed",JSON.stringify([...AV_CLOSED])); }catch(_){} }
   }
   if(d.open) d.close(); cmRefreshUI(); if(mode==="new") setTimeout(avPopCheck,700);
