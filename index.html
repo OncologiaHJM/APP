@@ -352,7 +352,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.19">
+<meta name="application-version" content="13.20">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -372,6 +372,20 @@ html body .pp-nj td.pp-nj-act>.pp-nj-ing>svg.gm-ico{display:inline-block!importa
 :where(html[data-theme="dark"]) .pp-nj tr.dsc .pp-nj-tag{color:#D5DBE3}
 .pp-nj td.pp-nj-acc>.pp-nj-x+.pp-nj-x{margin-left:6px}
 body.nj-auto #dlgCenAdd{opacity:0!important;pointer-events:none!important}
+/* 13.20 · Red de seguridad: un icono de línea (viewBox 24) sin tamaño propio nunca se dibuja gigante (300×150) ni tapa texto; cualquier regla de la app gana a esta (especificidad 0) */
+:where(svg[viewBox="0 0 24 24"]:not([width])){width:1.15em;height:1.15em;flex:none;vertical-align:-.18em}
+/* 13.20 · «Cargar ingreso» mientras crea al paciente: «Creando…» con el destello de Gemini */
+html body .pp-nj .pp-nj-ing.nj-busy{cursor:progress;opacity:1!important;position:relative;overflow:hidden}
+html body .pp-nj .pp-nj-ing.nj-busy>svg.gm-ico{animation:njSpin 1.1s linear infinite}
+html body .pp-nj .pp-nj-ing.nj-busy::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 20%,rgba(255,255,255,.55) 50%,transparent 80%);transform:translateX(-100%);animation:njShine 1.3s ease-in-out infinite;pointer-events:none}
+@keyframes njSpin{to{transform:rotate(360deg)}}
+@keyframes njShine{to{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){html body .pp-nj .pp-nj-ing.nj-busy>svg.gm-ico,html body .pp-nj .pp-nj-ing.nj-busy::after{animation:none}}
+/* 13.20 · Selector de Sexo también fuera de la hoja de datos (ventana «Crear paciente desde el censo»): iconos de su tamaño y texto alineado */
+html:root body .sxsw#sexoSw{width:100%!important;max-width:240px;height:40px;border-radius:12px;padding:3px}
+html:root body .sxsw#sexoSw button{display:inline-flex;align-items:center;justify-content:center;gap:6px;font:700 13.5px/1 inherit;border-radius:9px;min-width:0;padding:0 6px;position:relative;z-index:2;overflow:hidden;white-space:nowrap}
+html:root body .sxsw#sexoSw button .sx-i{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+html:root body .sxsw#sexoSw .th{border-radius:9px}
 /* 13.19 · Tablas de pendientes en Archivo: sin desplazamiento horizontal, textos largos con «…», botones iguales y en orden fijo */
 html body #ppPendingPanels .pp-nj-s{overflow-x:hidden;overflow-y:auto}
 html body #ppPendingPanels .pp-nj table.pp-nj-t{table-layout:fixed;width:100%;border-collapse:collapse}
@@ -3001,7 +3015,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.19 · Fecha de publicación: 10.12.26</div>
+  <div class="app-footer-version">Versión 13.20 · Fecha de publicación: 10.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -13236,7 +13250,7 @@ function ppNoJsonHTML(){ njDescLoad(); const {rows,desc,sin,lastK}=ppNoJsonList(
   let ING=false, ic=""; try{ ING=typeof window.__hjmIngresoDocPara==="function"&&canPerm("cargar_ingreso"); if(ING&&window.__gmIco) ic=window.__gmIco(); }catch(_){}
   /* 13.18 · Nadie sale de la lista: pendientes arriba; descartados y «Sin ingreso» al final, atenuados, con su etiqueta y «Volver a mostrar» */
   const row=(x,kind)=>{ const d=kind==="d"?((NJ_DESC||{})[njKey(x.e)]||{}):null, tag=kind==="s"?'<span class="pp-nj-tag" title="No tiene nota de ingreso en el Drive; no necesita cargarse">Sin ingreso</span>':kind==="d"?`<span class="pp-nj-tag" title="Descartado${d&&d.por?" por "+esc(d.por):""}">Descartado</span>`:"";
-    const acc=kind==="p"?`<button type="button" class="pp-nj-b" data-njcrear="${esc(x.e)}" data-njk="${x.last}">Crear</button>${ING?`<button type="button" class="pp-nj-ing" data-njing="${esc(x.e)}" data-njk="${x.last}" title="Crea al paciente con los datos del censo (sin hospitalizar) y abre la ventana para pegar el link de su nota de ingreso">${ic}<span>Cargar ingreso</span></button>`:""}${SIG?`<button type="button" class="pp-nj-x" data-njsin="${esc(x.e)}" title="Marcar que no tiene nota de ingreso en el Drive: pasa al final con la etiqueta «Sin ingreso»">Sin ingreso</button>`:""}<button type="button" class="pp-nj-x" data-njdesc="${esc(x.e)}" title="Descartar: pasa al final de la lista (sin nombre, sin nota de ingreso, expediente mal escrito o duplicado)">Descartar</button>`
+    const acc=kind==="p"?`<button type="button" class="pp-nj-b" data-njcrear="${esc(x.e)}" data-njk="${x.last}">Crear</button>${ING?(()=>{ const bz=!!(window.__njBusy&&window.__njBusy.has(njKey(x.e))); return `<button type="button" class="pp-nj-ing${bz?" nj-busy":""}" data-njing="${esc(x.e)}" data-njk="${x.last}"${bz?' disabled aria-busy="true"':""} title="Crea al paciente con los datos del censo (sin hospitalizar) y abre la ventana para pegar el link de su nota de ingreso">${ic}<span>${bz?"Creando…":"Cargar ingreso"}</span></button>`; })():""}${SIG?`<button type="button" class="pp-nj-x" data-njsin="${esc(x.e)}" title="Marcar que no tiene nota de ingreso en el Drive: pasa al final con la etiqueta «Sin ingreso»">Sin ingreso</button>`:""}<button type="button" class="pp-nj-x" data-njdesc="${esc(x.e)}" title="Descartar: pasa al final de la lista (sin nombre, sin nota de ingreso, expediente mal escrito o duplicado)">Descartar</button>`
       :kind==="s"?`<button type="button" class="pp-nj-b pp-nj-vm" data-njsinx="${esc(x.e)}">Volver a mostrar</button>`:`<button type="button" class="pp-nj-b pp-nj-vm" data-njundo="${esc(x.e)}">Volver a mostrar</button>`;
     return `<tr class="${kind==="p"?(x.last===lastK?"on":""):"dsc"}"><td>${kf(x.last)}${kind==="p"&&x.last===lastK?" <em>actual</em>":""}</td><td>${kf(x.first)}</td><td title="${esc(x.nom||"")}"><span class="pp-nj-nmw"><span class="pp-nj-nm">${esc(x.nom||"—")}</span>${tag}</span></td><td><span class="pp-nj-ex">${typeof ppCpyHTML==="function"?ppCpyHTML():""}<span data-sel>${esc(x.e)}</span></span></td><td title="${esc(x.cama||"")}">${esc(x.cama||"")}</td><td>${esc(x.srv&&x.srv!=="OTRO"?x.srv:"—")}</td><td>${x.n}</td><td class="pp-nj-acc"><div class="pp-nj-btns">${acc}</div></td></tr>`; };
   const extra=[desc.length?desc.length+" descartados":"",sin.length?sin.length+" sin ingreso":""].filter(Boolean).join(" · ");
@@ -13259,34 +13273,43 @@ function njIngTras(exp){ const k=njKey(exp); if(!k) return; const tok={k}; windo
     if(!open){ if(!closedAt) closedAt=Date.now(); else if(Date.now()-closedAt>20000){ window.__njIngTok=null; return; } } else closedAt=0;
     if(Date.now()-t0>15*60000){ window.__njIngTok=null; return; } setTimeout(tick,700); };
   setTimeout(tick,900); }
-/* 13.19 · «Cargar ingreso» crea al paciente solo (ficha de identificación del censo, cama CE, sin hospitalizar ni agregar al censo) sin mostrar la ventana de crear, y luego abre solo «Cargar notas e indicaciones». Si falta un dato obligatorio, la ventana de crear aparece para completarlo */
+/* 13.20 · «Cargar ingreso» en un solo toque: si el paciente no existe se crea directo en Drive (ficha de identificación del censo, cama CE, sin hospitalizar ni agregar al censo) SIN abrir la hoja de datos, la ventana de crear ni cambiar de pestaña; el botón dice «Creando…» mientras tanto. Al terminar abre solo «Cargar notas e indicaciones» y la lista queda en el mismo lugar. Un segundo toque mientras se crea no hace nada (no se duplica el expediente). Si falta un dato obligatorio se avisa ahí mismo y se ofrece completar los datos */
+window.__njBusy=window.__njBusy||new Set();
 async function njIngAuto(p,exp){
-  if(typeof window.cenCrearHist!=="function") throw new Error("No está disponible la creación desde el censo");
-  const y0=window.scrollY, back=()=>{ try{ if(typeof PP_VIEW!=="undefined"&&PP_VIEW!=="recientes"){ const nb=[...document.querySelectorAll("nav button")].find(x=>/Archivo Cl[ií]nico/.test(x.textContent)&&x.offsetParent); if(nb) nb.click(); } PP_NJ_OPEN=true; setTimeout(()=>{ try{ window.scrollTo(0,y0); }catch(_){} },120); }catch(_){} };
-  window.__njBack=back;
-  document.body.classList.add("nj-auto"); let shown=false;
-  const show=()=>{ if(!shown){ shown=true; document.body.classList.remove("nj-auto"); } };
-  try{
-    await window.cenCrearHist(Object.assign({},p,{_auto:1}));
-    const d=document.getElementById("dlgCenAdd"); if(!d||!d.open){ show(); return; }
-    njIngTras(exp);
-    await new Promise(r=>setTimeout(r,150)); const ok=document.getElementById("caOk"); if(ok) ok.click();
-    const t0=Date.now(); while(d.open&&Date.now()-t0<6000) await new Promise(r=>setTimeout(r,150));
-    if(d.open) show();   /* no se pudo guardar solo: se muestra la ventana con el aviso para completar */
-    else back(); if(!d.open) try{ notify("Paciente "+exp+" creado desde el censo. Pega el link del Google Doc para cargar su ingreso.","ok"); }catch(_){}
-  } finally{ setTimeout(show,0); }
+  const k=njKey(exp), P=window.__cenPartir, Fd=window.__cenFecha||(v=>String(v||"").trim()), T=v=>String(v==null?"":v).replace(/\s+/g," ").trim(), U=v=>T(v).toLocaleUpperCase("es-MX");
+  const n=P?P(p.nombre):{p:"",m:"",n:""}, ex=T(p.exp||exp);
+  const falta=[]; if(!ex) falta.push("el expediente"); if(!T(n.p)) falta.push("el nombre (apellido paterno)");
+  if(falta.length){ try{ notify("No se pudo crear al paciente "+(ex||"")+": en el censo falta "+falta.join(" y ")+".","warn",{ms:15000,actions:typeof window.cenCrearHist==="function"?[{label:"Completar datos",fn:()=>{ try{ window.cenCrearHist(p); }catch(_){} }}]:[]}); }catch(_){} return null; }
+  const ya=()=>uniqueFiles(DRIVE_FILES||[]).find(f=>njKey(expOf(f))===k);
+  let f=ya();
+  if(!f){
+    let med=T(p.adsRaw||p.ads); try{ const a=adsStrict(med); med=a.ok?a.v:""; }catch(_){}
+    const datos={fecha:todayStr(),expediente:U(ex),apPaterno:U(n.p),apMaterno:U(n.m),nombres:U(n.n),fnac:Fd(p.fnac)||"",cama:"CE",hospOnco:"",medico:med,clinica:T((Array.isArray(p.cf)&&p.cf[0])||p.clin),diagnostico:T(p.dx),ingresosPrev:T(p.ingp),servicio:"ONCOLOGIA"};
+    try{ datos.modPor=U(sessionUserName()); datos.modEn=new Date().toISOString(); }catch(_){}
+    const obj={app:"solicitudes-hjm",v:1,guardado:new Date().toISOString(),datos,fmt:{},historial:{},borrados:{}};
+    const nombre=[datos.apPaterno,datos.apMaterno,datos.nombres].filter(Boolean).join(" ");
+    const meta={app:"solicitudes-hjm",nombre:nombre.slice(0,100),exp:datos.expediente.slice(0,60),cama:"CE",hosp:"",srv:"ONCOLOGIA",ingp:datos.ingresosPrev.slice(0,120),dx:datos.diagnostico.slice(0,400),adscrito:datos.medico.slice(0,80),clinica:datos.clinica.slice(0,80)};
+    try{ const u=U(sessionUserName()); if(u){ obj.ultimoEditor={u,ts:Date.now()}; meta.ed=u; } }catch(_){}
+    await ensureFolder();
+    const res=await gcall("hjmSave",FOLDER.id,fileName(datos),JSON.stringify(obj),JSON.stringify(meta),JSON.stringify({}));
+    if(res&&res.conflicto){ try{ PP_LAST=0; await loadPatients({fresco:true}); }catch(_){} f=ya()||(res.id?(DRIVE_FILES||[]).find(x=>x&&x.id===res.id):null); if(!f) throw new Error("Ya existe un archivo con ese expediente en Drive. Actualiza la lista."); }
+    else { if(!(res&&res.id)) throw new Error("Drive no confirmó la creación"); const y0=window.scrollY; upsertDriveFile(Object.assign({},res,{meta:res.meta||meta})); f=(DRIVE_FILES||[]).find(x=>x&&x.id===res.id); requestAnimationFrame(()=>{ try{ if(Math.abs(window.scrollY-y0)>2) window.scrollTo(0,y0); }catch(_){} }); }
+  }
+  return f;
 }
 document.addEventListener("click",async e=>{ const b=e.target.closest&&e.target.closest("[data-njcrear],[data-njing]"); if(!b) return; e.preventDefault(); e.stopPropagation(); if(b.disabled) return;
-  const ingB=!!b.dataset.njing; if(ingB){ const ya=uniqueFiles(DRIVE_FILES||[]).find(f=>njKey(expOf(f))===njKey(b.dataset.njing)); if(ya){ try{ window.__hjmIngresoDocPara(ya.id); }catch(_){} return; } }
-  b.disabled=true; const oldH=b.innerHTML, old=b.textContent; if(ingB){ const sp=b.querySelector("span"); if(sp) sp.textContent="Leyendo…"; } else b.textContent="Leyendo…";
+  const ingB=!!b.dataset.njing, B=window.__njBusy, bk=njKey(b.dataset.njcrear||b.dataset.njing);
+  if(ingB){ if(B.has(bk)) return; const ya=uniqueFiles(DRIVE_FILES||[]).find(f=>njKey(expOf(f))===bk); if(ya){ try{ window.__hjmIngresoDocPara(ya.id); }catch(_){} return; } }
+  const setB=on=>{ document.querySelectorAll('[data-njing]').forEach(x=>{ if(njKey(x.dataset.njing)!==bk) return; x.disabled=on; x.classList.toggle("nj-busy",on); x.setAttribute("aria-busy",on?"true":"false"); const sp=x.querySelector("span"); if(sp) sp.textContent=on?"Creando…":"Cargar ingreso"; }); };
+  const oldT=b.textContent; if(ingB){ B.add(bk); setB(true); } else { b.disabled=true; b.textContent="Leyendo…"; }
   try{ const exp=b.dataset.njcrear||b.dataset.njing, k=b.dataset.njk, nm="JCF"+k.slice(8)+k.slice(5,7)+k.slice(2,4)+".json"; const L=await cenList(true), x=L.find(z=>z.name===nm); if(!x) throw new Error("No se encontró el censo "+nm);
     const r=await cenReadEntry(x), o=r&&r.obj, row=((o&&o.pac)||[]).find(p=>String(p.exp||"").trim().replace(/^0+/,"")===exp.replace(/^0+/,"")); if(!row) throw new Error("El paciente ya no aparece en ese censo");
     const p=Object.assign({},row,{_f:(o&&o.fecha)||k}); const {lastK}=ppNoJsonList();
     let ingp=""; try{ const A=ingAdmissions(exp,{}); ingp=A.slice(0,-1).map(a=>a.f).join(", "); if(!p.ing&&A.length) p.ing=A[A.length-1].f; }catch(_){} if(ingp) p.ingp=ingp;
-    if(ingB){ await njIngAuto(p,exp); return; }
+    if(ingB){ const f=await njIngAuto(p,exp); if(f){ B.delete(bk); setB(false); try{ notify("Paciente "+exp+" creado desde el censo. Pega el link del Google Doc para cargar su ingreso.","ok",{ms:5000}); }catch(_){} try{ window.__hjmIngresoDocPara(f.id); }catch(err){ try{ console.error(err); }catch(_){} } } return; }
     if(k===lastK&&typeof window.cenCrearDesdeCenso==="function") await window.cenCrearDesdeCenso(p); else if(typeof window.cenCrearHist==="function") await window.cenCrearHist(p);
-  }catch(err){ try{ notify("No se pudo preparar el paciente: "+(err&&err.message||err),"error"); }catch(_){} }
-  finally{ b.disabled=false; if(ingB) b.innerHTML=oldH; else b.textContent=old; } },true);
+  }catch(err){ try{ notify((ingB?"No se pudo crear al paciente "+(b.dataset.njing||"")+": ":"No se pudo preparar el paciente: ")+(err&&err.message||err),"error",{ms:12000}); }catch(_){} }
+  finally{ if(ingB){ B.delete(bk); setB(false); } else { b.disabled=false; b.textContent=oldT; } } },true);
 
 /* ---------- v2.174 · Menú de tres puntos en cada paciente: Cambiar cama · Dar de alta ---------- */
 const ppExp=f=>String((f.meta&&f.meta.exp)||patientExpFromFileName(f.name)||"");
@@ -22217,7 +22240,7 @@ try{(function(){
     try{ refresh(); }catch(_){} try{ cenAddPresentation(false); }catch(_){}
     if(!p._auto) try{ notify('Datos tomados del censo del '+(p._f||'')+'. Verifica nombre, sexo y adscrito, y presiona «Crear paciente».','info',{ms:8000}); }catch(_){}
   }
-  window.cenCrearHist=crearHist;
+  window.cenCrearHist=crearHist; window.__cenPartir=partir; window.__cenFecha=fecha;   /* 13.20 · para crear al paciente sin abrir ventanas */
   document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-contnew]'); if(!b) return; e.preventDefault(); const x=(CEN._cont||[])[+b.dataset.contnew]; if(!x) return; const full=(CEN.prevFull&&CEN.prevFull.get(cenEk(x.p.exp)))||x.p; crear(full); },true);
 })();
 }catch(e){try{console.error(e);}catch(_){}}
