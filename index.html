@@ -352,7 +352,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.17">
+<meta name="application-version" content="13.18">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -363,6 +363,18 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
 .pp-nj td.pp-nj-act>.pp-nj-ing[hidden]{display:none}
 html body .pp-nj td.pp-nj-act>.pp-nj-ing{white-space:nowrap;line-height:1.2;min-height:26px}
 html body .pp-nj td.pp-nj-act>.pp-nj-ing>svg.gm-ico{display:inline-block!important;width:15px!important;height:15px!important;flex:none!important}
+/* 13.18 · «Sin ingreso»: botón y etiqueta en la lista de pacientes sin nota de ingreso */
+.pp-nj td.pp-nj-act>.pp-nj-si{margin-right:8px}
+.pp-nj .pp-nj-tag{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:#EEF1F5;border:1px solid #C9D2DE;color:#44546A;font-size:11px;font-weight:700;line-height:1.5;white-space:nowrap;vertical-align:1px}
+.pp-nj .pp-nj-tag[hidden]{display:none}
+:where(html[data-theme="dark"]) .pp-nj .pp-nj-tag{background:#3A3F46;border-color:#59616C;color:#D5DBE3}
+.pp-nj tr.dsc .pp-nj-tag{color:#44546A}
+:where(html[data-theme="dark"]) .pp-nj tr.dsc .pp-nj-tag{color:#D5DBE3}
+.pp-nj td.pp-nj-acc>.pp-nj-x+.pp-nj-x{margin-left:6px}
+.pp-nj td.pp-nj-acc>.pp-nj-ing{display:inline-flex;align-items:center;gap:6px;margin-left:6px;border-radius:8px;padding:3px 10px;font-weight:700;font-size:12px;cursor:pointer;white-space:nowrap;line-height:1.2;min-height:26px;vertical-align:middle}
+html body .pp-nj td.pp-nj-acc>.pp-nj-ing>svg.gm-ico{display:inline-block!important;width:15px!important;height:15px!important;flex:none!important}
+@media screen and (max-width:767px){html body .pp-nj td.pp-nj-acc{display:flex!important;flex-wrap:wrap;gap:8px;align-items:center;grid-template-columns:none!important}html body .pp-nj td.pp-nj-acc::before{display:none!important}html body .pp-nj td.pp-nj-acc>button{margin:0!important}}
+@media screen and (max-width:767px){html body .pp-nj td.pp-nj-act>.pp-nj-si{margin:0!important;flex:0 0 auto}html body .pp-nj .pp-nj-tag{margin-left:6px}}
 @media screen and (max-width:767px){html body .pp-nj tr[data-file] td.pp-nj-act{display:flex!important;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-start;grid-template-columns:none!important}html body .pp-nj tr[data-file] td.pp-nj-act::before{display:none!important}html body .pp-nj td.pp-nj-act>.pp-nj-ing{margin:0!important;flex:1 1 auto;justify-content:center}html body .pp-nj td.pp-nj-act>.pp-nj-b{margin:0!important;flex:0 0 auto}}
 </style>
 <script>
@@ -2932,7 +2944,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.17 · Fecha de publicación: 10.12.26</div>
+  <div class="app-footer-version">Versión 13.18 · Fecha de publicación: 10.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -13082,6 +13094,7 @@ function admissionIndex(actor){
   }
   return admissionCache.get(actor);
 }
+window.__hjmPendAdmPaint=()=>{try{if(document.getElementById("ppPendingPanels"))renderPendingPanels();}catch(_){}};
 function pendingAdmissionHTML(){
   return '<details class="pp-nj" id="ppAdmissions" '+(admissionOpen?'open':'')+' ontoggle="pendingAdmissionToggle(this)"><summary>Pacientes creados sin nota de ingreso</summary><div class="pp-nj-s" data-admissions></div></details>';
 }
@@ -13089,6 +13102,7 @@ async function pendingAdmissionToggle(panel){
   if(!panel.isConnected)return;
   admissionOpen=panel.open;
   if(!panel.open||!pendingVisible())return;
+  try{window.__hjmSinIng&&window.__hjmSinIng.sync();}catch(_){}
   const actor=sessionUserName(), cache=admissionIndex(actor);
   const files=uniqueFiles(onlyJsonFiles(DRIVE_FILES).filter(f=>! /\.nota-\d{8}-\d{4}\.json$/i.test(f.name)));
   const key=f=>JSON.stringify([f.id,f.modified||""]);
@@ -13100,26 +13114,42 @@ async function pendingAdmissionToggle(panel){
   job.paint=()=>{
     const out=output();if(!out)return;
     const pending=files.filter(f=>cache.get(key(f))===false), verified=files.filter(f=>cache.has(key(f))).length;
-    const storeKey="hjm.pendingHidden."+actor,hidden=new Set(JSON.parse(localStorage.getItem(storeKey)||"[]"));
+    /* 13.18 · «Sin ingreso» (etiqueta, para todos) y «Descartar» (de cada cuenta) se guardan en Drive (_SIN_INGRESO_HJM.json): no se pierden al recargar ni en otro equipo. Nadie sale de la lista: pendientes arriba; descartados y sin ingreso al final con su etiqueta y «Volver a mostrar» */
+    const SIG=window.__hjmSinIng,storeKey="hjm.pendingHidden."+actor;let legacy=[];try{legacy=JSON.parse(localStorage.getItem(storeKey)||"[]");}catch(_){}
+    if(SIG&&Array.isArray(legacy)&&legacy.length){try{legacy.forEach(id=>SIG.set("desc",id,true));localStorage.removeItem(storeKey);}catch(_){}legacy=[];}
+    const stOf=id=>{try{if(SIG)return SIG.state(id);}catch(_){}return {sin:false,por:"",desc:legacy.includes(id)};};
+    const repaint=()=>{try{window.__hjmPendAdmPaint();}catch(_){}};
     if(!out.firstChild)out.innerHTML='<p role="status"></p><table><thead><tr><th>Paciente</th><th>Expediente</th><th></th></tr></thead><tbody></tbody></table><details hidden><summary></summary><table><tbody></tbody></table></details>';
-    const [active,discarded]=out.querySelectorAll("tbody"),fold=out.querySelector("details"),ids=new Set(pending.map(f=>f.id));
+    const [active]=out.querySelectorAll("tbody"),fold=out.querySelector("details"),ids=new Set(pending.map(f=>f.id));
     const existing=new Map(Array.from(out.querySelectorAll("tr[data-file]"),r=>[r.dataset.file,r]));
     for(const [id,r] of existing)if(!ids.has(id))r.remove();
+    let nDesc=0,nSin=0;const pendRows=[],descRows=[],sinRows=[];
     for(const f of pending){
-      let r=existing.get(f.id);const hide=hidden.has(f.id),target=hide?discarded:active;
-      if(!r){r=document.createElement("tr");r.dataset.file=f.id;r.innerHTML='<td></td><td></td><td class="pp-nj-act"><button type="button" class="pp-nj-ing" hidden></button><button type="button" class="pp-nj-b"></button></td>';}
-      const btn=r.querySelector(".pp-nj-b");
+      let r=existing.get(f.id);const st=stOf(f.id),sin=st.sin,hide=sin||st.desc,exp=String(expOf(f));
+      if(!r){r=document.createElement("tr");r.dataset.file=f.id;r.innerHTML='<td><span class="pp-nj-nmw"><span class="pp-nj-nm"></span><span class="pp-nj-tag" hidden></span></span></td><td></td><td class="pp-nj-act"><button type="button" class="pp-nj-ing" hidden></button><button type="button" class="pp-nj-b pp-nj-si" hidden>Sin ingreso</button><button type="button" class="pp-nj-b pp-nj-d"></button></td>';}
+      const btn=r.querySelector(".pp-nj-d"),sb=r.querySelector(".pp-nj-si"),tag=r.querySelector(".pp-nj-tag"),nm=r.querySelector(".pp-nj-nm");
       /* 13.17 · «Cargar ingreso» (Gemini) junto a Descartar: abre la ventana de cargar notas e indicaciones de este paciente */
       { const ib=r.querySelector(".pp-nj-ing"); if(ib){ let ok=false; try{ ok=!hide&&typeof window.__hjmIngresoDocPara==="function"&&canPerm("cargar_ingreso"); }catch(_){}
         if(ib.hidden===ok) ib.hidden=!ok; if(ok&&!ib.dataset.on){ ib.dataset.on="1"; let ic=""; try{ ic=window.__gmIco?window.__gmIco():""; }catch(_){} ib.innerHTML=ic+"<span>Cargar ingreso</span>"; ib.title="Pega el link del Google Doc y carga la nota de ingreso e indicaciones de este paciente"; }
         ib.onclick=()=>{ try{ window.__hjmIngresoDocPara(f.id); }catch(e){ try{ console.error(e); }catch(_){} } }; } }
-      [f.meta?.nombre||"—",String(expOf(f))].forEach((v,i)=>{if(r.cells[i].textContent!==v)r.cells[i].textContent=v;});
+      const nmv=f.meta?.nombre||"—";if(nm.textContent!==nmv)nm.textContent=nmv;if(r.cells[1].textContent!==exp)r.cells[1].textContent=exp;
+      if(tag.hidden===hide)tag.hidden=!hide;const tl=sin?"Sin ingreso":"Descartado";if(tag.textContent!==tl)tag.textContent=tl;const tt=sin?"No tiene nota de ingreso en el Drive; no necesita cargarse"+(st.por?" · marcado por "+st.por:""):hide?"Descartado por ti; sigue en la lista, al final":"";if(tag.title!==tt)tag.title=tt;
+      r.classList.toggle("pp-nj-sin",sin);r.classList.toggle("pp-nj-dsc",hide&&!sin);r.classList.toggle("dsc",hide);
+      const sOk=!!SIG&&!hide;if(sb.hidden===sOk)sb.hidden=!sOk;sb.title="Marcar que no tiene nota de ingreso en el Drive: pasa al final con la etiqueta «Sin ingreso»";
       const label=hide?"Volver a mostrar":"Descartar";if(btn.textContent!==label)btn.textContent=label;
-      btn.onclick=()=>{if(!pendingVisible()||sessionUserName()!==actor)return;const saved=new Set(JSON.parse(localStorage.getItem(storeKey)||"[]"));if(hide)saved.delete(f.id);else saved.add(f.id);localStorage.setItem(storeKey,JSON.stringify([...saved]));pendingAdmissionToggle(panel);};
-      if(r.parentNode!==target)target.appendChild(r);
+      const okAct=()=>pendingVisible()&&sessionUserName()===actor;
+      const legacySet=on=>{const saved=new Set(JSON.parse(localStorage.getItem(storeKey)||"[]"));if(on)saved.add(f.id);else saved.delete(f.id);localStorage.setItem(storeKey,JSON.stringify([...saved]));};
+      sb.onclick=()=>{if(!okAct()||!SIG)return;SIG.set("sin",f.id,true);repaint();
+        try{notify("Exp. "+exp+" marcado «Sin ingreso»: pasó al final de la lista.","ok",{actions:[{label:"Deshacer",fn:()=>{SIG.set("sin",f.id,false);repaint();}}]});}catch(_){}};
+      btn.onclick=()=>{if(!okAct())return;
+        if(hide){const was={sin,desc:st.desc};if(SIG){if(was.sin)SIG.set("sin",f.id,false);if(was.desc)SIG.set("desc",f.id,false);}else legacySet(false);repaint();return;}
+        if(SIG)SIG.set("desc",f.id,true);else legacySet(true);repaint();
+        try{notify("Exp. "+exp+" descartado: pasó al final de la lista.","ok",{actions:[{label:"Deshacer",fn:()=>{if(SIG)SIG.set("desc",f.id,false);else legacySet(false);repaint();}}]});}catch(_){}};
+      (sin?sinRows:hide?descRows:pendRows).push(r);if(sin)nSin++;else if(hide)nDesc++;
     }
-    fold.hidden=!discarded.rows.length;fold.querySelector("summary").textContent="Descartados ("+discarded.rows.length+")";
-    const status=verified+" de "+files.length+" expedientes verificados · "+active.rows.length+" pendientes"+(failed?" · "+failed+" sin verificar":"")+(!finished&&verified+failed<files.length?" · Revisando…":"");
+    {const want=[...pendRows,...descRows,...sinRows],cur=Array.from(active.rows);if(want.length!==cur.length||want.some((r,i)=>cur[i]!==r))want.forEach(r=>active.appendChild(r));}
+    if(!fold.hidden)fold.hidden=true;
+    const status=verified+" de "+files.length+" expedientes verificados · "+pendRows.length+" pendientes"+(nDesc?" · "+nDesc+" descartados":"")+(nSin?" · "+nSin+" sin ingreso":"")+(failed?" · "+failed+" sin verificar":"")+(!finished&&verified+failed<files.length?" · Revisando…":"");
     if(out.firstChild.textContent!==status)out.firstChild.textContent=status;
   };
   job.paint();
@@ -13142,24 +13172,47 @@ function ppNoJsonList(){ let C={}; try{ C=(window.__hjmStatsCensos&&window.__hjm
   const ks=Object.keys(C).filter(k=>C[k]&&Array.isArray(C[k].hx)).sort(), lastK=ks[ks.length-1]||"", M=new Map();
   ks.forEach(k=>C[k].hx.forEach(h=>{ const e=String(h[0]||"").trim(), ek=njKey(e); if(!ek||have.has(ek)||!/\d{3,}/.test(ek)) return; let x=M.get(ek); if(!x){ x={e,first:k,n:0}; M.set(ek,x); } x.last=k; x.n++; x.nom=h[2]||x.nom; x.srv=h[1]||x.srv; x.cama=h[3]||x.cama; }));
   const all=[...M.values()].sort((a,b)=>b.last.localeCompare(a.last)||String(a.nom).localeCompare(String(b.nom))), D=NJ_DESC||{};
-  return {rows:all.filter(x=>!D[njKey(x.e)]),desc:all.filter(x=>D[njKey(x.e)]),lastK}; }
-function ppNoJsonHTML(){ njDescLoad(); const {rows,desc,lastK}=ppNoJsonList(); 
-  const kf=k=>k?k.slice(8)+"."+k.slice(5,7)+"."+k.slice(2,4):"";
-  return `<details class="pp-nj" ${PP_NJ_OPEN?"open":""} ontoggle="PP_NJ_OPEN=this.open"><summary><b>${rows.length}</b> pacientes en censos sin archivo en la app <small>· solo administrador técnico · del más reciente al más antiguo</small></summary><div class="pp-nj-s"><table><thead><tr><th>Último censo</th><th>Primer censo</th><th>Paciente</th><th>Expediente</th><th>Cama</th><th>Clínica</th><th>Censos</th><th></th></tr></thead><tbody>${rows.map(x=>`<tr${x.last===lastK?' class="on"':""}><td>${kf(x.last)}${x.last===lastK?" <em>actual</em>":""}</td><td>${kf(x.first)}</td><td>${esc(x.nom||"—")}</td><td>${esc(x.e)}</td><td>${esc(x.cama||"")}</td><td>${esc(x.srv&&x.srv!=="OTRO"?x.srv:"—")}</td><td>${x.n}</td><td class="pp-nj-acc"><button type="button" class="pp-nj-b" data-njcrear="${esc(x.e)}" data-njk="${x.last}">Crear</button><button type="button" class="pp-nj-x" data-njdesc="${esc(x.e)}" title="Descartar: no se creará (sin nombre, sin nota de ingreso, expediente mal escrito o duplicado)">Descartar</button></td></tr>`).join("")}</tbody></table>${desc.length?`<div class="pp-nj-d"><button type="button" class="pp-nj-dt" data-njshowd>${PP_NJ_SHOWD?"Ocultar":"Ver"} descartados (${desc.length})</button>${PP_NJ_SHOWD?`<table><tbody>${desc.map(x=>{const d=(NJ_DESC||{})[njKey(x.e)]||{};return `<tr class="dsc"><td>${kf(x.last)}</td><td>${esc(x.nom||"—")}</td><td>${esc(x.e)}</td><td>${esc(x.cama||"")}</td><td><small>${esc(d.por||"")}</small></td><td><button type="button" class="pp-nj-b" data-njundo="${esc(x.e)}">Restaurar</button></td></tr>`;}).join("")}</tbody></table>`:""}</div>`:""}</div></details>`; }
+  const SIG=window.__hjmSinIng, sinOf=x=>{ try{ return !!(SIG&&SIG.state("e_"+njKey(x.e)).sin); }catch(_){ return false; } };   /* 13.18 · «Sin ingreso»: del paciente, para todos (_SIN_INGRESO_HJM.json, clave e_<expediente>) */
+  return {rows:all.filter(x=>!D[njKey(x.e)]&&!sinOf(x)),desc:all.filter(x=>D[njKey(x.e)]&&!sinOf(x)),sin:all.filter(sinOf),lastK}; }
+function ppNoJsonHTML(){ njDescLoad(); const {rows,desc,sin,lastK}=ppNoJsonList();
+  const kf=k=>k?k.slice(8)+"."+k.slice(5,7)+"."+k.slice(2,4):"", SIG=!!window.__hjmSinIng;
+  let ING=false, ic=""; try{ ING=typeof window.__hjmIngresoDocPara==="function"&&canPerm("cargar_ingreso"); if(ING&&window.__gmIco) ic=window.__gmIco(); }catch(_){}
+  /* 13.18 · Nadie sale de la lista: pendientes arriba; descartados y «Sin ingreso» al final, atenuados, con su etiqueta y «Volver a mostrar» */
+  const row=(x,kind)=>{ const d=kind==="d"?((NJ_DESC||{})[njKey(x.e)]||{}):null, tag=kind==="s"?'<span class="pp-nj-tag" title="No tiene nota de ingreso en el Drive; no necesita cargarse">Sin ingreso</span>':kind==="d"?`<span class="pp-nj-tag" title="Descartado${d&&d.por?" por "+esc(d.por):""}">Descartado</span>`:"";
+    const acc=kind==="p"?`<button type="button" class="pp-nj-b" data-njcrear="${esc(x.e)}" data-njk="${x.last}">Crear</button>${ING?`<button type="button" class="pp-nj-ing" data-njing="${esc(x.e)}" data-njk="${x.last}" title="Crea al paciente con los datos del censo y, al guardarlo, abre la ventana para cargar su nota de ingreso e indicaciones">${ic}<span>Cargar ingreso</span></button>`:""}${SIG?`<button type="button" class="pp-nj-x" data-njsin="${esc(x.e)}" title="Marcar que no tiene nota de ingreso en el Drive: pasa al final con la etiqueta «Sin ingreso»">Sin ingreso</button>`:""}<button type="button" class="pp-nj-x" data-njdesc="${esc(x.e)}" title="Descartar: pasa al final de la lista (sin nombre, sin nota de ingreso, expediente mal escrito o duplicado)">Descartar</button>`
+      :kind==="s"?`<button type="button" class="pp-nj-b" data-njsinx="${esc(x.e)}">Volver a mostrar</button>`:`<button type="button" class="pp-nj-b" data-njundo="${esc(x.e)}">Volver a mostrar</button>`;
+    return `<tr class="${kind==="p"?(x.last===lastK?"on":""):"dsc"}"><td>${kf(x.last)}${kind==="p"&&x.last===lastK?" <em>actual</em>":""}</td><td>${kf(x.first)}</td><td><span class="pp-nj-nmw">${esc(x.nom||"—")}${tag}</span></td><td>${esc(x.e)}</td><td>${esc(x.cama||"")}</td><td>${esc(x.srv&&x.srv!=="OTRO"?x.srv:"—")}</td><td>${x.n}</td><td class="pp-nj-acc">${acc}</td></tr>`; };
+  const extra=[desc.length?desc.length+" descartados":"",sin.length?sin.length+" sin ingreso":""].filter(Boolean).join(" · ");
+  return `<details class="pp-nj" ${PP_NJ_OPEN?"open":""} ontoggle="PP_NJ_OPEN=this.open"><summary><b>${rows.length}</b> pacientes en censos sin archivo en la app <small>· solo administrador técnico · del más reciente al más antiguo${extra?" · "+extra+" al final":""}</small></summary><div class="pp-nj-s"><table><thead><tr><th>Último censo</th><th>Primer censo</th><th>Paciente</th><th>Expediente</th><th>Cama</th><th>Clínica</th><th>Censos</th><th></th></tr></thead><tbody>${rows.map(x=>row(x,"p")).join("")}${desc.map(x=>row(x,"d")).join("")}${sin.map(x=>row(x,"s")).join("")}</tbody></table></div></details>`; }
+document.addEventListener("click",e=>{ const t=e.target.closest&&e.target.closest("[data-njsin],[data-njsinx]"); if(!t) return; e.preventDefault(); e.stopPropagation();
+  const SIG=window.__hjmSinIng; if(!SIG) return; const exp=t.dataset.njsin||t.dataset.njsinx, on=!!t.dataset.njsin, id="e_"+njKey(exp); if(id==="e_") return;
+  SIG.set("sin",id,on); try{ renderPP(); }catch(_){}
+  if(on) try{ notify("Expediente "+exp+" marcado «Sin ingreso»: pasó al final de la lista.","ok",{actions:[{label:"Deshacer",fn:()=>{ SIG.set("sin",id,false); try{ renderPP(); }catch(_){} }}]}); }catch(_){} },true);
 document.addEventListener("click",async e=>{ const t=e.target.closest&&e.target.closest("[data-njdesc],[data-njundo],[data-njshowd]"); if(!t) return; e.preventDefault(); e.stopPropagation();
   if(t.hasAttribute("data-njshowd")){ PP_NJ_SHOWD=!PP_NJ_SHOWD; try{ renderPP(); }catch(_){} return; }
   const exp=t.dataset.njdesc||t.dataset.njundo, quitar=!!t.dataset.njundo; t.disabled=true;
   try{ NJ_DESC=await gcall("hjmNjDescartar",exp,"",quitar)||{}; try{ renderPP(); }catch(_){}
-    if(!quitar) notify("Expediente "+exp+" descartado de la lista.","ok",{actions:[{label:"Deshacer",fn:async()=>{ try{ NJ_DESC=await gcall("hjmNjDescartar",exp,"",true)||{}; renderPP(); }catch(_){} }}]});
+    if(!quitar) notify("Expediente "+exp+" descartado: pasó al final de la lista.","ok",{actions:[{label:"Deshacer",fn:async()=>{ try{ NJ_DESC=await gcall("hjmNjDescartar",exp,"",true)||{}; renderPP(); }catch(_){} }}]});
   }catch(err){ t.disabled=false; notify((err&&err.code)==="accion"?"Falta actualizar Codigo.gs a la versión 40.":"No se pudo descartar: "+(err&&err.message||err),"error"); } },true);
-document.addEventListener("click",async e=>{ const b=e.target.closest&&e.target.closest("[data-njcrear]"); if(!b) return; e.preventDefault(); e.stopPropagation(); if(b.disabled) return; b.disabled=true; const old=b.textContent; b.textContent="Leyendo…";
-  try{ const exp=b.dataset.njcrear, k=b.dataset.njk, nm="JCF"+k.slice(8)+k.slice(5,7)+k.slice(2,4)+".json"; const L=await cenList(true), x=L.find(z=>z.name===nm); if(!x) throw new Error("No se encontró el censo "+nm);
+/* 13.18 · «Cargar ingreso» en «pacientes en censos sin archivo»: crea al paciente con los datos del censo (misma ventana que «Crear», para verificar) y, en cuanto queda guardado, abre «Cargar notas e indicaciones» de ese paciente. Si ya existe un archivo con ese expediente, no crea otro: abre la ventana directo */
+function njIngTras(exp){ const k=njKey(exp); if(!k) return; const tok={k}; window.__njIngTok=tok; const t0=Date.now(); let closedAt=0;
+  const find=()=>uniqueFiles(DRIVE_FILES||[]).find(f=>njKey(expOf(f))===k);
+  const tick=()=>{ if(window.__njIngTok!==tok) return; const f=find(), d=document.getElementById("dlgCenAdd"), open=!!(d&&d.open);
+    if(f&&!open){ window.__njIngTok=null; setTimeout(()=>{ try{ window.__hjmIngresoDocPara(f.id); }catch(e){ try{ console.error(e); }catch(_){} } },300); return; }
+    if(!open){ if(!closedAt) closedAt=Date.now(); else if(Date.now()-closedAt>20000){ window.__njIngTok=null; return; } } else closedAt=0;
+    if(Date.now()-t0>15*60000){ window.__njIngTok=null; return; } setTimeout(tick,700); };
+  setTimeout(tick,900); }
+document.addEventListener("click",async e=>{ const b=e.target.closest&&e.target.closest("[data-njcrear],[data-njing]"); if(!b) return; e.preventDefault(); e.stopPropagation(); if(b.disabled) return;
+  const ingB=!!b.dataset.njing; if(ingB){ const ya=uniqueFiles(DRIVE_FILES||[]).find(f=>njKey(expOf(f))===njKey(b.dataset.njing)); if(ya){ try{ window.__hjmIngresoDocPara(ya.id); }catch(_){} return; } }
+  b.disabled=true; const oldH=b.innerHTML, old=b.textContent; if(ingB){ const sp=b.querySelector("span"); if(sp) sp.textContent="Leyendo…"; } else b.textContent="Leyendo…";
+  try{ const exp=b.dataset.njcrear||b.dataset.njing, k=b.dataset.njk, nm="JCF"+k.slice(8)+k.slice(5,7)+k.slice(2,4)+".json"; const L=await cenList(true), x=L.find(z=>z.name===nm); if(!x) throw new Error("No se encontró el censo "+nm);
     const r=await cenReadEntry(x), o=r&&r.obj, row=((o&&o.pac)||[]).find(p=>String(p.exp||"").trim().replace(/^0+/,"")===exp.replace(/^0+/,"")); if(!row) throw new Error("El paciente ya no aparece en ese censo");
     const p=Object.assign({},row,{_f:(o&&o.fecha)||k}); const {lastK}=ppNoJsonList();
     let ingp=""; try{ const A=ingAdmissions(exp,{}); ingp=A.slice(0,-1).map(a=>a.f).join(", "); if(!p.ing&&A.length) p.ing=A[A.length-1].f; }catch(_){} if(ingp) p.ingp=ingp;
     if(k===lastK&&typeof window.cenCrearDesdeCenso==="function") await window.cenCrearDesdeCenso(p); else if(typeof window.cenCrearHist==="function") await window.cenCrearHist(p);
+    if(ingB) njIngTras(exp);
   }catch(err){ try{ notify("No se pudo preparar el paciente: "+(err&&err.message||err),"error"); }catch(_){} }
-  finally{ b.disabled=false; b.textContent=old; } },true);
+  finally{ b.disabled=false; if(ingB) b.innerHTML=oldH; else b.textContent=old; } },true);
 
 /* ---------- v2.174 · Menú de tres puntos en cada paciente: Cambiar cama · Dar de alta ---------- */
 const ppExp=f=>String((f.meta&&f.meta.exp)||patientExpFromFileName(f.name)||"");
@@ -20085,7 +20138,19 @@ const AVV={file:AVV_FILE,tipo:"hjm-avisos-vistos",exp:"_AVISOS_VISTOS",nom:"Avis
   merge:(a,b)=>{ const v={}; new Set([...Object.keys(a.v),...Object.keys(b.v)]).forEach(u=>{ const r=Object.assign({},a.v[u]||{}); Object.entries(b.v[u]||{}).forEach(([i,t])=>{ r[i]=Math.max(+r[i]||0,+t||0); }); v[u]=r; }); return {v}; },
   same:(a,b)=>{ const ka=Object.keys(a.v); return ka.length===Object.keys(b.v).length&&ka.every(u=>{ const x=a.v[u], y=b.v[u]; if(!y) return false; const kx=Object.keys(x); return kx.length===Object.keys(y).length&&kx.every(i=>(+x[i]||0)===(+y[i]||0)); }); },   /* 13.12 · compara cada fecha: volver a ocultar un aviso editado también se guarda en Drive */
   keep:d=>d, wire:d=>({vistos:d.v}), canWrite:()=>true};
-[CH,AV,AVV].forEach(st=>{ st.d=st.empty(); st.dirty=false; st.ver=0; st.busy=false; st.again=false; st.err=""; st.ok=false; st.lk=""; st.t=0; });
+/* 13.18 · Lista «Pacientes creados sin nota de ingreso»: «Sin ingreso» es del paciente (lo ven todos) y «Descartar» es de cada cuenta; ambos en _SIN_INGRESO_HJM.json, por elemento; gana la marca más reciente, así que deshacer es otra marca */
+const SI_FILE="_SIN_INGRESO_HJM.json";
+const siOk=i=>/^[\w-]{1,120}$/.test(String(i||""));
+const siCl=m=>{ const r={}; if(m&&typeof m==="object") Object.keys(m).slice(0,5000).forEach(i=>{ const x=m[i]; if(!siOk(i)||!x||typeof x!=="object") return; r[i]={v:x.v?1:0,ts:+x.ts||0}; if(x.by) r[i].by=String(x.by).slice(0,120); }); return r; };
+const siMg=(a,b)=>{ const r=Object.assign({},a); Object.entries(b||{}).forEach(([i,x])=>{ if(!r[i]||(+x.ts||0)>(+r[i].ts||0)) r[i]=x; }); return r; };
+const siSm=(a,b)=>{ const k=Object.keys(a); return k.length===Object.keys(b).length&&k.every(i=>b[i]&&(+b[i].ts||0)===(+a[i].ts||0)&&!b[i].v===!a[i].v); };
+const SI={file:SI_FILE,tipo:"hjm-sin-ingreso",exp:"_SIN_INGRESO",nom:"Pacientes sin nota de ingreso: «Sin ingreso» (de todos) y descartados (por usuario)",
+  empty:()=>({s:{},u:{}}),
+  clean:o=>{ const u={}, src=o&&o.descartes&&typeof o.descartes==="object"?o.descartes:{}; Object.keys(src).slice(0,800).forEach(k=>{ u[String(k).slice(0,120)]=siCl(src[k]); }); return {s:siCl(o&&o.sinIngreso),u}; },
+  merge:(a,b)=>{ const u={}; new Set([...Object.keys(a.u),...Object.keys(b.u)]).forEach(k=>{ u[k]=siMg(a.u[k]||{},b.u[k]); }); return {s:siMg(a.s,b.s),u}; },
+  same:(a,b)=>{ const ka=Object.keys(a.u); return siSm(a.s,b.s)&&ka.length===Object.keys(b.u).length&&ka.every(k=>b.u[k]&&siSm(a.u[k],b.u[k])); },
+  keep:d=>d, wire:d=>({sinIngreso:d.s,descartes:d.u}), canWrite:()=>true};
+[CH,AV,AVV,SI].forEach(st=>{ st.d=st.empty(); st.dirty=false; st.ver=0; st.busy=false; st.again=false; st.err=""; st.ok=false; st.lk=""; st.t=0; });
 const xLsKey=st=>"hjm-x-"+st.file+(st.own?"-"+meK():"");
 function xLoad(st){ const k=xLsKey(st); if(st.lk===k) return; st.lk=k; st.d=st.empty(); st.dirty=false; st.ok=false; st.cache=false; try{ const o=JSON.parse(LS.get(k)||"null"); if(o&&o.w){ st.d=st.keep(st.clean(o.w)); st.dirty=!!o.dirty; st.cache=true; } }catch(_){} }
 function xPersist(st){ try{ LS.set(st.lk||xLsKey(st),JSON.stringify({w:st.wire(st.d),dirty:st.dirty})); }catch(_){} }
@@ -20117,7 +20182,7 @@ async function xSync(st){
       st.err=""; st.ok=true; xPersist(st); break;
     }
   }catch(e){ st.err="No se pudo sincronizar ("+friendly(e)+"). Se reintenta solo."; }
-  finally{ st.busy=false; cmRefreshUI(); if(st.again){ st.again=false; xSyncSoon(st,400); } if((st===AV||st===AVV)&&st.ok) setTimeout(()=>{ try{ avPrefetch(); avPopCheck(); }catch(_){} },30); if(st===AV) window.__hjmAvisosOk=Date.now(); }
+  finally{ st.busy=false; cmRefreshUI(); if(st.again){ st.again=false; xSyncSoon(st,400); } if(st===SI&&st.ok){ SI.at=Date.now(); try{ window.__hjmPendAdmPaint&&window.__hjmPendAdmPaint(); }catch(_){} } if((st===AV||st===AVV)&&st.ok) setTimeout(()=>{ try{ avPrefetch(); avPopCheck(); }catch(_){} },30); if(st===AV) window.__hjmAvisosOk=Date.now(); }
 }
 function xSyncAll(){ [CH,AV,AVV].forEach(st=>{ try{ xSync(st); }catch(_){} }); }
 function chFotoMine(){ try{ const B=window.HJM_BETA, me=meK(); if(!B||!me||(B.shared&&B.shared())) return; const f=B.foto; if(!fotoOK(f)) return; const c=CH.d.fotos[me]; if(c&&c.f===f) return; CH.d.fotos[me]={f,ts:Date.now()}; CH.dirty=true; CH.ver++; xPersist(CH); }catch(_){} }
@@ -20349,6 +20414,12 @@ setInterval(()=>{ try{ cmFabSync(); }catch(_){} },1500);
 addEventListener("online",()=>{ [CH,AV,AVV].forEach(st=>{ if(st.dirty) xSyncSoon(st,500); }); });
 wrap("applyGateUser",()=>{ setTimeout(()=>{ try{ PEEK_TS=Date.now(); xSync(AV); xSync(AVV); xSync(CH); }catch(_){} },150); });
 window.__hjmMsg={CH,AV,AVV,sync:()=>xSyncAll(),cola:()=>avQueue()};
+window.__hjmSinIng={
+  state:id=>{ xLoad(SI); const me=meK(), s=SI.d.s[id], d=(SI.d.u[me]||{})[id]; return {sin:!!(s&&s.v),por:s&&s.v?nameK(s.by||"",s.by||""):"",desc:!!(d&&d.v)}; },
+  set:(kind,id,on)=>{ if(!siOk(id)) return; xLoad(SI); const me=meK(); if(!me) return; const m=kind==="sin"?SI.d.s:(SI.d.u[me]=SI.d.u[me]||{}), p=m[id];
+    if(!p&&!on) return; if(p&&!p.v===!on) return; m[id]={v:on?1:0,ts:Math.max(Date.now(),(p&&+p.ts||0)+1)}; if(kind==="sin") m[id].by=me; xTouch(SI); },
+  sync:force=>{ if(force||!SI.at||Date.now()-SI.at>20000){ SI.at=Date.now(); try{ xSync(SI); }catch(_){} } }
+};
 /* ---- 12.02 · Configuración › Avisos (solo el Técnico): título, negritas, cursiva, subrayado, listas e imágenes ---- */
 let CFG_SUB="cuenta", AV_EDIT="", AV_BUSY=false, AV_ARM="", AV_RARM="";
 const AV_DRAFT_LS="hjm-av-draft";
@@ -22864,7 +22935,8 @@ try{ let cgQ=0; new MutationObserver(()=>{ if(cgQ) return; cgQ=requestAnimationF
 /* Hoja de datos en ventana aislada: la lista de fondo nunca cambia */
 document.addEventListener('click',e=>{ try{ if(window.__hjmChildFormat||!e.target.closest) return; const nw=e.target.closest('#bandNew'); if(nw&&document.body.classList.contains('pp-browse')&&!nw.disabled){ try{ if(typeof can==='function'&&!can('crear_pacientes')) return; }catch(_){} if(window.hjmDatosWindow&&window.hjmDatosWindow('')){ e.preventDefault(); e.stopImmediatePropagation(); } return; } const it=e.target.closest('#ppList .dlg-item[data-id]'); if(!it||!document.body.classList.contains('pp-browse')||V.view) return;
   if(e.target.closest('button,a,input,textarea,select,label,[contenteditable="true"],.pp-pend,.cpy,[data-pp-formats],[data-ppmenu]')) return;
-  if((it.closest('#ppList.by-cama')||(typeof PP_VIEW!=='undefined'&&PP_VIEW==='cama'))&&window.ppFormatsOpen&&typeof ppFrequentAllowed==='function'&&ppFrequentAllowed()){ e.preventDefault(); e.stopImmediatePropagation(); window.__pffPt={x:e.clientX,y:e.clientY}; window.ppFormatsOpen(it); return; }
+  /* 13.18 · Archivo Clínico (recientes) también abre el acceso rápido al presionar la fila (con «Cargar ingreso» si no hay nota de ingreso); la hoja de datos sigue en su botón del encabezado del acceso rápido */
+  if((it.closest('#ppList.by-cama')||(typeof PP_VIEW!=='undefined'&&(PP_VIEW==='cama'||PP_VIEW==='recientes')))&&window.ppFormatsOpen&&typeof ppFrequentAllowed==='function'&&ppFrequentAllowed()){ e.preventDefault(); e.stopImmediatePropagation(); window.__pffPt={x:e.clientX,y:e.clientY}; window.ppFormatsOpen(it); return; }
   if(window.hjmDatosWindow&&window.hjmDatosWindow(it.dataset.id)){ e.preventDefault(); e.stopImmediatePropagation(); } }catch(_){} },true);
 function sheetSync(){ if(window.__hjmChildFormat) return; const m=$i('view-data'), b=document.body; let on=false;
   try{ on=!!m&&isWide()&&!b.classList.contains('pp-browse')&&!V.view&&logged()&&!m.hidden&&getComputedStyle(m).display!=='none'; }catch(_){}
