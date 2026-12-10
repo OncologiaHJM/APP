@@ -351,7 +351,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="12.99">
+<meta name="application-version" content="13.00">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2891,7 +2891,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 12.99 · Fecha de publicación: 10.12.26</div>
+  <div class="app-footer-version">Versión 13.00 · Fecha de publicación: 10.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -23295,12 +23295,15 @@ html:root body #dlgStats #stTab>.sv-nav{top:38px!important;margin-top:0!importan
 </style><script>
 /* v10.60 · Censo: barra horizontal flotante sincronizada con la tabla (siempre visible al pie de la pantalla) · 12.99: primero se lee y luego se escribe, sin trabajo al desplazar la tabla */
 try{(function(){ const mk=sc=>{ const b=document.createElement('div'); b.className='cen-hbar'; b.setAttribute('aria-hidden','true'); b.innerHTML='<div></div>'; sc.after(b);
-        let lock=0; b.addEventListener('scroll',()=>{ if(lock===1) return; lock=2; sc.scrollLeft=b.scrollLeft; requestAnimationFrame(()=>lock=0); },{passive:true}); sc.addEventListener('scroll',()=>{ if(lock===2) return; lock=1; b.scrollLeft=sc.scrollLeft; requestAnimationFrame(()=>lock=0); },{passive:true}); return b; };
+        let who='', wt=0; const own=x=>{ who=x; clearTimeout(wt); wt=setTimeout(()=>{ who=''; },180); };   /* 12.99 · quien se desplaza manda; la otra solo sigue (antes se devolvían la posición y la tabla rebotaba) */
+        b.addEventListener('pointerdown',()=>own('b'),{passive:true}); sc.addEventListener('pointerdown',()=>own('s'),{passive:true}); sc.addEventListener('touchstart',()=>own('s'),{passive:true}); sc.addEventListener('wheel',()=>own('s'),{passive:true});
+        b.addEventListener('scroll',()=>{ if(who==='s') return; if(Math.abs(b.scrollLeft-(b._exp??-9))<=1) return; own('b'); sc._exp=b.scrollLeft; sc.scrollLeft=b.scrollLeft; },{passive:true});
+        sc.addEventListener('scroll',()=>{ if(who==='b') return; if(Math.abs(sc.scrollLeft-(sc._exp??-9))<=1) return; own('s'); if(!b.hidden){ b._exp=sc.scrollLeft; b.scrollLeft=sc.scrollLeft; } },{passive:true}); b._sc=sc; b._own=()=>who; return b; };
   const sync=()=>{ try{ const L=document.querySelectorAll('#cenWrap .cen-scroll, dialog.cen-vw .av-tab'); if(!L.length) return; const blk=!!document.querySelector('dialog[open]:not(.cen-vw)'), H=innerHeight, R=[];
       L.forEach(sc=>{ let b=sc.nextElementSibling; if(!b||!b.classList||!b.classList.contains('cen-hbar')) b=mk(sc);
         if(!sc.offsetParent){ R.push({b,own:false}); return; } const sw=sc.scrollWidth, cw=sc.clientWidth; let own=false, r=null; if(sw>cw+4&&!blk){ r=sc.getBoundingClientRect(); own=r.bottom>H-4&&r.top<H-60; }
         R.push({b,own,sw,cw,l:own?Math.round(r.left+sc.clientLeft):0,sl:sc.scrollLeft,bl:own?b.scrollLeft:0,sc}); });
-      R.forEach(o=>{ const b=o.b; if(b.hidden!==!o.own) b.hidden=!o.own; if(!o.own) return; const w1=o.sw+'px', w2=o.cw+'px', l=o.l+'px'; if(b.firstElementChild.style.width!==w1) b.firstElementChild.style.width=w1; if(b.style.width!==w2) b.style.width=w2; if(b.style.left!==l) b.style.left=l; if(Math.abs(o.bl-o.sl)>1) b.scrollLeft=o.sl; }); }catch(_){} };
+      R.forEach(o=>{ const b=o.b; if(b.hidden!==!o.own) b.hidden=!o.own; if(!o.own) return; const w1=o.sw+'px', w2=o.cw+'px', l=o.l+'px'; if(b.firstElementChild.style.width!==w1) b.firstElementChild.style.width=w1; if(b.style.width!==w2) b.style.width=w2; if(b.style.left!==l) b.style.left=l; if(Math.abs(o.bl-o.sl)>1&&!(b._own&&b._own())){ b._exp=o.sl; b.scrollLeft=o.sl; } }); }catch(_){} };
   let raf=0; const q=e=>{ const t=e&&e.target; if(t&&t.nodeType===1&&t.classList&&(t.classList.contains('cen-scroll')||t.classList.contains('cen-hbar')||t.classList.contains('av-tab'))) return; if(raf) return; raf=requestAnimationFrame(()=>{ raf=0; sync(); }); };
   addEventListener('scroll',q,{passive:true,capture:true}); addEventListener('resize',q); setInterval(()=>{ if(!document.hidden) sync(); },1000); })();
 }catch(e){try{console.error(e);}catch(_){}}
@@ -24535,6 +24538,7 @@ html:root body.pp-browse .band>#syncSt:not(.conn){margin-right:6px!important}
 /* 12.64 · «Cargar censo»: logo de Gemini pequeño y etiqueta «IA» discreta, sin arcoíris */
 html body #btnCarCenso.gm-fill{display:inline-flex!important;align-items:center!important;gap:7px!important}
 html body #btnCarCenso.gm-fill svg.gm-ico{display:inline-block!important;width:15px!important;height:15px!important;flex:none!important}
+html body #cenWrap .cen-scroll,html body .cen-hbar,html body dialog.cen-vw .av-tab{overscroll-behavior-x:none!important}   /* 12.99 · sin el estiramiento elástico de Android al llegar al borde (se veía como un efecto fantasma) */
 html body .cen-hbar{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:var(--surface,#fff)!important}   /* 12.99 · sin desenfoque sobre la tabla al desplazar */
 html:root body #cenToolbar#cenToolbar #btnCarCenso#btnCarCenso svg.gm-ico{display:inline-block!important;width:15px!important;height:15px!important;flex:none!important}   /* 12.98 · el logo de Gemini sí se ve en «Cargar censo» */
 html:root body #cenWrap div.cen-rv.cen-rv-okk{background:#EEF8F1!important;border:1px solid #BFE3CB!important;border-left:5px solid #2E8B57!important;color:#1E6B3A!important}
