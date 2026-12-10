@@ -351,7 +351,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.00">
+<meta name="application-version" content="13.01">
 <script>
 /* 11.08 · Línea del paciente para encabezados (nombre · Exp. · edad · cama si está hospitalizado) y ventanas apiladas: la de fondo no se cierra mientras haya una encima */
 (function(){
@@ -2891,7 +2891,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.00 · Fecha de publicación: 10.12.26</div>
+  <div class="app-footer-version">Versión 13.01 · Fecha de publicación: 10.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -14922,7 +14922,7 @@ function cenSendOpen(){
 /* ---------- Pantalla ---------- */
 const CEN_COLS=[["cama","CAMA",66],["nombre","NOMBRE",130],["edad","EDAD",54],["exp","EXP",84],["fnac","F.NAC",84],["ads","ADSCRITO",100],["dx","DIAGNÓSTICO",300],["clin","CLINICA",80],["eh","EH",40],["ing","INGRESO",88],["cir","CIRUGIAS / BJ",380],["qt","QT / RT",220],["mt","MT",120],["labs","LABS",380],["pend","PENDIENTE",170],["est","ESTATUS",120]];
 const CEN_PW2=[3.61, 6.71, 2.69, 4.53, 4.7, 4.7, 11.58, 3.86, 2.35, 4.87, 12.25, 6.21, 4.36, 11.92, 6.88, 5.37];
-const CEN_BTN=new Set(["cama","nombre","edad","exp","fnac","ads","clin","eh"]), CEN_TA=new Set(["dx","ing","cir","qt","mt","labs","pend","est"]);
+const CEN_BTN=new Set(["cama","nombre","edad","exp","fnac","ads","clin","eh","ing"]), CEN_TA=new Set(["dx","cir","qt","mt","labs","pend","est"]);   /* 13.01 · la fecha de ingreso ya no se escribe libre en la celda: se cambia en su ventana, con validación */
 const CEN_ICO_PEN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>';
 const CEN_ICO_FLD='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v1M3 7v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2H3z"/></svg>';
 const CEN_ICO_CPY='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>';
@@ -14948,7 +14948,7 @@ function cenRowMatch(r){
 const cenVisible=cen=>cenOrdered((cen.pac||[]).filter(r=>(!r.exc||CEN.showEx)&&cenRowMatch(r)));
 function cenRowHTML(r,fecha,actions=true){
   const tds=CEN_COLS.map(([f],i)=>{ const v=r[f]==null?"":String(r[f]); let inner;
-    if(CEN_BTN.has(f)) return `<td class="bt lk" data-cf="${f}" title="Doble clic para cambiar"><span>${esc(v)}</span></td>`;
+    if(CEN_BTN.has(f)) return `<td class="bt lk" data-cf="${f}" tabindex="0" title="Toca para copiar o cambiar"><span>${esc(v)}</span></td>`;
     else if(f==="est"&&r.sec==="H") return `<td class="bt estc" tabindex="0" role="button" data-estpop title="Elegir estatus"><span>${esc(v)}</span></td>`;
     else if(CEN_TA.has(f)) inner=`<textarea data-f="${f}" rows="1" spellcheck="false" autocomplete="off">${esc(v)}</textarea>`;
     else return `<td class="ro">${esc(v)}</td>`;
@@ -15688,7 +15688,8 @@ function cenMenu(btn,full,exc){
   const k=btn.closest("tr").dataset.k, I=(i,t,a,c)=>`<button type="button" role="menuitem" data-act="${a}"${c?` class="${c}"`:""}>${i}<span>${t}</span></button>`;
   const el=document.createElement("div"); el.className="pp-menu cen-hm"; el.setAttribute("role","menu");
   const DT=canPerm("ver_datos")?I(CEN_IC.datos,"Hoja de Datos","datos"):"";
-  el.innerHTML=DT+(!CW?"":full?I(CEN_IC.edit,"Editar paciente","edit")+I(PP_ICO.bed,"Cambiar cama","cama")+I(PP_ICO.ads,"Cambiar adscrito","ads")+I(PP_ICO.clin,"Cambiar clínica","clin")+I(CEN_IC.copy,"Copiar fila","copy")+I(PP_ICO.out,"Dar de alta","alta","danger")+I(PP_ICO.def,"Defunción","def","danger")+I(CEN_IC.del,"Borrar del censo","quitar","danger"):I(exc?PP_ICO.out:CEN_IC.del,exc?"Volver al censo":"Borrar del censo",exc?"volver":"quitar",exc?"":"danger"));
+  const G=t=>`<div class="cen-hm-g" role="presentation">${t}</div>`, ICAL='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>';   /* 13.01 · menú agrupado: Paciente · Cambiar · Copiar · Salida */
+  el.innerHTML=(full?G("Paciente"):"")+DT+(full&&CW?I(CEN_IC.edit,"Editar datos del paciente","edit"):"")+(!CW?(full?G("Copiar")+I(CEN_IC.copy,"Copiar fila","copy")+I(CEN_IC.copy,"Copiar nombre y expediente","copy2"):""):full?G("Cambiar")+I(PP_ICO.bed,"Cama","cama")+I(PP_ICO.ads,"Adscrito","ads")+I(PP_ICO.clin,"Clínica","clin")+I(ICAL,"Fecha de ingreso","ing")+G("Copiar")+I(CEN_IC.copy,"Copiar fila","copy")+I(CEN_IC.copy,"Copiar nombre y expediente","copy2")+G("Salida")+I(PP_ICO.out,"Dar de alta","alta","danger")+I(PP_ICO.def,"Defunción","def","danger")+I(CEN_IC.del,"Borrar del censo","quitar","danger"):I(exc?PP_ICO.out:CEN_IC.del,exc?"Volver al censo":"Borrar del censo",exc?"volver":"quitar",exc?"":"danger"));
   document.body.appendChild(el); const r=btn.getBoundingClientRect(), w=el.offsetWidth, h=el.offsetHeight; let x=Math.min(Math.max(8,r.left),innerWidth-w-8), y=r.bottom+4; if(y+h>innerHeight-8) y=Math.max(8,r.top-h-4); el.style.left=Math.round(x)+"px"; el.style.top=Math.round(y)+"px";
   const off=e=>{ if(!el.contains(e.target)) close(); }, close=()=>{ el.remove(); document.removeEventListener("pointerdown",off,true); removeEventListener("scroll",close,true); };
   document.addEventListener("pointerdown",off,true); addEventListener("scroll",close,true);
@@ -15696,6 +15697,8 @@ function cenMenu(btn,full,exc){
     if(act==="datos") return cenOpenDatos(k);
     if(act==="edit") return cenOpenEditor(k);
     if(act==="copy") return cenCopyRow(k);
+    if(act==="copy2"){ const rw=(CEN.cur&&CEN.cur.pac||[]).find(x=>x.k===k); if(rw) cenCopyTxt(String(rw.nombre||"")+" "+String(rw.exp||""),"Nombre y expediente copiados"); return; }
+    if(act==="ing"){ const td=btn.closest("tr").querySelector('td[data-cf="ing"]'); if(td) cenIngPop(td,k); return; }
     if(CEN.mode!=="hist"){ if(act==="cama") return ppChangeBed(k); if(act==="ads") return ppChangeAds(k); if(act==="clin") return ppChangeClinic(k); if(act==="alta") return ppDischarge(k); if(act==="def") return ppDefuncion(k); }
     else if(act==="ads"||act==="clin"){ const row=(CEN.cur&&CEN.cur.pac||[]).find(x=>x.k===k); if(row) cenHistPen(row,act); return; }
     cenHistAct(k,act); };
@@ -15709,7 +15712,58 @@ try{(function(){ const w=$("cenWrap"); if(!w) return;
     if(f==="cama"){ if(hist) cenHistPen(row,"cama"); else ppChangeBed(k); }
     else if(f==="ads"){ if(hist) cenHistPen(row,"ads"); else ppChangeAds(k); }
     else if(f==="clin"){ if(hist) cenHistPen(row,"clin"); else ppChangeClinic(k); }
+    else if(f==="ing") cenIngPop(td,k);
     else if(["nombre","edad","exp","fnac"].includes(f)) cenOpenEditor(k); });
+})();
+}catch(e){try{console.error(e);}catch(_){}}
+
+/* 13.01 · Celdas protegidas del censo: un toque muestra «Copiar» y «Cambiar…» (sirve igual en tableta, donde no hay doble clic); flechas para moverse entre celdas */
+const CEN_CF_LBL={cama:"Cama",nombre:"Nombre",edad:"Edad",exp:"Expediente",fnac:"Fecha de nacimiento",ads:"Adscrito",clin:"Clínica",eh:"Días de estancia",ing:"Fecha de ingreso"};
+function cenCopyTxt(txt,msg){ const ok=()=>{ try{ toast(msg||"Copiado"); }catch(_){} }; const fb=()=>{ const t=document.createElement("textarea"); t.value=txt; t.style.cssText="position:fixed;opacity:0"; document.body.appendChild(t); t.select(); try{ document.execCommand("copy"); ok(); }catch(_){} t.remove(); }; try{ navigator.clipboard.writeText(txt).then(ok,fb); }catch(_){ fb(); } }
+function cenPopAt(el,anchor){ document.body.appendChild(el); const r=anchor.getBoundingClientRect(), w=el.offsetWidth, h=el.offsetHeight; let x=Math.min(Math.max(8,r.left),innerWidth-w-8), y=r.bottom+4; if(y+h>innerHeight-8) y=Math.max(8,r.top-h-4); el.style.left=Math.round(x)+"px"; el.style.top=Math.round(y)+"px";
+  const close=()=>{ el.remove(); document.removeEventListener("pointerdown",off,true); removeEventListener("scroll",onS,true); document.removeEventListener("keydown",onK,true); }, off=e=>{ if(!el.contains(e.target)&&!anchor.contains(e.target)) close(); }, onS=e=>{ if(!el.contains(e.target)) close(); }, onK=e=>{ if(e.key==="Escape"){ e.preventDefault(); close(); try{ anchor.focus({preventScroll:true}); }catch(_){} } };
+  setTimeout(()=>{ document.addEventListener("pointerdown",off,true); addEventListener("scroll",onS,true); document.addEventListener("keydown",onK,true); },0); el._close=close; return close; }
+function cenCellChip(td){ document.querySelectorAll(".cen-chip,.cen-ingpop").forEach(x=>x._close?x._close():x.remove());
+  const tr=td.closest("tr[data-k]"); if(!tr) return; const k=tr.dataset.k, f=td.dataset.cf, row=(CEN.cur&&CEN.cur.pac||[]).find(x=>x.k===k); if(!row) return;
+  const v=String(row[f]==null?"":row[f]), CW=accessCensusWrite()&&(CEN.mode!=="hist"||CEN.edit), hist=CEN.mode==="hist";
+  const act={cama:"Cambiar cama",ads:"Cambiar adscrito",clin:"Cambiar clínica",ing:"Cambiar fecha de ingreso",nombre:"Editar datos del paciente",exp:"Editar datos del paciente",fnac:"Editar datos del paciente",edad:"Editar datos del paciente"}[f];
+  const el=document.createElement("div"); el.className="pp-menu cen-chip"; el.setAttribute("role","menu");
+  el.innerHTML=`<div class="cen-chip-h"><small>${esc(CEN_CF_LBL[f]||f)}</small><b>${esc(v||"—")}</b></div>`+(v?`<button type="button" role="menuitem" data-c="copy">${CEN_IC.copy}<span>Copiar</span></button>`:"")+(f==="nombre"&&row.exp?`<button type="button" role="menuitem" data-c="copy2">${CEN_IC.copy}<span>Copiar nombre y expediente</span></button>`:"")+(CW&&act?`<button type="button" role="menuitem" data-c="ch">${CEN_IC.edit}<span>${act}</span></button>`:"")+(f==="eh"?`<p class="cen-chip-n">Se calcula sola con la fecha de ingreso.</p>`:f==="edad"?`<p class="cen-chip-n">Se calcula con la fecha de nacimiento.</p>`:"");
+  const close=cenPopAt(el,td);
+  el.onclick=e=>{ const b=e.target.closest("[data-c]"); if(!b) return; close(); const c=b.dataset.c;
+    if(c==="copy") return cenCopyTxt(v,CEN_CF_LBL[f]+" copiado");
+    if(c==="copy2") return cenCopyTxt(v+" "+row.exp,"Nombre y expediente copiados");
+    if(f==="cama"){ if(hist) cenHistPen(row,"cama"); else ppChangeBed(k); }
+    else if(f==="ads"){ if(hist) cenHistPen(row,"ads"); else ppChangeAds(k); }
+    else if(f==="clin"){ if(hist) cenHistPen(row,"clin"); else ppChangeClinic(k); }
+    else if(f==="ing") cenIngPop(td,k);
+    else cenOpenEditor(k); };
+  const b0=el.querySelector("button"); if(b0) try{ b0.focus({preventScroll:true}); }catch(_){} }
+function cenIngPop(td,k){ if(!accessCensusWrite()||(CEN.mode==="hist"&&!CEN.edit)) return; document.querySelectorAll(".cen-chip,.cen-ingpop").forEach(x=>x._close?x._close():x.remove());
+  const tr=td.closest("tr[data-k]"), row=(CEN.cur&&CEN.cur.pac||[]).find(x=>x.k===k); if(!tr||!row) return;
+  const el=document.createElement("div"); el.className="pp-menu cen-ingpop"; el.setAttribute("role","dialog"); el.setAttribute("aria-label","Cambiar fecha de ingreso");
+  el.innerHTML=`<label class="cen-chip-h"><small>Fecha de ingreso</small><input inputmode="numeric" maxlength="8" placeholder="DD.MM.AA" autocomplete="off" value="${esc(row.ing||"")}"></label><p class="cen-chip-n" data-m>Los días de estancia se recalculan solos.</p><div class="cen-ingb"><button type="button" data-x>Cancelar</button><button type="button" data-ok class="pri">Guardar</button></div>`;
+  const close=cenPopAt(el,td), inp=el.querySelector("input"), msg=el.querySelector("[data-m]");
+  inp.addEventListener("input",()=>{ const dg=inp.value.replace(/\D/g,"").slice(0,6); inp.value=dg.replace(/^(\d{2})(\d)/,"$1.$2").replace(/^(\d{2}\.\d{2})(\d)/,"$1.$2"); msg.classList.remove("err"); msg.textContent="Los días de estancia se recalculan solos."; });
+  const save=()=>{ const v=inp.value.trim(); if(v&&!parts(v)){ msg.classList.add("err"); msg.textContent="Escribe la fecha completa: DD.MM.AA"; inp.focus(); return; }
+    if(v){ try{ const p=parts(v), d=new Date(2000+ +p.yy,+p.mm-1,+p.dd); if(d.getTime()>Date.now()+864e5){ msg.classList.add("err"); msg.textContent="La fecha no puede ser futura."; inp.focus(); return; } }catch(_){} }
+    close(); if(v===String(row.ing||"")) return; const fake={dataset:{f:"ing"},value:v,defaultValue:String(row.ing||""),closest:()=>tr}; cenCommit(fake); };
+  el.querySelector("[data-ok]").onclick=save; el.querySelector("[data-x]").onclick=()=>close();
+  inp.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); save(); } });
+  setTimeout(()=>{ try{ inp.focus({preventScroll:true}); inp.select(); }catch(_){} },0); }
+try{(function(){ const w=$("cenWrap"); if(!w) return;
+  w.addEventListener("click",e=>{ if(e.detail>1) return; const td=e.target.closest&&e.target.closest("table.cen td[data-cf]"); if(!td||e.target.closest("button")) return; const tr=td.closest("tr[data-k]"); if(!tr) return;
+    clearTimeout(w._chipT); w._chipT=setTimeout(()=>{ if(td.isConnected) cenCellChip(td); },230); });
+  w.addEventListener("dblclick",e=>{ clearTimeout(w._chipT); },true);
+  w.addEventListener("keydown",e=>{ const t=e.target;
+    if(t.matches&&t.matches("table.cen td[data-cf]")&&(e.key==="Enter"||e.key===" ")){ e.preventDefault(); cenCellChip(t); return; }
+    /* Ctrl/Alt + flechas: moverse a la celda de arriba/abajo/izquierda/derecha, como en una hoja de cálculo */
+    if(!(e.ctrlKey||e.altKey)||e.shiftKey||!/^Arrow(Up|Down|Left|Right)$/.test(e.key)) return; const td=t.closest&&t.closest("table.cen td"); if(!td||!(t.matches("textarea,[data-cf]"))) return; const tr=td.closest("tr"); if(!tr) return;
+    const cells=r=>[...r.children].filter(c=>c.querySelector(":scope>textarea")||c.matches("[data-cf],[data-estpop]")), focusCell=c=>{ if(!c) return false; const ta=c.querySelector(":scope>textarea"); const x=ta||c; try{ x.focus({preventScroll:false}); if(ta){ const n=ta.value.length; ta.setSelectionRange(n,n); } }catch(_){} try{ c.scrollIntoView({block:"nearest",inline:"nearest"}); }catch(_){} return true; };
+    const ci=[...tr.children].indexOf(td);
+    if(e.key==="ArrowLeft"||e.key==="ArrowRight"){ const L=cells(tr), i=L.indexOf(td), n=L[i+(e.key==="ArrowRight"?1:-1)]; if(n){ e.preventDefault(); focusCell(n); } return; }
+    let r=tr; do{ r=e.key==="ArrowDown"?r.nextElementSibling:r.previousElementSibling; }while(r&&!r.matches("tr[data-k]"));
+    if(r){ e.preventDefault(); focusCell(r.children[ci]); } });
 })();
 }catch(e){try{console.error(e);}catch(_){}}
 
@@ -24538,6 +24592,22 @@ html:root body.pp-browse .band>#syncSt:not(.conn){margin-right:6px!important}
 /* 12.64 · «Cargar censo»: logo de Gemini pequeño y etiqueta «IA» discreta, sin arcoíris */
 html body #btnCarCenso.gm-fill{display:inline-flex!important;align-items:center!important;gap:7px!important}
 html body #btnCarCenso.gm-fill svg.gm-ico{display:inline-block!important;width:15px!important;height:15px!important;flex:none!important}
+html body .pp-menu .cen-hm-g{padding:8px 11px 3px;font:700 10.5px/1.2 var(--ui,system-ui);letter-spacing:.06em;text-transform:uppercase;color:#7A8797}
+html body .pp-menu .cen-hm-g:first-child{padding-top:4px}
+html body .pp-menu.cen-chip,html body .pp-menu.cen-ingpop{min-width:200px;max-width:min(320px,calc(100vw - 16px));background:var(--surface,#fff);border:1px solid #D5DCE8;border-radius:12px;box-shadow:0 12px 32px rgba(20,34,60,.18)}
+html body .cen-chip-h{display:flex;flex-direction:column;gap:2px;padding:6px 11px 8px;border-bottom:1px solid #EEF1F5;margin-bottom:4px}
+html body .cen-chip-h small{font:700 10.5px/1.2 var(--ui,system-ui);letter-spacing:.06em;text-transform:uppercase;color:#7A8797}
+html body .cen-chip-h b{font-size:14px;color:#14223C;overflow-wrap:anywhere}
+html body .cen-ingpop .cen-chip-h input{margin-top:4px;padding:8px 10px;border:1px solid #C9D3E0;border-radius:9px;font:600 15px var(--ui,system-ui);letter-spacing:.04em;width:100%;box-sizing:border-box}
+html body .cen-chip-n{margin:4px 11px 6px;font-size:12px;color:#5B6B80}
+html body .cen-chip-n.err{color:#B5473A;font-weight:700}
+html body .cen-ingb{display:flex;justify-content:flex-end;gap:8px;padding:4px 8px 6px}
+html body .pp-menu .cen-ingb button{width:auto;padding:8px 14px;border:1px solid #D5DCE8;border-radius:9px;background:#fff;justify-content:center}
+html body .pp-menu .cen-ingb button.pri{background:#1F5FAD;border-color:#1F5FAD;color:#fff}
+html body #cenWrap table.cen td[data-cf]{cursor:pointer}
+html body #cenWrap table.cen td[data-cf]:focus-visible{outline:2px solid #2E75B6;outline-offset:-2px}
+html body #cenWrap table.cen tbody tr[data-k]:focus-within>td{background-color:color-mix(in srgb,#2E75B6 6%,transparent)}
+html body #cenWrap table.cen tbody tr[data-k]>td:focus-within{box-shadow:inset 0 0 0 2px color-mix(in srgb,#2E75B6 60%,transparent)}   /* 13.01 · celda y fila activas resaltadas */
 html body #cenWrap .cen-scroll,html body .cen-hbar,html body dialog.cen-vw .av-tab{overscroll-behavior-x:none!important}   /* 12.99 · sin el estiramiento elástico de Android al llegar al borde (se veía como un efecto fantasma) */
 html body .cen-hbar{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:var(--surface,#fff)!important}   /* 12.99 · sin desenfoque sobre la tabla al desplazar */
 html:root body #cenToolbar#cenToolbar #btnCarCenso#btnCarCenso svg.gm-ico{display:inline-block!important;width:15px!important;height:15px!important;flex:none!important}   /* 12.98 · el logo de Gemini sí se ve en «Cargar censo» */
