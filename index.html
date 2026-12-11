@@ -367,7 +367,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.57">
+<meta name="application-version" content="13.58">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3039,7 +3039,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.57 · Fecha de publicación: 11.12.26</div>
+  <div class="app-footer-version">Versión 13.58 · Fecha de publicación: 11.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -11569,7 +11569,12 @@ let SAVED_FMT={};
 function toast(msg,sub,ms){const d=document.createElement("div");d.className="toast";d.setAttribute("role","status");const t=document.createElement("b");t.className="toast-t";t.textContent=msg;d.appendChild(t);if(sub){const u=document.createElement("small");u.className="toast-s";u.textContent=sub;d.appendChild(u);}document.querySelectorAll(".toast").forEach(x=>x.remove());document.body.appendChild(d);setTimeout(()=>d.remove(),ms||3200);}
 /* Avisos emergentes: ok / warn / err / info (con botón de acción opcional) */
 let _popT=0;
+function hjmCuotaTxt(msg){ try{ const t=String(msg==null?"":msg); if(!/demasiadas veces para un mismo d[ií]a|too many times for one day|urlfetch/i.test(t)) return msg;
+  const now=new Date(), la=new Date(now.toLocaleString("en-US",{timeZone:"America/Los_Angeles"})), ms=((24-la.getHours())*60-la.getMinutes())*60000-la.getSeconds()*1000, r=new Date(now.getTime()+ms+60000), z=n=>String(n).padStart(2,"0");
+  return "Tokens agotados: la IA alcanzó su límite de hoy. Se restablecen el "+z(r.getDate())+"."+z(r.getMonth()+1)+"."+String(r.getFullYear()).slice(2)+" alrededor de las "+z(r.getHours())+":"+z(r.getMinutes())+" h."; }catch(_){ return msg; } }
+try{ window.__hjmCuotaTxt=hjmCuotaTxt; }catch(_){}
 function notify(msg,kind="info",opt={}){
+  msg=hjmCuotaTxt(msg);
   const h=$("popHost"); if(!h||h.querySelector("dialog[open]")) return; clearTimeout(_popT); h.replaceChildren(); h.classList.toggle("centered",!!opt.center);
   const close=()=>{const modal=h.querySelector("dialog[open]");if(modal)modal.close();h.replaceChildren();h.classList.remove("centered");};
   const ic={ok:"✓",warn:"!",err:"×",info:""}[kind]||"";
@@ -12321,7 +12326,7 @@ function setBase(obj){LOADED_BASE={k:expKey((obj.datos||{}).expediente),datos:jc
 /* 13.48 · Diagnóstico IA (CIE-11) y Etapa IA (estadio y TNM): no se editan; los asigna Gemini en el servidor (hjmDxIA) y los guarda en datos.dxIA / datos.tnmIA del JSON.
    Se revisa solo, en segundo plano, cada vez que se abre o se guarda al paciente: el servidor compara una firma del expediente (diagnóstico, cirugías, QT/RT, número de notas, reportes y altas)
    y solo llama a Gemini si cambió. El botón ↻ lo fuerza. */
-const DXIA={t:0,last:{},busy:{},mem:{}};
+const DXIA={t:0,last:{},busy:{},mem:{},auto:{}};
 function dxiaExp(){ return String(($("expediente")||{}).value||"").trim(); }
 function dxiaCan(k){ try{ return typeof canPerm!=="function"||canPerm(k); }catch(_){ return false; } }
 function dxiaPaint(){ try{ const a=$("dxIAOut"),b=$("tnmIAOut"); if(!a||!b) return; { const ver=dxiaCan("ver_dx_ia"), rec=ver&&dxiaCan("recargar_dx_ia"); document.querySelectorAll(".dxia-f").forEach(x=>{ if(x.hidden===ver) x.hidden=!ver; }); document.querySelectorAll("[data-dxia-r]").forEach(x=>{ if(x.hidden===rec) x.hidden=!rec; }); if(!ver) return; } try{ if(typeof window.__gmIco==="function") document.querySelectorAll("[data-dxia-gm]:empty").forEach(x=>{ const h=window.__gmIco(); if(h) x.innerHTML=h; }); }catch(_){} const ex=dxiaExp(), k=ex?expKey(ex):"", m=(k&&DXIA.mem[k])||null, bd=(k&&typeof LOADED_BASE!=="undefined"&&LOADED_BASE&&LOADED_BASE.datos&&LOADED_BASE.k===k)?LOADED_BASE.datos:{};
@@ -12332,12 +12337,12 @@ function dxiaPaint(){ try{ const a=$("dxIAOut"),b=$("tnmIAOut"); if(!a||!b) retu
 function dxiaRun(forzar){ try{ if(!dxiaCan("ver_dx_ia")||(forzar&&!dxiaCan("recargar_dx_ia"))) return; const ex=dxiaExp(); if(!ex) return; const k=expKey(ex); if(!k||DXIA.busy[k]) return;
   const call=typeof window.hjmLongCall==="function"?window.hjmLongCall:null, aviso=(t,c)=>{ if(forzar) try{ notify(t,c||"warn"); }catch(_){} };
   if(!call){ aviso("Sin conexión con el servidor: no se pudo actualizar el diagnóstico con IA."); return; }
-  if(!forzar){ const falta=60000-(Date.now()-(DXIA.last[k]||0)); if(falta>0){ clearTimeout(DXIA.t); DXIA.t=setTimeout(()=>dxiaRun(false),falta+500); return; } if((typeof DIRTY!=="undefined"&&DIRTY)||(typeof SAVING!=="undefined"&&SAVING)){ clearTimeout(DXIA.t); DXIA.t=setTimeout(()=>dxiaRun(false),8000); return; } }
-  DXIA.last[k]=Date.now(); DXIA.busy[k]=1; dxiaPaint();
+  if(!forzar){ try{ const m=DXIA.mem[k], b=(typeof LOADED_BASE!=="undefined"&&LOADED_BASE&&LOADED_BASE.k===k&&LOADED_BASE.datos)||null; if((m&&m.dx)||(b&&String(b.dxIA||"").trim())||DXIA.auto[k]) return; }catch(_){} const falta=60000-(Date.now()-(DXIA.last[k]||0)); if(falta>0){ clearTimeout(DXIA.t); DXIA.t=setTimeout(()=>dxiaRun(false),falta+500); return; } if((typeof DIRTY!=="undefined"&&DIRTY)||(typeof SAVING!=="undefined"&&SAVING)){ clearTimeout(DXIA.t); DXIA.t=setTimeout(()=>dxiaRun(false),8000); return; } }
+  DXIA.last[k]=Date.now(); DXIA.busy[k]=1; if(!forzar) DXIA.auto[k]=1; dxiaPaint();
   Promise.resolve().then(()=>call("hjmDxIA",{exp:ex,forzar:!!forzar})).then(r=>{ if(!r||typeof r!=="object") return; DXIA.mem[k]={dx:String(r.dx||""),tnm:String(r.tnm||""),act:String(r.act||"")};
     try{ if(typeof LOADED_BASE!=="undefined"&&LOADED_BASE&&LOADED_BASE.datos&&LOADED_BASE.k===k) Object.assign(LOADED_BASE.datos,{dxIA:DXIA.mem[k].dx,tnmIA:DXIA.mem[k].tnm,dxIAAct:DXIA.mem[k].act,dxIAFirma:String(r.firma||"")}); }catch(_){}
     aviso("Diagnóstico y etapa con IA actualizados.","ok"); },
-   e=>{ aviso("No se pudo actualizar el diagnóstico con IA: "+String((e&&e.message)||e)); }).then(()=>{ delete DXIA.busy[k]; dxiaPaint(); }); }catch(_){} }
+   e=>{ const t=String((e&&e.message)||e), q=hjmCuotaTxt(t); aviso(q!==t?q:"No se pudo actualizar el diagnóstico con IA: "+t); }).then(()=>{ delete DXIA.busy[k]; dxiaPaint(); }); }catch(_){} }
 function dxiaKick(){ try{ const k=expKey(dxiaExp()); if(k&&DXIA.mem[k]&&LOADED_BASE&&LOADED_BASE.k===k&&LOADED_BASE.datos&&LOADED_BASE.datos.dxIAFirma!==undefined&&!DXIA.busy[k]) delete DXIA.mem[k]; }catch(_){} dxiaPaint(); clearTimeout(DXIA.t); DXIA.t=setTimeout(()=>dxiaRun(false),6000); }
 try{ document.addEventListener("click",e=>{ const b=e.target&&e.target.closest&&e.target.closest("[data-dxia-r]"); if(!b) return; e.preventDefault(); dxiaRun(true); });
   document.addEventListener("change",e=>{ if(e.target&&e.target.id==="expediente") dxiaPaint(); }); }catch(_){}
@@ -25302,7 +25307,7 @@ try{(function(){
       $i('resEd').innerHTML=toHTML(S.md.trim()?colorProt(S.md):(canEdit()?SKEL:'')); $i('resLab').innerHTML=toHTML(S.lb); estado(''); botones(); upd(dd.resumenAct||'');
       S.md=toMd($i('resEd')); S.lb=toMd($i('resLab')); S.dirty=false; }
   /* 13.51 · si el paciente no tiene resumen, al abrir la ventana se genera solo con Gemini (mismo camino que «Actualizar resumen») */
-  function autoGen(){ try{ if(!S.open||!S.id||S.dirty||S.prev) return; const t=String((S.obj&&S.obj.datos&&S.obj.datos.resumenHJM)||'').replace(/\*\*[^*\n]*\*\*/g,'').trim(); if(t||!canGem()||!canEdit()||typeof window.hjmLongCall!=='function') return; const id0=S.id; setTimeout(()=>{ if(S.open&&S.id===id0&&!S.dirty&&!S.prev) actualizar(); },0); }catch(_){} }
+  function autoGen(){ return; /* 13.58 · sin generación automática: solo con el botón */ try{ if(!S.open||!S.id||S.dirty||S.prev) return; const t=String((S.obj&&S.obj.datos&&S.obj.datos.resumenHJM)||'').replace(/\*\*[^*\n]*\*\*/g,'').trim(); if(t||!canGem()||!canEdit()||typeof window.hjmLongCall!=='function') return; const id0=S.id; setTimeout(()=>{ if(S.open&&S.id===id0&&!S.dirty&&!S.prev) actualizar(); },0); }catch(_){} }
   async function abrir(id){
     if(S.busy) return; if(typeof canPerm==='function'&&!canPerm('ver_resumen')){ try{ accessRequire('ver_resumen'); }catch(_){ say('Tu usuario no tiene el permiso «Ver resumen».','warn'); } return; }
     S.busy=true; const d=ensure(); S.open=true; S.prev=null; S.dirty=false; S.id=''; S.exp=''; S.obj=null; $i('resUndo').hidden=true; $i('resTitle').textContent='Resumen'; estado('Cargando…'); $i('resEd').innerHTML=''; $i('resLab').innerHTML=''; try{ const c=$i('resPend'); c.innerHTML=''; delete c.dataset.pend; }catch(_){} botones(); if(!d.open) d.showModal();
@@ -26666,7 +26671,7 @@ try{(function(){
       c.exp=String(d.expediente||'').trim(); c.identificacion=[c.exp?'Exp. '+c.exp:'',[sx,ed?ed+' a':''].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
       c.subtitulo=[String(d.medico||'').trim(),String(d.clinica||'').trim()].filter(Boolean).join(' · ');
       CACHE.set(id,c); muestra(id,c);
-    }catch(e){ if(run!==RUN) return; sl.classList.remove('is-load'); sl.innerHTML='<div class="ac-wait err"><b>No se pudo generar la presentación</b><small>'+H(String(e&&e.message||e||'').slice(0,300))+'</small></div>'; $i('acPR').hidden=true; estado(''); const b=document.createElement('button'); b.type='button'; b.className='ac-b'; b.textContent='Reintentar'; b.onclick=()=>genera(id); sl.firstChild.appendChild(b); } }
+    }catch(e){ if(run!==RUN) return; sl.classList.remove('is-load'); sl.innerHTML='<div class="ac-wait err"><b>No se pudo generar la presentación</b><small>'+H(String((window.__hjmCuotaTxt?window.__hjmCuotaTxt(String(e&&e.message||e||'')):(e&&e.message||e||''))).slice(0,300))+'</small></div>'; $i('acPR').hidden=true; estado(''); const b=document.createElement('button'); b.type='button'; b.className='ac-b'; b.textContent='Reintentar'; b.onclick=()=>genera(id); sl.firstChild.appendChild(b); } }
   function presenta(id){ if(!can('academia')){ say('Tu usuario no tiene el permiso «Academia».','warn'); return; } const d=pdlg(); $i('acPT').textContent='Presentación del caso'; if(!d.open) d.showModal(); if(CACHE.has(id)) muestra(id,CACHE.get(id)); else genera(id); }
   function descarga(){ if(!CUR) return; try{ const b=pptx(CUR.E,CUR.c.titulo||'Caso clínico'), a=document.createElement('a'), u=URL.createObjectURL(b); a.href=u; a.download='Caso_'+(String(CUR.c.exp||'').replace(/[^\w-]/g,'')||'clinico')+'.pptx'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),30000); estado('Descargada ✓'); }catch(e){ estado('No se pudo crear el archivo.',true); try{ console.error(e); }catch(_){} } }
   /* ---------- 13.55 · Puntos Clave: repaso puntual del caso y sugerencias de estudio (Gemini, hjmPuntosClave) ---------- */
@@ -26699,7 +26704,7 @@ try{(function(){
       const texto=String(g&&g.texto||'').trim(); if(!texto) throw new Error('Gemini no devolvió los puntos clave. Vuelve a intentar.');
       const ex=String(d.expediente||'').trim(), k={texto,ident:[ex?'Exp. '+ex:'',[sx,ed?ed+' a':''].filter(Boolean).join(' ')].filter(Boolean).join(' · ')};
       KC.set(id,k); kmuestra(id,k);
-    }catch(e){ if(run!==KRUN) return; b.classList.remove('is-load'); b.innerHTML='<div class="ac-kwait err"><b>No se pudieron generar los puntos clave</b><small>'+H(String(e&&e.message||e||'').slice(0,300))+'</small></div>'; kest(''); const rb=document.createElement('button'); rb.type='button'; rb.className='ac-b'; rb.textContent='Reintentar'; rb.onclick=()=>kgenera(id); b.firstChild.appendChild(rb); } }
+    }catch(e){ if(run!==KRUN) return; b.classList.remove('is-load'); b.innerHTML='<div class="ac-kwait err"><b>No se pudieron generar los puntos clave</b><small>'+H(String((window.__hjmCuotaTxt?window.__hjmCuotaTxt(String(e&&e.message||e||'')):(e&&e.message||e||''))).slice(0,300))+'</small></div>'; kest(''); const rb=document.createElement('button'); rb.type='button'; rb.className='ac-b'; rb.textContent='Reintentar'; rb.onclick=()=>kgenera(id); b.firstChild.appendChild(rb); } }
   function puntos(id){ if(!can('academia')){ say('Tu usuario no tiene el permiso «Academia».','warn'); return; } const d=kdlg(); $i('acKT').textContent='Puntos Clave'; if(!d.open) d.showModal(); if(KC.has(id)) kmuestra(id,KC.get(id)); else kgenera(id); }
   window.__hjmAcad={abrir,presenta,puntos,khtml,piezas,vista,pptx,sync};
   const ini=()=>{ sync(); setInterval(sync,2500); }; if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',ini); else ini();
