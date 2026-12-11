@@ -365,7 +365,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.34">
+<meta name="application-version" content="13.35">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3035,7 +3035,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.34 · Fecha de publicación: 11.12.26</div>
+  <div class="app-footer-version">Versión 13.35 · Fecha de publicación: 11.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -4286,6 +4286,15 @@ html body dialog.ar-view .av-head .av-b .rb.rb-drive{border-color:#c9d3df!import
 html[data-theme="dark"] body dialog.ar-view .av-head .av-b .rb.rb-drive{border-color:#575D65!important}
 html body dialog.ar-view .av-head .av-back{height:34px!important;padding:0 12px 0 8px!important;margin:0 0 0 8px!important;border-radius:8px!important;font:600 13px/1 var(--ui,inherit)!important;align-self:center}
 html:has(body.hjm-child dialog.ar-view[open]),html:has(body.hjm-child dialog.ar-view[open]) body{overflow:hidden!important;overscroll-behavior:none}
+/* 13.35 · «Ver dictamen» dentro de la franja de «Paciente sesionado»: misma altura que la franja, sin salirse */
+html body .qx-card .cm-session-stack>.qx-chip.cm-session{height:auto!important;min-height:40px!important;padding:4px 4px 4px 12px!important;justify-content:flex-start!important;flex-wrap:nowrap!important;border-radius:12px!important}
+html body .qx-card .cm-session-stack>.cm-session>button[data-ce="dictamen"]{margin-inline-start:auto;flex:none;height:32px!important;min-height:32px!important;padding:0 10px 0 13px!important;border-radius:9px!important;border:0!important;box-shadow:none!important;background:#17663A!important;color:#fff!important;font:700 12px/1 var(--rd-sans,system-ui)!important;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer}
+html body .qx-card .cm-session-stack>.cm-session>button[data-ce="dictamen"]::after{content:"";width:6px;height:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .15s}
+html body .qx-card .cm-session-stack>.cm-session>button[data-ce="dictamen"][aria-expanded="true"]::after{transform:translateY(1px) rotate(-135deg)}
+html body .qx-card .cm-session-stack>.cm-session>button[data-ce="dictamen"]:hover{background:#125230!important}
+html body .qx-card .cm-session-stack>.cm-session>button[data-ce="dictamen"]:focus-visible{outline:2px solid #17663A;outline-offset:2px}
+html[data-theme="dark"] body .qx-card .cm-session-stack>.cm-session>button[data-ce="dictamen"]{background:#B0E5C8!important;color:#0F2A1B!important}
+html[data-theme="dark"] body .qx-card .cm-session-stack>.cm-session>button[data-ce="dictamen"]:hover{background:#C9F0DA!important}
 /* Agenda (Quirófano y Comité): mismos colores de acción */
 html body .qx-c-act .qx-btn.bad{color:#B42318;border-color:#F4C7C2;background:#FEF3F2}html:where([data-theme="dark"]) body .qx-c-act .qx-btn.bad:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){color:#E28E88;border-color:#7B423C;background:#4C221E}
 html body .qx-c-act .qx-btn.bad:hover{background:#FDE4E1}html:where([data-theme="dark"]) body .qx-c-act .qx-btn.bad:hover:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){background:#522520}
@@ -12713,8 +12722,7 @@ async function integrarPendientes(id,obj){
     const res=await gcall("hjmSave",FOLDER.id,full.name,JSON.stringify(base),"{}",JSON.stringify({forzar:true,base:full.modified}));
     if(!res||res.conflicto) return null;                             // otro equipo guardó en ese instante: se intenta la próxima vez
     if(res.id&&res.modified) try{ upsertDriveFile(res); }catch(_){}
-    /* v2.154 · Notas hechas con el skill notion-hjm: cuentan como «Notas realizadas» del residente asignado a la nota (solo si se guardaron bien y no estaban ya) */
-    try{ if(window.__hjmStatsBumpAs) contar.forEach(r=>{ const k=noteStatsUser(r); if(k) window.__hjmStatsBumpAs(k,"nts"); }); }catch(_){}    /* v9.64 · Notas de comité que llegan por PendientesJCF (skill): ligan la agenda de Comité/Quirófano y marcan sesionado, igual que si se guardaran en la app */
+    /* 13.35 · Las notas que llegan integradas desde Pendientes (skill) ya NO suman al contador de «Notas realizadas»: solo cuentan las hechas en la app */    /* v9.64 · Notas de comité que llegan por PendientesJCF (skill): ligan la agenda de Comité/Quirófano y marcan sesionado, igual que si se guardaran en la app */
     try{ let q=window.HJM_QX; try{ if(!q&&parent!==window) q=parent.HJM_QX; }catch(_){} if(q&&q.noteSaved) contar.forEach(r=>{ const p=r&&r.p||{}; try{ if(normalizedNoteType(p.tipo)==="Resumen Sesión"){ if(q.rsSaved) q.rsSaved({exp:String(exp||"").trim(),id:r.id,autor:savedBy(r),fecha:p.fecha}); return; } }catch(_){} let isC=false; try{ isC=normalizedNoteType(p.tipo)==="Comité Multidisciplinario"; }catch(_){ isC=/comit|sesi[oó]n multi/i.test(String(p.tipo||"")); } if(!isC) return; const tx=String(p.dictamen||p.contenido||p.texto||"").replace(/<[^>]+>|\*\*/g,"").replace(/&(?:amp;)*nbsp;/gi," ").replace(/&(?:amp;)+/gi,"&").replace(/\s+/g," ").trim(), sinDic=window.hjmComiteSinDictamen(p); q.noteSaved({exp:String(exp||"").trim(),id:r.id,autor:savedBy(r),fecha:p.fecha,hora:p.hora,parcial:sinDic,dic:sinDic?"":tx.slice(0,240),nombre:(p.enc&&p.enc.nombreCompleto)||""}); }); }catch(_){}
   }
   await Promise.all(listos.map(pid=>gcall("hjmBorrarPendiente",pid).catch(()=>null)));   /* 13.08 · en paralelo */   // solo después de guardar bien
@@ -17159,16 +17167,16 @@ const DEF=[
  ["orofaringe","Orofaringe",[[4,R`orofaring|paladar blando|amigdala|base de (la )?lengua|vallecula|amigdalectom`]]],
  ["nasofaringe","Nasofaringe",[[4,R`nasofaring|rinofaring|cavum\b`]]],
  ["hipofaringe","Hipofaringe",[[4,R`hipofaring|seno piriforme|postcricoid`]]],
- ["laringe","Laringe",[[3,R`laring|glotis|supraglot|subglot|cuerdas? vocal|epiglot|cordectom`]]],
- ["salival","Glándulas salivales",[[3,R`glandulas? salivales?|parotid|submandibular|submaxilar|sublingual|mucoepidermoide|adenoide quistico|warthin|adenoma pleomorfo`]]],
- ["nasal","Nariz y senos paranasales",[[3,R`cavidad nasal|fosa nasal|senos? (maxilar|etmoidal|esfenoidal|frontal|paranasal)|senos paranasales|estesioneuroblastoma|sinonasal|rinosinusal|nariz\b`]]],
- ["tiroides","Tiroides",[[5,R`ca papilar tiroide[oa]|carcinoma papilar (subtipo |variante )?clasico|carcinoma papilar de tiroides|tiroidectomia`],[3,R`tiroid|bocio|hurthle|bethesda|tirotox`],[1.5,R`carcinoma papilar|ca papilar|microcarcinoma papilar|variante folicular|neoplasia folicular|carcinoma folicular|carcinoma medular|carcinoma anaplasico`]]],
+ ["laringe","Laringe",[[3,R`laring|faringolaring|glotis|supraglot|subglot|cuerdas? vocal|epiglot|cordectom`]]],
+ ["salival","Glándulas salivales",[[3,R`glandulas? salivales?|parotid|submandibular|submaxilar|sublingual|mucoepidermoide|adenoide quistico|warthin|adenoma pleomorfo|parotiroid|milan (?:i|ii|iii|iv|v|vi)\b`]]],
+ ["nasal","Nariz y senos paranasales",[[3,R`epidermoide nasal(?! externa)|nasosinusal|cavidad nasal|fosa nasal|senos? (maxilar|etmoidal|esfenoidal|frontal|paranasal)|senos paranasales|estesioneuroblastoma|sinonasal|rinosinusal|nariz\b`]]],
+ ["tiroides","Tiroides",[[5,R`ca papilar tiroide[oa]|carcinoma papilar (subtipo |variante )?clasico|carcinoma papilar de tiroides|tiroidectomia`],[3,R`tiroid|tiroird|tirads|bocio|hurthle|bethesda|tirotox`],[1.5,R`carcinoma papilar|ca papilar|microcarcinoma papilar|variante folicular|neoplasia folicular|carcinoma folicular|carcinoma medular|carcinoma anaplasico`]]],
  ["paratiroides","Paratiroides",[[3,R`paratiroid|hiperparatiroid`]]],
- ["cuelloOculto","Cuello: metástasis ganglionar con primario oculto",[[5,R`primario (oculto|desconocido) (de |en )?(cabeza y cuello|cuello)|metastasis (ganglionar )?cervicales? (de )?primario (oculto|desconocido)|metastasis cervicales? sin primario|cuello primario oculto`]]],
+ ["cuelloOculto","Cuello: tumor o metástasis ganglionar sin primario definido",[[2,R`tumor (?:de |del |en )?cuello|tumor cervical (?:izquierdo|derecho|bilateral)|masa cervical|tumor infraorbitario`],[5,R`primario (oculto|desconocido) (de |en )?(cabeza y cuello|cuello)|metastasis (ganglionar )?cervicales? (de )?primario (oculto|desconocido)|metastasis cervicales? sin primario|cuello primario oculto`]]],
  ["oido","Oído y hueso temporal",[[3,R`oido|conducto auditivo|hueso temporal|mastoid|pabellon auricular`]]]
 ]],
 ["en","Endocrino y neuroendocrino","#8A6BB8",1,[
- ["suprarrenal","Suprarrenal (adrenal) y paraganglioma",[[3,R`suprarrenal|adrenal|adrenocortical|feocromocitoma|paraganglioma|cuerpo carotideo|glomus (carotideo|yugular|timpanico|vagal)|quemodectoma|incidentaloma|adrenalectom`]]],
+ ["suprarrenal","Suprarrenal (adrenal) y paraganglioma",[[3,R`suprarrenal|suprarenal|adrenelectom|adrenal|adrenocortical|feocromocitoma|paraganglioma|cuerpo carotideo|glomus (carotideo|yugular|timpanico|vagal)|quemodectoma|incidentaloma|adrenalectom`]]],
  ["net","Tumores neuroendocrinos",[[4,R`neuroendocrin|carcinoide|insulinoma|gastrinoma|glucagonoma|vipoma|somatostatinoma|tne\b|net\b|nen\b`]]]
 ]],
 ["gi","Tracto digestivo","#C27A2C",1,[
@@ -17183,10 +17191,10 @@ const DEF=[
 ]],
 ["hp","Hepatopancreatobiliar","#2E8B6E",1,[
  ["higado","Carcinoma hepatocelular y tumores hepáticos",[[4,R`hepatocarcinoma|carcinoma hepatocelular|chc\b|hcc\b|hepatoblastoma|hepatocelular`],[3,R`tumor (de |del )?higado|tumor hepatico|neoplasia hepatica|ca (de )?higado|cancer (de )?higado|hepatectom|higado\b|adenoma hepatico|lesion hepatica|loe hepatica|masa hepatica|nodulo hepatico`],[1.5,R`hepatic[oa]s?\b`]]],
- ["viaBiliar","Vías biliares (colangiocarcinoma)",[[4,R`colangiocarcinoma|klatskin|ca de via biliar`],[3,R`vias? biliar(es)?|conducto biliar|coledoc(?!olit)|hiliar|colangi(?!tis|opancreatograf|ografia)|hepatico comun|biliodigest`]]],
+ ["viaBiliar","Vías biliares (colangiocarcinoma)",[[4,R`colangiocarcinoma|colangiocarcioma|klatskin|klastkin|kltskin|bismuth|perihiliar|conducto hepatico|confluencia (?:biliar|hepatica)|ca de via biliar`],[3,R`vias? biliar(es)?|conducto biliar|coledoc(?!olit)|hiliar|colangi(?!tis|opancreatograf|ografia)|hepatico comun|biliodigest`]]],
  ["vesicula","Vesícula biliar",[[4,R`vesicula biliar (cancer|ca|tumor|neoplasia)|(cancer|carcinoma|adenocarcinoma|tumor|neoplasia|ca) (de |en |la )*vesicula( biliar)?|carcinoma vesicular|ca vesicular|colecistectomia radical`],[1.5,R`colecist|vesicula biliar|polipo vesicular`]]],
- ["pancreas","Páncreas",[[3,R`pancrea(?!titis)|whipple|ipmn|neoplasia (quistica|mucinosa papilar)|tumor solido pseudopapilar|tsp\b`]]],
- ["ampolla","Ampolla de Vater y periampular",[[4,R`ampolla de vater|ampuloma|ampular|periampular`]]]
+ ["pancreas","Páncreas",[[3,R`pancrea(?!titis)|whipple|ipmn|neoplasia (quistica|mucinosa papilar)|tumor solido pseudopapilar|pseudopapilar|psudopapilar|tsp\b`]]],
+ ["ampolla","Ampolla de Vater y periampular",[[4,R`ampolla de vater|ampuloma|ampular|periampular|ampull?a\b|vater\b|encrucijada (?:bilio ?)?pancreat|encrucijada biliopancreat`]]]
 ]],
 ["ma","Mama","#C2527A",1,[
  ["mama","Carcinoma de mama",[[4,R`(?:ca|cancer) de mma\b|mma bilateral?`],[3,R`mamas?\b|mamari[oa]|mastectom|cuadrantectom|carcinoma ductal|carcinoma lobulillar|ca ductal|ca lobulillar|cdi\b|cli\b|pezon|paget de (la )?mama|birads|bi rads|ca mama`],[1.5,R`triple negativo|her ?2|luminal (a|b)?\b|receptores? hormonal(es)?|axilar`]]],
@@ -17194,33 +17202,33 @@ const DEF=[
  ["filoides","Mama: tumor filoides y lesiones benignas",[[4.5,R`filoides|phyllodes|filodes`],[3.5,R`fibroadenoma|ginecomastia|mastopatia|papiloma intraductal|quiste mamario|quiste de mama|lesion mamaria benigna|tumor benigno de mama|mastitis|absceso mamario`]]]
 ]],
 ["gy","Ginecológico","#B0457F",1,[
- ["cervix","Cáncer cervicouterino",[[4,R`endocervical|adeocarcinoma endocervical`],[5,R`caca(?= (?:ec|etapa|iii|ii|iv|i|figo)\b)|adenoca cervical|adenocarcinoma cervical`],[4,R`cervicouterino|cervico uterino|cacu\b|ca cu\b|cuello uterino|cervix|carcinoma cervical|cancer cervical|ca cervical|nic ?(1|2|3|i|ii|iii)\b|hsil\b|lsil\b|lieag\b|liebg\b|lesion intraepitelial (escamosa )?de (alto|bajo) grado|traquelectom|wertheim|conizacion`]]],
- ["endometrio","Neoplasias uterinas (endometrio y sarcoma uterino)",[[4,R`ednometrio|endomentrio|endometrial invasor|(?:ca|carcinoma|cancer|adenocarcinoma) de endometrio`],[5,R`sarcoma (del )?estroma endometrial|sarcoma endometrial|tumor de musculo liso|leiomiosarcoma uterino`],[3,R`adenocarcinoma endometr?oide|adenoca endometr?oide`],[3,R`endometri|utero\b|uterin[oa]|cuerpo uterino`],[2,R`histerectomia`],[5,R`sarcoma uterino|leiomiosarcoma uterino|carcinosarcoma uterino|sarcoma del estroma endometrial|mixto mulleriano`],[4,R`carcinosarcoma`]]],
- ["ovario","Ovario, trompa de Falopio y peritoneal primario",[[3,R`tumor de anexo|anexo (?:izquierdo|derecho|bilateral)|lesion anexial|ovari|anexial|anexo uterino|trompa|salping|krukenberg|granulosa|disgerminoma|brenner|sertoli|tecoma|fibrotecoma|cistadenocarcinoma|peritoneal primario|borderline|limitrofe|ooforectom|cistadenoma`],[4,R`tumor germinal de ovario|teratoma ovarico|seroso de alto grado|cancer de ovario|ca de ovario|ca ovario`],[2,R`masa pelvica|tumor pelvico`]]],
+ ["cervix","Cáncer cervicouterino",[[4,R`endocervical|adeocarcinoma endocervical`],[5,R`caca(?= (?:ec|etapa|iii|ii|iv|i|figo)\b)|adenoca cervical|adenocarcinoma cervical`],[3,R`cacy\b|tumor cervical (?:pb )?(?:iv|i{1,3})[abc]`],[4,R`cervicouterino|cervico uterino|cacu\b|ca cu\b|cuello uterino|cervix|carcinoma cervical|cancer cervical|ca cervical|nic ?(1|2|3|i|ii|iii)\b|hsil\b|lsil\b|lieag\b|liebg\b|lesion intraepitelial (escamosa )?de (alto|bajo) grado|traquelectom|wertheim|conizacion`]]],
+ ["endometrio","Neoplasias uterinas (endometrio y sarcoma uterino)",[[4,R`ednometrio|endomentrio|edometrio|encometrio|endoemtrio|endomerio|endometrial invasor|(?:ca|carcinoma|cancer|adenocarcinoma) de endometrio`],[5,R`sarcoma (del )?estroma endometrial|sarcoma endometrial|tumor de musculo liso|leiomiosarcoma uterino`],[3,R`adenocarcinoma endometr?oide|adenoca endometr?oide`],[3,R`endometri|utero\b|uterin[oa]|cuerpo uterino`],[2,R`histerectomia`],[5,R`sarcoma uterino|leiomiosarcoma uterino|carcinosarcoma uterino|sarcoma del estroma endometrial|mixto mulleriano`],[4,R`carcinosarcoma`]]],
+ ["ovario","Ovario, trompa de Falopio y peritoneal primario",[[3,R`tumor de anexo|anexo (?:izquierdo|derecho|bilateral)|lesion anexial|ovari|anexial|anexo uterino|trompa|salping|krukenberg|granulosa|disgerminoma|brenner|sertoli|tecoma|fibrotecoma|cistadenocarcinoma|peritoneal primario|borderline|limitrofe|ooforectom|cistadenoma`],[4,R`tumor germinal de ovario|teratoma ovarico|seroso de alto grado|cancer de ovario|ca de ovario|ca ovario`],[5,R`(?:endometr?ioide|endometroide|celulas claras|mucinoso|seroso) de ovario`],[3,R`seroso papilar|subtipo seroso|cistoadeno`],[2,R`masa pelvica|tumor pelvico|(?:tumor|tu|masa) (?:masivo )?abdomino ?p[el]{2}vic[oa]|tumor masivo abdominal`]]],
  ["vulva","Vulva",[[3,R`vulva|vulvar|vulvectom|clitor|labios mayores`]]],
  ["vagina","Vagina",[[4,R`(cancer|carcinoma|tumor|neoplasia|ca|melanoma) (de |en |la )*vagina|vain\b|neoplasia intraepitelial vaginal`],[1,R`vagina|vaginal`]]],
  ["trofoblastica","Enfermedad trofoblástica gestacional",[[4,R`trofoblast|mola hidatid|mola (completa|invasora|parcial)|mola\b|coriocarcinoma|neoplasia trofoblastica`]]]
 ]],
 ["gu","Genitourinario","#3A7CA5",1,[
  ["rinon","Cáncer renal",[[3,R`carcinoma renal|ca renal|cancer renal|tumor renal|masa renal|neoplasia renal|nefrectom|hipernefroma|carcinoma de celulas renales|wilms|oncocitoma|angiomiolipoma|rinon`],[2,R`carcinoma de celulas claras|ca de celulas claras`],[1,R`renal\b`]]],
- ["vejiga","Vejiga",[[3,R`vejiga|vesical|urotelial|cistectom|rtuv?\b|transicional`]]],
+ ["vejiga","Vejiga",[[3,R`vejiga|vesical|uraco|urotelial|cistectom|rtuv?\b|transicional`]]],
  ["viaAlta","Pelvis renal y uréter (vía urinaria alta)",[[4,R`pelvis renal|ureter|pielocaliceal|nefroureterectom|via urinaria alta|upper tract|urotelial (de |del |en )*(pelvis|ureter)`]]],
  ["uretra","Uretra",[[3,R`uretra|uretral`]]],
  ["prostata","Próstata",[[3,R`prostat|gleason|psa\b|isup|vesicula seminal|pirads\b|pi rads|hiperplasia prostatica`]]],
- ["testiculo","Testículo y tumores germinales",[[5,R`tumor germinal extragonadal|germinal extragonadal|tumor de celulas germinales|no seminomatos[oa]`],[3,R`testicul|orquiectom|seminoma|carcinoma embrionario|saco vitelino|criptorquidia`],[1.5,R`tumor germinal|celulas germinales|germinal`]]],
+ ["testiculo","Testículo y tumores germinales",[[5,R`tumor germinal extragonadal|germinal extragonadal|tumor de celulas germinales|no seminomatos[oa]`],[3,R`testicul|testticul|orquiectom|seminoma|carcinoma embrionario|saco vitelino|criptorquidia|(?:ca|cancer|tumor) (?:de )?teste?\b|teratoma inmaduro`],[1.5,R`tumor germinal|celulas germinales|germinal`]]],
  ["pene","Pene",[[3,R`pene\b|penil|penectom|glande|prepucio`]]]
 ]],
 ["pm","Piel y melanoma","#7A4E2D",1,[
- ["melanoma","Melanoma",[[5,R`melanom\b|melanoma in ?situ`],[5,R`melanoma|breslow|lentigo maligno|nevo (atipico|displasico)|clark (i|ii|iii|iv|v)\b`]]],
+ ["melanoma","Melanoma",[[5,R`melanom\b|melanona|melanoma in ?situ`],[5,R`melanoma|breslow|lentigo maligno|nevo (atipico|displasico)|clark (i|ii|iii|iv|v)\b`]]],
  ["basocelular","Carcinoma basocelular",[[4,R`basocelular|carcinoma basal|cbc\b|epitelioma basocelular`]]],
- ["espinocelular","Carcinoma espinocelular cutáneo",[[4,R`(?:ca|carcinoma|cancer) epidermoide (?:de |en )?(?:la )?(?:region )?(?:cigomatica|malar|frontal|temporal|parietal|occipital|auricular|preauricular|retroauricular|pabellon auricular|mentoniana|nasal externa|dorso nasal|ala nasal|piel cabelluda|cuero cabelludo|dorso de (?:la )?mano)`],[4,R`espinocelular|(carcinoma|ca|cancer) epidermoide (cutaneo|de (la )?piel)|epidermoide de (la )?piel|escamoso (cutaneo|de (la )?piel)|marjolin|queratoacantoma|queratosis actinica|enfermedad de bowen|bowen|cec\b`]]],
+ ["espinocelular","Carcinoma espinocelular cutáneo",[[4,R`(?:ca|carcinoma|cancer) epidermoide (?:de |en )?(?:la )?(?:region )?(?:cigomatica|malar|frontal|temporal|parietal|occipital|auricular|preauricular|retroauricular|pabellon auricular|mentoniana|nasal externa|dorso nasal|ala nasal|piel cabelluda|cuero cabelludo|dorso de (?:la )?mano)`],[4,R`(?:ca|carcinoma|cancer) (?:epider )?(?:epidermoide|apidermoide|de celulas escamosas|escamoso)(?: invasor)?(?: g[1-3])?(?: (?:de|en|del))?(?: la)?(?: (?:region|reg|cara anterior|cara))? (?:cara|mejilla|nasogeniana|muslo|pie|pierna|brazo|antebrazo|mano|mpi|mpd|miembro|extremidad|torax|espalda|gluteo|hombro|dorso)|escamoproliferativ`],[4,R`espinocelular|(carcinoma|ca|cancer) epidermoide (cutaneo|de (la )?piel)|epidermoide de (la )?piel|escamoso (cutaneo|de (la )?piel)|marjolin|queratoacantoma|queratosis actinica|enfermedad de bowen|bowen|cec\b`]]],
  ["merkel","Carcinoma de células de Merkel",[[5,R`merkel`]]],
  ["pielOtros","Piel: otros o sin especificar",[[4,R`triquilem|tricolem|carcinoma triquilemico|carcinoma anexial`],[3,R`cancer de piel|ca de piel|tumor (de piel|cutaneo)|lesion cutanea|neoplasia (de piel|cutanea)|carcinoma cutaneo|paget extramamario|carcinoma sebaceo|hidradenocarcinoma|carcinoma anexial|linfoma cutaneo|micosis fungoide`],[1.5,R`piel\b|cutane`]]]
 ]],
 ["sa","Tejidos blandos y hueso (sarcomas)","#5B6B7A",1,[
  ["gist","GIST (tumor del estroma gastrointestinal)",[[6,R`gist\b|estroma gastrointestinal|tumor del estroma|kit\b|dog1`]]],
- ["retro","Sarcoma retroperitoneal",[[5,R`sarcoma retroperitoneal|liposarcoma retroperitoneal|leiomiosarcoma retroperitoneal`],[2.5,R`retroperiton`]]],
- ["blandos","Sarcoma de tejidos blandos (extremidades y tronco)",[[4,R`sarcoma|liposarcoma|leiomiosarcoma|fibrosarcoma|rabdomiosarcoma|angiosarcoma|histiocitoma fibroso|pleomorfico indiferenciado|mpnst|schwannoma maligno|kaposi|dermatofibrosarcoma|dfsp|mixofibrosarcoma`],[3,R`tejidos? blandos?|partes blandas`]]],
+ ["retro","Sarcoma retroperitoneal",[[5,R`sarcoma retroperitoneal|liposarcoma retroperitoneal|leiomiosarcoma retroperitoneal|(?:lps|liposarcoma) [a-z]+ rp\b`],[2.5,R`retroperiton`]]],
+ ["blandos","Sarcoma de tejidos blandos (extremidades y tronco)",[[4,R`sarcoma|liposarcoma|leiomiosarcoma|fibrosarcoma|rabdomiosarcoma|angiosarcoma|histiocitoma fibroso|pleomorfico indiferenciado|mpnst|schwannoma maligno|kaposi|dermatofibrosarcoma|dfsp|mixofibrosarcoma|lps\b|vaina de(?:l)? nervio`],[3,R`tejidos? blandos?|partes blandas`],[2,R`fusocelular|neoplasia epitelioide|tumor (?:de |en |del )?(?:la )?(?:cara [a-z]+ (?:de )?)?(?:brazo|antebrazo|muslo|pierna|extremidad|pared abdominal|gluteo|hombro|espalda)`]]],
  ["desmoide","Tumor desmoide",[[4,R`desmoide|fibromatosis`]]],
  ["hueso","Cáncer óseo (osteosarcoma, Ewing, condrosarcoma)",[[5,R`osteosarcoma|ewing|condrosarcoma`],[4,R`cordoma|tumor de celulas gigantes|sarcoma oseo|tumor oseo|tumor de hueso|fractura patologica|osteoblastoma`],[1.5,R`hueso\b|oseo\b`]]]
 ]],
@@ -17228,14 +17236,14 @@ const DEF=[
  ["pulmon","Pulmón",[[3,R`pulmon|cpcnp|cpcp|nsclc\b|sclc\b|bronquio|bronquial|broncogenic|lobectom|neumonectom|nodulo pulmonar|tumor pulmonar|masa pulmonar|alk\b|egfr\b`],[1.5,R`pulmonar`]]],
  ["tfs","Tumor fibroso solitario (pleural y extrapleural)",[[5,R`tumor fibroso solitario|tfs\b|tfsp\b|hemangiopericitoma`]]],
  ["mesotelioma","Mesotelioma pleural",[[5,R`mesotelioma( pleural)?|pleural maligno|derrame pleural neoplasico`]]],
- ["timo","Timomas, carcinomas tímicos y mediastino",[[5,R`timoma|timo\b|timic[oa]`],[4,R`tumor mediastinal|masa mediastinal|tumor germinal mediastinal`],[2,R`mediastin`]]]
+ ["timo","Timomas, carcinomas tímicos y mediastino",[[5,R`timoma|timo\b|timic[oa]|timectom|miastenia`],[4,R`tumor mediastinal|masa mediastinal|tumor germinal mediastinal`],[2,R`mediastin`]]]
 ]],
 ["sn","Sistema nervioso central","#6E5A9E",1,[
  ["snc","Sistema nervioso central",[[3,R`glioma|glioblastoma|astrocitoma|oligodendroglioma|meningioma|tumor cerebral|tumor de snc|craneofaringioma|neurinoma|hemangioblastoma|ependimoma|meduloblastoma|adenoma hipofisario|hipofis|tumor intracraneal|encefalo`],[1.5,R`cerebr(o|al|ales)\b`]]]
 ]],
 ["hl","Hematolinfoide","#B5473A",1,[
  ["hodgkin","Linfoma de Hodgkin",[[5,R`hodgkin|lh\b`]]],
- ["nhl","Linfoma no Hodgkin y otros linfomas",[[6,R`no hodgkin|lnh\b|dlbcl|linfoma difuso|linfoma folicular|linfoma del manto|linfoma de burkitt|burkitt|linfoma de celulas|linfoma b\b|linfoma t\b|linfoma marginal|linfoma linfoblastico|linfoma anaplasico`],[4.5,R`linfoma|linfoproliferativ`]]],
+ ["nhl","Linfoma no Hodgkin y otros linfomas",[[6,R`no hodgkin|lnh\b|dlbcl|linfoma difuso|linfoma folicular|linfoma del manto|linfoma de burkitt|burkitt|linfoma de celulas|linfoma b\b|linfoma t\b|linfoma marginal|linfoma linfoblastico|linfoma anaplasico|linf de cel`],[4.5,R`linfoma|linfoproliferativ`]]],
  ["mieloma","Mieloma múltiple y discrasias",[[5,R`mieloma|plasmocitoma|discrasia de celulas plasmaticas|gammapatia`]]],
  ["leucemia","Leucemias y síndromes mielodisplásicos",[[5,R`leucemia|lal\b|lma\b|lmc\b|llc\b|mielodisplas|mielofibrosis|policitemia`]]]
 ]],
@@ -17245,12 +17253,13 @@ const DEF=[
  ["carcinomatosis","Carcinomatosis peritoneal (primario no especificado)",[[2,R`carcinomatosis|siembra peritoneal|implantes? peritoneales?|enfermedad peritoneal|hipec|citorreduct|citorreduccion|pci\b`]]]
 ]],
 ["ot","Otros oncológicos","#7F8B99",1,[
- ["cup","Primario oculto (desconocido)",[[4,R`primario (desconocido|oculto|no identificado)|origen desconocido|sitio primario desconocido|cup\b|sin primario`]]],
+ ["cup","Primario oculto (desconocido)",[[4,R`primario (desconocido|oculto|no identificado|no conocido|no determinado)|origen desconocido|origen (?:primario )?no determinado|sitio primario desconocido|cup\b|sin primario`]]],
+ ["sinSitio","Cáncer sin sitio primario escrito",[]],
  ["met","Enfermedad metastásica sin primario especificado",[]]
 ]],
 ["bn","Benigno y no oncológico","#9AA3AD",0,[
- ["bnLesion","Lesiones y tumores benignos",[[3.5,R`leiomioma|mioma\b|miomas|miomatosis|polipo endometrial|schwannoma(?! maligno)|neurilemoma|quiste (de ovario|ovarico|anexial) (simple|funcional|folicular|hemorragico)|quiste (simple|funcional|folicular) de ovario|teratoma (quistico )?maduro|endometrioma`],[2.5,R`benign|lipoma|quiste (sebaceo|epidermoide|tirogloso|branquial|simple|hidatidico|hepatico|renal|de ovario simple|ovarico simple|folicular|paraovarico|dermoide)|teratoma (quistico )?maduro|adenoma|fibroma|hemangioma|nevo\b|neurofibroma|linfangioma|angioma|esteatoma|lesion benigna|tumor benigno|hamartoma|polipo|hiperplasia`]]],
- ["bnQx","Patología quirúrgica no oncológica",[[2.5,R`hernia|eventracion|colecistitis|colelitiasis|litiasi|litiasic|apendicitis|absceso|fistula|fisura|hemorroid|pilonidal|diverticul|obstruccion intestinal|oclusion intestinal|perforacion|isquemia mesenterica|pancreatitis|abdomen agudo|seroma|dehiscencia|infeccion de herida|colostomia|ileostomia|reconstruccion de transito|cierre de (colostomia|ileostomia|estoma)|estoma|coledocolitiasis|colangitis|quiste|trauma|herida|cuerpo extrano|hematoma|flebitis|trombosis|colitis|enteritis|gastritis|ulcera|hemorragia (de vias )?digestiva|sangrado (de vias )?digestiv|dolor abdominal|sepsis`]]],
+ ["bnLesion","Lesiones y tumores benignos",[[3.5,R`leiomioma|mioma\b|miomas|miomatosis|polipo endometrial|schwannoma(?! maligno)|neurilemoma|quiste (de ovario|ovarico|anexial) (simple|funcional|folicular|hemorragico)|quiste (simple|funcional|folicular) de ovario|teratoma (quistico )?maduro|endometrioma|elastofibroma|fascitis nodular`],[2.5,R`benign|lipoma|quiste (sebaceo|epidermoide|tirogloso|branquial|simple|hidatidico|hepatico|renal|de ovario simple|ovarico simple|folicular|paraovarico|dermoide)|teratoma (quistico )?maduro|adenoma|fibroma|hemangioma|nevo\b|neurofibroma|linfangioma|angioma|esteatoma|lesion benigna|tumor benigno|hamartoma|polipo|hiperplasia`]]],
+ ["bnQx","Patología quirúrgica no oncológica",[[2.5,R`hernia|eventracion|colecistitis|colelitiasis|litiasi|litiasic|apendicitis|absceso|fistula|fisura|hemorroid|pilonidal|diverticul|obstruccion intestinal|oclusion intestinal|perforacion|isquemia mesenterica|pancreatitis|abdomen agudo|seroma|dehiscencia|infeccion de herida|colostomia|ileostomia|reconstruccion de transito|cierre de (colostomia|ileostomia|estoma)|estoma|coledocolitiasis|colangitis|quiste|trauma|herida|cuerpo extrano|hematoma|flebitis|trombosis|colitis|enteritis|gastritis|ulcera|hemorragia (de vias )?digestiva|sangrado (de vias )?digestiv|dolor abdominal|sepsis|purpura trombocitopenica|trombocitopenia inmune|desviacion septal`]]],
  ["bnEst","En estudio o sin diagnóstico definido",[[1,R`en estudio|protocolo|descartar|sospecha|probable|posible|por determinar|sin diagnostico|diferido`]]]
 ]],
 ["sc","Sin clasificar","#B8BEC6",0,[
@@ -17276,7 +17285,11 @@ const NOISE=/(?:^| )(?:(?:insuficiencia|falla|enfermedad|dano|disfuncion) (?:ren
 /* Las metástasis no son el primario: «MTS hepáticas de ca de colon» → colon */
 const CUES=R`(?:metastasis|metastasica|metastasico|metastasicas|metastasicos|mets?|mts|mtx|implantes?|carcinomatosis|at|actividad tumoral|recurrencia|recaida|recidiva|progresion|adenomegalias?|adenopatias?|ganglios?|conglomerados? ganglionar(?:es)?)`;
 const DEMOTE=new RegExp(CUES+R` (?:(?!(?:de|del|ca|cancer|adenocarcinoma|carcinoma|tumor|primario|secundari\w+) )[a-z0-9]+ ){0,3}$`);
-const isDemoted=(txt,idx)=>DEMOTE.test(txt.slice(Math.max(0,idx-48),idx));
+/* 13.35 · «antecedente de ca de mama» no es el tumor de esta hospitalización */
+const ANT_W=R`(?:(?:de|del|la|el|ca|cancer|carcinoma|adenocarcinoma|adenoca|tumor|neoplasia|epidermoide|papilar|ductal|invasor) )*`;
+const ANTEC=new RegExp(R`(?:^| )(?:antecedente|antecedentes|antec|hx) (?:de )?`+ANT_W+"$"), ANTEC2=new RegExp(R`(?:^| )ant (?:de )?(`+ANT_W+")$");
+const isAntec=(txt,idx)=>{ const c=txt.slice(Math.max(0,idx-56),idx); if(ANTEC.test(c)) return true; const m=ANTEC2.exec(c); return !!m&&(/(?:ca|cancer|carcinoma|adenocarcinoma|adenoca|tumor|neoplasia) /.test(m[1])||/^(?:ca|cancer|carcinoma|adenocarcinoma|adenoca|sarcoma|linfoma|melanoma|seminoma)(?: |$)/.test(txt.slice(idx))); };
+const isDemoted=(txt,idx)=>DEMOTE.test(txt.slice(Math.max(0,idx-48),idx))||isAntec(txt,idx);
 
 function hits(txt){
   const out=[];
@@ -17298,16 +17311,31 @@ function hits(txt){
 }
 
 /* ===== Estadio, TNM, histología y banderas ===== */
-const STAGE_RE=/(?:^| )(?:estadio|etapa|ec|e c|stage|figo|estadio clinico|etapa clinica)\s*(?:clinic[oa]\s*)?(0|iv|iii|ii|i|[1-4])\s*([abc][1-3]?)?(?![a-z0-9])/;
-const TNM_RE=/(?:^| )((?:c|p|yp|r|a)?t(?:is|x|[0-4][a-d]?))\s*(n(?:x|[0-3][a-c]?))(?:\s*(m(?:x|[01][a-c]?)))?(?![a-z0-9])/;
+const STAGE_RE=/(?:^| )(?:estadio|etapa|ec|e c|stage|figo|estadio clinico|etapa clinica)\s*(?:clinic[oa]\s*)?(?:pb |probable |hipotetico )?(0|iv|iii|ii|is|i|[1-4])\s*([abc][1-3]?)?(?:r|p)?(?![a-z0-9])/;
+const TNM_RE=/(?:^| )((?:c|p|yp|r|a)?t(?:is|x|[0-4][a-d]?))\s*((?:c|p)?n(?:x|[0-3][a-c]?))(?:\s*((?:c|p)?m(?:x|o|[01][a-c]?)))?(?:\s*s(?:x|[0-3]))?(?![a-z0-9])/;
+/* 13.35 · «EC LLLC», «EC ILA», «ECIV»: la ele en vez de la i y el estadio pegado a EC son errores de dedo frecuentes */
+const stFix=t=>t.replace(/(^| )(estadio clinico|etapa clinica|estadio|etapa|ec|e c) ([il]{1,3}v?[abc]?[1-3]?)(?= |$)/g,(m,a,k,v)=>/l/.test(v)?a+k+" "+v.replace(/l/g,"i"):m).replace(/(^| )ec((?:iv|iii|ii|is|i)[abc]?[1-3]?)(?= |$)/g,"$1ec $2").replace(/(^| )(ec (?:iv|iii|ii|i)[abc])(riesgo)/g,"$1$2 $3");
+/* 13.35 · Estadio escrito sin «EC» («CACU IIIB», «CA OVARIO IV»): se acepta si no es el grado de otra cosa (anemia, KDIGO, Bismuth, nivel ganglionar…) */
+const ST_NO=/(?:^| )(?:zzn|anemia|grado|g|oms|kdigo|akin|bismuth|corlette|klatskin|klastkin|shamblin|nivel|niveles|tirads|bethesda|btd|tipo|siewert|birads|rads|ceap|clark|milan|child|pugh|ecog|nic|asa|clase|hidronefrosis|gleason|isup|nyha|masaoka|bclc|lauren|forrest|hinchey|todani|strasberg|mirizzi|fase|ciclo|linea|segmento|segmentos|par|borrmann|bormann|pirads|orads|lirads|bosniak|dm|obesidad|desnutricion|mucositis|neutropenia|trombocitopenia|radiodermitis|epidermitis|quemadura|killip|wagner|balthazar|tokio|marshall|haggitt|histologico|nuclear|riesgo|has|hta|erc|irc|linfedema|edema|ulcera|upp|lpp|escara|disnea|mmrc|karnofsky|insuficiencia|icc|clavien|dindo)(?: (?:de la oms|der|izq|derecha|izquierda|derecho|izquierdo|bilateral|oms))?(?: (?:iv|iii|ii|i)[abc]?)? $/;
+function bareStage(txt,pos){
+  const re=/(?:^| )(iv|iii|ii|i)(?: ?([abc]))?([1-3])?(?= |$)/g; let m;
+  while((m=re.exec(txt))){ const at=m.index+(m[0].charAt(0)===" "?1:0), v=m[1], l=m[2]||"", raw=m[0].trim();
+    if(v==="i"&&(!l||raw==="ic"||raw==="i a"||raw==="i b"||raw==="i c")) continue;
+    if(ST_NO.test(txt.slice(Math.max(0,at-60),at))) continue;
+    if(!l||(/ /.test(raw)&&l==="a")){ if(pos==null||at<pos) continue; if(txt.slice(pos,at).trim().split(" ").length>5) continue; }
+    return {stage:ROMAN[v],full:ROMAN[v]+l.toUpperCase()+(m[3]||"")};
+  }
+  return null;
+}
 const ROMAN={"0":"0","1":"I","2":"II","3":"III","4":"IV",i:"I",ii:"II",iii:"III",iv:"IV"};
 function stageOf(txt){
+  txt=stFix(String(txt||""));
   let stage="", full="", src="", tnm="";
-  const tm=TNM_RE.exec(txt); if(tm){ tnm=(tm[1]+tm[2]+(tm[3]||"")).toUpperCase().replace(/^(C|P|YP|R|A)T/,(x)=>x); }
+  const tm=TNM_RE.exec(txt); if(tm){ tnm=(tm[1]+tm[2]+(tm[3]||"")).toUpperCase().replace(/MO$/,"M0"); }
   const sm=STAGE_RE.exec(txt);
-  if(sm){ stage=ROMAN[sm[1]]||""; full=stage+((sm[2]||"").toUpperCase()); src="estadio"; }
+  if(sm){ if(sm[1]==="is"){ stage="I"; full="IS"; } else { stage=ROMAN[sm[1]]||""; full=stage+((sm[2]||"").toUpperCase()); } src="estadio"; }
   else if(/(?:^| )(?:cdis|clis|dcis|lcis|in situ|tis)(?= |$)/.test(txt)){ stage="0"; full="0"; src="in situ"; }
-  else if(tm){ const mm=(tm[3]||"").toLowerCase(); if(/^m1/.test(mm)){ stage="IV"; full="IV"; src="TNM"; } else if(/^tis/.test(tm[1].replace(/^(c|p|yp|r|a)/,""))){ stage="0"; full="0"; src="TNM"; } }
+  else if(tm){ const mm=(tm[3]||"").toLowerCase().replace(/^[cp]/,""); if(/^m1/.test(mm)){ stage="IV"; full="IV"; src="TNM"; } else if(/^tis/.test(tm[1].replace(/^(c|p|yp|r|a)/,""))){ stage="0"; full="0"; src="TNM"; } }
   return {stage,full,src,tnm};
 }
 const HIST=[
@@ -17337,6 +17365,7 @@ function classify(raw){
   /* v5.22 · En mama, «TNE»/«NST» = carcinoma de Tipo No Especial (ductal), no neuroendocrino */
   if(BREAST_CTX.test(txt0)) txt0=txt0.replace(/(^| )(?:tne|nst)(?= |$)/g,"$1tipo no especial");
   if(!txt0) return {g:"sc",t:"sd",alts:[],stage:"",stageFull:"",stageSrc:"",tnm:"",hist:"",met:false,rec:false,n:""};
+  txt0=stFix(txt0);
   const txt=txt0.replace(NOISE," ").replace(/\s+/g," ").trim();
   const hs=hits(txt), live=hs.filter(h=>h.best).sort((a,b)=>b.best.w-a.best.w||a.best.pos-b.best.pos);
   let g,t,alts=[];
@@ -17348,9 +17377,11 @@ function classify(raw){
   if(live.length>1&&GBY[live[0].g]&&(GBY[live[0].g].cancer||live[0].g==="bn")){ const near=h=>/^(?:[a-z0-9]+ ){0,4}?(?:en estudio|a descartar|protocolo de estudio|orads|o rads)(?= |$)/.test(txt.slice(h.best.pos).replace(/^[a-z0-9]+ /,"")); if(near(live[0])){ const sure=h=>/(?:^| )(?:ca|cancer|carcinoma|adenocarcinoma|adenoca|sarcoma|linfoma|melanoma|leucemia|mieloma)(?= |$)/.test(txt.slice(Math.max(0,h.best.pos-22),h.best.pos+28)); const k=live.findIndex((h,i)=>i>0&&GBY[h.g]&&GBY[h.g].cancer&&h.best.w>=3&&!near(h)&&sure(h)); if(k>0) live.unshift(live.splice(k,1)[0]); } }
   for(const [re,from,to] of CTX_RULES){ if(live.length&&from.includes(live[0].t)&&re.test(txt)){ const k=live.findIndex(h=>h.t===to); if(k>0) live.unshift(live.splice(k,1)[0]); else if(k<0&&LEAF[to]) live.unshift({t:to,g:LEAF[to].g,best:{w:live[0].best.w,pos:live[0].best.pos}}); } }
   if(live.length){ g=live[0].g; t=live[0].t; alts=live.slice(1).filter(h=>h.best.w>=3&&h.t!==t).map(h=>({g:h.g,t:h.t})); }
-  else if(hs.length){ g="ot"; t="met"; }
+  else if(hs.length){ const an=hs.filter(h=>h.dem&&isAntec(txt,h.dem.pos)).sort((a,b)=>b.dem.w-a.dem.w||a.dem.pos-b.dem.pos); if(an.length&&an.length===hs.length){ g=an[0].g; t=an[0].t; } else { g="ot"; t="met"; } }
+  else if(/(?:^| )(?:carcinoma|adenocarcinoma|adenoca|cancer|sarcoma|carcinnoma|neoplasia maligna|ca (?:epidermoide|apidermoide|escamoso|de celulas|poco diferenciado|invasor))(?= |$)/.test(txt)){ g="ot"; t="sinSitio"; }
   else { g="sc"; t="unk"; }
   const st=stageOf(txt0);
+  if(!st.stage&&GBY[g]&&GBY[g].cancer){ const txtS=txt0.replace(NOISE," zzn ").replace(/\s+/g," ").trim(), an=live.length?txt.slice(live[0].best.pos).split(" ")[0]:"", ap=an?(" "+txtS).indexOf(" "+an):-1; const b=bareStage(txtS,ap>=0?ap:null); if(b){ st.stage=b.stage; st.full=b.full; st.src="estadio sin EC"; } }
   return {g,t,alts,stage:st.stage,stageFull:st.full,stageSrc:st.src,tnm:st.tnm,hist:histOf(txt0),met:MET_RE.test(txt0),rec:REC_RE.test(txt0),n:txt0};
 }
 
@@ -17680,7 +17711,7 @@ let OF={ref:"ing",clin:"",sex:"",stage:"",sit:"",q:""};
 let OW={g:"",t:"",q:"",stage:"",sort:"rd",dir:-1,lim:150,multi:false};
 const ONC_CLS=new Map();
 const oncClass=dx=>{ let c=ONC_CLS.get(dx); if(!c){ c=ONC.classify(dx); ONC_CLS.set(dx,c); } return c; };
-const dmyKey=s=>{ const m=/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})$/.exec(String(s||"").trim()); if(!m) return ""; const y=m[3].length===2?2000+(+m[3]):+m[3]; return y+"-"+pad(+m[2])+"-"+pad(+m[1]); };
+const dmyKey=s=>{ const m=/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2}|\d{4})$/.exec(String(s||"").trim()); if(!m) return ""; const y=m[3].length===2?2000+(+m[3]):+m[3]; return y+"-"+pad(+m[2])+"-"+pad(+m[1]); };
 const arB=(exp,id)=>{ if(!canPerm("ver_archivo")) return ""; id=id||oncFileId(exp); return id?`<button type="button" class="on-ar" data-onc-ar="${esc(id)}" title="Archivo clínico" aria-label="Abrir el archivo clínico del paciente">${ONC_FLD}</button>`:""; };
 let _fmap=null,_fmapRef=null,_fmapN=-1;
 function oncFileId(exp){ const k=expKey(exp); if(!k) return ""; if(!_fmap||_fmapRef!==DRIVE_FILES||_fmapN!==DRIVE_FILES.length){ _fmap=new Map(); uniqueFiles(DRIVE_FILES).forEach(f=>{ const x=expKey(fexp(f)); if(x&&!_fmap.has(x)) _fmap.set(x,f.id); }); _fmapRef=DRIVE_FILES; _fmapN=DRIVE_FILES.length; } return _fmap.get(k)||""; }
@@ -17693,22 +17724,22 @@ function oncCrt(){ if(_crt&&_crtRef===remoteCache) return _crt; const m=new Map(
 function hjmDataSig(){ let h=0; const fs=DRIVE_FILES||[]; for(let i=0;i<fs.length;i++){ const f=fs[i]; if(!f) continue; const m=f.meta||{}, t=(f.id||"")+(f.modified||"")+(m.cama||"")+(m.egr||"")+(m.def||"")+(m.dx||""); for(let j=0;j<t.length;j++) h=(h*31+t.charCodeAt(j))|0; } return fs.length+":"+h+":"+Object.keys(PCACHE||{}).length; }
 let _oncMemo={k:"",v:null};
 function oncRows(){ const k=hjmDataSig()+"|"+OF.ref+"|"+(()=>{ try{ const C=(window.__hjmStatsCensos&&window.__hjmStatsCensos())||{}; const ks=Object.keys(C); return ks.length+":"+ks.reduce((n,k)=>n+((C[k]&&C[k].ts)||0)%9973,0); }catch(_){ return "0"; } })()+"|"+(remoteCache?Object.keys(remoteCache.dev||{}).length+":"+(remoteCache.upd||0):"0"); if(_oncMemo.k===k&&_oncMemo.v) return _oncMemo.v; const v=oncRows0(); _oncMemo={k,v}; return v; }
-const oncDay=ms=>{ const d=new Date(ms); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); };
+const oncDay=ms=>{ const d=new Date(ms), y=d.getFullYear(); return y>=2000&&y<=2100?y+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()):""; };   /* 13.35 · un ingreso con el año mal escrito («06.04.202») ya no entra como fecha */
 function oncCenDx(){ const M=new Map(); try{ const C=(window.__hjmStatsCensos&&window.__hjmStatsCensos())||{}; Object.keys(C).filter(k=>C[k]&&Array.isArray(C[k].hx)).sort().forEach(k=>C[k].hx.forEach(h=>{ const e=ingEk(h[0]), dx=String(h[5]||"").trim(); if(!e||!dx||cenVacio(dx)) return; (M.get(e)||M.set(e,[]).get(e)).push({k,dx}); })); }catch(_){} return M; }
-const ONC_NONSPEC=new Set(["bnEst","cup","met","carcinomatosis","unk","sd"]);
+const ONC_NONSPEC=new Set(["bnEst","cup","met","sinSitio","carcinomatosis","unk","sd"]);
 const ONC_FAM=[["colon","recto"],["vesicula","viaBiliar"]];
 function oncCompat(a,b){ if(!a||!b) return true; if(a.t===b.t||ONC_NONSPEC.has(a.t)||ONC_NONSPEC.has(b.t)) return true; if(ONC_FAM.some(f=>f.includes(a.t)&&f.includes(b.t))) return true; return (a.alts||[]).some(x=>x.t===b.t)||(b.alts||[]).some(x=>x.t===a.t); }
 function oncHist(r,CD){ const e=ingEk(r.exp), D=864e5; let adm=[]; try{ adm=ingAdmissions(r.exp,{prev:r._ingp||"",cur:r._ing||""}); }catch(_){}
-  r.rds=[...new Set(adm.map(a=>oncDay(a.ms)))].sort(); r.eps=[]; r.sus=[];
+  r.rds=[...new Set(adm.map(a=>oncDay(a.ms)).filter(Boolean))].sort(); r.eps=[]; r.sus=[];
   const cd=CD.get(e)||[], eps=(ingCensusEpisodes().get(e)||[]);
   eps.forEach(ep=>{ const xs=cd.filter(x=>x.k>=ep.k&&x.k<=ep.last).map(x=>Object.assign({c:oncClass(x.dx)},x)).filter(x=>x.c.g!=="sc"); if(!xs.length) return;
-    const cnt={}; xs.forEach(x=>cnt[x.c.t]=(cnt[x.c.t]||0)+1); const tm=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||(xs[xs.length-1].c.t===a?-1:1))[0], best=[...xs].reverse().find(x=>x.c.t===tm);
+    const cnt={}; xs.forEach(x=>cnt[x.c.t]=(cnt[x.c.t]||0)+1); const tm=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||(xs[xs.length-1].c.t===a?-1:1))[0], best0=[...xs].reverse().find(x=>x.c.t===tm), stg=best0.c.stage?null:[...xs].reverse().find(x=>x.c.t===tm&&x.c.stage), best=stg?Object.assign({},best0,{c:Object.assign({},best0.c,{stage:stg.c.stage,stageFull:stg.c.stageFull,stageSrc:"otro censo de la misma hospitalización",tnm:best0.c.tnm||stg.c.tnm})}):best0;
     xs.forEach(x=>{ if(x.c.t!==tm&&cnt[x.c.t]===1&&xs.length>=3&&!oncCompat(x.c,best.c)&&!oncCompat(x.c,r.cls)) r.sus.push({k:x.k,dx:x.dx,t:x.c.t,why:"un solo censo distinto a los demás: se toma como error del censo"}); });
     r.eps.push({a:oncDay(Math.min(ingKeyMs(ep.k),ep.ing||Infinity)-45*D),s:ep.k,z:ep.last,cls:best.c,dx:best.dx,n:cnt[tm]}); });
   const cur=r.cls, lastEp=r.eps[r.eps.length-1];
   /* El censo manda: el diagnóstico de la última hospitalización (el que más se repite en sus censos) es el que cuenta; el expediente solo se usa sin censos o cuando el censo no dice qué tumor es */
   const censoUsable=lastEp&&!(ONC_NONSPEC.has(lastEp.cls.t)&&cur.g!=="sc"&&!ONC_NONSPEC.has(cur.t));
-  if(censoUsable){ if(lastEp.cls.t!==cur.t&&ONC.group[lastEp.cls.g]&&ONC.group[lastEp.cls.g].cancer&&ONC.group[cur.g]&&ONC.group[cur.g].cancer&&!oncCompat(cur,lastEp.cls)) r.sus.push({k:lastEp.z,dx:r.dx,t:cur.t,src:"exp",why:"el expediente no coincide con sus censos (se usa el censo)"}); r.cls=lastEp.cls; r.dx=lastEp.dx; r.dxSrc="censo"; }
+  if(censoUsable){ if(lastEp.cls.t!==cur.t&&ONC.group[lastEp.cls.g]&&ONC.group[lastEp.cls.g].cancer&&ONC.group[cur.g]&&ONC.group[cur.g].cancer&&!oncCompat(cur,lastEp.cls)) r.sus.push({k:lastEp.z,dx:r.dx,t:cur.t,src:"exp",why:"el expediente no coincide con sus censos (se usa el censo)"}); r.cls=(!lastEp.cls.stage&&cur.stage&&cur.t===lastEp.cls.t)?Object.assign({},lastEp.cls,{stage:cur.stage,stageFull:cur.stageFull,stageSrc:"expediente",tnm:lastEp.cls.tnm||cur.tnm}):lastEp.cls; r.dx=lastEp.dx; r.dxSrc="censo"; }
   const have=new Set([r.cls.t,...r.cls.alts.map(a=>a.t)]), extra=[]; r.prev=[];
   r.eps.forEach(ep=>{ const c=ep.cls; if(!ONC.group[c.g].cancer||have.has(c.t)||ep.n<2) return; have.add(c.t); extra.push({g:c.g,t:c.t,hist:true}); r.prev.push({k:ep.s,dx:ep.dx,t:c.t}); });
   if(extra.length){ r.cls=Object.assign({},r.cls,{alts:r.cls.alts.concat(extra)}); r.hay+=" "+ONC.nz(r.prev.map(x=>x.dx).join(" ")); }
@@ -17732,7 +17763,11 @@ function oncRows00(){
   [...best.values()].forEach(f=>{
     const m=f.meta||{}, c=PCACHE[f.id]&&PCACHE[f.id].ok?PCACHE[f.id]:null;
     const exp=String(m.exp||(c&&c.patientExp)||fexp(f)||"").trim(); if(!exp&&!m.nombre) return;
-    let dx=String(c?c.patientDx:(m.dx||"")).trim(); if(cenVacio(dx)||/^(PENDIENTE|POR DEFINIR|SIN DX|\?+)$/i.test(dx)) dx=""; const cls=oncClass(dx);
+    let dx=String(c?c.patientDx:(m.dx||"")).trim(); if(cenVacio(dx)||/^(PENDIENTE|POR DEFINIR|SIN DX|\?+)$/i.test(dx)) dx=""; let cls=oncClass(dx), dxSrc0="";
+    /* 13.35 · si la hoja de datos no dice qué tumor es, o no trae estadio, se leen los diagnósticos escritos en las notas del expediente */
+    if(c&&Array.isArray(c.dxN)&&c.dxN.length){ const cand=c.dxN.map(t=>({t,c:oncClass(t)})).filter(x=>ONC.group[x.c.g]&&ONC.group[x.c.g].cancer&&!ONC_NONSPEC.has(x.c.t));
+      if((cls.g==="sc"||ONC_NONSPEC.has(cls.t))&&cand.length){ cls=cand[0].c; dx=dx?dx+" · nota: "+cand[0].t:cand[0].t; dxSrc0="nota del expediente"; }
+      if(!cls.stage&&ONC.group[cls.g].cancer){ const s2=cand.find(x=>x.c.t===cls.t&&x.c.stage); if(s2) cls=Object.assign({},cls,{stage:s2.c.stage,stageFull:s2.c.stageFull,stageSrc:"nota del expediente",tnm:cls.tnm||s2.c.tnm}); } }
     let ed=""; try{ if(c&&c.fn){ const e=parseInt(edad(c.fn,todayStr()),10); if(Number.isFinite(e)&&e>=0&&e<=110) ed=String(e); } }catch(_){}
     const gen=String((c&&c.gen)||"").toUpperCase(), sex=/^F/.test(gen)?"F":/^M/.test(gen)?"M":"";
     let clin=String(m.clinica||"").trim(), ads=String(m.adscrito||"").trim(); const a=adsOf(c?c.med:m.adscrito);
@@ -18802,10 +18837,17 @@ function getEntry(f){ if(fresh(f)) return Promise.resolve(PCACHE[f.id]); if(INFL
     const d=(o&&o.datos)||{}, h=(o&&o.historial)||{};
     let bad=""; if(!o) bad="JSON ilegible o incompleto"; else if(o.app!=="solicitudes-hjm") bad="no es un expediente de la app"; else { const ex=String(d.expediente||"").trim(); const me=f.meta&&f.meta.exp&&String(f.meta.exp).trim(); if(!ex) bad="sin número de expediente"; else if(me&&expKey(me)!==expKey(ex)) bad=`expediente del archivo (${ex}) distinto al de la lista (${me})`; }
     if(!bad&&c.length>1500000) bad=`archivo muy grande (${kb(c.length)}, límite ≈1.9 MB)`;
-    const e={m:String(f.modified||""),sz:new Blob([c]).size,bad,ed:(o&&o.ultimoEditor&&o.ultimoEditor.u)||(f.meta&&f.meta.ed)||"",clinica:d.clinica||"",med:String(d.medico||""),patientName:d.nombreCompleto||[d.apPaterno,d.apMaterno,d.nombres].filter(Boolean).join(" "),patientExp:String(d.expediente||""),patientDx:String(d.diagnostico||""),fullIdentity:true,fn:String(d.fnac||"").trim(),gen:String(d.genero||"").trim(),ing:String(d.fIngreso||"").trim(),res:String(d.residente||"").trim(),nn:Array.isArray(h.notas)?h.notas.length:0,ni:Array.isArray(h.indicaciones)?h.indicaciones.length:0,nd:Object.values(h).reduce((t,l)=>t+(Array.isArray(l)?l.filter(r=>r&&r.p&&!(r.cx&&r.cx.on)).length:0),0),ok:!!o};
+    const e={m:String(f.modified||""),sz:new Blob([c]).size,bad,ed:(o&&o.ultimoEditor&&o.ultimoEditor.u)||(f.meta&&f.meta.ed)||"",clinica:d.clinica||"",med:String(d.medico||""),patientName:d.nombreCompleto||[d.apPaterno,d.apMaterno,d.nombres].filter(Boolean).join(" "),patientExp:String(d.expediente||""),patientDx:String(d.diagnostico||""),dxN:hjmDxDeNotas(h),fullIdentity:true,fn:String(d.fnac||"").trim(),gen:String(d.genero||"").trim(),ing:String(d.fIngreso||"").trim(),res:String(d.residente||"").trim(),nn:Array.isArray(h.notas)?h.notas.length:0,ni:Array.isArray(h.indicaciones)?h.indicaciones.length:0,nd:Object.values(h).reduce((t,l)=>t+(Array.isArray(l)?l.filter(r=>r&&r.p&&!(r.cx&&r.cx.on)).length:0),0),ok:!!o};
     if(!bad&&pendingTechnicalSession()){try{admissionIndex(sessionUserName()).set(JSON.stringify([f.id,f.modified||""]),admissionStatus(o));}catch(_){}}
     PCACHE[f.id]=e; DET[f.id]={size:e.sz,ed:e.ed,edTs:0}; delete READFAIL[f.id]; return e;
   }catch(err){ READFAIL[f.id]="no se pudo leer: "+friendly(err); throw err; } finally{ delete INFL[f.id]; } })(); }
+/* 13.35 · Diagnósticos escritos dentro de las notas y altas del expediente (apartado «Diagnóstico», «IDx»…): el perfil oncológico los usa cuando el diagnóstico de la hoja de datos no dice qué tumor es o no trae estadio */
+function hjmDxDeNotas(h){ const out=[], seen=new Set(), add=t=>{ t=String(t||"").replace(/\s+/g," ").trim().slice(0,300); const k=t.toUpperCase(); if(t.length>=6&&!seen.has(k)&&out.length<4){ seen.add(k); out.push(t); } };
+  try{ const txt=x=>String(x||"").replace(/<br\s*\/?>|<\/(?:p|div|li|h\d|tr|td)>/gi,"\n").replace(/<[^>]+>/g," ").replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/&[a-z]+;/gi," ");
+    const RE=/(?:^|\n)[ \t•*\-]*(?:IDX|I\.?DX|DX|DIAGN[OÓ]STICOS?(?: ONCOL[OÓ]GICOS?| ACTUAL(?:ES)?| DE INGRESO| DE EGRESO| PRINCIPAL(?:ES)?| CL[IÍ]NICOS?)?|IMPRESI[OÓ]N DIAGN[OÓ]STICA)[ \t]*[:.\-][ \t]*\n?([^\n]{6,300})/i;
+    Object.keys(h||{}).forEach(k=>{ const l=h[k]; if(!Array.isArray(l)) return; l.slice(-25).reverse().forEach(r=>{ if(!r||!r.p||(r.cx&&r.cx.on)||out.length>=4) return;
+      Object.keys(r.p).forEach(f=>{ const v=r.p[f]; if(typeof v!=="string"||!v) return; if(/^(?:dx|diag)/i.test(f)&&v.length<400) add(txt(v)); else if(f==="contenido"||v.length>200){ const m=RE.exec(txt(v)); if(m) add(m[1]); } }); }); });
+  }catch(_){} return out; }
 let ANA_RUN=false;
 /* Una sola vuelta: cada archivo se lee una vez y de esa lectura salen las estadísticas Y la revisión de archivos no viables */
 async function analyzeAll(onTick,force){
