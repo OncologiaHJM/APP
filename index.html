@@ -365,7 +365,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.37">
+<meta name="application-version" content="13.38">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3035,7 +3035,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.37 · Fecha de publicación: 11.12.26</div>
+  <div class="app-footer-version">Versión 13.38 · Fecha de publicación: 11.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -4314,6 +4314,12 @@ html body dialog#dlgCenAdd.edit .ca-census-fields .ca-more-grid textarea{min-hei
 html body dialog#dlgCenAdd.edit .ca-census-fields .ca-more-grid .f:has(#censoPendientes) textarea,html body dialog#dlgCenAdd.edit .ca-census-fields .ca-more-grid .f:has(#censoLabs) textarea{min-height:72px!important;height:72px}
 @media (max-width:600px){html body dialog#dlgCenAdd.edit .ca-census-fields>.ca-main .f:has(#medico),html body dialog#dlgCenAdd.edit .ca-census-fields>.ca-main .f:has(#clinica){grid-column:1/-1!important}
 html body dialog#dlgCenAdd.edit .ca-census-fields .ca-more-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+/* 13.38 · Perfil oncológico: las etiquetas largas de las barras ya no se cortan, bajan a otro renglón */
+.on-bars .on-bar .on-bn{white-space:normal;overflow:visible;text-overflow:clip;align-items:flex-start;line-height:1.25;overflow-wrap:anywhere;min-width:0}
+.on-bars .on-bar .on-bn i{margin-top:3px}
+.on-ia{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.on-ia small{color:#7B7E81;flex:1 1 220px;min-width:0}
+[data-theme="dark"] .on-ia small{color:#B9BABC}
 /* Agenda (Quirófano y Comité): mismos colores de acción */
 html body .qx-c-act .qx-btn.bad{color:#B42318;border-color:#F4C7C2;background:#FEF3F2}html:where([data-theme="dark"]) body .qx-c-act .qx-btn.bad:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){color:#E28E88;border-color:#7B423C;background:#4C221E}
 html body .qx-c-act .qx-btn.bad:hover{background:#FDE4E1}html:where([data-theme="dark"]) body .qx-c-act .qx-btn.bad:hover:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){background:#522520}
@@ -12112,7 +12118,32 @@ $("infoClose").onclick=$("infoOk").onclick=()=>$("dlgInfo").close();
 /* v2.52 · Conexión inicial en UNA llamada (hjmInit = carpeta + lista de pacientes). Con el Codigo.gs anterior usa las llamadas de antes. */
 function applyInit(r){
   USER=(r&&r.user)||{shared:true}; FOLDER=(r&&r.folder)||FOLDER;
-  if(r&&Array.isArray(r.files)){ DRIVE_FILES=onlyJsonFiles(r.files); PP_LAST=Date.now(); LIST_FULL=Date.now(); LIST_STAMP=r.stamp==null?null:r.stamp; try{ const uf=r.files.find(x=>x&&String(x.name||"").trim()===HJM_USERS_FILE); if(HJM_OPS_DIRTY||(uf&&(uf.modified!==HJM_OPS_LMOD||opsPrunable(HJM_OPS)))) usersSync(); }catch(_){} }
+  if(r&&Array.isArray(r.files)){ DRIVE_FILES=onlyJsonFiles(r.files); PP_LAST=Date.now(); LIST_FULL=Date.now(); LIST_STAMP=r.stamp==null?null:r.stamp; LC_OLD=false; setTimeout(lcSave,1500); try{ const uf=r.files.find(x=>x&&String(x.name||"").trim()===HJM_USERS_FILE); if(HJM_OPS_DIRTY||(uf&&(uf.modified!==HJM_OPS_LMOD||opsPrunable(HJM_OPS)))) usersSync(); }catch(_){} }
+}
+/* 13.38 · Lista al instante: la última lista de pacientes que entregó el servidor se guarda en este equipo (IndexedDB, solo cuentas personales)
+   y se pinta en cuanto la sesión está confirmada, mientras «Conectando…» trae la lista al día, que la reemplaza. Se borra al cerrar sesión o si entra otra cuenta. */
+const LCDB="hjm-lista-c"; let LC_OLD=false, LC_SIG="";
+function lcOpen(){ return new Promise((res,rej)=>{ try{ const q=indexedDB.open(LCDB,1); q.onupgradeneeded=()=>q.result.createObjectStore("k"); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }catch(e){ rej(e); } }); }
+async function lcGet(){ try{ const db=await lcOpen(); return await new Promise(res=>{ const r=db.transaction("k").objectStore("k").get("l"); r.onsuccess=()=>{ res(r.result||null); db.close(); }; r.onerror=()=>{ res(null); db.close(); }; }); }catch(_){ return null; } }
+async function lcPut(v){ try{ const db=await lcOpen(); db.transaction("k","readwrite").objectStore("k").put(v,"l"); setTimeout(()=>{ try{ db.close(); }catch(_){} },2000); }catch(_){} }
+function lcDrop(){ try{ indexedDB.deleteDatabase(LCDB); }catch(_){} }
+try{ if(!window.__hjmChildFormat&&(!apiKey()||localStorage.getItem("hjm-beta-out")==="1")) lcDrop(); }catch(_){}
+function lcSave(){
+  try{ if(window.__hjmChildFormat) return; if(PP_LAST) LC_OLD=false;
+    const B=window.HJM_BETA; if(!B||!B.ses||B.blocked||B.shared()||!B.email||LC_OLD||!PP_LAST||!USER||USER.offline||navigator.onLine===false||!DRIVE_FILES.length) return;
+    const sig=B.email+"|"+DRIVE_FILES.length+"|"+DRIVE_FILES.slice(0,40).map(f=>f.id+f.modified).join(",");
+    if(sig===LC_SIG) return; LC_SIG=sig;
+    lcPut({email:B.email,at:Date.now(),j:JSON.stringify(DRIVE_FILES.map(f=>({id:f.id,name:f.name,modified:f.modified,size:f.size,meta:f.meta})))});
+  }catch(_){}
+}
+try{ if(!window.__hjmChildFormat) setInterval(lcSave,20000); }catch(_){}
+async function lcShow(){
+  try{ const B=window.HJM_BETA; const no=()=>LC_OLD||PP_LAST||USER||DRIVE_FILES.length||!B||!B.ses||B.blocked||B.shared()||!B.email||!apiKey()||STORE!=="drive"||window.__hjmChildFormat;
+    if(no()) return; const c=await lcGet(); if(!c||!c.j) return;
+    if(c.email!==B.email||!(Date.now()-c.at<8*86400000)){ lcDrop(); return; }
+    if(no()) return; const l=JSON.parse(c.j); if(!Array.isArray(l)||!l.length) return;
+    DRIVE_FILES=onlyJsonFiles(l); LC_OLD=true; try{ ppVisibility(); }catch(_){} if(typeof renderPP==="function") renderPP();
+  }catch(_){}
 }
 async function driveHandshake(fn){
   try{ applyInit(await fn("hjmInit")); }
@@ -12121,6 +12152,7 @@ async function driveHandshake(fn){
 let INIT_P=null, INIT_K="";
 async function initDrive(){   /* 12.94 · si ya hay una conexión en curso con la misma sesión, se espera esa (antes se pedía hjmInit dos veces al abrir) */
   let k=""; try{ k=apiKey()+"|"+(HJM_BETA.who?HJM_BETA.who():""); }catch(_){}
+  try{ lcShow(); }catch(_){}
   if(INIT_P&&INIT_K===k) return INIT_P;
   INIT_K=k; INIT_P=initDrive0();
   try{ return await INIT_P; } finally{ INIT_P=null; }
@@ -17732,7 +17764,36 @@ const ONC_SIT={"":"Todas","hosp":"Hospitalizados ahora","fuera":"No hospitalizad
 let OF={ref:"ing",clin:"",sex:"",stage:"",sit:"",q:""};
 let OW={g:"",t:"",q:"",stage:"",sort:"rd",dir:-1,lim:150,multi:false};
 const ONC_CLS=new Map();
-const oncClass=dx=>{ let c=ONC_CLS.get(dx); if(!c){ c=ONC.classify(dx); ONC_CLS.set(dx,c); } return c; };
+/* 13.38 · IA (Gemini) para los diagnósticos dudosos: sin clasificar, «otros oncológicos», cáncer sin sitio escrito o con más de un órgano posible.
+   El servidor (Codigo.gs 103) recibe SOLO el texto del diagnóstico (sin nombre, expediente ni fechas) y guarda lo decidido para todos los equipos.
+   Lo que el diccionario ya clasifica con claridad no se toca. */
+let ONC_IA={}, ONC_IA_SIG="", ONC_IA_AT=0, ONC_IA_BUSY=false, ONC_IA_RUN=false, ONC_IA_MSG="";
+const oncIaKey=dx=>{ const t=ONC.nz(dx||""); let a=5381,b=52711; for(let i=0;i<t.length;i++){ const c=t.charCodeAt(i); a=((a*33)^c)|0; b=((b*31)+c)|0; } return ((a>>>0).toString(36)+(b>>>0).toString(36)).slice(0,16); };
+const oncDudoso=c=>!!c&&c.t!=="sd"&&(c.g==="sc"||c.g==="ot"||c.t==="sinSitio"||(c.t!=="bnEst"&&(c.alts||[]).length>0));
+function oncIaApply(dx,c){ if(!oncDudoso(c)) return c; const v=ONC_IA[oncIaKey(dx)]; if(!v) return c; const p=String(v).split("|"), L=ONC.leaf[p[0]]; if(!L) return c;
+  const o=Object.assign({},c,{g:L.g,t:L.id,alts:[],ia:true}); if(!o.stage&&/^(0|I|II|III|IV)$/.test(p[1]||"")&&ONC.group[L.g]&&ONC.group[L.g].cancer){ o.stage=p[1]; o.stageFull="EC "+p[1]; o.stageSrc="IA"; } return o; }
+const oncClass=dx=>{ let c=ONC_CLS.get(dx); if(!c){ c=ONC.classify(dx); try{ c=oncIaApply(dx,c); }catch(_){} ONC_CLS.set(dx,c); } return c; };
+function oncIaSet(m){ m=m&&typeof m==="object"?m:{}; const sg=JSON.stringify(m); if(sg===ONC_IA_SIG) return false; ONC_IA_SIG=sg; ONC_IA=m; ONC_CLS.clear(); try{ _oncMemo={k:"",v:null}; }catch(_){} return true; }
+async function oncIaLoad(){ if(ONC_IA_BUSY||ONC_IA_RUN||Date.now()-ONC_IA_AT<600000) return; ONC_IA_BUSY=true; ONC_IA_AT=Date.now();
+  try{ const r=await window.call("hjmOncoIA"); if(oncIaSet(r&&r.mapa)) oncRepaint(); }catch(_){} finally{ ONC_IA_BUSY=false; } }
+function oncIaPend(all){ const seen=new Map(); all.forEach(r=>{ const k=ONC.nz(r.dx||""); if(!k||seen.has(k)) return; const c=r.cls||{}; if(c.ia||!oncDudoso(c)) return; const key=oncIaKey(r.dx); if(ONC_IA[key]) return;
+    let t=String(r.dx||"").toUpperCase(); String(r.nom||"").split(/\s+/).filter(w=>w.length>=4).forEach(w=>{ t=t.split(w).join(" "); }); t=t.replace(/\s+/g," ").trim().slice(0,400); if(t) seen.set(k,{k:key,dx:t}); }); return [...seen.values()]; }
+async function oncIaRun(borrar){
+  if(ONC_IA_RUN) return; if(!(isTechnicalAdmin()&&canPerm("generar_gemini"))){ notify("Solo el Técnico, con el permiso «Funciones de IA», puede clasificar con IA.","warn"); return; }
+  if(typeof window.hjmLongCall!=="function"){ notify("Sin conexión con el servidor.","warn"); return; }
+  ONC_IA_RUN=true; const viejo=e=>(e&&e.code==="accion")||/Acci[oó]n no permitida/.test(String(e&&e.message||e));
+  try{
+    if(borrar){ ONC_IA_MSG="Borrando lo decidido por la IA…"; oncRepaint(); const r=await window.hjmLongCall("hjmOncoClasificar",{borrar:true}); oncIaSet(r&&r.mapa); ONC_IA_MSG="Se borró lo decidido por la IA; la clasificación volvió a ser solo la del diccionario."; return; }
+    const hojas=ONC.groups.filter(g=>g.id!=="sc").flatMap(g=>g.t.map(t=>[t.id,t.n,g.n])); let pend=oncIaPend(oncData().all); const tot=pend.length; let ok=0, hechos=0;
+    if(!tot){ ONC_IA_MSG="No hay diagnósticos dudosos por enviar."; return; }
+    while(pend.length){ const lote=pend.slice(0,40); ONC_IA_MSG=`Clasificando con IA… ${hechos} de ${tot}`; oncRepaint();
+      const r=await window.hjmLongCall("hjmOncoClasificar",{items:lote,hojas}); ok+=(r&&r.n)||0; hechos+=lote.length; const m=Object.assign({},(r&&r.mapa)||{}); lote.forEach(x=>{ if(!m[x.k]) m[x.k]="?|"; }); oncIaSet(m);
+      const ya=new Set(lote.map(x=>x.k)); pend=pend.filter(x=>!ya.has(x.k)); }
+    ONC_IA_MSG=`La IA clasificó ${ok} de ${tot} diagnósticos dudosos`+(tot-ok?`; ${tot-ok===1?"1 no se puede":(tot-ok)+" no se pueden"} decidir con lo escrito y sigue${tot-ok===1?"":"n"} en la lista.`:".");
+  }catch(e){ ONC_IA_MSG=viejo(e)?"Falta actualizar el servidor: pega e implementa Codigo.gs versión 103.":"No se pudo clasificar con IA: "+String((e&&e.message)||e); }
+  finally{ ONC_IA_RUN=false; ONC_IA_AT=Date.now(); oncRepaint(); }
+}
+document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("[data-on-ia]"); if(!b) return; e.preventDefault(); const del=b.dataset.onIa==="del"; if(del&&b.dataset.arm!=="1"){ b.dataset.arm="1"; b.textContent="¿Borrar lo decidido por la IA?"; b.classList.add("st-danger"); return; } oncIaRun(del); });
 const dmyKey=s=>{ const m=/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2}|\d{4})$/.exec(String(s||"").trim()); if(!m) return ""; const y=m[3].length===2?2000+(+m[3]):+m[3]; return y+"-"+pad(+m[2])+"-"+pad(+m[1]); };
 const arB=(exp,id)=>{ if(!canPerm("ver_archivo")) return ""; id=id||oncFileId(exp); return id?`<button type="button" class="on-ar" data-onc-ar="${esc(id)}" title="Archivo clínico" aria-label="Abrir el archivo clínico del paciente">${ONC_FLD}</button>`:""; };
 let _fmap=null,_fmapRef=null,_fmapN=-1;
@@ -17897,9 +17958,12 @@ function oncReviewHTML(all){ if(!isTechnicalAdmin()) return ""; const B={sc:[],o
   all.forEach(r=>{ const k=ONC.nz(r.dx||""); if(!k) return; if(!seen.has(k)) seen.set(k,{dx:r.dx,n:0,cls:r.cls,ex:r.exp}); seen.get(k).n++; });
   seen.forEach(v=>{ const c=v.cls||{}; if(c.g==="sc") B.sc.push(v); else if(c.g==="ot") B.ot.push(v); else if(c.t==="bnEst") B.est.push(v); else if((c.alts||[]).length) B.amb.push(v); });
   const tot=all.length, unk=all.filter(r=>r.cls&&r.cls.g==="sc").length;
+  const iaP=oncIaPend(all).length, iaL=[...seen.values()].filter(v=>v.cls&&v.cls.ia), iaNo=[...seen.values()].filter(v=>v.cls&&!v.cls.ia&&oncDudoso(v.cls)&&/^\?/.test(String(ONC_IA[oncIaKey(v.dx)]||""))).length, iaOk=canPerm("generar_gemini");
+  const iaBox=`<div class="on-ia">${iaOk?`<button type="button" class="st-btn st-sm" data-on-ia="run"${ONC_IA_RUN||!iaP?" disabled":""}>${ONC_IA_RUN?"Clasificando…":iaP?`Clasificar con IA ${iaP} diagnóstico${iaP===1?"":"s"} dudoso${iaP===1?"":"s"}`:"Sin dudosos por enviar a la IA"}</button>`:""}${iaOk&&(iaL.length||iaNo)&&!ONC_IA_RUN?'<button type="button" class="st-btn st-sm" data-on-ia="del">Borrar lo decidido por la IA</button>':""}<small>${esc(ONC_IA_MSG||(iaOk?"A Gemini va solo el texto del diagnóstico, sin nombre, expediente ni fechas. Lo que decide queda guardado para todos los equipos.":"Para usar la IA aquí hace falta el permiso «Funciones de IA»."))}${iaNo?` · ${iaNo} texto${iaNo===1?"":"s"} que la IA no pudo decidir`:""}</small></div>${iaL.length?`<details class="on-rv"><summary><b>${iaL.reduce((n,v)=>n+v.n,0)}</b> clasificados por la IA <small>· ${iaL.length} textos distintos · revisa que sean correctos</small></summary>${detTbl(["Diagnóstico tal como está escrito","Pacientes","La IA lo clasificó como","Estadio"],iaL.sort((x,y)=>y.n-x.n).slice(0,200).map(v=>detTr([esc(v.dx),v.n,esc(leafName(v.cls.t)||"—"),esc(v.cls.stageFull||"—")])))}</details>`:""}`;
   const sec=(t,a,why)=>a.length?`<details class="on-rv"><summary><b>${a.reduce((n,v)=>n+v.n,0)}</b> ${esc(t)} <small>· ${a.length} textos distintos · ${esc(why)}</small></summary>${detTbl(["Diagnóstico tal como está escrito","Pacientes","Clasificado como","Otros posibles"],a.sort((x,y)=>y.n-x.n).slice(0,80).map(v=>detTr([esc(v.dx),v.n,esc(leafName(v.cls.t)||"—"),esc((v.cls.alts||[]).map(x=>leafName(x.t)).join(", ")||"—")])))}</details>`:"";
-  return `<div class="st-card"><h3>Revisión de la clasificación <small>· solo Técnico · ${tot?Math.round(100*(tot-unk)/tot):0}% de ${tot} diagnósticos clasificados</small></h3><div class="st-msg">Corrige el diagnóstico en la hoja de datos del paciente (o avisa para agregar el término al diccionario) y la estadística se recalcula sola.</div>${sec("sin clasificar",B.sc,"no se reconoce ningún órgano ni tumor")+sec("en «otros oncológicos»",B.ot,"solo menciona metástasis o un término sin órgano")+sec("en estudio",B.est,"aún sin diagnóstico definido")+sec("con más de un órgano posible",B.amb,"se tomó el más específico; revisa si es el correcto")||'<div class="st-msg">Todos los diagnósticos tienen una clasificación clara.</div>'}</div>`; }
+  return `<div class="st-card"><h3>Revisión de la clasificación <small>· solo Técnico · ${tot?Math.round(100*(tot-unk)/tot):0}% de ${tot} diagnósticos clasificados</small></h3><div class="st-msg">Corrige el diagnóstico en la hoja de datos del paciente (o avisa para agregar el término al diccionario) y la estadística se recalcula sola.</div>${sec("sin clasificar",B.sc,"no se reconoce ningún órgano ni tumor")+sec("en «otros oncológicos»",B.ot,"solo menciona metástasis o un término sin órgano")+sec("en estudio",B.est,"aún sin diagnóstico definido")+sec("con más de un órgano posible",B.amb,"se tomó el más específico; revisa si es el correcto")||'<div class="st-msg">Todos los diagnósticos tienen una clasificación clara.</div>'}${iaBox}</div>`; }
 function oncView(){
+  try{ oncIaLoad(); }catch(_){}
   const {all}=oncData();
   return `<div class="on-wrap">${oncFiltersHTML(all)}<div id="onBody">${oncBodyHTML()}</div></div>`;
 }
@@ -20350,7 +20414,8 @@ const cmPend=h=>{ const l=cmLast(h); return !!l&&l.r==="u"&&l.ts>(+h.vis||0); };
 function cmPendingCount(){ const own=cmKey(); return Object.entries(CM.hilos).filter(([k,h])=>k!==own&&cmPend(h)).length; }
 function cmMarkViewed(key){ const h=CM.hilos[key]; if(!h||!cmPend(h)) return; h.vis=cmLast(h).ts; CM.dirty=true; CM.ver++; cmPersist(); cmRefreshUI(); cmSyncSoon(300); }
 function cmTabDot(){ return isAdmin()&&cmPendingCount()?' <i class="cm-dot cm-dot-inl" title="Hay comentarios sin responder"></i>':""; }
-const cmTime=ts=>{ const d=new Date(ts); return (dayKey(ts)===dayKey(Date.now())?"":d.toLocaleDateString("es-MX",{day:"2-digit",month:"short"})+" ")+d.toLocaleTimeString("es-MX",{hour:"2-digit",minute:"2-digit",hour12:false}); };
+/* 13.38 · hora siempre de 24 horas (sin depender del idioma del equipo) y fecha DD.MM.AA */
+const cmTime=ts=>{ const d=new Date(ts), z=n=>String(n).padStart(2,"0"); return (dayKey(ts)===dayKey(Date.now())?"":z(d.getDate())+"."+z(d.getMonth()+1)+"."+String(d.getFullYear()).slice(2)+" ")+z(d.getHours())+":"+z(d.getMinutes()); };
 function cmBubbles(h,view){   /* view «u»: quien escribió el hilo · «a»: administrador */
   return h.m.map(x=>{ const mine=x.r===view, who=x.r==="a"?x.by:(view==="a"?h.u:"");
     return `<div class="cm-row ${mine?"me":"ot"}"><div class="cm-b">${who?`<b class="cm-who">${esc(who)}</b>`:""}${cmTxt(x.t)}<small>${esc(cmTime(x.ts))}</small>${view==="a"&&canPerm("borrar_comentarios")?`<button type="button" class="cm-del${CM_ARM===x.i?" st-danger":""}" data-cmdel="${esc(x.i)}" aria-label="Borrar mensaje" title="Borrar mensaje">${CM_ARM===x.i?"¿Borrar?":"✕"}</button>`:""}</div></div>`; }).join("");
