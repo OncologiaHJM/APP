@@ -363,7 +363,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.24">
+<meta name="application-version" content="13.25">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3050,7 +3050,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.24 · Fecha de publicación: 10.12.26</div>
+  <div class="app-footer-version">Versión 13.25 · Fecha de publicación: 10.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -4266,6 +4266,26 @@ html:where([data-theme="dark"]) body #qxView .cpy.ok{background:#2E4732;border-c
  html:root body #qxView#qxView .qx-det .qx-name{overflow-wrap:break-word!important;word-break:normal!important}
 }
 
+/* 13.25 · auditoría: áreas táctiles amplias sin cambiar el dibujo, espacio para el botón de mensajes, tarjetas más compactas */
+@media (hover:none),(pointer:coarse){
+  .cpy,.pp-px,#cenHistoryFloat>button{position:relative!important}
+  .cpy::after,.pp-px::after,#cenHistoryFloat>button::after{content:"";position:absolute;inset:-8px}
+  .pp-px::after{inset:-9px -8px}
+  #cenHistoryFloat>button::after{inset:-8px -4px}
+}
+@media screen and (max-width:900px){
+  body:not(.hjm-child):not(.hjm-locked)::after{content:"";display:block;height:68px;pointer-events:none}
+}
+@media screen and (max-width:640px){
+  #ppList .pp-pl:not(:focus-within) .pp-pi.ghost:not(:only-child){display:none!important}
+  #hjmNav button span,#hjmNav a span{font-size:12px}
+  .cen-scroll.cen-more{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 26px),rgba(0,0,0,.25));mask-image:linear-gradient(to right,#000 calc(100% - 26px),rgba(0,0,0,.25))}
+}
+@media screen and (max-width:1100px) and (pointer:coarse){
+  html:has(#dlgPatientFormat[open]){overflow:hidden}
+}
+#dlgPatientFormat .pfw-head .pfw-actions button{min-height:32px}
+html body #dlgStats .st-head #stStatus.retry{pointer-events:auto!important;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
 /* Agenda (Quirófano y Comité): mismos colores de acción */
 html body .qx-c-act .qx-btn.bad{color:#B42318;border-color:#F4C7C2;background:#FEF3F2}html:where([data-theme="dark"]) body .qx-c-act .qx-btn.bad:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){color:#E28E88;border-color:#7B423C;background:#4C221E}
 html body .qx-c-act .qx-btn.bad:hover{background:#FDE4E1}html:where([data-theme="dark"]) body .qx-c-act .qx-btn.bad:hover:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){background:#522520}
@@ -13090,7 +13110,7 @@ function ppCensusSync(on){ const w=$("ppCensus"); if(w) w.hidden=!on; }
 const PPB={q:[],lq:[],t:0,run:0,off:false,inf:new Map()};
 function ppBatchKick(){ if(PPB.t) return; PPB.t=setTimeout(ppBatchFlush,30); }
 function ppBatchFlush(){ PPB.t=0;
-  while((PPB.q.length||PPB.lq.length)&&PPB.run<(PPB.q.length?4:3)){ const lote=PPB.q.length?PPB.q.splice(0,8):PPB.lq.splice(0,8); PPB.run++;   /* primero lo que se ve en pantalla (censo, hospitalizados); el análisis en segundo plano después */
+  while((PPB.q.length||PPB.lq.length)&&PPB.run<(PPB.q.length?4:2)){ const lote=PPB.q.length?PPB.q.splice(0,8):PPB.lq.splice(0,8); PPB.run++;   /* primero lo que se ve en pantalla (censo, hospitalizados); el análisis en segundo plano después */
     (async()=>{ let rs=null;
       if(!PPB.off&&lote.length>1){ try{ rs=await gcall("hjmLeerVarios",lote.map(x=>x.id)); }catch(e){ if(e&&(e.code==="accion"||/Acci[oó]n no permitida/.test(String(e.message||"")))) PPB.off=true; rs=null; } }
       const m=new Map((Array.isArray(rs)?rs:[]).filter(r=>r&&r.id&&typeof r.content==="string").map(r=>[r.id,r]));
@@ -14236,7 +14256,7 @@ function saveClinicalRecord(tp,printAfter=false,force=false,mode="save"){
 
   const d=data();if(warnMissing(d))return;
   const payloads=[clinicalPayload(tp,1)];if(tp==="indicaciones"&&indicationsDouble)payloads.push(clinicalPayload(tp,2));
-  if(payloads.some(p=>clinicalMissing(tp,p).length)){notify("Completa los campos vacíos antes de guardar.","warn");return;}
+  {const miss=[...new Set(payloads.flatMap(p=>clinicalMissing(tp,p)))];if(miss.length){const L={fecha:"la fecha",hora:"la hora (HH:MM)",contenido:"el texto de la nota",dieta:"Dieta",soluciones:"Soluciones",medicamentos:"Medicamentos",cuidados:"Cuidados"};notify("Falta llenar: "+joinEs(miss.map(k=>L[k]||String(k)))+".","warn");return;}}   /* 13.25 · el aviso dice qué falta */
   if(payloads.length===2&&payloads[0].fecha===payloads[1].fecha&&payloads[0].hora===payloads[1].hora){notify("Las dos indicaciones tienen la misma fecha y hora. Cambia la fecha o la hora de una para guardarlas como registros separados.","warn");return;}
   const eid=clinicalEditing[tp],editingIds=[eid,clinicalEditingSecond[tp]],original=(HIST[tp]||[]).find(x=>x.id===eid);
   if(mode==="edit"&&(!original||!original.p||payloads.some((p,i)=>editingIds[i]&&!(HIST[tp]||[]).some(x=>x.id===editingIds[i]&&x.p)))){notify("El registro cargado ya no está disponible. Vuelve a cargarlo antes de editar.","warn");return;}
@@ -17459,7 +17479,7 @@ let tab="stats", pacQ="", DET={}, pendData=null;
 let PEND_RUN=false, BAD_RUN=false, BADERR="", TASK={stats:false,pac:false,pend:false,err:false}, PROG={};
 let STATS_RUN=0,STATS_ISSUES=[];
 function statsWait(promise,ms=60000){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Drive no respondió a tiempo')),ms);})]).finally(()=>clearTimeout(timer));}
-function updStatus(){try{const e0=$s('stStatus');if(e0)setTimeout(()=>{try{e0.title=e0.textContent;}catch(_){}},0);}catch(_){}try{window.__hjmAnaS={run:STATS_RUN,done:Object.values(TASK).every(Boolean),f:PROG.f,p:PROG.p};}catch(_){}const e=$s('stStatus');if(!e)return;const done=Object.values(TASK).every(Boolean);e.classList.toggle('ok',done&&!STATS_ISSUES.length);if(done){e.textContent=STATS_ISSUES.length?'Revisión finalizada · '+STATS_ISSUES.join(' · '):driveOK()?'✓ Estadísticas listas':'Sin conexión con Drive · datos disponibles en este equipo';return;}const f=PROG.f||{d:0,t:0},p=PROG.p||{d:0,t:0};e.textContent='Analizando…'+(f.t?' · archivos '+f.d+'/'+f.t:'')+(p.t?' · pendientes '+p.d+'/'+p.t:'');}
+function updStatus(){try{const e0=$s('stStatus');if(e0)setTimeout(()=>{try{e0.title=e0.textContent;}catch(_){}},0);}catch(_){}try{window.__hjmAnaS={run:STATS_RUN,done:Object.values(TASK).every(Boolean),f:PROG.f,p:PROG.p};}catch(_){}const e=$s('stStatus');if(!e)return;const done=Object.values(TASK).every(Boolean);e.classList.toggle('ok',done&&!STATS_ISSUES.length);{const fallo=done&&STATS_ISSUES.some(x=>!/sigue cargando/.test(x));e.classList.toggle('retry',fallo);if(fallo&&!e.dataset.rt){e.dataset.rt='1';e.addEventListener('click',()=>{if(e.classList.contains('retry'))try{openStats();}catch(_){}});}}if(done){e.textContent=STATS_ISSUES.length?(STATS_ISSUES.every(x=>/sigue cargando/.test(x))?'Aún cargando · '+STATS_ISSUES.join(' · '):'Falló una parte · '+STATS_ISSUES.join(' · ')+' · Toca aquí para reintentar'):driveOK()?'✓ Estadísticas listas':'Sin conexión con Drive · datos disponibles en este equipo';return;}const f=PROG.f||{d:0,t:0},p=PROG.p||{d:0,t:0};e.textContent='Analizando…'+(f.t?' · archivos '+f.d+'/'+f.t:'')+(p.t?' · pendientes '+p.d+'/'+p.t:'');}
 function taskDone(k){ TASK[k]=true; PROG.cur=""; updStatus(); }
 const sink=(k,lbl)=>({set textContent(v){ const m=/(\d+) de (\d+)/.exec(String(v)); if(m&&k==="pend"){ PROG.p={d:+m[1],t:+m[2]}; updStatus(); } },get textContent(){ return ""; }});
 let MEDMSG="", _mini=null, _miniT=0;
@@ -17555,12 +17575,12 @@ async function syncRemote(extra){
       o.censos=(o.censos&&typeof o.censos==="object"&&!Array.isArray(o.censos))?o.censos:{}; if(extra&&extra.censos) Object.keys(extra.censos).forEach(k=>{ if(!(extra.keep&&o.censos[k])) o.censos[k]=extra.censos[k]; });
       o.errs=(extra&&extra.clearErrs)?{}:(o.errs||{}); o.errs[dev]=errLocal; if(!STATS_HEALED){ STATS_HEALED=true; try{ const bk=await G("hjmEstadisticasUltimo"); if(bk&&bk.content){ const bo=JSON.parse(bk.content); if(bo&&bo.dev) o.dev=statMerge(o.dev,bo.dev); } }catch(_){} }   /* si Drive perdió algo, se recupera del último respaldo (solo suben los contadores) */
       o.upd=Date.now();
-      const res=await writeStats(o,r.modified);
+      let res=null; try{ res=await writeStats(o,r.modified); }catch(e){ if(isTransient(e)&&i<2){ continue; } throw e; }   /* 13.25 · un guardado que vence se reintenta (se vuelve a leer y combinar) */
       if(res&&res.conflicto){ continue; }
       statBackup(o); remoteCache=cenChainFix(o); dirty=false; lastSync=Date.now(); syncMsg=""; return true;
     }
     syncMsg="Otro equipo estaba guardando las estadísticas; se reintentará."; if(!syncRemote._t) syncRemote._t=setTimeout(()=>{ syncRemote._t=0; syncRemote(extra).catch(()=>{}); },20000+Math.random()*10000); return false;   /* 12.05 · reintento real en segundo plano */
-  }catch(e){ syncMsg="No se pudieron sincronizar las estadísticas: "+friendly(e); return false; }
+  }catch(e){ syncMsg="No se pudieron sincronizar las estadísticas: "+friendly(e); if(isTransient(e)&&!syncRemote._t) syncRemote._t=setTimeout(()=>{ syncRemote._t=0; syncRemote(extra).catch(()=>{}); },45000+Math.random()*20000); return false; }
 }
 window.__statSync=x=>syncRemote(x); window.__hjmStatsCensos=()=>(remoteCache&&remoteCache.censos)||{}; window.__hjmStatsLoad=()=>loadRemote();
 
@@ -17595,7 +17615,7 @@ function cenChainFix(o){
   }catch(_){} return o;
 }
 
-async function loadRemote(){ if(!driveOK()) return null; try{ const r=await readStats(true); remoteCache=cenChainFix(r.obj); return r.obj; }catch(e){ syncMsg="No se pudieron leer las estadísticas: "+friendly(e); return remoteCache; } }
+async function loadRemote(){ if(!driveOK()) return null; try{ const r=await readStats(true); remoteCache=cenChainFix(r.obj); if(/^No se pudieron (sincronizar|leer)/.test(syncMsg)){ syncMsg=""; if(dirty&&!syncRemote._t) syncRemote._t=setTimeout(()=>{ syncRemote._t=0; syncRemote().catch(()=>{}); },4000); }   /* 13.25 · leer bien borra el aviso de un guardado anterior que falló; lo pendiente se vuelve a subir solo */ return r.obj; }catch(e){ syncMsg="No se pudieron leer las estadísticas: "+friendly(e); return remoteCache; } }
 
 /* ---------- Agregación ---------- */
 /* v3.13 · Una sola cuenta por persona: las variantes del mismo usuario (usuario, nombre completo, nombre con «R5CO», con o sin DR./DRA.) se suman bajo su usuario de la lista.
@@ -19012,9 +19032,9 @@ const pendInfo=it=>{ if(typeof it.content!=="string") return {kind:"sin leer",by
 async function scanPend(msg){
   const fs=uniqueFiles(DRIVE_FILES), exps=[...new Set(fs.map(fexp).filter(e=>e&&/[A-Za-z0-9]/.test(String(e))))], nm={}; fs.forEach(f=>nm[fexp(f)]=(f.meta&&f.meta.nombre)||"");
   let i=0,fail=0,unsupported=false; const out=[];
-  let listed=false; try{ const all=await G("hjmPendientes",""); if(Array.isArray(all)){ listed=true; } if(Array.isArray(all)&&all.length){ const g={}; all.forEach(it=>{ let e=""; try{ e=String((JSON.parse(it.content||"")||{}).expediente||""); }catch(_){} if(!e){ const m=/^JCF(\w+?)[.\-_]/i.exec(String(it.name||"")); e=m?m[1]:"(sin expediente)"; } (g[e]=g[e]||[]).push(it); }); Object.entries(g).forEach(([e,items])=>out.push({exp:e,nombre:nm[e]||"",items})); } }catch(_){}
+  let listed=false; try{ const all=await G("hjmPendientes","",JSON.stringify({contenido:true})); /* 13.25 · con Codigo.gs 99 llega la lista con su contenido en una sola llamada */ if(Array.isArray(all)){ listed=true; } if(Array.isArray(all)&&all.length){ const g={}; all.forEach(it=>{ let e=""; try{ e=String((JSON.parse(it.content||"")||{}).expediente||""); }catch(_){} if(!e){ const m=/^JCF(\w+?)[.\-_]/i.exec(String(it.name||"")); e=m?m[1]:"(sin expediente)"; } (g[e]=g[e]||[]).push(it); }); Object.entries(g).forEach(([e,items])=>out.push({exp:e,nombre:nm[e]||"",items})); } }catch(_){}
   /* v2.150 · La lista general del servidor trae solo nombres (sin contenido): se lee cada expediente con su contenido para no marcarlos «ilegibles» */
-  { let j=0; const need=out.filter(o=>o.items.some(it=>typeof it.content!=="string")); const wk=async()=>{ while(j<need.length){ const o=need[j++]; if(!/^\(sin/.test(o.exp)){ try{ const r=await G("hjmPendientes",o.exp); if(Array.isArray(r)&&r.length) o.items=r; }catch(_){} } if(msg) msg.textContent=`Leyendo pendientes ${Math.min(j,need.length)} de ${need.length}…`; } }; await Promise.all([wk(),wk(),wk()]); }
+  { let j=0; const need=out.filter(o=>o.items.some(it=>typeof it.content!=="string")); const wk=async()=>{ while(j<need.length){ const o=need[j++]; if(!/^\(sin/.test(o.exp)){ try{ const r=await G("hjmPendientes",o.exp); if(Array.isArray(r)&&r.length) o.items=r; }catch(_){} } if(msg) msg.textContent=`Leyendo pendientes ${Math.min(j,need.length)} de ${need.length}…`; } }; await Promise.all([wk(),wk()]); }
   const have=new Set(out.map(o=>o.exp)); const todo=exps.filter(e=>!have.has(e)); /* v2.156 · si la carpeta se listó completa, no se revisa paciente por paciente */ exps.length=0; if(!listed) todo.forEach(e=>exps.push(e));
   const w=async()=>{ while(i<exps.length&&!unsupported){ const e=exps[i++]; try{ const r=await G("hjmPendientes",e); if(Array.isArray(r)&&r.length) out.push({exp:e,nombre:nm[e],items:r}); }catch(err){ fail++; if(isOldServer(err)||err.code==="accion") unsupported=true; }
       if(msg) msg.textContent=`Revisando ${Math.min(i,exps.length)} de ${exps.length}…`; } };
@@ -19084,7 +19104,7 @@ function startPend(force){ if(!canPerm("administrar_sistema")){taskDone("pend");
 function startBad(force,deep){ if(BAD_RUN&&!force) return; BAD_RUN=true; BADERR="";
   scanBad(sink("err","archivos"),!!deep).then(b=>{ badFiles=b; }).catch(e=>{ BADERR="No se pudo revisar: "+friendly(e); badFiles=[]; }).finally(()=>{ BAD_RUN=false; taskDone("err"); if(tab==="err"&&$s("stTab")) render(); }); }
 async function scanBad(msg,force){
-  const bad=[]; await ensureFolder(); const raw=await G("hjmList",FOLDER.id); const all=Array.isArray(raw)?raw:[];
+  const bad=[]; await ensureFolder(); const R0=window.__hjmRawL; const raw=(!force&&R0&&Date.now()-R0.t<90000)?R0.l:await G("hjmList",FOLDER.id); const all=Array.isArray(raw)?raw:[];
   /* v2.149 · Un pendiente por integrar (JCF<exp>.nota-AAAAMMDD-HHMM.json) no es un archivo inviable: se omite aquí y se integra al abrir al paciente */
   const isPendName=f=>/^JCF(.+)\.nota-\d{8}-\d{4}\.json$/i.test(String(f.name||"").trim());
   const names=all.filter(f=>f&&!/^_/.test(String(f.name||"").trim())&&!/^ESTADISTICAS_\d{6}\.json$/i.test(String(f.name||"").trim())&&!isPendName(f));   /* v5.02 · los respaldos de estadísticas no son expedientes: no se revisan ni se pueden eliminar desde Errores */
@@ -20005,13 +20025,17 @@ if(run!==STATS_RUN)return; await render();updStatus();
 /* 13.17 · el Panel abre al instante: lo pesado (leer todos los pacientes, revisar archivos) arranca escalonado y los repintados se juntan en un cuadro */
 let rq=0; const renderSoon=()=>{ if(rq) return; rq=requestAnimationFrame(()=>{ rq=0; if(run===STATS_RUN&&$s('dlgStats').open) try{ render(); }catch(_){} }); };
 const later=(ms,fn)=>()=>new Promise(r=>setTimeout(r,ms)).then(()=>run===STATS_RUN&&$s('dlgStats').open?fn():null);
-const task=async(key,label,fn)=>{if(TASK[key])return;try{await statsWait(Promise.resolve().then(fn),key==='pac'||key==='err'?240000:90000);}catch(error){if(run===STATS_RUN)STATS_ISSUES.push(label+': '+friendly(error));}finally{if(run===STATS_RUN){taskDone(key);if(['stats','pac','err','pend'].includes(tab))renderSoon();}}};
-await Promise.all([
- task('stats','Estadísticas',async()=>{await loadRemote();if(syncMsg&&!/^Otro equipo/.test(syncMsg))throw Error(syncMsg);}),
- task('pac','Archivos de pacientes',later(1200,()=>{ let lastR=0; const P=analyzeAll((d,t)=>{if(run===STATS_RUN){PROG.f={d,t};updStatus(); if(Date.now()-lastR>15000&&d<t&&$s('dlgStats').open&&tab==='stats'&&!DETV){ lastR=Date.now(); try{ render(); }catch(_){} } }}); P.finally(()=>{ if(run===STATS_RUN){ PROG.f=null; STATS_ISSUES=STATS_ISSUES.filter(x=>!/^Archivos de pacientes/.test(x)); TASK.pac=true; updStatus(); if($s('dlgStats').open&&['stats','pac'].includes(tab)){ renderSoon(); } } }); return P; })),
- task('pend','Pendientes',later(600,async()=>{pendData=await scanPend(sink('pend','pendientes'));updPendBadge();})),
- task('err','Revisión de archivos',later(tab==='err'?0:3500,async()=>{badFiles=await scanBad(sink('err','archivos'),false);}))
+/* 13.25 · una tarea que pasa de su tiempo pero sigue viva se anuncia como «sigue cargando» y el aviso se quita solo al terminar; las cuatro tareas corren en fila (antes a la vez: ~10 llamadas simultáneas a Apps Script) */
+const task=async(key,label,fn)=>{if(TASK[key])return;const p=Promise.resolve().then(fn);try{await statsWait(p,key==='pac'||key==='err'?240000:90000);}catch(error){if(run===STATS_RUN){if(/no respondió a tiempo/.test(String(error&&error.message))){const tag=label+': sigue cargando, Google está lento';STATS_ISSUES.push(tag);p.then(()=>{if(run===STATS_RUN){STATS_ISSUES=STATS_ISSUES.filter(x=>x!==tag);updStatus();renderSoon();}},err=>{if(run===STATS_RUN){STATS_ISSUES=STATS_ISSUES.map(x=>x===tag?label+': '+friendly(err):x);updStatus();}});}else STATS_ISSUES.push(label+': '+friendly(error));}}finally{if(run===STATS_RUN){taskDone(key);if(['stats','pac','err','pend'].includes(tab))renderSoon();}}};
+const fila=async list=>{ for(const t of list){ if(run!==STATS_RUN||!$s('dlgStats').open){ list.forEach(x=>{ TASK[x[0]]=true; }); return; } await task(...t); } };
+await fila([
+ ['stats','Estadísticas',async()=>{await loadRemote();if(syncMsg&&!/^Otro equipo/.test(syncMsg))throw Error(syncMsg);}],
+ ['pend','Pendientes',async()=>{pendData=await scanPend(sink('pend','pendientes'));updPendBadge();}],
+ ['pac','Archivos de pacientes',later(300,()=>{ let lastR=0; const P=analyzeAll((d,t)=>{if(run===STATS_RUN){PROG.f={d,t};updStatus(); if(Date.now()-lastR>15000&&d<t&&$s('dlgStats').open&&tab==='stats'&&!DETV){ lastR=Date.now(); try{ render(); }catch(_){} } }}); P.finally(()=>{ if(run===STATS_RUN){ PROG.f=null; STATS_ISSUES=STATS_ISSUES.filter(x=>!/^Archivos de pacientes/.test(x)); TASK.pac=true; updStatus(); if($s('dlgStats').open&&['stats','pac'].includes(tab)){ renderSoon(); } } }); return P; })],
+ ['err','Revisión de archivos',async()=>{badFiles=await scanBad(sink('err','archivos'),false);}]
 ]);
+/* 13.25 · con Codigo.gs 99 el Técnico ve el tamaño de lo que más pesa, para anticipar lentitud */
+try{ if(run===STATS_RUN&&driveOK()&&isTechAdminRecord(userRecord(sessionUserName()))){ const h=await G("hjmSalud"); if(h&&h.version&&run===STATS_RUN){ const mb=n=>(n/1048576).toFixed(1)+' MB', p=[]; if(h.pacientes) p.push(h.pacientes+' expedientes'+(h.pacientesBytes?' ('+mb(h.pacientesBytes)+')':'')); if(h.estadisticas) p.push('estadísticas '+mb(h.estadisticas)); if(h.pendientes!=null) p.push(h.pendientes+' pendientes en espera'); if(h.propiedades) p.push('registro al '+Math.round(100*h.propiedades/(h.propiedadesMax||500000))+'%'); const s=$s('stSub'); if(s&&p.length) s.textContent='Solo visible para '+userName()+' · '+p.join(' · '); } } }catch(_){}
 }
 {const c=$s("stClose");if(c)c.onclick=()=>$s("dlgStats").close();}
 
@@ -21192,6 +21216,20 @@ try{(function(){let frame=0;addEventListener("resize",()=>{if(frame)return;frame
 /* hjm-v392-isolated-windows */
 /* La ventana contiene otra instancia del mismo HTML; no selecciona pacientes en el padre. */
 const PPIW={active:false,busy:false,frame:null,template:null,token:0};
+/* 13.25 · Censo en móvil: el borde derecho se difumina mientras quede tabla por deslizar */
+try{ if(!window.__hjmChildFormat){ const mark=el=>{ try{ el.classList.toggle('cen-more',el.scrollWidth-el.clientWidth-el.scrollLeft>6); }catch(_){} }; document.addEventListener('scroll',e=>{ const t=e.target; if(t&&t.classList&&t.classList.contains('cen-scroll')) mark(t); },{capture:true,passive:true}); setInterval(()=>{ if(document.hidden||innerWidth>640) return; document.querySelectorAll('.cen-scroll').forEach(el=>{ if(el.offsetParent) mark(el); }); },1500); } }catch(_){}
+/* 13.25 · la ventana del paciente se prepara sola en un rato libre: la primera vez ya no espera a que la copia de la app (8.8 MB) cargue */
+function ppIsolatedPrewarm(){
+  try{
+    if(window.__hjmChildFormat||PPIW.active||PPIW.frame||PPIW.busy||document.hidden||!USER||!FOLDER||!FOLDER.id) return false;
+    if((navigator.deviceMemory||8)<4) return true;
+    ppIsolatedEnsure(); const host=$('ppFormatWindowBody'); if(!host) return false;
+    const cfg={key:'datos',token:'pre'+Date.now(),session:sessionUserName(),viewRecord:null,noteId:'',section:'',personalRecord:null,exp:'',adscrito:SESSION_ADSCRITO,residente:SESSION_RESIDENT,tech:TECH_ADMIN_SESSION,user:USER,folder:FOLDER,store:STORE};
+    const fr=document.createElement('iframe'); fr.title='Ventana del paciente'; fr.className='pfw-frame'; fr.style.visibility='hidden'; PPIW.frame=fr;
+    fr.srcdoc=ppIsolatedDocument(ppIsolatedTemplate(),null,cfg); host.appendChild(fr); return true;
+  }catch(_){ return true; }
+}
+try{ if(!window.__hjmChildFormat){ let n=0; const go=()=>{ const run=()=>{ if(!ppIsolatedPrewarm()&&++n<6) setTimeout(go,15000); }; if('requestIdleCallback' in window) requestIdleCallback(run,{timeout:6000}); else run(); }; setTimeout(go,14000); } }catch(_){}
 try{ const warm=()=>{ try{ if(!PPIW.template&&!window.__hjmChildFormat&&!PPIW.active) ppIsolatedTemplate(); }catch(_){} }; setTimeout(()=>{ if('requestIdleCallback' in window) requestIdleCallback(warm,{timeout:8000}); else warm(); },6000); }catch(_){}   /* 10.88 · plantilla lista antes del primer uso */
 function ppIsolatedTemplate(){
   if(PPIW.template)return PPIW.template;
@@ -21282,7 +21320,7 @@ function ppIsolatedChildBoot(){
     const arrange=()=>{const nav=document.getElementById('relNav'),bar=document.getElementById('formatPresetToolbar');if(nav){nav.hidden=false;nav.classList.add('side');if(bar)nav.prepend(bar);}document.querySelectorAll('.paja-nav-rows,#captureMiniNav').forEach(n=>{if(n.classList.contains('paja-nav-rows')&&n.previousElementSibling?.classList.contains('lbl'))n.previousElementSibling.remove();n.remove();});if(nav?.dataset.key==='rx'){const capture=nav.querySelector('[data-capture-format="rx"]');if(capture)nav.prepend(capture);}if(nav)nav.classList.toggle('child-empty',!nav.textContent.trim()&&!nav.querySelector('input,textarea,button'));};
     const rel=window.renderRel;window.renderRel=function(...a){const out=rel.apply(this,a);arrange();return out;};
     const format=window.openFormat,archive=window.openArchive,persist=window.doSaveNow,clinical=window.openClinical;
-    const chrome=window.__hjmChildChromeNow=()=>{const bc=document.body.classList,key=cfg.key==='postop'||cfg.inlinePostop?'postop':bc.contains('showing-clinical')?(currentClinical||'notas'):bc.contains('showing-format')?(current||'archive'):bc.contains('showing-archive')?'archive':(currentClinical||current||'archive');parent.postMessage({type:'hjm-window-chrome',token:cfg.token,key,state:editorWindowState(key)},'*');};
+    const chrome=window.__hjmChildChromeNow=()=>{const bc=document.body.classList,key=cfg.key==='postop'||cfg.inlinePostop?'postop':bc.contains('showing-clinical')?(currentClinical||'notas'):bc.contains('showing-format')?(current||'archive'):bc.contains('showing-archive')?'archive':(currentClinical||current||'archive');parent.postMessage({type:'hjm-window-chrome',token:cfg.token,key,state:editorWindowState(key)},(()=>{try{const o=parent.location.origin;return o&&o!=="null"?o:"*";}catch(_){return "*";}})());};
     let chromeQueued=false,lastChrome='';const queueChrome=()=>{if(chromeQueued)return;chromeQueued=true;requestAnimationFrame(()=>{chromeQueued=false;const bc=document.body.classList,key=cfg.key==='postop'||cfg.inlinePostop?'postop':bc.contains('showing-clinical')?(currentClinical||'notas'):bc.contains('showing-format')?(current||'archive'):bc.contains('showing-archive')?'archive':(currentClinical||current||'archive'),state=editorWindowState(key),snapshot=JSON.stringify([key,state]);if(snapshot!==lastChrome){lastChrome=snapshot;chrome();}});};
     for(const head of [document.querySelector('#view-clinical .clinical-head'),document.querySelector('#view-format .fbar')])if(head)new MutationObserver(queueChrome).observe(head,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','disabled','aria-pressed','class']});
     window.openFormat=function(...a){if(PRINT_ONLY_FORMATS.has(a[0])){current=a[0];currentClinical=null;document.body.className='hjm-child child-supplement';let view=document.getElementById('hjmSupplementView');if(!view){view=document.createElement('div');view.id='hjmSupplementView';document.body.appendChild(view);}view.replaceChildren(...DIRECT_SUPP[current]());let button=document.getElementById('hjmSupplementPrint');if(!button){button=document.createElement('button');button.id='hjmSupplementPrint';button.hidden=true;document.body.appendChild(button);}button.onclick=()=>printDirectSupplement(current);if(!window.__arPass)chrome();return;}const out=format.apply(this,a);document.body.classList.remove('child-clinical','child-archive');document.body.classList.add('hjm-child');arrange();if(!window.__arPass)chrome();return out;};
@@ -21345,7 +21383,7 @@ function ppIsolatedChildBoot(){
       fitPaper();window.scrollTo(0,0);
       document.documentElement.removeAttribute('data-format-pending');
       document.documentElement.classList.add('hjm-rdy');window.__hjmChildReady=true;
-      parent.postMessage({type:'hjm-window-ready',token:cfg.token},'*');
+      parent.postMessage({type:'hjm-window-ready',token:cfg.token},(()=>{try{const o=parent.location.origin;return o&&o!=="null"?o:"*";}catch(_){return "*";}})());
     };
     window.__hjmChildCanClose=async(opt)=>{const nav=!!(opt&&opt.nav);if(cfg.personalRecord&&cfg.personalRecord.action!=='view')return true;
       document.activeElement&&document.activeElement.blur();
@@ -21366,9 +21404,9 @@ function ppIsolatedChildBoot(){
       }
       return true;
     };
-    ['pointerdown','keydown','touchstart','wheel','input'].forEach(type=>document.addEventListener(type,()=>{parent.postMessage({type:'hjm-window-activity',token:cfg.token},'*');},{passive:true,capture:true}));
-    addEventListener('afterprint',()=>{parent.postMessage({type:'hjm-window-activity',token:cfg.token},'*');});
-    window.__hjmChildOpen(initial,cfg).catch(e=>{window.__hjmChildError=String(e&&e.message||e);parent.postMessage({type:'hjm-window-error',token:cfg.token,message:window.__hjmChildError},'*');});
+    ['pointerdown','keydown','touchstart','wheel','input'].forEach(type=>document.addEventListener(type,()=>{parent.postMessage({type:'hjm-window-activity',token:cfg.token},(()=>{try{const o=parent.location.origin;return o&&o!=="null"?o:"*";}catch(_){return "*";}})());},{passive:true,capture:true}));
+    addEventListener('afterprint',()=>{parent.postMessage({type:'hjm-window-activity',token:cfg.token},(()=>{try{const o=parent.location.origin;return o&&o!=="null"?o:"*";}catch(_){return "*";}})());});
+    window.__hjmChildOpen(initial,cfg).catch(e=>{window.__hjmChildError=String(e&&e.message||e);parent.postMessage({type:'hjm-window-error',token:cfg.token,message:window.__hjmChildError},(()=>{try{const o=parent.location.origin;return o&&o!=="null"?o:"*";}catch(_){return "*";}})());});
   }catch(e){window.__hjmChildError=String(e&&e.message||e);}
 }
 function ppIsolatedEnsure(){
@@ -22880,7 +22918,7 @@ function partCanon(n){ try{ return clinStaffCanon(n,false)||n; }catch(_){ return
 
 function comiteFieldsHTML(v){
   v=v||{}; const res=v.resumen!=null?v.resumen:(v.contenido&&!v.dictamen?v.contenido:''), dic=v.dictamen||'';
-  let rf=(id,l,val)=>{ try{ return clinicalRichField(id,l,val); }catch(_){ return `<label class="clinical-field"><span class="clinical-label">${l}</span><div id="${id}" class="rich-editor" contenteditable="true">${val||''}</div></label>`; } };
+  let rf=(id,l,val)=>{ try{ return clinicalRichField(id,l,val); }catch(_){ return `<label class="clinical-field"><span class="clinical-label">${l}</span><div id="${id}" class="rich-editor" contenteditable="true">${(()=>{ try{ return clinicalRichHTML(val||''); }catch(_){ return String(val||'').replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); } })()}</div></label>`; } };
   return `<div id="clComite" hidden>
     ${rf('cl-cm-resumen','Resumen clínico',res)}
     ${rf('cl-cm-dictamen','Dictamen',dic)}
@@ -24451,7 +24489,7 @@ try{(function(){
   const isEd=el=>!!(el&&el.nodeType===1&&(el.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))&&!el.closest('dialog.ar-view'));
   document.addEventListener('focusin',e=>{ if(isEd(e.target)) lastEd=e.target; },true);
   document.addEventListener('selectionchange',()=>{ try{ const s=getSelection(); if(s&&s.rangeCount){ const n=s.anchorNode, el=n&&(n.nodeType===1?n:n.parentElement); const ed=el&&el.closest&&el.closest('[contenteditable],input,textarea'); if(ed&&isEd(ed)) lastRg=s.getRangeAt(0).cloneRange(); } }catch(_){} });
-  const tell=open=>{ try{ parent.postMessage({type:'hjm-window-view',open:!!open},'*'); }catch(_){} };
+  const tell=open=>{ try{ parent.postMessage({type:'hjm-window-view',open:!!open},(()=>{try{const o=parent.location.origin;return o&&o!=="null"?o:"*";}catch(_){return "*";}})()); }catch(_){} };
   function keep(){ const a=isEd(document.activeElement)?document.activeElement:lastEd; let rg=null; try{ if(a&&a.isContentEditable&&lastRg&&a.contains(lastRg.startContainer)) rg=lastRg; }catch(_){}
     const ss=a&&typeof a.selectionStart==='number'?[a.selectionStart,a.selectionEnd]:null;
     const sc=[]; document.querySelectorAll('*').forEach(el=>{ if(el.scrollTop||el.scrollLeft) sc.push([el,el.scrollTop,el.scrollLeft]); });
