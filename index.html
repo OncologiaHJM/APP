@@ -365,7 +365,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.33">
+<meta name="application-version" content="13.34">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3035,7 +3035,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.33 · Fecha de publicación: 11.12.26</div>
+  <div class="app-footer-version">Versión 13.34 · Fecha de publicación: 11.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -8943,7 +8943,8 @@ addEventListener("storage",e=>{
 
 setInterval(()=>{if(HJM_OPS_DIRTY&&!USERS_SYNC_BUSY&&!document.hidden)usersSync();},120000);
 addEventListener("online",()=>{if(HJM_OPS_DIRTY)usersSyncSoon(500);});
-function normalizeStaffName(value){return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Z0-9]+/gi," ").trim().toUpperCase();}
+var NSN_MEMO=new Map();
+function normalizeStaffName(value){const k=String(value||"");let r=NSN_MEMO.get(k);if(r===undefined){r=k.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Z0-9]+/gi," ").trim().toUpperCase();if(NSN_MEMO.size>4000)NSN_MEMO.clear();NSN_MEMO.set(k,r);}return r;}
 function staffAdscrito(value){const target=normalizeStaffName(value);return HJM_STAFF.adscritos.find(x=>normalizeStaffName(x.nombre)===target)||null;}
 function clinicForAdscrito(value){const item=staffAdscrito(String(value||"").split("/")[0]);return item?item.clinica:"";}
 function installStaffDatalists(){
@@ -11682,7 +11683,7 @@ $("bandExit").onclick=async()=>{ try{ppFiltClear();}catch(_){}
 
 /* llamada al servidor: POST de texto plano, sin cookies (así no se mezclan las cuentas de Google abiertas)
    v2.52 · tiempo límite (30 s; 60 s al guardar), reintentos automáticos en lecturas y cuando el servidor está ocupado */
-const SRV_READS=new Set(["hjmPing","hjmUser","hjmGetFolder","hjmList","hjmRead","hjmReadFull","hjmInit","hjmStamp","hjmPendientes","hjmCensoList","hjmCensoRead"]);
+const SRV_READS=new Set(["hjmPing","hjmUser","hjmGetFolder","hjmList","hjmRead","hjmReadFull","hjmInit","hjmStamp","hjmPendientes","hjmCensoList","hjmCensoRead","hjmRespaldoLeer","hjmRespaldoLista"]);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let PPQ_N=0, PPQ_DONE_AT=0, DSN_N=0, DSN_LAST={k:"",in:0}, DSN_PEND={};
 let SRV_V=0, NET_FAIL=false, DIRTY=false, LAST_INPUT=0, LAST_SAVED=0, LAST_SAVED_K="", LIST_STAMP=null, LIST_FULL=0, FLUSHING=false;
@@ -11749,7 +11750,7 @@ function call(fn,...args){
 }
 async function call0(fn,...args){
   const u=apiUrl(); if(!u) throw new Error("nourl");
-  const read=SRV_READS.has(fn), ms=fn==="hjmSave"?60000:30000;
+  const read=SRV_READS.has(fn), ms=fn==="hjmRespaldoLeer"?150000:fn==="hjmSave"?60000:30000;   /* 13.34 · cada parte de una copia de seguridad pesa ~3 MB: 30 s no alcanzaban */
   for(let i=0;;i++){
     try{ const v=await call1(u,fn,args,ms); NET_BAD=0; NET_OK_AT=Date.now(); if(NET_FAIL){ NET_FAIL=false; renderSync(); } try{ if(fn==="hjmList"&&Array.isArray(v)) window.__hjmRawL={t:Date.now(),l:v}; else if(fn==="hjmInit"&&v&&Array.isArray(v.files)){ window.__hjmRawL={t:Date.now(),l:v.files}; if(v.ahora) LISTA={t:String(v.ahora),full:Date.now(),at:Date.now(),files:listaCopia(v.files)}; if(v.stamp!=null){ STAMP_V={stamp:v.stamp}; STAMP_AT=Date.now(); } } }catch(_){} try{ if(window.__hjmIngVio) window.__hjmIngVio(fn,args,v); }catch(_){} return v; }
     catch(e){
@@ -12818,11 +12819,12 @@ function ingMs(t){ const m=String(t||"").trim().match(/^(\d{1,2})[.\/-](\d{1,2})
 function ingDmy(ms){ const d=new Date(ms); return String(d.getDate()).padStart(2,"0")+"."+String(d.getMonth()+1).padStart(2,"0")+"."+String(d.getFullYear()).slice(-2); }
 function ingList(str){ return String(str||"").split(/[,;\s]+/).map(x=>x.trim()).filter(x=>ingMs(x)); }
 function ingHistMerge(prev,oldIng,newIng){ const a=ingMs(oldIng), b=ingMs(newIng); const L=ingList(prev); if(!a||!b||b-a<2*864e5) return null; if(L.some(x=>Math.abs(ingMs(x)-a)<864e5)) return null; L.push(ingDmy(a)); L.sort((x,y)=>ingMs(x)-ingMs(y)); return L.slice(-12).join(", "); }
-let ING_EP_CACHE={sig:"",map:null};
+let ING_EP_CACHE={sig:"",map:null,at:0};
 const ingEk=v=>String(v||"").toUpperCase().replace(/[^0-9A-Z]/g,"").replace(/^0+(?=\d)/,"");
-function ingCensusEpisodes(){ let C={}; try{ C=(window.__hjmStatsCensos&&window.__hjmStatsCensos())||{}; }catch(_){}
+function ingCensusEpisodes(){ if(ING_EP_CACHE.map&&Date.now()-ING_EP_CACHE.at<400) return ING_EP_CACHE.map;   /* 13.34 · se pedía una vez por expediente (más de mil al abrir el Panel) y cada vez recorría todos los censos */
+  let C={}; try{ C=(window.__hjmStatsCensos&&window.__hjmStatsCensos())||{}; }catch(_){}
   const ks=Object.keys(C).filter(k=>C[k]&&Array.isArray(C[k].hx)).sort(), sig=ks.length+"|"+(ks[0]||"")+"|"+(ks[ks.length-1]||"")+"|"+ks.reduce((n,k)=>n+(C[k].ts||0)%997,0);
-  if(ING_EP_CACHE.sig===sig&&ING_EP_CACHE.map) return ING_EP_CACHE.map;
+  if(ING_EP_CACHE.sig===sig&&ING_EP_CACHE.map){ ING_EP_CACHE.at=Date.now(); return ING_EP_CACHE.map; }
   const map=new Map(), last=new Map(), egrAt=new Map();
   ks.forEach((k,i)=>{ const r=C[k]; (Array.isArray(r.el)?r.el:[]).forEach(x=>{ const e=ingEk(x.e||x.x); if(e) egrAt.set(e,i); });
     const seen=new Set(); r.hx.forEach(h=>{ const e=ingEk(h[0]); if(!e||seen.has(e)) return; seen.add(e);
@@ -12833,7 +12835,7 @@ function ingCensusEpisodes(){ let C={}; try{ C=(window.__hjmStatsCensos&&window.
       else if(nuevo) eps.push({k,f:k,ki:i,last:k,s:h[1]||"",n:h[2]||"",ing:ig&&ig<=ingKeyMs(k)+864e5&&ingKeyMs(k)-ig<120*864e5?ig:0,first:i===0}); else { const ep=eps[eps.length-1]; ep.last=k; if(h[1]) ep.s=h[1]; if(!ep.ing&&ig&&ig<=ingKeyMs(k)+864e5) ep.ing=ig; }
       last.set(e,i); });
     egrAt.forEach((v,e)=>{ if(v===i&&!seen.has(e)) {} }); });
-  ING_EP_CACHE={sig,map}; return map; }
+  ING_EP_CACHE={sig,map,at:Date.now()}; return map; }
 function ingKeyMs(k){ const m=String(k||"").match(/^(\d{4})-(\d{2})-(\d{2})$/); return m?new Date(+m[1],+m[2]-1,+m[3]).getTime():0; }
 /* Lista de ingresos de un expediente: [{ms, f:"DD.MM.AA", src:"json"|"censo"|"ambos", s:clínica, n:nombre}] en orden */
 function ingAdmissions(exp,json){ exp=String(exp||"").trim(); const eps=((exp&&ingCensusEpisodes().get(ingEk(exp)))||[]).map(e=>({ms:e.ing&&e.ing<=ingKeyMs(e.k)+864e5?e.ing:ingKeyMs(e.k),end:ingKeyMs(e.last),s:e.s,n:e.n,first:e.first,src:"censo"}));
@@ -19216,7 +19218,7 @@ function usrMatch(u,f){ if(f==="todos") return true; if(f==="admin") return u.ad
 function usrGroup(f){
   const q=normalizeStaffName(usrQ), grp=!!(window.HJM_GRP&&HJM_GRP.on);
   return HJM_USERS.filter(u=>usrMatch(u,f)&&(!grp||u.grupal===true)&&(!q||normalizeStaffName(u.usuario+" "+u.nombre+" "+(u.servicio||"")+" "+(u.sad||"")).includes(q)))
-    .sort((a,b)=>(usrPend(b)?1:0)-(usrPend(a)?1:0)||(a.tipo==="residente"&&b.tipo==="residente"?(+b.anio||0)-(+a.anio||0):0)||usrSortKey(a).localeCompare(usrSortKey(b),"es"));
+    .sort((a,b)=>usrSortKey(a).localeCompare(usrSortKey(b),"es"));   /* 13.34 · solo orden alfabético (antes: pendientes primero y residentes por año) */
 }
 /* v2.157 · Usuario aún no integrado al index (solo en este equipo / Drive): "nuevo" si no está en el HTML, "edit" si cambia uno que sí está */
 function usrPend(u){ const k=ukey(u.usuario), o=HJM_OPS[k]; if(!o||o.op!=="set") return ""; const b=BASE_MAP.get(k); return b?(sameUser(b,u)?"":"edit"):"nuevo"; }
