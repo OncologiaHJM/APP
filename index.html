@@ -367,7 +367,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.48">
+<meta name="application-version" content="13.49">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3039,7 +3039,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.48 · Fecha de publicación: 11.12.26</div>
+  <div class="app-footer-version">Versión 13.49 · Fecha de publicación: 11.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -8797,7 +8797,7 @@ function accessProfiles(){try{return HJM_USERS.find(accessRoot)?.perfiles||(wind
 function accessRoleDefaults(base){const pf=accessProfiles();return Object.assign(accessDefaults(base),pf[base]||(base==='administrativo'?{}:pf.medico)||{});}
 function accessAdminSet(){const o=Object.fromEntries(ACCESS_ADMIN_KEYS.map(k=>[k,ACCESS_ADMIN_DEFAULT.includes(k)]));return Object.assign(o,accessProfiles().admin||{});}
 const ACCESS_REQUIRES={cargar_ingreso:['generar_gemini','editar_pacientes'],editar_resumen:['ver_resumen'],editar_quirofano:['ver_quirofano'],imprimir_programacion:['ver_quirofano'],editar_comite:['ver_comite'],imprimir_comite:['ver_comite'],imprimir_censo:['ver_censo'],descargar_diagnostico:['buscar_diagnostico'],descargar_bases:['ver_descargas'],crear_pacientes:['ver_datos'],editar_pacientes:['ver_datos'],editar_censo:['ver_censo'],agregar_censo:['editar_censo','editar_pacientes'],guardar_censo:['ver_censo'],editar_censos_archivados:['ver_censos_archivados'],editar_pendientes:['ver_hospitalizados'],editar_documentos:['ver_archivo'],cancelar_documentos:['ver_archivo'],restaurar_documentos:['ver_archivo'],borrar_documentos:['ver_archivo']};
-function accessEffective(u,roleOverride){const role=roleOverride||accessRole(u);if(role==='tecnico'){const o=accessDefaults(role);try{if((accessProfiles().tecnico||{}).asignar_quirofano===false)o.asignar_quirofano=false;}catch(_){}return o;}
+function accessEffective(u,roleOverride){const role=roleOverride||accessRole(u);if(role==='tecnico'){const o=accessDefaults(role);try{const t=accessProfiles().tecnico||{};for(const k of Object.keys(t))if(t[k]===false&&(k in o)&&!ACCESS_TECH_ONLY.has(k)&&!ACCESS_ALWAYS.includes(k))o[k]=false;}catch(_){}for(let i=0;i<3;i++)for(const [k,deps] of Object.entries(ACCESS_REQUIRES))if(!ACCESS_TECH_ONLY.has(k)&&deps.some(d=>!o[d]))o[k]=false;return o;}
  const adm=role.endsWith('_admin'),base=role.startsWith('administrativo')?'administrativo':(role.startsWith('residente')?'residente':'adscrito'),pf=accessProfiles(),out=Object.assign({},accessRoleDefaults(base));
  if(adm){if(pf[role]&&!pf.admin)Object.assign(out,accessDefaults(role),pf[role]);else{const a=accessAdminSet();for(const k of Object.keys(a))if(a[k]&&ACCESS_KEYS.includes(k))out[k]=true;if(base==='administrativo')for(const k of ACCESS_ADMINISTRATIVO_EXTRA)out[k]=true;}}
  for(const k of ACCESS_TECH_ONLY)out[k]=false;if(adm&&base!=='administrativo')out.gestionar_usuarios=true;for(const k of ACCESS_ALWAYS)out[k]=true;
@@ -19671,12 +19671,12 @@ function uxBaseKeys(){ return ACCESS_BASE_GROUPS.flatMap(g=>g[2].map(x=>x[0])); 
 function uxPermMeta(){ const m={}; ACCESS_BASE_GROUPS.forEach(g=>g[2].forEach(x=>m[x[0]]={l:x[1],h:x[2]})); ACCESS_ADMIN_GROUPS.forEach(g=>g[1].forEach(x=>{ if(!m[x[0]]) m[x[0]]={l:x[1],h:x[2]}; })); return m; }
 /* 13.17 · todos los permisos se pueden dar o quitar a cualquier grupo (salvo Estadísticas, siempre para todos, y lo exclusivo del Técnico) */
 function uxAllKeys(){ return [...new Set([...uxBaseKeys(),...ACCESS_ADMIN_KEYS])].filter(k=>k!=="ver_estadisticas"&&!ACCESS_TECH_ONLY.has(k)); }
-/* 13.41 · columna Técnico: lo exclusivo va con candado; solo «Asignar rol Quirófano» se le puede apagar */
+/* 13.49 · columna Técnico: se le puede quitar cualquier permiso (con confirmación al guardar); con candado solo lo exclusivo del Técnico */
 const UX_TEC=["tecnico","Técnico"], UX_IA=new Set(["generar_gemini","cargar_ingreso","academia"]);
 function uxCols(){ return [...UX_ROLES.slice(0,3),UX_TEC,UX_ROLES[3]]; }
 function uxAll(){ return UX_ROLES.concat([UX_TEC]); }
-function uxApplies(r,k){ return r==="tecnico"?k==="asignar_quirofano":uxAllKeys().includes(k); }
-function uxKeys(r){ return r==="tecnico"?["asignar_quirofano"]:uxAllKeys(); }
+function uxApplies(r,k){ return (r==="tecnico"&&k==="asignar_quirofano")||uxAllKeys().includes(k); }
+function uxKeys(r){ return r==="tecnico"?[...uxAllKeys(),"asignar_quirofano"]:uxAllKeys(); }
 function uxMods(){ const used=new Set(UX_MODS.flatMap(m=>m[2])), rest=[...new Set([...uxBaseKeys(),...ACCESS_ADMIN_KEYS])].filter(k=>!used.has(k)); return rest.length?UX_MODS.concat([["Otros","",rest]]):UX_MODS; }
 function uxFix(r,v){ for(let i=0;i<4;i++) for(const [k,ds] of Object.entries(ACCESS_REQUIRES)) if(uxApplies(r,k)&&v[k]&&ds.some(d=>uxApplies(r,d)&&!v[d])) v[k]=false; return v; }
 function uxPermLoad(){ uxPV={}; uxAll().forEach(([r])=>{ let s={}; try{ s=pmValues(r)||{}; }catch(_){} const v={}; uxKeys(r).forEach(k=>v[k]=uxApplies(r,k)&&!!s[k]); uxPV[r]=uxFix(r,v); }); uxPB=JSON.parse(JSON.stringify(uxPV)); }
@@ -19699,7 +19699,7 @@ function uxPermsDraw(host){
   const lk=(r,t)=>`<td data-r="${r}" class="ux-lk" title="${esc(t)}"><label class="ux-sw"><input type="checkbox" checked disabled aria-label="${esc(t)}"><i aria-hidden="true"></i></label></td>`, na=(r,t)=>`<td data-r="${r}" class="ux-na"${t?` title="${esc(t)}"`:""}>·</td>`;
   const cnt=r=>{ try{ return r==="tecnico"?HJM_USERS.filter(u=>u.tecnico===true).length:r==="admin"?HJM_USERS.filter(u=>u.admin===true).length:HJM_USERS.filter(u=>u.tipo===r).length; }catch(_){ return 0; } };
   const per=n=>n+(n===1?" persona":" personas");
-  const sw=(r,k)=>r==="tecnico"?lk(r,"El Técnico siempre lo tiene"):uxApplies(r,k)?`<td data-r="${r}"><label class="ux-sw"><input type="checkbox" role="switch" data-pr="${r}" data-pk="${k}"${uxPV[r][k]?" checked":""}${tec?"":" disabled"} aria-label="${esc((M[k]||{}).l||k)} · ${esc(RN[r])}"><i aria-hidden="true"></i></label></td>`
+  const sw=(r,k)=>uxApplies(r,k)?`<td data-r="${r}"><label class="ux-sw"><input type="checkbox" role="switch" data-pr="${r}" data-pk="${k}"${uxPV[r][k]?" checked":""}${tec?"":" disabled"} aria-label="${esc((M[k]||{}).l||k)} · ${esc(RN[r])}"><i aria-hidden="true"></i></label></td>`
     :`<td data-r="${r}" class="ux-na" title="${r==="admin"?"Los administradores conservan lo de su grupo":(r==="administrativo"&&uxBaseKeys().includes(k)?"No disponible para Administrativos":"Solo Administradores")}">·</td>`;
   let rows="";
   uxMods().forEach(([t,d,ks],mi)=>{
@@ -19714,7 +19714,7 @@ function uxPermsDraw(host){
       ACCESS_TECH_GROUP[1].map(x=>xr(x[1],x[2],Object.assign({tecnico:lk("tecnico",lt)},x[0]==="gestionar_usuarios"?{admin:lk("admin","Lo tienen los Administradores médicos")}:{}))).join("")+`</tbody>`; }
   const al=ACCESS_ALWAYS.filter(k=>k!=="descargar_aplicacion").map(k=>(typeof PM_ALWAYS_LBL==="object"&&PM_ALWAYS_LBL[k])||ACCESS_LABELS[k]||k), te=ACCESS_TECH_GROUP[1].map(x=>x[1]);
   host.innerHTML=`<section class="ux-pm" data-cur="${uxPR}">
-    <p class="ux-pi">Cada permiso se puede dar o quitar a <b>cualquier grupo</b>. Cada persona tiene los de <b>su grupo</b>; quien es <b>Administrador</b> conserva los de su grupo y suma lo marcado en la última columna. Las Estadísticas las ven todos. El <b>Técnico</b> tiene todo: su columna muestra en gris lo que no se le puede quitar. <b>Funciones de IA</b> y <b>Academia</b> también se pueden dar a una sola persona en «Editar usuario».</p>
+    <p class="ux-pi">Cada permiso se puede dar o quitar a <b>cualquier grupo</b>. Cada persona tiene los de <b>su grupo</b>; quien es <b>Administrador</b> conserva los de su grupo y suma lo marcado en la última columna. Las Estadísticas las ven todos. Al <b>Técnico</b> también se le pueden quitar permisos (pide confirmación al guardar); en gris queda solo lo exclusivo del Técnico, que no se puede quitar. <b>Funciones de IA</b> y <b>Academia</b> también se pueden dar a una sola persona en «Editar usuario».</p>
     ${tec?"":'<p class="ux-ro">Solo el Técnico cambia los permisos. Aquí puedes consultarlos.</p>'}
     <div class="ux-pg" role="tablist" aria-label="Grupo">${COLS.map(([r,n])=>`<button type="button" role="tab" class="ux-gc${uxPR===r?" on":""}" data-psel="${r}" aria-selected="${uxPR===r}"><b>${n}</b><small>${per(cnt(r))}</small><i class="ux-dot" data-pdot="${r}" hidden></i></button>`).join("")}</div>
     ${tec&&uxPR!=="tecnico"?`<div class="ux-tpl"><span>Plantilla para <b>${esc(RN[uxPR])}</b></span><button type="button" data-pp="def" title="Los permisos con los que viene la app">De fábrica</button><button type="button" data-pp="read" title="Ver e imprimir, sin editar">Solo consultar</button><button type="button" data-pp="all">Todo</button><button type="button" data-pp="none">Nada</button>${uxPR!=="admin"?`<select data-pcopy aria-label="Copiar permisos de otro grupo"><option value="">Igual que…</option>${UX_ROLES.filter(([r])=>r!=="admin"&&r!==uxPR).map(([r,n])=>`<option value="${r}">${n}</option>`).join("")}</select>`:""}<em>Después ajusta lo que quieras y pulsa Guardar.</em></div>`:""}
@@ -19745,6 +19745,7 @@ function uxPermsDraw(host){
     if(ps.dataset.psave==="undo"){ uxPMsg=""; uxPV=JSON.parse(JSON.stringify(uxPB)); sync(); return; }
     const root=HJM_USERS.find(accessRoot); if(!root){ uxPMsg="No se encontró la cuenta principal del Técnico."; sync(); uxPMsg=""; return; }
     const perfiles=Object.assign({},root.perfiles||{}), dr=uxAll().filter(([r])=>uxDiff(r)).map(([r])=>r);
+    if(dr.includes("tecnico")){ const q=uxKeys("tecnico").filter(k=>uxPB.tecnico[k]&&!uxPV.tecnico[k]); if(q.length&&!confirm("¿Estás seguro de que quitarás "+(q.length===1?"este permiso":"estos "+q.length+" permisos")+" al Técnico?\n\n"+q.map(k=>"• "+(k==="asignar_quirofano"?"Asignar rol Quirófano":((M[k]||{}).l||k))).join("\n")+"\n\nPodrás volver a activarlos aquí mismo.")) return; }
     dr.forEach(r=>{ const vals={}; uxKeys(r).forEach(k=>vals[k]=!!uxPV[r][k]); perfiles[r]=vals; if(r==="admin"){ delete perfiles.medico_admin; delete perfiles.administrativo_admin; } });
     if(!usersChange([{k:ukey(root.usuario),op:"set",u:Object.assign({},root,{perfiles})}])){ uxPMsg="⚠ "+(USERS_DENY||"No se pudieron guardar los permisos."); sync(); uxPMsg=""; return; }
     uxPB=JSON.parse(JSON.stringify(uxPV)); uxPMsg="Permisos de "+dr.map(r=>RN[r]).join(", ")+" guardados ✓"; sync();
