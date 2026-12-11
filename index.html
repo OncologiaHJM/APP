@@ -365,7 +365,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.42">
+<meta name="application-version" content="13.43">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3035,7 +3035,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.42 · Fecha de publicación: 11.12.26</div>
+  <div class="app-footer-version">Versión 13.43 · Fecha de publicación: 11.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -9050,9 +9050,14 @@ function adsComplete(txt){ let a=staffAdscrito(txt); if(a) return a; try{ a=staf
   const hits=HJM_STAFF.adscritos.filter(x=>{const n=normalizeStaffName(x.nombre).split(" ");return w.every(t=>n.includes(t));}); return hits.length===1?hits[0]:null; }
 /* v9.69 · Solo adscritos registrados: cada parte (separadas por «/», o pegadas «DR. X DRA. Y») se cambia por su nombre registrado; lo que no coincide con nadie se descarta */
 function adsClean(v){ const seen=new Set(), out=[]; String(v||"").toLocaleUpperCase("es-MX").split("/").flatMap(p=>p.split(/\s+(?=DRA?\.?\s)/)).map(x=>x.trim()).filter(Boolean).forEach(p=>{ let a=null; try{ a=adsExact(p)||adsComplete(p); }catch(_){} if(a&&a.nombre&&!seen.has(a.nombre)){ seen.add(a.nombre); out.push(a.nombre); } }); return out.join(" / "); }
-function adsGuard(inp){ if(!inp) return; const v=String(inp.value||"").trim(); if(!v){ inp.dataset.adsOk=""; return; } if(!HJM_STAFF.adscritos.length) return; const c=adsClean(v);
+/* 13.43 · Lo que el paciente ya tenía guardado al abrirlo (adscrito, clínica): sirve para no dejarlo vacío por accidente */
+function baseDato(k){ try{ const b=(typeof LOADED_BASE!=="undefined"&&LOADED_BASE&&LOADED_BASE.datos)||null; if(!b) return ""; const ex=String(($("expediente")||{}).value||"").trim(); if(ex&&String(b.expediente||"").trim()&&expKey(b.expediente)!==expKey(ex)) return ""; return String(b[k]||"").trim(); }catch(_){ return ""; } }
+function adsGuard(inp){ if(!inp) return; const v=String(inp.value||"").trim(), prev=inp.id==="medico"?baseDato("medico"):"";
+  if(!v){ if(prev){ inp.value=prev; inp.dispatchEvent(new Event("input",{bubbles:true})); try{ notify("El adscrito no se puede dejar vacío: se conservó "+prev+". Para cambiarlo, elige otro de la lista.","warn"); }catch(_){} } else inp.dataset.adsOk=""; return; } if(!HJM_STAFF.adscritos.length) return; const c=adsClean(v);
   if(c){ if(c!==v){ inp.value=c; inp.dispatchEvent(new Event("input",{bubbles:true})); } inp.dataset.adsOk=c; return; }
-  inp.value=inp.dataset.adsOk||""; inp.dispatchEvent(new Event("input",{bubbles:true})); try{ notify("Solo se pueden usar adscritos registrados en la lista de usuarios. Elige uno de la lista.","warn"); }catch(_){} }
+  if(prev&&v===prev){ inp.dataset.adsOk=""; return; }   /* el adscrito guardado ya no está en la lista: se respeta hasta que elijan otro */
+  inp.value=inp.dataset.adsOk||prev||""; inp.dispatchEvent(new Event("input",{bubbles:true})); try{ notify("Solo se pueden usar adscritos registrados en la lista de usuarios. Elige uno de la lista."+(inp.value?" Se conservó "+inp.value+".":""),"warn"); }catch(_){} }
+try{ $("clinica").addEventListener("change",()=>setTimeout(()=>{ try{ const c=$("clinica"); if(!c||String(c.value||"").trim()||document.activeElement===c) return; const prev=baseDato("clinica")||clinAuto(($("medico")||{}).value); if(!prev) return; c.value=prev; c.dispatchEvent(new Event("input",{bubbles:true})); notify("La clínica no se puede dejar vacía: se conservó "+prev+". Para cambiarla, elige otra de la lista.","warn"); }catch(_){} },200)); }catch(_){}
 $("medico").addEventListener("change",()=>adsGuard($("medico")));
 $("medico").addEventListener("blur",()=>setTimeout(()=>{ if(document.activeElement!==$("medico")&&!document.querySelector('#medico-list:not([hidden]) :hover')) adsGuard($("medico")); },150));
 function adscritoMismatch(value){ if(!HJM_STAFF.adscritos.length) return []; const f=String(value||"").split("/")[0].trim(); return f&&!adsExact(f)?[f]:[]; }
@@ -9074,7 +9079,7 @@ function clinSync(force){
   /* 10.97 · Adscritos sin clínica fija (vespertino/fin de semana y jefatura): se conserva la clínica elegida; si no hay, TUMORES MIXTOS */
   { const n=String(m.value||"").split("/")[0].normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase(); if(/DE LUNA|ROSAS|ROVELO/.test(n)){ if(!c.value.trim()){ c.value="TUMORES MIXTOS"; c.dispatchEvent(new Event("input",{bubbles:true})); } c.dataset.auto=c.value; c.dataset.lastMed=m.value; return; } }
   const a=clinAuto(m.value), last=c.dataset.auto;
-  if((force&&a)||c.value.trim()===""||c.value===(last||"")){ if(c.value!==a){ c.value=a; c.dispatchEvent(new Event("input",{bubbles:true})); } }
+  if(a&&(force||c.value.trim()===""||c.value===(last||""))){ if(c.value!==a){ c.value=a; c.dispatchEvent(new Event("input",{bubbles:true})); } }
   c.dataset.auto=a; c.dataset.lastMed=m.value;
 }
 function clinAfterLoad(obj){
@@ -12292,6 +12297,8 @@ function mergePatient(local,remote,baseIn){
     else if(rl&&rl!==ll&&(!ll||Date.parse(rl)>Date.parse(ll))&&!camaHosp(rd.cama,rd.hospOnco)&&camaHosp(datos.cama,datos.hospOnco)){ datos.cama=rd.cama; datos.hospOnco=rd.hospOnco||""; datos.camaLiberada=rl; if(rd.camaPrevia!==undefined) datos.camaPrevia=rd.camaPrevia; }
     if(!userBed) ["altaEn","defEn"].forEach(k=>{ if(String(rd[k]||"").trim()&&!String(ld[k]||"").trim()&&!(base&&base.datos&&String(base.datos[k]||"").trim())){ datos[k]=rd[k]; if(camaHosp(datos.cama,datos.hospOnco)&&!camaHosp(rd.cama,rd.hospOnco)){ datos.cama=rd.cama; datos.hospOnco=rd.hospOnco||""; } } });
   }catch(_){}
+  /* 13.43 · Adscrito y clínica se pueden cambiar, pero no quedar vacíos si el paciente ya los tenía (en Drive o al abrirlo) */
+  try{ const rd=remote.datos||{}, bd=(base&&base.datos)||{}; ["medico","clinica"].forEach(k=>{ if(String(datos[k]||"").trim()) return; const v=String(rd[k]||"").trim()||String(bd[k]||"").trim(); if(v) datos[k]=v; }); }catch(_){}
   return Object.assign({},local,{datos,fmt:merge3(local.fmt,remote.fmt,base&&base.fmt,{deep:true}),historial:mergeHist(local.historial,remote.historial,del),borrados});
 }
 /* 13.21 · Aplica en pantalla lo que llegó de Drive SIN perder nada de lo hecho mientras se guardaba.
@@ -13642,6 +13649,7 @@ window.__hjmTO=(p,ms,lbl)=>{ let t; return Promise.race([Promise.resolve(p),new 
 function ppApply(f,changes,opt){
  if(!accessRequire("editar_pacientes")){ try{ opt&&opt.done&&opt.done(new Error("Sin permiso para editar pacientes")); }catch(_){} return; }
  if(changes&&changes.medico!==undefined){ const a=adsStrict(changes.medico); if(!a.ok){ changes=Object.assign({},changes); delete changes.medico; if(!(opt&&(opt.auto||opt.quiet))){ try{ notify("Ese adscrito no está en la lista de usuarios: no se guardó. Elige uno registrado.","warn"); }catch(_){} } if(!Object.keys(changes).length){ try{ opt&&opt.done&&opt.done(); }catch(_){} return; } } else changes=Object.assign({},changes,{medico:a.v}); }
+ if(changes){ const m0=(f&&f.meta)||{}; [["medico","adscrito","El adscrito"],["clinica","clinica","La clínica"]].forEach(([k,mk,lb])=>{ if(changes[k]===undefined||String(changes[k]||"").trim()||!String(m0[mk]||"").trim()) return; changes=Object.assign({},changes); delete changes[k]; if(!(opt&&(opt.auto||opt.quiet))){ try{ notify(lb+" no se puede dejar en blanco: se conservó "+m0[mk]+".","warn"); }catch(_){} } }); if(!Object.keys(changes).length){ try{ opt&&opt.done&&opt.done(); }catch(_){} return; } }
  changes=ppSrvFix(f,changes);
  const quiet=!!(opt&&opt.quiet);
   const exp=ppExp(f);
