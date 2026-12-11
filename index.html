@@ -367,7 +367,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.50">
+<meta name="application-version" content="13.51">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3039,7 +3039,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.50 · Fecha de publicación: 11.12.26</div>
+  <div class="app-footer-version">Versión 13.51 · Fecha de publicación: 11.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -25263,6 +25263,8 @@ try{(function(){
       $i('resTitle').textContent='Resumen · '+((window.__hjmPacLine&&window.__hjmPacLine(dd))||m.nombre||'Paciente');
       $i('resEd').innerHTML=toHTML(S.md.trim()?colorProt(S.md):(canEdit()?SKEL:'')); $i('resLab').innerHTML=toHTML(S.lb); estado(''); botones(); upd(dd.resumenAct||'');
       S.md=toMd($i('resEd')); S.lb=toMd($i('resLab')); S.dirty=false; }
+  /* 13.51 · si el paciente no tiene resumen, al abrir la ventana se genera solo con Gemini (mismo camino que «Actualizar resumen») */
+  function autoGen(){ try{ if(!S.open||!S.id||S.dirty||S.prev) return; const t=String((S.obj&&S.obj.datos&&S.obj.datos.resumenHJM)||'').replace(/\*\*[^*\n]*\*\*/g,'').trim(); if(t||!canGem()||!canEdit()||typeof window.hjmLongCall!=='function') return; const id0=S.id; setTimeout(()=>{ if(S.open&&S.id===id0&&!S.dirty&&!S.prev) actualizar(); },0); }catch(_){} }
   async function abrir(id){
     if(S.busy) return; if(typeof canPerm==='function'&&!canPerm('ver_resumen')){ try{ accessRequire('ver_resumen'); }catch(_){ say('Tu usuario no tiene el permiso «Ver resumen».','warn'); } return; }
     S.busy=true; const d=ensure(); S.open=true; S.prev=null; S.dirty=false; S.id=''; S.exp=''; S.obj=null; $i('resUndo').hidden=true; $i('resTitle').textContent='Resumen'; estado('Cargando…'); $i('resEd').innerHTML=''; $i('resLab').innerHTML=''; try{ const c=$i('resPend'); c.innerHTML=''; delete c.dataset.pend; }catch(_){} botones(); if(!d.open) d.showModal();
@@ -25270,8 +25272,8 @@ try{(function(){
       const f=(typeof DRIVE_FILES!=='undefined'&&DRIVE_FILES||[]).find(x=>x&&x.id===id), m=(f&&f.meta)||{};
       if(m.nombre) $i('resTitle').textContent='Resumen · '+m.nombre;
       const cached=RC.get(id), fresh=cached&&Date.now()-cached.t<60000;
-      if(cached){ mostrar(id,cached,f,m); if(!fresh){ estado('Actualizando…'); const v0=String(cached.o.datos.resumenHJM||'')+'\u0001'+String(cached.o.datos.labsHJM||''); leer(id).then(c2=>{ if(!c2||!S.open||S.id!==c2.rid) return; const v1=String(c2.o.datos.resumenHJM||'')+'\u0001'+String(c2.o.datos.labsHJM||''); if(v1!==v0&&!S.dirty&&!S.prev&&document.activeElement?.closest?.('#dlgResHJM')==null){ mostrar(id,c2,f,m); } else { S.obj=c2.o; } if($i('resState')&&$i('resState').textContent==='Actualizando…') estado(''); }).catch(()=>{ if($i('resState')&&$i('resState').textContent==='Actualizando…') estado(''); }); } }
-      else { const c=await leer(id); if(!S.open) return; if(!c) throw new Error('No se pudo leer el expediente del paciente.'); mostrar(id,c,f,m); }
+      if(cached){ mostrar(id,cached,f,m); if(fresh) autoGen(); if(!fresh){ estado('Actualizando…'); const v0=String(cached.o.datos.resumenHJM||'')+'\u0001'+String(cached.o.datos.labsHJM||''); leer(id).then(c2=>{ if(!c2||!S.open||S.id!==c2.rid) return; const v1=String(c2.o.datos.resumenHJM||'')+'\u0001'+String(c2.o.datos.labsHJM||''); if(v1!==v0&&!S.dirty&&!S.prev&&document.activeElement?.closest?.('#dlgResHJM')==null){ mostrar(id,c2,f,m); } else { S.obj=c2.o; } if($i('resState')&&$i('resState').textContent==='Actualizando…') estado(''); autoGen(); }).catch(()=>{ if($i('resState')&&$i('resState').textContent==='Actualizando…') estado(''); }); } }
+      else { const c=await leer(id); if(!S.open) return; if(!c) throw new Error('No se pudo leer el expediente del paciente.'); mostrar(id,c,f,m); autoGen(); }
       try{ const c=$i('resPend'), f2=(DRIVE_FILES||[]).find(x=>x&&x.id===id)||f; if(c&&f2){ c.dataset.pend=f2.id; ppPendSet(c,ppPendParse(ppRowPend(f2))); const ok=typeof canPerm!=='function'||canPerm('editar_pendientes'); c.querySelectorAll('.pp-pt').forEach(t=>{ t.readOnly=!ok; }); c.querySelectorAll('.pp-pc').forEach(t=>{ t.disabled=!ok; }); c.classList.toggle('ro',!ok); } }catch(_){} /* 12.22 · Pendientes ligados a Hospitalizados */
     }catch(e){ say('No se pudo abrir el resumen: '+String(e&&e.message||e),'warn'); S.open=false; S.id=''; if(d.open) d.close(); }
     finally{ S.busy=false; }
