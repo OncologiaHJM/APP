@@ -121,7 +121,7 @@ B.authError=function(e){if(child()||B.entering||B.blocked)return;if(e.code==='no
 function inject(s){return (s.usuarios||[]).map(u=>Object.assign({},u));}
 B.apply=function(s,ident){const previous=B.ses;B.ses=s;const us=inject(s);if(!applyUsers(us)){HJM_USERS=[];}
  if(ident){const rec=userRecord(s.usuario);applyGateUser(rec?rec.usuario:s.usuario);TECH_ADMIN_SESSION=s.tecnico&&rec?ukey(rec.usuario):'';}
- try{syncAdminClass();}catch(_){}try{admvSync();}catch(_){}try{usersStateDraw();}catch(_){}if(previous?.ts!==s.ts&&document.querySelector("#stUsrList .usr-item"))usrDraw();};
+ try{syncAdminClass();}catch(_){}try{admvSync();}catch(_){}try{usersStateDraw();}catch(_){}if(previous?.ts!==s.ts&&document.querySelector("#stUsrList .usr-item")){try{window.__usrDraw&&window.__usrDraw();}catch(_){}}};
 B.enter=async function(){if(B.entering)return;if(!B.token()){B.gate({});return;}if(!B.ses&&!B.fastOn)B.fast();const fast=!!B.fastOn;B.fastOn=false;B.entering=true;if(!fast)status('Verificando acceso…','info');const prev=B.ses&&B.ses.email;
  try{const s=await call('hjmSesion');if(s&&s.pase)B.setPase(s.pase,s.paseExp);B.saveC(s);
   if(fast&&B.ses&&!s.compartida&&s.email===B.ses.email&&ukey(s.usuario)===ukey(B.ses.usuario)&&!!s.tecnico===!!B.ses.tecnico&&!!s.admin===!!B.ses.admin){B.apply(s,false);CONNECT_FAIL=false;if(!USER)initDrive();try{flushOutbox({quiet:true});}catch(_){}B.wake();const np=s.tecnico?Object.keys(s.solicitudes||{}).length:0;if(np)setTimeout(()=>{try{notify(np===1?'1 solicitud de acceso por autorizar (Panel → Usuarios).':np+' solicitudes de acceso por autorizar (Panel → Usuarios).','warn');}catch(_){}},1500);return;}if(prev&&prev!==s.email){try{if(typeof driveSaveNow==='function'&&typeof DIRTY!=='undefined'&&DIRTY)await Promise.race([driveSaveNow({silent:true}),new Promise(r=>setTimeout(r,4000))]);}catch(_){}try{await Promise.race([flushOutbox({quiet:true}),new Promise(r=>setTimeout(r,4000))]);}catch(_){}try{sessionStorage.removeItem('hjm-beta-u');}catch(_){}location.reload();return;}
@@ -365,7 +365,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.40">
+<meta name="application-version" content="13.41">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3035,7 +3035,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.40 · Fecha de publicación: 11.12.26</div>
+  <div class="app-footer-version">Versión 13.41 · Fecha de publicación: 11.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -4339,6 +4339,18 @@ html[data-theme="dark"] body .qp-seg button[aria-checked="true"]{border-color:va
 html[data-theme="dark"] body .qp-seg button[data-m="aut"][aria-checked="true"]{border-color:#3FAE6C;background:#2A4335;color:#A5E6BD;box-shadow:0 0 0 3px rgba(63,174,108,.16)}
 html[data-theme="dark"] body .qp-wk button[aria-checked="true"],html[data-theme="dark"] body .qp-wrap .qd-pick button.on{border-color:var(--dk-btn-line);background:var(--dk-btn);color:#fff}
 @media (max-width:420px){.qp-seg button small{display:none}.qp-seg button{min-height:46px}}
+/* 13.41 · Permisos: columna Técnico, candados y logo de Gemini */
+html:root body #dlgStats .ux .ux-pg{grid-template-columns:repeat(5,minmax(0,1fr))}
+@container ux (max-width:640px){html:root body #dlgStats .ux .ux-pg{grid-template-columns:repeat(2,minmax(0,1fr))} html:root body #dlgStats .ux-pm[data-cur="tecnico"] .ux-tbl [data-r]:not([data-r="tecnico"]),html:root body #dlgStats .ux-pm:not([data-cur="tecnico"]) .ux-tbl [data-r="tecnico"]{display:none}}
+html:root body #dlgStats .ux-pm[data-cur="tecnico"] .ux-tbl [data-r="tecnico"]{box-shadow:inset 1px 0 0 var(--ux-acc2),inset -1px 0 0 var(--ux-acc2)}
+html:root body #dlgStats .ux-pm[data-cur="tecnico"] .ux-tbl thead [data-r="tecnico"]{background:var(--ux-acc2)}
+html:root body #dlgStats .ux-tbl td.ux-lk .ux-sw input:checked+i{background:#9AA5B1}html:root[data-theme="dark"] body #dlgStats .ux-tbl td.ux-lk .ux-sw input:checked+i{background:#6B7480}
+html:root body #dlgStats .ux-tbl td.ux-lk .ux-sw i::after{background:#EEF1F4;box-shadow:none}
+html:root body #dlgStats .ux-tbl td.ux-lk .ux-sw input{cursor:not-allowed}
+html:root body #dlgStats .ux-gm,html:root body .access-editor .ux-gm{display:inline-flex;vertical-align:-2px;margin-left:5px}
+html:root body #dlgStats .ux-gm svg,html:root body .access-editor .ux-gm svg{width:14px;height:14px;display:block}
+html:root body #dlgStats .ux-b.r-ia{background:#E8F0FE;color:#1A56B8}html:root[data-theme="dark"] body #dlgStats .ux .ux-b.r-ia{background:var(--dk-chip,#2B3A55);color:#A9C7FF}
+html:root body #dlgStats .ux-b.r-ac{background:#EAF6EC;color:#1E6B34}html:root[data-theme="dark"] body #dlgStats .ux .ux-b.r-ac{background:#23402B;color:#9FD9AE}
 /* Agenda (Quirófano y Comité): mismos colores de acción */
 html body .qx-c-act .qx-btn.bad{color:#B42318;border-color:#F4C7C2;background:#FEF3F2}html:where([data-theme="dark"]) body .qx-c-act .qx-btn.bad:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){color:#E28E88;border-color:#7B423C;background:#4C221E}
 html body .qx-c-act .qx-btn.bad:hover{background:#FDE4E1}html:where([data-theme="dark"]) body .qx-c-act .qx-btn.bad:hover:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){background:#522520}
@@ -8722,7 +8734,8 @@ const ACCESS_BASE_GROUPS=[
  ['Archivo clínico','',[['ver_archivo','Ver el Archivo clínico','Documentos guardados.'],['editar_documentos','Editar documentos guardados',''],['cancelar_documentos','Cancelar documentos','']]],
  ['Documentos clínicos','',[['crear_formatos','Crear solicitudes y formatos oficiales',''],['crear_notas','Crear notas, indicaciones, reportes y altas','']]],
  ['Impresión','',[['imprimir_documentos','Imprimir documentos',''],['imprimir_listas','Imprimir listas','']]],
- ['Resumen e inteligencia artificial','«Funciones de IA» solo lo activa o desactiva el Técnico. A Gemini se envía lo clínico, sin nombre, expediente ni fecha de nacimiento.',[['ver_resumen','Ver resumen','Botón «Resumen» en Hospitalizados y en Archivo.'],['editar_resumen','Editar resumen','Escribir a mano en el resumen y los laboratorios.'],['generar_gemini','Funciones de IA','Llenado automático, «Llenar desde nota de ingreso», Generar nota, Actualizar resumen y Agregar. Sin este permiso no aparece ningún botón de IA.'],['cargar_ingreso','Cargar ingreso','Botón «Cargar ingreso» (Gemini) en Archivo clínico y en Agregar paciente: crea o actualiza al paciente con las notas e indicaciones de su Google Doc. Necesita «Funciones de IA» y «Editar la hoja de datos».']]],
+ ['Resumen e inteligencia artificial','«Funciones de IA» se da a todo un grupo aquí, o a una sola persona en «Editar usuario». Solo el Técnico lo cambia. A Gemini se envía lo clínico, sin nombre, expediente ni fecha de nacimiento.',[['ver_resumen','Ver resumen','Botón «Resumen» en Hospitalizados y en Archivo.'],['editar_resumen','Editar resumen','Escribir a mano en el resumen y los laboratorios.'],['generar_gemini','Funciones de IA','Llenado automático, «Llenar desde nota de ingreso», Generar nota, Actualizar resumen y Agregar. Sin este permiso no aparece ningún botón de IA.'],['cargar_ingreso','Cargar ingreso','Botón «Cargar ingreso» (Gemini) en Archivo clínico y en Agregar paciente: crea o actualiza al paciente con las notas e indicaciones de su Google Doc. Necesita «Funciones de IA» y «Editar la hoja de datos».']]],
+ ['Academia','Para enseñanza. Se da a todo un grupo aquí, o a una sola persona en «Editar usuario».',[['academia','Botón Academia','Botón con birrete junto a Configuración: buscador de pacientes con su Resumen y la presentación del caso (.pptx) hecha con Gemini.']]],
  ['Búsqueda por diagnóstico','Pestaña Descargas.',[['buscar_diagnostico','Buscar pacientes por diagnóstico',''],['descargar_diagnostico','Descargar lo seleccionado en la búsqueda','']]]
 ];
 const ACCESS_TREE={ver_quirofano:['editar_quirofano','imprimir_programacion'],ver_comite:['editar_comite','imprimir_comite'],ver_hospitalizados:['editar_pendientes'],ver_datos:['crear_pacientes','editar_pacientes'],ver_censo:['editar_censo','guardar_censo','imprimir_censo'],editar_censo:['agregar_censo'],ver_censos_archivados:['editar_censos_archivados'],ver_archivo:['editar_documentos','cancelar_documentos'],ver_resumen:['editar_resumen'],buscar_diagnostico:['descargar_diagnostico']};
@@ -8733,14 +8746,14 @@ const ACCESS_ADMIN_GROUPS=[
  ['Censo (adicional para administradores)',[['ver_censo','Ver censo actual','Aunque su rol base no lo tenga.'],['editar_censo','Editar el Censo actual y el reverso',''],['agregar_censo','Agregar pacientes al censo',''],['guardar_censo','Guardar el Censo final',''],['imprimir_censo','Imprimir el censo',''],['ver_censos_archivados','Ver censos anteriores',''],['editar_censos_archivados','Editar censos anteriores','']]]
 ];
 const ACCESS_TECH_GROUP=['Solo Técnico',[['gestionar_usuarios','Usuarios y permisos','Pestaña Usuarios (también el Administrador Médico). Ligar correos de Google es exclusivo del Técnico.'],['administrar_sistema','Administrar y mantenimiento','Pestaña Administrar.'],['descargar_todo','Descargar toda la carpeta y subcarpetas',''],['borrar_documentos','Borrar definitivamente documentos',''],['borrar_comentarios','Borrar mensajes y conversaciones','']]];
-const ACCESS_GROUPS=ACCESS_BASE_GROUPS.map(g=>[g[0],g[1],g[2]]).concat(ACCESS_ADMIN_GROUPS.map(g=>[g[0],'',g[1]]),[[ACCESS_TECH_GROUP[0],'',ACCESS_TECH_GROUP[1]],['Siempre disponibles','',ACCESS_ALWAYS.map(k=>[k,k,''])]]);
+const ACCESS_GROUPS=ACCESS_BASE_GROUPS.map(g=>[g[0],g[1],g[2]]).concat(ACCESS_ADMIN_GROUPS.map(g=>[g[0],'',g[1]]),[[ACCESS_TECH_GROUP[0],'',ACCESS_TECH_GROUP[1]],['Roles','',[['asignar_quirofano','Asignar rol Quirófano','Dar o quitar el rol que autoriza la programación quirúrgica.']]],['Siempre disponibles','',ACCESS_ALWAYS.map(k=>[k,k,''])]]);
 const ACCESS_LABELS=Object.fromEntries(ACCESS_GROUPS.flatMap(g=>g[2].map(x=>[x[0],x[1]])));
 const ACCESS_KEYS=[...new Set(ACCESS_GROUPS.flatMap(g=>g[2].map(x=>x[0])))],ACCESS_TECH_ONLY=new Set(ACCESS_TECH_GROUP[1].map(x=>x[0]));
 const ACCESS_ADMIN_KEYS=ACCESS_ADMIN_GROUPS.flatMap(g=>g[1].map(x=>x[0])),ACCESS_ADMIN_DEFAULT=[...ACCESS_ADMIN_KEYS],ACCESS_ADMINISTRATIVO_EXTRA=['ver_datos','crear_pacientes','editar_pacientes','editar_censo','agregar_censo','editar_censos_archivados'];
 const ACCESS_ROLES={adscrito:'Adscritos',residente:'Residentes',administrativo:'Administrativos'};
 function accessRoot(u){return !!u&&u.raiz===true;}
 function accessCleanMap(value){const out={};for(const k of ACCESS_KEYS)if(typeof value?.[k]==='boolean')out[k]=value[k];return out;}
-function accessCleanProfiles(value){const out={};for(const role of ['medico','adscrito','residente','administrativo','admin','medico_admin','adscrito_admin','residente_admin','administrativo_admin'])if(value?.[role]&&typeof value[role]==='object')out[role]=accessCleanMap(value[role]);return out;}
+function accessCleanProfiles(value){const out={};for(const role of ['medico','adscrito','residente','administrativo','admin','tecnico','medico_admin','adscrito_admin','residente_admin','administrativo_admin'])if(value?.[role]&&typeof value[role]==='object')out[role]=accessCleanMap(value[role]);return out;}
 function accessRole(u){if(isTechAdminRecord(u))return 'tecnico';const adm=u?.tipo==='administrativo';const b=adm?'administrativo':(u?.tipo==='adscrito'?'adscrito':'residente');return admRec(u)?b+'_admin':b;}
 function accessDefaults(role){const out=Object.fromEntries(ACCESS_KEYS.map(k=>[k,false]));if(role==='tecnico')return Object.fromEntries(ACCESS_KEYS.map(k=>[k,true]));const med=!role.startsWith('administrativo'),admin=role.endsWith('_admin');
  for(const k of ACCESS_ALWAYS)out[k]=true;
@@ -8755,10 +8768,13 @@ function accessProfiles(){try{return HJM_USERS.find(accessRoot)?.perfiles||(wind
 function accessRoleDefaults(base){const pf=accessProfiles();return Object.assign(accessDefaults(base),pf[base]||(base==='administrativo'?{}:pf.medico)||{});}
 function accessAdminSet(){const o=Object.fromEntries(ACCESS_ADMIN_KEYS.map(k=>[k,ACCESS_ADMIN_DEFAULT.includes(k)]));return Object.assign(o,accessProfiles().admin||{});}
 const ACCESS_REQUIRES={cargar_ingreso:['generar_gemini','editar_pacientes'],editar_resumen:['ver_resumen'],editar_quirofano:['ver_quirofano'],imprimir_programacion:['ver_quirofano'],editar_comite:['ver_comite'],imprimir_comite:['ver_comite'],imprimir_censo:['ver_censo'],descargar_diagnostico:['buscar_diagnostico'],descargar_bases:['ver_descargas'],crear_pacientes:['ver_datos'],editar_pacientes:['ver_datos'],editar_censo:['ver_censo'],agregar_censo:['editar_censo','editar_pacientes'],guardar_censo:['ver_censo'],editar_censos_archivados:['ver_censos_archivados'],editar_pendientes:['ver_hospitalizados'],editar_documentos:['ver_archivo'],cancelar_documentos:['ver_archivo'],restaurar_documentos:['ver_archivo'],borrar_documentos:['ver_archivo']};
-function accessEffective(u,roleOverride){const role=roleOverride||accessRole(u);if(role==='tecnico')return accessDefaults(role);
+function accessEffective(u,roleOverride){const role=roleOverride||accessRole(u);if(role==='tecnico'){const o=accessDefaults(role);try{if((accessProfiles().tecnico||{}).asignar_quirofano===false)o.asignar_quirofano=false;}catch(_){}return o;}
  const adm=role.endsWith('_admin'),base=role.startsWith('administrativo')?'administrativo':(role.startsWith('residente')?'residente':'adscrito'),pf=accessProfiles(),out=Object.assign({},accessRoleDefaults(base));
  if(adm){if(pf[role]&&!pf.admin)Object.assign(out,accessDefaults(role),pf[role]);else{const a=accessAdminSet();for(const k of Object.keys(a))if(a[k]&&ACCESS_KEYS.includes(k))out[k]=true;if(base==='administrativo')for(const k of ACCESS_ADMINISTRATIVO_EXTRA)out[k]=true;}}
  for(const k of ACCESS_TECH_ONLY)out[k]=false;if(adm&&base!=='administrativo')out.gestionar_usuarios=true;for(const k of ACCESS_ALWAYS)out[k]=true;
+ out.asignar_quirofano=out.gestionar_usuarios===true;
+ /* 13.41 · «Funciones de IA» y «Academia» también se dan a una sola persona (casillas de Editar usuario) */
+ if(u&&!(window.HJM_BETA&&HJM_BETA.sinPriv())){if(u.ia===true)out.generar_gemini=true;if(u.academia===true)out.academia=true;}
  if(!adm){out.descargar_index=false;}   /* 13.17 · Descargar bases y la búsqueda por diagnóstico ya se pueden dar a cualquier grupo */
  for(let i=0;i<3;i++)for(const [k,deps] of Object.entries(ACCESS_REQUIRES))if(deps.some(d=>!out[d]))out[k]=false;return out;}
 /* Administrador (rol) y Técnico. El Técnico puede apagar sus permisos especiales de borrado (Configuración › Permitir borrar entradas): entonces borra como su tipo de usuario. */
@@ -8798,7 +8814,7 @@ function cleanUsers(list){
     /* v3.13 · filtros predeterminados de inicio (Hospitalizados / Todos): clínicas y adscritos elegidos; vacío = todos */
     const uniq=(a,n)=>Array.isArray(a)?[...new Set(a.map(v=>String(v==null?"":v).trim()).filter(Boolean))].slice(0,n):[];
     const fclin=uniq(x.fclin,12), fads=uniq(x.fads,60);
-    out.push({usuario,nombre,tipo,servicio,...(typeof x.admin==="boolean"?{admin:x.admin}:{}),...(x.tecnico===true?{tecnico:true}:{}),...(typeof x.quirofano==="boolean"?{quirofano:x.quirofano}:{}),...(x.grupal===true?{grupal:true,grupalPor:x.grupalPor==="usuario"?"usuario":"tecnico"}:{}),...(x.permisos&&typeof x.permisos==="object"?{permisos:accessCleanMap(x.permisos)}:{}),...(x.raiz===true?{raiz:true}:{}),...(x.raiz===true&&x.perfiles?{perfiles:accessCleanProfiles(x.perfiles)}:{}),...(cp?{cp}:{}),...(anio?{anio}:{}),...(esp?{esp}:{}),...(inicio?{inicio}:{}),...(fclin.length?{fclin}:{}),...(fads.length?{fads}:{}),...(String(x.ntab||"")==="0"?{ntab:"0"}:{}),...(String(x.tborr||"")==="0"?{tborr:"0"}:{}),...(tipo==="adscrito"&&sad0?{sad:sad0.toLocaleUpperCase("es-MX").slice(0,60)}:{})});
+    out.push({usuario,nombre,tipo,servicio,...(typeof x.admin==="boolean"?{admin:x.admin}:{}),...(x.tecnico===true?{tecnico:true}:{}),...(typeof x.quirofano==="boolean"?{quirofano:x.quirofano}:{}),...(x.ia===true?{ia:true}:{}),...(x.academia===true?{academia:true}:{}),...(x.grupal===true?{grupal:true,grupalPor:x.grupalPor==="usuario"?"usuario":"tecnico"}:{}),...(x.permisos&&typeof x.permisos==="object"?{permisos:accessCleanMap(x.permisos)}:{}),...(x.raiz===true?{raiz:true}:{}),...(x.raiz===true&&x.perfiles?{perfiles:accessCleanProfiles(x.perfiles)}:{}),...(cp?{cp}:{}),...(anio?{anio}:{}),...(esp?{esp}:{}),...(inicio?{inicio}:{}),...(fclin.length?{fclin}:{}),...(fads.length?{fads}:{}),...(String(x.ntab||"")==="0"?{ntab:"0"}:{}),...(String(x.tborr||"")==="0"?{tborr:"0"}:{}),...(tipo==="adscrito"&&sad0?{sad:sad0.toLocaleUpperCase("es-MX").slice(0,60)}:{})});
   });
   return out;
 }
@@ -8832,7 +8848,7 @@ function nomCompat(usuario,nombre){  const fon=w=>w.replace(/X/g,"J").replace(/C
 window.hjmNomCompat=nomCompat;
 window.hjmAutor=function(v){ const s=String(v||"").trim(); if(!s) return s; let r=null; try{ r=userRecord(s); }catch(_){} return r&&r.usuario?String(r.usuario).toLocaleUpperCase("es-MX").trim():s; };
 const BASE_MAP=(()=>{const m=new Map();cleanUsers(HJM_USERS_BASE&&HJM_USERS_BASE.usuarios).forEach(u=>m.set(ukey(u.usuario),u));return m;})();
-const sameUser=(a,b)=>!!a&&!!b&&a.usuario===b.usuario&&a.nombre===b.nombre&&a.tipo===b.tipo&&a.servicio===b.servicio&&!!a.admin===!!b.admin&&(a.cp||"")===(b.cp||"")&&(a.inicio||"")===(b.inicio||"")&&(a.anio||"")===(b.anio||"")&&(a.esp||"")===(b.esp||"")&&JSON.stringify(a.fclin||[])===JSON.stringify(b.fclin||[])&&JSON.stringify(a.fads||[])===JSON.stringify(b.fads||[])&&(a.ntab||"")===(b.ntab||"")&&(a.tborr||"")===(b.tborr||"")&&(a.sad||"")===(b.sad||"")&&!!a.tecnico===!!b.tecnico&&JSON.stringify(a.permisos||{})===JSON.stringify(b.permisos||{})&&JSON.stringify(a.perfiles||{})===JSON.stringify(b.perfiles||{});
+const sameUser=(a,b)=>!!a&&!!b&&a.usuario===b.usuario&&a.nombre===b.nombre&&a.tipo===b.tipo&&a.servicio===b.servicio&&!!a.admin===!!b.admin&&!!a.ia===!!b.ia&&!!a.academia===!!b.academia&&(a.cp||"")===(b.cp||"")&&(a.inicio||"")===(b.inicio||"")&&(a.anio||"")===(b.anio||"")&&(a.esp||"")===(b.esp||"")&&JSON.stringify(a.fclin||[])===JSON.stringify(b.fclin||[])&&JSON.stringify(a.fads||[])===JSON.stringify(b.fads||[])&&(a.ntab||"")===(b.ntab||"")&&(a.tborr||"")===(b.tborr||"")&&(a.sad||"")===(b.sad||"")&&!!a.tecnico===!!b.tecnico&&JSON.stringify(a.permisos||{})===JSON.stringify(b.permisos||{})&&JSON.stringify(a.perfiles||{})===JSON.stringify(b.perfiles||{});
 function opsClean(o){
   const out={};
   if(o&&typeof o==="object")Object.entries(o).forEach(([k,x])=>{
@@ -19385,11 +19401,11 @@ const USR_SERV=["Cirugía Oncológica","Ginecología Oncológica","Oncología Ca
 const upc=v=>String(v||"").toLocaleUpperCase("es-MX");
 const usrSortKey=u=>normalizeStaffName(u.nombre).replace(/^DRA? /,"");
 const UX_TIPOS=[["residente","Residentes","Residente"],["adscrito","Adscritos","Adscrito"],["administrativo","Administrativos","Administrativo"]];
-const UX_FILT=[["todos","Todos"],["residente","Residentes"],["adscrito","Adscritos"],["administrativo","Administrativos"],["admin","Administradores"],["quirofano","Rol Quirófano"]];
+const UX_FILT=[["todos","Todos"],["residente","Residentes"],["adscrito","Adscritos"],["administrativo","Administrativos"],["admin","Administradores"],["quirofano","Rol Quirófano"],["ia","Funciones de IA"],["academia","Academia"]];
 const uxIni=n=>{ const w=String(n||"").replace(/^DRA?\.?\s+/i,"").trim().split(/\s+/).filter(Boolean); return ((w[0]||"")[0]||"")+((w[1]||"")[0]||""); };
 const uxTipoL=t=>(UX_TIPOS.find(x=>x[0]===t)||[])[2]||"";
 function uxCanEdit(){ try{ return isTechnicalAdmin()||canPerm('gestionar_usuarios'); }catch(_){ return false; } }
-function usrMatch(u,f){ if(f==="todos") return true; if(f==="admin") return u.admin===true||u.tecnico===true; if(f==="quirofano") return u.quirofano===true; return u.tipo===f; }
+function usrMatch(u,f){ if(f==="todos") return true; if(f==="admin") return u.admin===true||u.tecnico===true; if(f==="quirofano") return u.quirofano===true; if(f==="ia") return u.ia===true; if(f==="academia") return u.academia===true; return u.tipo===f; }
 function usrGroup(f){
   const q=normalizeStaffName(usrQ), grp=!!(window.HJM_GRP&&HJM_GRP.on);
   return HJM_USERS.filter(u=>usrMatch(u,f)&&(!grp||u.grupal===true)&&(!q||normalizeStaffName(u.usuario+" "+u.nombre+" "+(u.servicio||"")+" "+(u.sad||"")).includes(q)))
@@ -19404,6 +19420,8 @@ function usrItem(u){
   const b=[`<span class="ux-b t-${esc(u.tipo)}">${esc(uxTipoL(u.tipo))}</span>`];
   if(u.tecnico===true) b.push('<span class="ux-b r-tec">Técnico</span>'); else if(u.admin===true) b.push('<span class="ux-b r-adm">Administrador</span>');
   if(u.quirofano===true) b.push('<span class="ux-b r-qx">Quirófano</span>');
+  if(u.ia===true) b.push('<span class="ux-b r-ia" title="Funciones de IA dadas a esta persona">IA</span>');
+  if(u.academia===true) b.push('<span class="ux-b r-ac" title="Academia dada a esta persona">Academia</span>');
   if(u.grupal===true) b.push(`<span class="ux-b r-grp" title="Acceso desde cuenta grupal activo · lo activó ${u.grupalPor==="usuario"?"el usuario":"el Técnico"}">${gi}Grupal</span>`);
   if(pd) b.push(`<span class="usr-pend" title="Guardado en este equipo y en Drive, todavía no en el Index.">${pd==="nuevo"?"Nuevo":"Editado"} · sin integrar</span>`);
   return `<div class="usr-item ux-row${sel?" is-sel":""}${pd?" usr-pd":""}" data-k="${esc(k)}">${ed?`<label class="ux-ck" title="Seleccionar para cambiar a varios a la vez"><input type="checkbox" data-sel="${esc(k)}"${sel?" checked":""} aria-label="Seleccionar a ${esc(u.nombre)}"></label>`:""}<span class="ux-av t-${esc(u.tipo)}" aria-hidden="true">${esc(uxIni(u.nombre))}</span><div class="usr-nm"><b>${esc(u.nombre)}</b><small>${sub.filter(Boolean).map(esc).join(" · ")}</small><span class="ux-bs">${b.join("")}</span></div><div class="usr-act"><button type="button" class="st-btn st-sm ux-edit" data-edit="${esc(k)}">Editar</button></div></div>`;
@@ -19414,7 +19432,7 @@ function uxBulkDraw(){
   let ra=false; try{ ra=isRealAdmin(); }catch(_){}
   b.innerHTML=`<span class="ux-bn"><b>${n}</b> ${n===1?"persona elegida":"personas elegidas"}</span>`+
     (ra?'<span class="ux-bg"><em>Administrador</em><button type="button" data-bulk="adm1">Dar</button><button type="button" data-bulk="adm0">Quitar</button></span>':"")+
-    '<span class="ux-bg"><em>Rol Quirófano</em><button type="button" data-bulk="qx1">Dar</button><button type="button" data-bulk="qx0">Quitar</button></span>'+
+    (canPerm("asignar_quirofano")?'<span class="ux-bg"><em>Rol Quirófano</em><button type="button" data-bulk="qx1">Dar</button><button type="button" data-bulk="qx0">Quitar</button></span>':"")+
     '<span class="ux-bg"><em>Cuenta grupal</em><button type="button" data-bulk="g1">Permitir</button><button type="button" data-bulk="g0">Quitar</button></span>'+
     '<span class="ux-bx"><button type="button" data-bulk="all">Elegir todos</button><button type="button" data-bulk="clr">Cancelar</button></span>';
 }
@@ -19422,6 +19440,7 @@ function uxBulk(act){
   const l=$s("stUsrList");
   if(act==="clr"){ USR_SEL.clear(); usrDraw(); return; }
   if(act==="all"){ if(l) l.querySelectorAll("[data-sel]").forEach(c=>USR_SEL.add(c.dataset.sel)); usrDraw(); return; }
+  if((act==="qx1"||act==="qx0")&&!canPerm("asignar_quirofano")) return;
   const own=ownUserKey(), ch=[], skip=[];
   USR_SEL.forEach(k=>{ const cur=HJM_USERS.find(u=>ukey(u.usuario)===k); if(!cur) return; const u=JSON.parse(JSON.stringify(cur));
     if(act==="adm1"){ if(u.admin===true) return; u.admin=true; }
@@ -19438,6 +19457,7 @@ function uxBulk(act){
   USR_SEL.clear(); usrDraw();
   try{ toast("Cambio aplicado a "+ch.length+(ch.length===1?" persona":" personas")+".",skip.length?"Sin cambiar: "+skip.join(", ")+why+".":""); }catch(_){}
 }
+window.__usrDraw=function(){ usrDraw(); };
 function usrDraw(){
   const l=$s("stUsrList"); if(!l) return;
   const c=l.closest(".ux");
@@ -19567,6 +19587,7 @@ const UX_MODS=[
  ["Pacientes y Archivo clínico","",["ver_expedientes","ver_datos","crear_pacientes","editar_pacientes","ver_archivo","editar_documentos","cancelar_documentos","restaurar_documentos"]],
  ["Notas, formatos e impresión","",["crear_notas","crear_formatos","imprimir_documentos","imprimir_listas"]],
  ["Resumen e IA","A Gemini va solo lo clínico, sin nombre, expediente ni fecha de nacimiento.",["ver_resumen","editar_resumen","generar_gemini","cargar_ingreso"]],
+ ["Academia","Enseñanza: buscador de pacientes con su Resumen y la presentación del caso (.pptx).",["academia"]],
  ["Búsqueda y descargas","",["buscar_diagnostico","descargar_diagnostico","descargar_bases"]],
  ["Panel de Control","Estadísticas: siempre para todos (no se puede quitar).",["ver_errores","responder_comentarios"]]
 ];
@@ -19574,13 +19595,17 @@ function uxBaseKeys(){ return ACCESS_BASE_GROUPS.flatMap(g=>g[2].map(x=>x[0])); 
 function uxPermMeta(){ const m={}; ACCESS_BASE_GROUPS.forEach(g=>g[2].forEach(x=>m[x[0]]={l:x[1],h:x[2]})); ACCESS_ADMIN_GROUPS.forEach(g=>g[1].forEach(x=>{ if(!m[x[0]]) m[x[0]]={l:x[1],h:x[2]}; })); return m; }
 /* 13.17 · todos los permisos se pueden dar o quitar a cualquier grupo (salvo Estadísticas, siempre para todos, y lo exclusivo del Técnico) */
 function uxAllKeys(){ return [...new Set([...uxBaseKeys(),...ACCESS_ADMIN_KEYS])].filter(k=>k!=="ver_estadisticas"&&!ACCESS_TECH_ONLY.has(k)); }
-function uxApplies(r,k){ return uxAllKeys().includes(k); }
-function uxKeys(r){ return uxAllKeys(); }
+/* 13.41 · columna Técnico: lo exclusivo va con candado; solo «Asignar rol Quirófano» se le puede apagar */
+const UX_TEC=["tecnico","Técnico"], UX_IA=new Set(["generar_gemini","cargar_ingreso","academia"]);
+function uxCols(){ return [...UX_ROLES.slice(0,3),UX_TEC,UX_ROLES[3]]; }
+function uxAll(){ return UX_ROLES.concat([UX_TEC]); }
+function uxApplies(r,k){ return r==="tecnico"?k==="asignar_quirofano":uxAllKeys().includes(k); }
+function uxKeys(r){ return r==="tecnico"?["asignar_quirofano"]:uxAllKeys(); }
 function uxMods(){ const used=new Set(UX_MODS.flatMap(m=>m[2])), rest=[...new Set([...uxBaseKeys(),...ACCESS_ADMIN_KEYS])].filter(k=>!used.has(k)); return rest.length?UX_MODS.concat([["Otros","",rest]]):UX_MODS; }
 function uxFix(r,v){ for(let i=0;i<4;i++) for(const [k,ds] of Object.entries(ACCESS_REQUIRES)) if(uxApplies(r,k)&&v[k]&&ds.some(d=>uxApplies(r,d)&&!v[d])) v[k]=false; return v; }
-function uxPermLoad(){ uxPV={}; UX_ROLES.forEach(([r])=>{ let s={}; try{ s=pmValues(r)||{}; }catch(_){} const v={}; uxKeys(r).forEach(k=>v[k]=uxApplies(r,k)&&!!s[k]); uxPV[r]=uxFix(r,v); }); uxPB=JSON.parse(JSON.stringify(uxPV)); }
+function uxPermLoad(){ uxPV={}; uxAll().forEach(([r])=>{ let s={}; try{ s=pmValues(r)||{}; }catch(_){} const v={}; uxKeys(r).forEach(k=>v[k]=uxApplies(r,k)&&!!s[k]); uxPV[r]=uxFix(r,v); }); uxPB=JSON.parse(JSON.stringify(uxPV)); }
 function uxDiff(r){ return uxPV&&uxPB?uxKeys(r).filter(k=>!!uxPV[r][k]!==!!uxPB[r][k]).length:0; }
-function uxDirtyN(){ return uxPV?UX_ROLES.reduce((n,[r])=>n+uxDiff(r),0):0; }
+function uxDirtyN(){ return uxPV?uxAll().reduce((n,[r])=>n+uxDiff(r),0):0; }
 function uxSet(r,k,on){ const v=uxPV[r]; if(!uxApplies(r,k)) return; v[k]=!!on;
   if(on){ const ensure=x=>{ for(const d of ACCESS_REQUIRES[x]||[]) if(uxApplies(r,d)&&!v[d]){ v[d]=true; ensure(d); } }; ensure(k); } else uxFix(r,v); }
 function uxPreset(r,p){ const v=uxPV[r];
@@ -19593,24 +19618,32 @@ function uxPreset(r,p){ const v=uxPV[r];
 function uxPermLeave(){ return !uxDirtyN()||confirm("Hay cambios de permisos sin guardar. ¿Descartarlos?"); }
 function uxPermsDraw(host){
   if(!uxPV) uxPermLoad();
-  const tec=isTechnicalAdmin(), M=uxPermMeta(), kid=new Set(Object.values(ACCESS_TREE).flat()), RN=Object.fromEntries(UX_ROLES);
-  const cnt=r=>{ try{ return r==="admin"?HJM_USERS.filter(u=>u.admin===true).length:HJM_USERS.filter(u=>u.tipo===r).length; }catch(_){ return 0; } };
+  const tec=isTechnicalAdmin(), M=uxPermMeta(), kid=new Set(Object.values(ACCESS_TREE).flat()), RN=Object.fromEntries(uxAll()), COLS=uxCols();
+  const gm=k=>{ if(!UX_IA.has(k)) return ""; let i=""; try{ i=window.__gmIco?window.__gmIco():""; }catch(_){} return i?`<span class="ux-gm" title="Usa inteligencia artificial (Gemini)">${i}</span>`:""; };
+  const lk=(r,t)=>`<td data-r="${r}" class="ux-lk" title="${esc(t)}"><label class="ux-sw"><input type="checkbox" checked disabled aria-label="${esc(t)}"><i aria-hidden="true"></i></label></td>`, na=(r,t)=>`<td data-r="${r}" class="ux-na"${t?` title="${esc(t)}"`:""}>·</td>`;
+  const cnt=r=>{ try{ return r==="tecnico"?HJM_USERS.filter(u=>u.tecnico===true).length:r==="admin"?HJM_USERS.filter(u=>u.admin===true).length:HJM_USERS.filter(u=>u.tipo===r).length; }catch(_){ return 0; } };
   const per=n=>n+(n===1?" persona":" personas");
-  const sw=(r,k)=>uxApplies(r,k)?`<td data-r="${r}"><label class="ux-sw"><input type="checkbox" role="switch" data-pr="${r}" data-pk="${k}"${uxPV[r][k]?" checked":""}${tec?"":" disabled"} aria-label="${esc((M[k]||{}).l||k)} · ${esc(RN[r])}"><i aria-hidden="true"></i></label></td>`
+  const sw=(r,k)=>r==="tecnico"?lk(r,"El Técnico siempre lo tiene"):uxApplies(r,k)?`<td data-r="${r}"><label class="ux-sw"><input type="checkbox" role="switch" data-pr="${r}" data-pk="${k}"${uxPV[r][k]?" checked":""}${tec?"":" disabled"} aria-label="${esc((M[k]||{}).l||k)} · ${esc(RN[r])}"><i aria-hidden="true"></i></label></td>`
     :`<td data-r="${r}" class="ux-na" title="${r==="admin"?"Los administradores conservan lo de su grupo":(r==="administrativo"&&uxBaseKeys().includes(k)?"No disponible para Administrativos":"Solo Administradores")}">·</td>`;
   let rows="";
   uxMods().forEach(([t,d,ks],mi)=>{
-    rows+=`<tbody class="ux-mod"><tr class="ux-mh"><th scope="rowgroup"><span>${esc(t)}</span>${d?`<small>${esc(d)}</small>`:""}</th>${UX_ROLES.map(([r])=>{ const ap=ks.filter(k=>uxApplies(r,k)); return ap.length?`<td data-r="${r}"><button type="button" class="ux-mb" data-mr="${r}" data-mi="${mi}"${tec?"":" disabled"}></button></td>`:`<td data-r="${r}" class="ux-na">·</td>`; }).join("")}</tr>`+
-      ks.map(k=>`<tr class="ux-pr${kid.has(k)?" is-kid":""}"><th scope="row"><b>${esc((M[k]||{}).l||k)}</b>${(M[k]||{}).h?`<small>${esc(M[k].h)}</small>`:""}</th>${UX_ROLES.map(([r])=>sw(r,k)).join("")}</tr>`).join("")+`</tbody>`;
+    rows+=`<tbody class="ux-mod"><tr class="ux-mh"><th scope="rowgroup"><span>${esc(t)}</span>${d?`<small>${esc(d)}</small>`:""}</th>${COLS.map(([r])=>{ if(r==="tecnico") return na(r); const ap=ks.filter(k=>uxApplies(r,k)); return ap.length?`<td data-r="${r}"><button type="button" class="ux-mb" data-mr="${r}" data-mi="${mi}"${tec?"":" disabled"}></button></td>`:`<td data-r="${r}" class="ux-na">·</td>`; }).join("")}</tr>`+
+      ks.map(k=>`<tr class="ux-pr${kid.has(k)?" is-kid":""}"><th scope="row"><b>${esc((M[k]||{}).l||k)}${gm(k)}</b>${(M[k]||{}).h?`<small>${esc(M[k].h)}</small>`:""}</th>${COLS.map(([r])=>sw(r,k)).join("")}</tr>`).join("")+`</tbody>`;
   });
+  { const xr=(l,h,c)=>`<tr class="ux-pr"><th scope="row"><b>${esc(l)}</b>${h?`<small>${esc(h)}</small>`:""}</th>${COLS.map(([r])=>c[r]||na(r,"No disponible para este grupo")).join("")}</tr>`, la="Siempre lo tienen los Administradores", lt="Exclusivo del Técnico";
+    rows+=`<tbody class="ux-mod"><tr class="ux-mh"><th scope="rowgroup"><span>Roles y Técnico</span><small>Lo que solo tienen el Técnico y los Administradores. En gris: siempre activo, no se puede quitar.</small></th>${COLS.map(([r])=>na(r)).join("")}</tr>`+
+      xr("Asignar Técnico","Dar o quitar el rol Técnico en «Editar usuario».",{admin:lk("admin",la)})+
+      xr("Asignar Administradores","Dar o quitar el rol Administrador en «Editar usuario».",{admin:lk("admin",la)})+
+      xr("Asignar rol Quirófano","Dar o quitar el rol que autoriza la programación quirúrgica.",{admin:lk("admin",la),tecnico:`<td data-r="tecnico"><label class="ux-sw"><input type="checkbox" role="switch" data-pr="tecnico" data-pk="asignar_quirofano"${uxPV.tecnico.asignar_quirofano?" checked":""}${tec?"":" disabled"} aria-label="Asignar rol Quirófano · Técnico"><i aria-hidden="true"></i></label></td>`})+
+      ACCESS_TECH_GROUP[1].map(x=>xr(x[1],x[2],Object.assign({tecnico:lk("tecnico",lt)},x[0]==="gestionar_usuarios"?{admin:lk("admin","Lo tienen los Administradores médicos")}:{}))).join("")+`</tbody>`; }
   const al=ACCESS_ALWAYS.filter(k=>k!=="descargar_aplicacion").map(k=>(typeof PM_ALWAYS_LBL==="object"&&PM_ALWAYS_LBL[k])||ACCESS_LABELS[k]||k), te=ACCESS_TECH_GROUP[1].map(x=>x[1]);
   host.innerHTML=`<section class="ux-pm" data-cur="${uxPR}">
-    <p class="ux-pi">Cada permiso se puede dar o quitar a <b>cualquier grupo</b>. Cada persona tiene los de <b>su grupo</b>; quien es <b>Administrador</b> conserva los de su grupo y suma lo marcado en la última columna. Las Estadísticas las ven todos. El Técnico tiene todo.</p>
+    <p class="ux-pi">Cada permiso se puede dar o quitar a <b>cualquier grupo</b>. Cada persona tiene los de <b>su grupo</b>; quien es <b>Administrador</b> conserva los de su grupo y suma lo marcado en la última columna. Las Estadísticas las ven todos. El <b>Técnico</b> tiene todo: su columna muestra en gris lo que no se le puede quitar. <b>Funciones de IA</b> y <b>Academia</b> también se pueden dar a una sola persona en «Editar usuario».</p>
     ${tec?"":'<p class="ux-ro">Solo el Técnico cambia los permisos. Aquí puedes consultarlos.</p>'}
-    <div class="ux-pg" role="tablist" aria-label="Grupo">${UX_ROLES.map(([r,n])=>`<button type="button" role="tab" class="ux-gc${uxPR===r?" on":""}" data-psel="${r}" aria-selected="${uxPR===r}"><b>${n}</b><small>${per(cnt(r))}</small><i class="ux-dot" data-pdot="${r}" hidden></i></button>`).join("")}</div>
-    ${tec?`<div class="ux-tpl"><span>Plantilla para <b>${esc(RN[uxPR])}</b></span><button type="button" data-pp="def" title="Los permisos con los que viene la app">De fábrica</button><button type="button" data-pp="read" title="Ver e imprimir, sin editar">Solo consultar</button><button type="button" data-pp="all">Todo</button><button type="button" data-pp="none">Nada</button>${uxPR!=="admin"?`<select data-pcopy aria-label="Copiar permisos de otro grupo"><option value="">Igual que…</option>${UX_ROLES.filter(([r])=>r!=="admin"&&r!==uxPR).map(([r,n])=>`<option value="${r}">${n}</option>`).join("")}</select>`:""}<em>Después ajusta lo que quieras y pulsa Guardar.</em></div>`:""}
-    <div class="ux-tw"><table class="ux-tbl"><thead><tr><th class="ux-pc">Permiso</th>${UX_ROLES.map(([r,n])=>`<th data-r="${r}"><button type="button" data-psel="${r}" title="Elegir ${esc(n)}"><b>${n}</b><small>${per(cnt(r))}</small></button><button type="button" class="ux-see" data-pgo="${r}">ver quiénes</button></th>`).join("")}</tr></thead>${rows}</table></div>
-    <p class="ux-pf"><b>Siempre permitido para todos:</b> ${esc(al.join(", "))}. <b>Solo el Técnico:</b> ${esc(te.join(", "))}.</p>
+    <div class="ux-pg" role="tablist" aria-label="Grupo">${COLS.map(([r,n])=>`<button type="button" role="tab" class="ux-gc${uxPR===r?" on":""}" data-psel="${r}" aria-selected="${uxPR===r}"><b>${n}</b><small>${per(cnt(r))}</small><i class="ux-dot" data-pdot="${r}" hidden></i></button>`).join("")}</div>
+    ${tec&&uxPR!=="tecnico"?`<div class="ux-tpl"><span>Plantilla para <b>${esc(RN[uxPR])}</b></span><button type="button" data-pp="def" title="Los permisos con los que viene la app">De fábrica</button><button type="button" data-pp="read" title="Ver e imprimir, sin editar">Solo consultar</button><button type="button" data-pp="all">Todo</button><button type="button" data-pp="none">Nada</button>${uxPR!=="admin"?`<select data-pcopy aria-label="Copiar permisos de otro grupo"><option value="">Igual que…</option>${UX_ROLES.filter(([r])=>r!=="admin"&&r!==uxPR).map(([r,n])=>`<option value="${r}">${n}</option>`).join("")}</select>`:""}<em>Después ajusta lo que quieras y pulsa Guardar.</em></div>`:""}
+    <div class="ux-tw"><table class="ux-tbl"><thead><tr><th class="ux-pc">Permiso</th>${COLS.map(([r,n])=>`<th data-r="${r}"><button type="button" data-psel="${r}" title="Elegir ${esc(n)}"><b>${n}</b><small>${per(cnt(r))}</small></button><button type="button" class="ux-see" data-pgo="${r}">ver quiénes</button></th>`).join("")}</tr></thead>${rows}</table></div>
+    <p class="ux-pf"><b>Siempre permitido para todos:</b> ${esc(al.join(", "))}.</p>
     ${tec?'<div class="ux-save" role="region" aria-label="Guardar permisos"><span class="ux-ps" role="status"></span><button type="button" class="st-btn" data-psave="undo">Descartar</button><button type="button" class="st-btn usr-ok" data-psave="ok">Guardar permisos</button></div>':""}
   </section>`;
   const pm=host.querySelector(".ux-pm");
@@ -19618,9 +19651,9 @@ function uxPermsDraw(host){
     pm.querySelectorAll("input[data-pr]").forEach(i=>{ const v=!!uxPV[i.dataset.pr][i.dataset.pk]; if(i.checked!==v) i.checked=v; i.closest("td").classList.toggle("is-ch",v!==!!uxPB[i.dataset.pr][i.dataset.pk]); });
     const mods=uxMods();
     pm.querySelectorAll("[data-mr]").forEach(b=>{ const r=b.dataset.mr, ap=mods[+b.dataset.mi][2].filter(k=>uxApplies(r,k)), on=ap.filter(k=>uxPV[r][k]).length; b.textContent=on+" de "+ap.length; b.className="ux-mb"+(on===ap.length?" full":on?" some":" zero"); b.title=(on===ap.length?"Quitar todo":"Activar todo")+" · "+RN[r]; });
-    UX_ROLES.forEach(([r])=>{ const d=pm.querySelector('[data-pdot="'+r+'"]'); if(d) d.hidden=!uxDiff(r); });
+    uxAll().forEach(([r])=>{ const d=pm.querySelector('[data-pdot="'+r+'"]'); if(d) d.hidden=!uxDiff(r); });
     const st=pm.querySelector(".ux-ps"), n=uxDirtyN(), sv=pm.querySelector('[data-psave="ok"]'), un=pm.querySelector('[data-psave="undo"]'), box=pm.querySelector(".ux-save");
-    if(st){ const g=UX_ROLES.filter(([r])=>uxDiff(r)).map(([,x])=>x); st.textContent=uxPMsg||(n?n+(n===1?" cambio sin guardar":" cambios sin guardar")+" · "+g.join(", "):"Sin cambios"); st.classList.toggle("ok",!!uxPMsg); }
+    if(st){ const g=uxAll().filter(([r])=>uxDiff(r)).map(([,x])=>x); st.textContent=uxPMsg||(n?n+(n===1?" cambio sin guardar":" cambios sin guardar")+" · "+g.join(", "):"Sin cambios"); st.classList.toggle("ok",!!uxPMsg); }
     if(sv) sv.disabled=!n; if(un) un.disabled=!n; if(box) box.classList.toggle("dirty",!!n);
   };
   const sel=r=>{ uxPR=r; uxPermsDraw(host); const t=host.querySelector('.ux-gc.on'); try{ t&&t.scrollIntoView({block:"nearest",inline:"center"}); }catch(_){} };
@@ -19628,14 +19661,14 @@ function uxPermsDraw(host){
     const c=e.target.closest("[data-pcopy]"); if(c&&c.value){ uxPMsg=""; uxPreset(uxPR,"copy:"+c.value); c.value=""; sync(); } });
   pm.addEventListener("click",e=>{
     const s=e.target.closest("[data-psel]"); if(s){ sel(s.dataset.psel); return; }
-    const go=e.target.closest("[data-pgo]"); if(go){ if(!uxPermLeave()) return; if(uxDirtyN()) uxPermLoad(); uxPMsg=""; usrF=go.dataset.pgo==="admin"?"admin":go.dataset.pgo; usrSub="personas"; usrDraw(); return; }
+    const go=e.target.closest("[data-pgo]"); if(go){ if(!uxPermLeave()) return; if(uxDirtyN()) uxPermLoad(); uxPMsg=""; usrF=go.dataset.pgo==="tecnico"?"admin":go.dataset.pgo; usrSub="personas"; usrDraw(); return; }
     if(!tec) return;
     const mb=e.target.closest("[data-mr]"); if(mb){ const r=mb.dataset.mr, ap=uxMods()[+mb.dataset.mi][2].filter(k=>uxApplies(r,k)), all=ap.every(k=>uxPV[r][k]); uxPMsg=""; ap.forEach(k=>uxSet(r,k,!all)); sync(); return; }
     const pp=e.target.closest("[data-pp]"); if(pp){ uxPMsg=""; uxPreset(uxPR,pp.dataset.pp); sync(); return; }
     const ps=e.target.closest("[data-psave]"); if(!ps) return;
     if(ps.dataset.psave==="undo"){ uxPMsg=""; uxPV=JSON.parse(JSON.stringify(uxPB)); sync(); return; }
     const root=HJM_USERS.find(accessRoot); if(!root){ uxPMsg="No se encontró la cuenta principal del Técnico."; sync(); uxPMsg=""; return; }
-    const perfiles=Object.assign({},root.perfiles||{}), dr=UX_ROLES.filter(([r])=>uxDiff(r)).map(([r])=>r);
+    const perfiles=Object.assign({},root.perfiles||{}), dr=uxAll().filter(([r])=>uxDiff(r)).map(([r])=>r);
     dr.forEach(r=>{ const vals={}; uxKeys(r).forEach(k=>vals[k]=!!uxPV[r][k]); perfiles[r]=vals; if(r==="admin"){ delete perfiles.medico_admin; delete perfiles.administrativo_admin; } });
     if(!usersChange([{k:ukey(root.usuario),op:"set",u:Object.assign({},root,{perfiles})}])){ uxPMsg="⚠ "+(USERS_DENY||"No se pudieron guardar los permisos."); sync(); uxPMsg=""; return; }
     uxPB=JSON.parse(JSON.stringify(uxPV)); uxPMsg="Permisos de "+dr.map(r=>RN[r]).join(", ")+" guardados ✓"; sync();
@@ -24107,10 +24140,13 @@ window.accessEditorMount=function(dlgU,cur){
   const admin=dlgU.querySelector('#usrfA'); if(admin) admin.closest('label').hidden=true;
   const sec=document.createElement('section'); sec.className='access-editor';
   const tec=(()=>{ try{ return isTechAdminRecord(cur); }catch(_){ return !!(cur&&cur.tecnico); } })(), adm=(()=>{ try{ return admRec(cur); }catch(_){ return !!(cur&&cur.admin); } })(), qx=cur?.quirofano===true, admShow=cur?.admin===true;
-  sec.innerHTML=`<h4>Roles</h4><div style="display:grid;gap:8px"><label class="usr-chk"><input type="checkbox" id="usrfRA"${admShow?' checked':''}><span><b>Administrador</b> <small>· Médico o Administrativo según su tipo</small></span></label><label class="usr-chk"><input type="checkbox" id="usrfRT"${tec?' checked':''}><span><b>Técnico</b> <small>· mantenimiento de la app</small></span></label><label class="usr-chk"><input type="checkbox" id="usrfRQ"${qx?' checked':''}><span><b>Quirófano</b> <small>· autoriza la programación quirúrgica, paciente por paciente</small></span></label></div><p class="access-hint">El tipo (Adscrito, Residente o Administrativo) se elige arriba. Los permisos de cada tipo se definen en la pestaña Permisos.</p>`;
+  sec.innerHTML=`<h4>Roles</h4><div style="display:grid;gap:8px"><label class="usr-chk"><input type="checkbox" id="usrfRA"${admShow?' checked':''}><span><b>Administrador</b> <small>· Médico o Administrativo según su tipo</small></span></label><label class="usr-chk"><input type="checkbox" id="usrfRT"${tec?' checked':''}><span><b>Técnico</b> <small>· mantenimiento de la app</small></span></label><label class="usr-chk"><input type="checkbox" id="usrfRQ"${qx?' checked':''}><span><b>Quirófano</b> <small>· autoriza la programación quirúrgica, paciente por paciente</small></span></label><label class="usr-chk"><input type="checkbox" id="usrfRI"${cur?.ia===true?' checked':''}><span><b>Funciones de IA</b> <span class="ux-gm">${(()=>{ try{ return window.__gmIco?window.__gmIco():''; }catch(_){ return ''; } })()}</span> <small>· solo para esta persona, además de lo de su grupo: botones de Gemini (generar nota, resumen, llenado)</small></span></label><label class="usr-chk"><input type="checkbox" id="usrfRC"${cur?.academia===true?' checked':''}><span><b>Academia</b> <small>· solo para esta persona: botón de birrete con buscador, Resumen y presentación del caso (.pptx)</small></span></label></div><p class="access-hint">El tipo (Adscrito, Residente o Administrativo) se elige arriba. Los permisos de cada tipo se definen en la pestaña Permisos.</p>`;
   dlgU.querySelector('#usrfE').before(sec);
-  const A=sec.querySelector('#usrfRA'), Tq=sec.querySelector('#usrfRT'), Q=sec.querySelector('#usrfRQ');
-  const sync=()=>{ Q.disabled=false; if(admin) admin.checked=A.checked; };
+  const A=sec.querySelector('#usrfRA'), Tq=sec.querySelector('#usrfRT'), Q=sec.querySelector('#usrfRQ'), Ia=sec.querySelector('#usrfRI'), Ac=sec.querySelector('#usrfRC');
+  const qOk=(()=>{ try{ return canPerm('asignar_quirofano'); }catch(_){ return true; } })();
+  if(!qOk) Q.closest('label').title='Tu usuario no tiene el permiso «Asignar rol Quirófano»';
+  if(!isTechnicalAdmin()) [Ia,Ac].forEach(x=>{ x.disabled=true; x.closest('label').title='Solo el Técnico lo asigna'; });
+  const sync=()=>{ Q.disabled=!qOk; if(admin) admin.checked=A.checked; };
   let root=false; try{ root=accessRoot(cur); }catch(_){}
   if(root){ Tq.disabled=true; try{ dlgU.querySelector('#usrfU').readOnly=true; dlgU.querySelector('#usrfN').readOnly=true; }catch(_){} }
   [A,Tq,Q].forEach(x=>x.addEventListener('change',sync)); sync(); if(root){ Tq.disabled=true; }
@@ -24124,8 +24160,8 @@ window.accessEditorMount=function(dlgU,cur){
   gs.innerHTML=`<input type="checkbox" id="usrfRG"${gOn?' checked':''}><span><b class="usr-grp-t">${GRP_IC}Permitir acceso desde cuenta grupal</b>${gUsr?' <em class="usr-gmark">Activado por el usuario</em>':''} <small>· Si está activo, se puede entrar a este usuario con los correos grupales. Si no, no aparece en las cuentas grupales.</small></span>`;
   sec.firstElementChild.nextElementSibling.appendChild(gs); const G=gs.querySelector('#usrfRG');
   G.addEventListener('change',()=>{ if(!G.checked&&gUsr&&!confirm('El usuario '+(cur.nombre||cur.usuario)+' tiene activo el acceso desde cuenta grupal porque él mismo lo activó. ¿Desactivarlo de todos modos?')) G.checked=true; });
-  dlgU.__accessValues=()=>({tecnico:Tq.checked,admin:A.checked,quirofano:Q.checked,grupal:G.checked,grupalPor:G.checked?(gUsr?'usuario':'tecnico'):undefined,permisos:undefined});
-  const reset=dlgU.querySelector('#usrfR'); if(reset) reset.addEventListener('click',()=>{ try{ const b=BASE_MAP.get(ukey(cur.usuario)); Tq.checked=isTechAdminRecord(b); A.checked=b?.admin===true; Q.checked=!!(b&&b.quirofano); sync(); }catch(_){} });
+  dlgU.__accessValues=()=>({tecnico:Tq.checked,admin:A.checked,quirofano:Q.checked,ia:Ia.checked||undefined,academia:Ac.checked||undefined,grupal:G.checked,grupalPor:G.checked?(gUsr?'usuario':'tecnico'):undefined,permisos:undefined});
+  const reset=dlgU.querySelector('#usrfR'); if(reset) reset.addEventListener('click',()=>{ try{ const b=BASE_MAP.get(ukey(cur.usuario)); Tq.checked=isTechAdminRecord(b); A.checked=b?.admin===true; Q.checked=!!(b&&b.quirofano); Ia.checked=!!(b&&b.ia); Ac.checked=!!(b&&b.academia); sync(); }catch(_){} });
 };
 
 function homeRoleWire(dlgU,cur,A,Tq){ const T=dlgU.querySelector('#usrfT'), seg=dlgU.querySelector('#usrfI')&&dlgU.querySelector('#usrfI').closest('.hm-seg'); if(!T||!seg||!window.hjmHomeAllowed) return;
@@ -26318,6 +26354,203 @@ html[data-theme="dark"] #dxAsk.dx2 .dxa-si{background:#2E8555;border-color:#2E85
 @media (max-width:760px){#hjmSheetBar .hs-sv{padding:0 10px 0 8px;font-size:12px}#hjmSheetBar .hs-sv .sv-t small{display:none}}
 @media print{.hs-sv{display:none!important}}
 </style>
+<style id="hjm1341-academia">
+/* 13.41 · Academia: buscador y ventana de la presentación */
+html body .band .band-btn.band-acad[hidden]{display:none!important}
+html:root body .band .band-acad:hover .ic{transform:none}
+@media screen and (max-width:1023px){html body.pp-browse .band #bandAcad{order:3;flex:0 0 auto;width:34px!important;height:34px!important;min-height:0!important;padding:0!important;border-radius:50%!important}}
+dialog.ac-dlg{width:min(720px,calc(100vw - 24px));max-height:min(86vh,860px);padding:0;border:1px solid #d6dde8;border-radius:16px;background:#fff;color:#1d2733;box-shadow:0 24px 60px rgba(15,30,60,.28);overflow:hidden}
+dialog.ac-dlg[open]{display:flex;flex-direction:column}
+dialog.ac-dlg::backdrop{background:rgba(15,25,45,.45)}
+dialog.ac-dlg.ac-pd{width:min(1120px,calc(100vw - 24px))}
+.ac-dlg .ac-head{display:flex;align-items:center;gap:8px;padding:10px 12px 10px 16px;border-bottom:1px solid #e3e8f0;flex:none}
+.ac-dlg .ac-ti{display:inline-flex;align-items:center;gap:8px;min-width:0;flex:1;font-size:16px}
+.ac-dlg .ac-ti b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ac-dlg .ac-ti .ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ac-dlg .ac-ppt{width:22px;height:22px;flex:none}
+.ac-dlg .ac-x{flex:none;width:34px;height:34px;border:0;border-radius:50%;background:transparent;color:inherit;font-size:22px;line-height:1;cursor:pointer}
+.ac-dlg .ac-x:hover{background:rgba(120,135,160,.16)}
+.ac-dlg .ac-st{font-size:12.5px;color:#5a6473;white-space:nowrap}
+.ac-dlg .ac-st.warn{color:#b3261e}
+.ac-dlg .ac-bar{padding:10px 14px;flex:none}
+.ac-dlg .ac-bar input{width:100%;box-sizing:border-box;font:inherit;font-size:15px;padding:10px 12px;border:1px solid #c9d2df;border-radius:10px;background:#fff;color:inherit}
+.ac-dlg .ac-bar input:focus{outline:2px solid #1f4e8c;outline-offset:1px}
+.ac-dlg .ac-list{overflow:auto;padding:0 14px 14px;min-height:120px;overscroll-behavior:contain}
+.ac-dlg .ac-hd{margin:2px 2px 8px;font-size:12.5px;color:#5a6473}
+.ac-dlg .ac-row{display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid #e3e8f0;border-radius:12px;margin-bottom:6px}
+.ac-dlg .ac-nm{flex:1;min-width:0}
+.ac-dlg .ac-nm b{display:block;font-size:14px;overflow-wrap:anywhere}
+.ac-dlg .ac-nm small{display:block;font-size:12px;color:#5a6473;line-height:1.35;overflow-wrap:anywhere}
+.ac-dlg .ac-act{display:flex;gap:6px;flex:none}
+.ac-dlg .ac-b{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:13px;font-weight:650;padding:7px 11px;border:1px solid #c9d2df;border-radius:10px;background:#fff;color:#1d2733;cursor:pointer;white-space:nowrap}
+.ac-dlg .ac-b:hover:not(:disabled){background:#eef3fa}
+.ac-dlg .ac-b:disabled{opacity:.5;cursor:default}
+.ac-dlg .ac-b svg{width:17px;height:17px;flex:none}
+.ac-dlg .ac-b.ac-dl{background:#1f4e8c;border-color:#1f4e8c;color:#fff}
+.ac-dlg .ac-b.ac-dl:hover:not(:disabled){background:#1b2a4a}
+.ac-dlg .ac-pbody{padding:14px;overflow:auto;background:#eef1f6;flex:1}
+.ac-dlg .ac-slide{position:relative;container-type:inline-size;width:100%;aspect-ratio:13.333/7.5;background:#fff;border:1px solid #d5deec;border-radius:6px;box-shadow:0 6px 18px rgba(15,30,60,.12);overflow:hidden;color:#1b2a4a}
+.ac-dlg .ac-slide .as-t,.ac-dlg .ac-slide .as-s,.ac-dlg .ac-slide .as-i{position:absolute;box-sizing:border-box}
+.ac-dlg .ac-slide .as-t{display:flex;align-items:center;line-height:1.18;white-space:nowrap;overflow:hidden}
+.ac-dlg .ac-slide .as-t.wr{align-items:flex-start;white-space:normal}
+.ac-dlg .ac-slide .as-t span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ac-dlg .ac-wait{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:20px;color:#1b2a4a;font-size:15px}
+.ac-dlg .ac-wait small{color:#5a6473;font-size:13px;max-width:520px}
+.ac-dlg .ac-wait .gm-ico{width:34px;height:34px}
+.ac-dlg .ac-slide.is-load .ac-wait .gm-ico{animation:acPulse 1.4s ease-in-out infinite}
+@keyframes acPulse{50%{transform:scale(1.18);opacity:.7}}
+@media (prefers-reduced-motion:reduce){.ac-dlg .ac-slide.is-load .ac-wait .gm-ico{animation:none}}
+.ac-dlg .ac-wait.err b{color:#b3261e}
+.ac-dlg .ac-note{margin:10px 2px 0;font-size:12px;color:#5a6473}
+@media (max-width:700px){dialog.ac-dlg{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;border:0}.ac-dlg .ac-row{flex-wrap:wrap}.ac-dlg .ac-act{width:100%}.ac-dlg .ac-act .ac-b{flex:1;justify-content:center}.ac-dlg.ac-pd .ac-head{flex-wrap:wrap}.ac-dlg.ac-pd .ac-ti{flex-basis:calc(100% - 44px);order:-2}.ac-dlg.ac-pd .ac-x{order:-1}.ac-dlg .ac-pbody{padding:8px}}
+html[data-theme="dark"] dialog.ac-dlg{border-color:var(--dk-line,#535962);background:var(--dk-surface,#323232);color:var(--dk-ink,#CED6E0)}
+html[data-theme="dark"] .ac-dlg .ac-head{border-bottom-color:var(--dk-line,#535962)}
+html[data-theme="dark"] .ac-dlg .ac-st,html[data-theme="dark"] .ac-dlg .ac-hd,html[data-theme="dark"] .ac-dlg .ac-nm small,html[data-theme="dark"] .ac-dlg .ac-note{color:var(--dk-muted,#A2ABB8)}
+html[data-theme="dark"] .ac-dlg .ac-bar input{background:var(--dk-field,#262626);border-color:var(--dk-line,#535962)}
+html[data-theme="dark"] .ac-dlg .ac-row{border-color:var(--dk-line,#535962)}
+html[data-theme="dark"] .ac-dlg .ac-b:not(.ac-dl){background:var(--dk-field,#3A3A3A);border-color:var(--dk-line,#535962);color:var(--dk-ink,#CED6E0)}
+html[data-theme="dark"] .ac-dlg .ac-b:not(.ac-dl):hover:not(:disabled){background:#454545}
+html[data-theme="dark"] .ac-dlg .ac-pbody{background:#262626}
+</style>
+<script id="hjm1341-academia-js">
+/* 13.41 · Academia: botón de birrete junto a Configuración (permiso «academia», por grupo o por persona).
+   Buscador de pacientes; en cada fila, Resumen y Presentación del caso. La presentación la arma Gemini (hjmPresentacion:
+   sin nombre, expediente ni fecha de nacimiento) y el .pptx se construye aquí mismo, sin bibliotecas. */
+try{(function(){
+  if(window.__hjmChildFormat) return;
+  const $i=id=>document.getElementById(id), H=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const say=(m,t)=>{ try{ notify(m,t||'info'); }catch(_){} };
+  const can=k=>{ try{ return typeof canPerm==='function'&&canPerm(k); }catch(_){ return false; } };
+  const nrm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase();
+  const gm=()=>{ try{ return window.__gmIco?window.__gmIco():''; }catch(_){ return ''; } };
+  const IC_CAP='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9.5 12 5l9.5 4.5L12 14 2.5 9.5Z"/><path d="M6.5 11.6V16c0 1.4 2.5 2.6 5.5 2.6s5.5-1.2 5.5-2.6v-4.4"/><path d="M21.5 9.5v5"/></svg>';
+  const IC_PPT='<svg class="ac-ppt" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="15" height="18" rx="2.2" fill="#F4B9A7"/><path d="M14.5 7v5.5H20A5.5 5.5 0 1 1 14.5 7Z" fill="#fff" opacity=".9"/><rect x="2" y="6.5" width="11" height="11" rx="2" fill="#C43E1C"/><path d="M5.6 15V9h2.5c1.5 0 2.4.8 2.4 2s-.9 2.1-2.4 2.1H7V15H5.6Zm1.4-3h.9c.7 0 1.1-.3 1.1-.9s-.4-.9-1.1-.9H7V12Z" fill="#fff"/></svg>';
+  /* ---------- botón ---------- */
+  function boton(){ let b=$i('bandAcad'); if(b) return b; const g=$i('bandPanel'); if(!g) return null;
+    b=document.createElement('button'); b.type='button'; b.id='bandAcad'; b.className='band-btn band-gear band-acad'; b.title='Academia'; b.setAttribute('aria-label','Abrir Academia'); b.hidden=true; b.innerHTML=IC_CAP;
+    g.parentNode.insertBefore(b,g); b.addEventListener('click',abrir); return b; }
+  function sync(){ const b=boton(); if(!b) return; const off=!can('academia'); if(b.hidden!==off) b.hidden=off; }
+  /* ---------- buscador ---------- */
+  let Q='';
+  function files(){ try{ return (typeof DRIVE_FILES!=='undefined'&&DRIVE_FILES||[]).filter(f=>f&&f.id&&f.meta&&(f.meta.nombre||f.meta.exp)); }catch(_){ return []; } }
+  function lista(){ const q=nrm(Q).split(/\s+/).filter(Boolean), all=files();
+    let r; if(q.length) r=all.filter(f=>{ const t=nrm([f.meta.nombre,f.meta.exp,f.meta.dx,f.meta.adscrito].join(' ')); return q.every(w=>t.includes(w)); });
+    else r=all.filter(f=>String(f.meta.cama||'').trim()&&!/^(CE|RIP|ALTA|-+)$/i.test(String(f.meta.cama).trim()));
+    r.sort((a,b)=>nrm(a.meta.nombre).localeCompare(nrm(b.meta.nombre),'es')); return {r:r.slice(0,40),n:r.length,q:q.length}; }
+  function pinta(){ const box=$i('acList'); if(!box) return; const {r,n,q}=lista(), res=can('ver_resumen');
+    const hd=q?(n?n+(n===1?' paciente':' pacientes')+(n>40?' · se muestran 40, escribe más para afinar':''):'Ningún paciente coincide.'):(n?'Hospitalizados ahora · escribe para buscar en todo el archivo':'Escribe el nombre, el expediente o el diagnóstico.');
+    box.innerHTML='<p class="ac-hd">'+H(hd)+'</p>'+r.map(f=>{ const m=f.meta; return '<div class="ac-row" data-id="'+H(f.id)+'"><div class="ac-nm"><b>'+H(m.nombre||'Sin nombre')+'</b><small>Exp. '+H(m.exp||'—')+(m.dx?' · '+H(String(m.dx).slice(0,140)):'')+'</small></div><div class="ac-act">'+(res?'<button type="button" class="ac-b ac-res" data-ac="res" title="Resumen del paciente">'+gm()+'<span>Resumen</span></button>':'')+'<button type="button" class="ac-b ac-pp" data-ac="ppt" title="Presentación del caso clínico (.pptx)">'+IC_PPT+'<span>Presentación</span></button></div></div>'; }).join(''); }
+  function dlg(){ let d=$i('dlgAcad'); if(d) return d; d=document.createElement('dialog'); d.id='dlgAcad'; d.className='ac-dlg';
+    d.innerHTML='<div class="ac-head"><span class="ac-ti">'+IC_CAP+'<b>Academia</b></span><button type="button" class="ac-x" data-ac="x" aria-label="Cerrar">×</button></div><div class="ac-bar"><input type="search" id="acQ" placeholder="Buscar paciente por nombre, expediente o diagnóstico…" autocomplete="off" aria-label="Buscar paciente"></div><div class="ac-list" id="acList"></div>';
+    document.body.appendChild(d);
+    d.querySelector('#acQ').addEventListener('input',e=>{ Q=e.target.value; pinta(); });
+    d.addEventListener('click',e=>{ if(e.target===d){ d.close(); return; } const b=e.target.closest('[data-ac]'); if(!b) return; const a=b.dataset.ac; if(a==='x'){ d.close(); return; }
+      const row=b.closest('.ac-row'), id=row&&row.dataset.id; if(!id) return;
+      if(a==='res'){ if(typeof window.__hjmResOpen==='function') window.__hjmResOpen(id); else say('El resumen no está disponible.','warn'); }
+      else if(a==='ppt') presenta(id); });
+    return d; }
+  function abrir(){ if(!can('academia')){ say('Tu usuario no tiene el permiso «Academia».','warn'); return; } const d=dlg(); pinta(); if(!d.open) d.showModal(); const q=$i('acQ'); if(q&&matchMedia('(pointer:fine)').matches) setTimeout(()=>{ try{ q.focus({preventScroll:true}); }catch(_){} },60); }
+  /* ---------- diapositiva: una sola lista de piezas (pulgadas, 13.333 × 7.5) para la vista previa y el .pptx ---------- */
+  const NAVY='1B2A4A',BLUE='1F4E8C',GRAY='5A6473',LIGHT='EAF0F8',BORDER='D5DEEC',RED='C0392B',WHITE='FFFFFF';
+  const ICO={FaSearch:'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 5 5',FaXRay:'M5 3h14v18H5zM12 6v12M8.5 9h7M8 12h8M8.5 15h7',FaMicroscope:'M9 3l4 7M7.5 5.5l3-1.7M11 8l2.6-1.5M6 21h12M9 21v-3M8 18h6a5 5 0 0 0 2-9.6',FaSyringe:'M17 3l4 4M19 5l-2.5 2.5M14.5 5.5l4 4L9 19H5v-4L14.5 5.5ZM5 19l-2 2M9.5 10.5l2 2M12 8l2 2',FaCut:'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8.1 7.9 20 20M8.1 16.1 20 4',FaProcedures:'M3 18V8m0 6h18v4M7 11h4a3 3 0 0 1 3 3H3m14-3h2a2 2 0 0 1 2 2v1',FaCapsules:'M4.5 12.5l8-8a4.95 4.95 0 0 1 7 7l-8 8a4.95 4.95 0 0 1-7-7ZM8.5 8.5l7 7',FaRadiation:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM12 3v7M4.2 16.5l6.1-3.5M19.8 16.5l-6.1-3.5',FaVial:'M9 3h6M10 3v13a2 2 0 0 0 4 0V3M10 11h4',FaChartLine:'M4 4v16h16M7 15l4-4 3 3 5-6',FaLungs:'M12 4v8M12 12c-1.5 0-3-1-3-3V8c-3 0-5 5-5 10 0 1.5 1 2 2.5 2S9 19 9 17.5M12 12c1.5 0 3-1 3-3V8c3 0 5 5 5 10 0 1.5-1 2-2.5 2S15 19 15 17.5',FaHeartbeat:'M12 20s-8-5-8-10.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15 12 20 12 20ZM6.5 12h3l1.5-2.5 2 5 1.5-2.5h3',FaDna:'M8 3c0 5 8 7 8 9s-8 4-8 9M16 3c0 5-8 7-8 9s8 4 8 9M9.5 6.5h5M9.5 17.5h5',FaTint:'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z',FaUsers:'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-6 8c.5-3 2.7-4.5 6-4.5s5.5 1.5 6 4.5M16 5.5a3 3 0 0 1 0 5.5M18 14.8c1.7.6 2.7 2 3 4.2',FaNotesMedical:'M6 4h12v17H6zM9 4V2.5h6V4M12 9v6M9 12h6',FaExclamationCircle:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7.5v6M12 16.5v.5',FaExclamationTriangle:'M12 3 2.5 20h19L12 3ZM12 9.5v5M12 17v.5'};
+  function piezas(c){ const E=[], T=(text,x,y,w,h,o)=>E.push(Object.assign({k:'t',text:String(text||''),x,y,w,h,font:'Calibri',size:11,color:NAVY},o||{})), S=(k,x,y,w,h,o)=>E.push(Object.assign({k,x,y,w,h},o||{})), I=(name,color,x,y,w)=>E.push({k:'i',name:ICO[name]?name:'FaSearch',color,x,y,w,h:w});
+    T('CASO CLÍNICO',0.6,0.30,12.1,0.28,{size:11,bold:true,color:BLUE,sp:2});
+    const tit=c.titulo||'Caso clínico'; T(tit,0.6,0.55,12.1,0.50,{font:'Cambria',size:tit.length>70?22:24,bold:true,color:NAVY});
+    T([c.identificacion,c.subtitulo].filter(Boolean).join(' · '),0.6,1.13,12.1,0.35,{size:12.5,color:GRAY});
+    const ant=c.antecedentes||{}, cols=[['ahf','Antecedentes heredofamiliares','FaUsers'],['app','Antecedentes personales patológicos','FaNotesMedical'],['factores_riesgo','Factores de riesgo','FaExclamationCircle']].filter(k=>String(ant[k[0]]||'').trim());
+    if(cols.length){ const bx=0.6,bw=12.1,bg=0.15,by=1.58,bh=1.05,cw=(bw-bg*(cols.length-1))/cols.length;
+      cols.forEach((k,i)=>{ const x=bx+i*(cw+bg); S('rr',x,by,cw,bh,{r:0.06,fill:LIGHT,line:BORDER,lw:1}); I(k[2],BLUE,x+0.14,by+0.09,0.17);
+        T(k[1].toUpperCase(),x+0.38,by+0.07,cw-0.5,0.22,{size:9,bold:true,color:BLUE,sp:1}); T(String(ant[k[0]]).trim(),x+0.14,by+0.33,cw-0.28,bh-0.39,{size:9,color:NAVY,wrap:true}); }); }
+    const ev=(c.hitos||[]).slice(0,6), n=Math.max(ev.length,1), tlY=cols.length?4.62:3.35, x0=1.0, x1=12.3, span=(x1-x0)/n;
+    S('ln',1.0,tlY,11.3,0,{line:NAVY,lw:2.5});
+    ev.forEach((e,i)=>{ const st=e.estado==='critico'||e.estado==='sesion'?e.estado:'normal';
+      const P={normal:{card:WHITE,border:BORDER,bw:1,node:NAVY,icBg:LIGHT,icCol:BLUE,fecha:BLUE,tit:NAVY,cuerpo:GRAY},critico:{card:WHITE,border:RED,bw:1.5,node:RED,icBg:'FBEAE8',icCol:RED,fecha:RED,tit:NAVY,cuerpo:GRAY},sesion:{card:NAVY,border:NAVY,bw:1,node:BLUE,icBg:WHITE,icCol:BLUE,fecha:'9FC0F0',tit:WHITE,cuerpo:'DCE6F5'}}[st];
+      const ic=st==='critico'?'FaExclamationTriangle':(e.icono||'FaSearch'), cx=x0+span*i+span/2, above=i%2===0, dotR=0.14, cardH=1.65, cardW=1.84, cardY=above?tlY-0.22-cardH:tlY+0.22, cardX=cx-cardW/2, stemY=above?cardY+cardH:tlY;
+      S('ln',cx,stemY,0,0.22,{line:P.node,lw:1.25}); S('el',cx-dotR,tlY-dotR,dotR*2,dotR*2,{fill:P.node,line:WHITE,lw:1.5});
+      S('rr',cardX,cardY,cardW,cardH,{r:0.06,fill:P.card,line:P.border,lw:P.bw,sh:1}); S('el',cardX+cardW/2-0.21,cardY+0.13,0.42,0.42,{fill:P.icBg,line:P.icBg,lw:0.75}); I(ic,P.icCol,cardX+cardW/2-0.13,cardY+0.21,0.26);
+      T(e.fecha,cardX+0.05,cardY+0.58,cardW-0.10,0.22,{al:'c',size:9.5,bold:true,color:P.fecha,sp:1}); T(e.titulo,cardX+0.05,cardY+0.78,cardW-0.10,0.24,{al:'c',size:11,bold:true,color:P.tit}); T(e.cuerpo,cardX+0.08,cardY+1.02,cardW-0.16,0.60,{al:'c',size:8,color:P.cuerpo,wrap:true}); });
+    if(c.pie) T(c.pie,0.6,6.70,12.1,0.35,{al:'c',size:12,bold:true,color:BLUE});
+    return E; }
+  const W=13.333, HH=7.5;
+  function vista(E){ const px=v=>(v/W*100).toFixed(3)+'%', py=v=>(v/HH*100).toFixed(3)+'%', fs=pt=>(pt/72/W*100).toFixed(4)+'cqw';
+    return E.map(e=>{ const box='left:'+px(e.x)+';top:'+py(e.y)+';width:'+px(e.w)+';height:'+py(e.h)+';';
+      if(e.k==='t') return '<div class="as-t'+(e.wrap?' wr':'')+'" style="'+box+'font-family:'+(e.font==='Cambria'?'Cambria,Georgia,serif':'Calibri,Carlito,Arial,sans-serif')+';font-size:'+fs(e.size)+';color:#'+e.color+';'+(e.bold?'font-weight:700;':'')+(e.al==='c'?'text-align:center;justify-content:center;':'')+(e.sp?'letter-spacing:'+fs(e.sp)+';':'')+'"><span>'+H(e.text)+'</span></div>';
+      if(e.k==='i') return '<svg class="as-i" style="'+box+'" viewBox="0 0 24 24"><path d="'+ICO[e.name]+'" fill="none" stroke="#'+e.color+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      if(e.k==='ln') return e.w?'<div class="as-s" style="left:'+px(e.x)+';top:'+py(e.y)+';width:'+px(e.w)+';height:0;border-top:'+fs(e.lw)+' solid #'+e.line+';transform:translateY(-50%)"></div>':'<div class="as-s" style="left:'+px(e.x)+';top:'+py(e.y)+';height:'+py(e.h)+';width:0;border-left:'+fs(e.lw)+' solid #'+e.line+';transform:translateX(-50%)"></div>';
+      return '<div class="as-s" style="'+box+'background:#'+e.fill+';border:'+fs(e.lw||1)+' solid #'+e.line+';border-radius:'+(e.k==='el'?'50%':fs((e.r||0)*72))+';'+(e.sh?'box-shadow:0 .12cqw .3cqw rgba(0,0,0,.12);':'')+'"></div>'; }).join(''); }
+  /* ---------- .pptx ---------- */
+  const X=s=>String(s==null?'':s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const emu=v=>Math.round(v*914400);
+  function icoPng(name,color){ const c=document.createElement('canvas'); c.width=c.height=192; const g=c.getContext('2d'); g.scale(8,8); g.strokeStyle='#'+color; g.lineWidth=2; g.lineCap='round'; g.lineJoin='round'; g.stroke(new Path2D(ICO[name])); const b=atob(c.toDataURL('image/png').split(',')[1]), u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; }
+  const CRC=(()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; t[n]=c>>>0; } return u=>{ let c=0xFFFFFFFF; for(let i=0;i<u.length;i++) c=t[(c^u[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }; })();
+  function zip(list){ const te=new TextEncoder(), parts=[], cen=[]; let off=0;
+    list.forEach(([name,data])=>{ const nm=te.encode(name), d=typeof data==='string'?te.encode(data):data, crc=CRC(d), h=new DataView(new ArrayBuffer(30));
+      h.setUint32(0,0x04034b50,true); h.setUint16(4,20,true); h.setUint16(6,0x0800,true); h.setUint16(8,0,true); h.setUint16(10,0,true); h.setUint16(12,0x21,true); h.setUint32(14,crc,true); h.setUint32(18,d.length,true); h.setUint32(22,d.length,true); h.setUint16(26,nm.length,true); h.setUint16(28,0,true);
+      parts.push(new Uint8Array(h.buffer),nm,d);
+      const c=new DataView(new ArrayBuffer(46)); c.setUint32(0,0x02014b50,true); c.setUint16(4,20,true); c.setUint16(6,20,true); c.setUint16(8,0x0800,true); c.setUint16(10,0,true); c.setUint16(12,0,true); c.setUint16(14,0x21,true); c.setUint32(16,crc,true); c.setUint32(20,d.length,true); c.setUint32(24,d.length,true); c.setUint16(28,nm.length,true); c.setUint32(42,off,true);
+      cen.push(new Uint8Array(c.buffer),nm); off+=30+nm.length+d.length; });
+    const cl=cen.reduce((a,x)=>a+x.length,0), e=new DataView(new ArrayBuffer(22)); e.setUint32(0,0x06054b50,true); e.setUint16(8,list.length,true); e.setUint16(10,list.length,true); e.setUint32(12,cl,true); e.setUint32(16,off,true);
+    return new Blob(parts.concat(cen,[new Uint8Array(e.buffer)]),{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'}); }
+  function pptx(E,titulo){ const NS='xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"', XH='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', RN='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+    const GRP='<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>';
+    const imgs=[], imgId={}; let id=1, body='';
+    const xf=e=>'<a:xfrm><a:off x="'+emu(e.x)+'" y="'+emu(e.y)+'"/><a:ext cx="'+emu(e.w)+'" cy="'+emu(e.h)+'"/></a:xfrm>', fill=c=>'<a:solidFill><a:srgbClr val="'+c+'"/></a:solidFill>';
+    E.forEach(e=>{ id++;
+      if(e.k==='t'){ if(!e.text) return; body+='<p:sp><p:nvSpPr><p:cNvPr id="'+id+'" name="Texto '+id+'"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>'+xf(e)+'<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0" anchor="'+(e.wrap?'t':'ctr')+'"><a:normAutofit/></a:bodyPr><a:lstStyle/><a:p><a:pPr algn="'+(e.al==='c'?'ctr':'l')+'"/><a:r><a:rPr lang="es-MX" sz="'+Math.round(e.size*100)+'"'+(e.bold?' b="1"':'')+(e.sp?' spc="'+Math.round(e.sp*100)+'"':'')+' dirty="0">'+fill(e.color)+'<a:latin typeface="'+e.font+'"/><a:cs typeface="'+e.font+'"/></a:rPr><a:t>'+X(e.text)+'</a:t></a:r></a:p></p:txBody></p:sp>'; }
+      else if(e.k==='i'){ const key=e.name+'_'+e.color; if(!imgId[key]){ imgs.push(icoPng(e.name,e.color)); imgId[key]=imgs.length; } body+='<p:pic><p:nvPicPr><p:cNvPr id="'+id+'" name="Icono '+id+'"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId'+(imgId[key]+1)+'"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>'+xf(e)+'<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>'; }
+      else if(e.k==='ln'){ body+='<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="'+id+'" name="Linea '+id+'"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr>'+xf(e)+'<a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln w="'+Math.round(e.lw*12700)+'">'+fill(e.line)+'</a:ln></p:spPr></p:cxnSp>'; }
+      else { const rr=e.k==='rr'; body+='<p:sp><p:nvSpPr><p:cNvPr id="'+id+'" name="Forma '+id+'"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>'+xf(e)+'<a:prstGeom prst="'+(rr?'roundRect':'ellipse')+'"><a:avLst>'+(rr?'<a:gd name="adj" fmla="val '+Math.min(50000,Math.round((e.r||0)/Math.min(e.w,e.h)*100000))+'"/>':'')+'</a:avLst></a:prstGeom>'+fill(e.fill)+'<a:ln w="'+Math.round((e.lw||1)*12700)+'">'+fill(e.line)+'</a:ln>'+(e.sh?'<a:effectLst><a:outerShdw blurRad="50800" dist="19050" dir="5400000" algn="t" rotWithShape="0"><a:srgbClr val="000000"><a:alpha val="12000"/></a:srgbClr></a:outerShdw></a:effectLst>':'')+'</p:spPr></p:sp>'; } });
+    const rel=(i,t,target)=>'<Relationship Id="rId'+i+'" Type="'+RN+'/'+t+'" Target="'+target+'"/>', rels=x=>XH+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+x+'</Relationships>';
+    const sc=(n,v)=>'<a:'+n+'><a:srgbClr val="'+v+'"/></a:'+n+'>', f3=x=>x+x+x;
+    const theme=XH+'<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Onco HJM"><a:themeElements><a:clrScheme name="Onco HJM"><a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1><a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1>'+sc('dk2',NAVY)+sc('lt2',LIGHT)+sc('accent1',BLUE)+sc('accent2',RED)+sc('accent3',GRAY)+sc('accent4','9FC0F0')+sc('accent5',BORDER)+sc('accent6','2E7D32')+sc('hlink',BLUE)+sc('folHlink',GRAY)+'</a:clrScheme><a:fontScheme name="Onco HJM"><a:majorFont><a:latin typeface="Cambria"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="Onco HJM"><a:fillStyleLst>'+f3('<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>')+'</a:fillStyleLst><a:lnStyleLst>'+f3('<a:ln w="6350"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln>')+'</a:lnStyleLst><a:effectStyleLst>'+f3('<a:effectStyle><a:effectLst/></a:effectStyle>')+'</a:effectStyleLst><a:bgFillStyleLst>'+f3('<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>')+'</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>';
+    const P='application/vnd.openxmlformats-officedocument.presentationml.', now=new Date().toISOString().replace(/\.\d+Z$/,'Z');
+    const list=[
+      ['[Content_Types].xml',XH+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/ppt/presentation.xml" ContentType="'+P+'presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="'+P+'slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="'+P+'slideLayout+xml"/><Override PartName="/ppt/slides/slide1.xml" ContentType="'+P+'slide+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>'],
+      ['_rels/.rels',rels(rel(1,'officeDocument','ppt/presentation.xml')+'<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>'+rel(3,'extended-properties','docProps/app.xml'))],
+      ['docProps/core.xml',XH+'<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>'+X(titulo)+'</dc:title><dc:creator>Onco HJM</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">'+now+'</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">'+now+'</dcterms:modified></cp:coreProperties>'],
+      ['docProps/app.xml',XH+'<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Onco HJM</Application><Slides>1</Slides></Properties>'],
+      ['ppt/presentation.xml',XH+'<p:presentation '+NS+' saveSubsetFonts="1"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>'],
+      ['ppt/_rels/presentation.xml.rels',rels(rel(1,'slideMaster','slideMasters/slideMaster1.xml')+rel(2,'slide','slides/slide1.xml')+rel(3,'theme','theme/theme1.xml'))],
+      ['ppt/theme/theme1.xml',theme],
+      ['ppt/slideMasters/slideMaster1.xml',XH+'<p:sldMaster '+NS+'><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>'+GRP+'</p:spTree></p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles><p:titleStyle/><p:bodyStyle/><p:otherStyle/></p:txStyles></p:sldMaster>'],
+      ['ppt/slideMasters/_rels/slideMaster1.xml.rels',rels(rel(1,'slideLayout','../slideLayouts/slideLayout1.xml')+rel(2,'theme','../theme/theme1.xml'))],
+      ['ppt/slideLayouts/slideLayout1.xml',XH+'<p:sldLayout '+NS+' type="blank" preserve="1"><p:cSld name="En blanco"><p:spTree>'+GRP+'</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>'],
+      ['ppt/slideLayouts/_rels/slideLayout1.xml.rels',rels(rel(1,'slideMaster','../slideMasters/slideMaster1.xml'))],
+      ['ppt/slides/slide1.xml',XH+'<p:sld '+NS+'><p:cSld><p:spTree>'+GRP+body+'</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>'],
+      ['ppt/slides/_rels/slide1.xml.rels',rels(rel(1,'slideLayout','../slideLayouts/slideLayout1.xml')+imgs.map((_,i)=>rel(i+2,'image','../media/image'+(i+1)+'.png')).join(''))]
+    ].concat(imgs.map((u,i)=>['ppt/media/image'+(i+1)+'.png',u]));
+    return zip(list); }
+  /* ---------- ventana de la presentación ---------- */
+  const CACHE=new Map(); let CUR=null, RUN=0;
+  function pdlg(){ let d=$i('dlgAcadP'); if(d) return d; d=document.createElement('dialog'); d.id='dlgAcadP'; d.className='ac-dlg ac-pd';
+    d.innerHTML='<div class="ac-head"><span class="ac-ti">'+IC_PPT+'<b id="acPT">Presentación del caso</b></span><span class="ac-st" id="acPS" role="status" aria-live="polite"></span><button type="button" class="ac-b" id="acPR" title="Volver a generar con Gemini" hidden>'+gm()+'<span>Regenerar</span></button><button type="button" class="ac-b ac-dl" id="acPD" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Descargar</span></button><button type="button" class="ac-x" id="acPX" aria-label="Cerrar">×</button></div><div class="ac-pbody"><div class="ac-slide" id="acSlide"></div><p class="ac-note">Hecha con Gemini a partir del expediente, sin enviarle nombre, expediente ni fecha de nacimiento. Revísala antes de presentarla; en PowerPoint se puede editar todo.</p></div>';
+    document.body.appendChild(d);
+    d.addEventListener('click',e=>{ if(e.target===d) d.close(); });
+    d.addEventListener('close',()=>{ RUN++; CUR=null; });
+    d.querySelector('#acPX').onclick=()=>d.close();
+    d.querySelector('#acPR').onclick=()=>{ if(CUR){ const id=CUR.id; CACHE.delete(id); genera(id); } };
+    d.querySelector('#acPD').onclick=descarga;
+    return d; }
+  const estado=(t,w)=>{ const s=$i('acPS'); if(s){ s.textContent=t||''; s.classList.toggle('warn',!!w); } };
+  function muestra(id,c){ CUR={id,c,E:piezas(c)}; $i('acSlide').innerHTML=vista(CUR.E); $i('acSlide').classList.remove('is-load'); $i('acPD').disabled=false; $i('acPR').hidden=false; $i('acPT').textContent='Presentación · '+(c.identificacion||'caso clínico'); estado(''); }
+  async function genera(id){ const run=++RUN, sl=$i('acSlide'); CUR=null; $i('acPD').disabled=true; $i('acPR').hidden=true; sl.classList.add('is-load'); sl.innerHTML='<div class="ac-wait">'+gm()+'<b>Gemini está armando la presentación…</b><small>Suele tardar de 15 a 40 segundos.</small></div>'; estado('Leyendo el expediente…');
+    try{ if(typeof window.hjmLongCall!=='function') throw new Error('Sin conexión con el servidor.');
+      const r=await window.hjmLongCall('hjmReadFull',id); if(run!==RUN) return; let o=null; try{ o=JSON.parse(r&&r.content||''); }catch(_){}
+      if(!o||!o.datos) throw new Error('No se pudo leer el expediente de este paciente.');
+      const d=o.datos, ed=(()=>{ try{ return edad(d.fnac,todayStr()); }catch(_){ return ''; } })(), sx=/^F/i.test(String(d.genero||''))?'Femenino':/^M/i.test(String(d.genero||''))?'Masculino':'';
+      estado('Generando con Gemini…');
+      const g=await window.hjmLongCall('hjmPresentacion',{exp:String(d.expediente||''),edad:ed?ed+' años':'',paciente:{datos:Object.assign({},d),historial:o.historial||{}}},{step:()=>estado('Reintentando…')}); if(run!==RUN) return;
+      const c=Object.assign({},g&&g.caso||{}); if(!(c.hitos||[]).length) throw new Error('Gemini no devolvió la línea del tiempo. Vuelve a intentar.');
+      c.exp=String(d.expediente||'').trim(); c.identificacion=[c.exp?'Exp. '+c.exp:'',[sx,ed?ed+' a':''].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+      c.subtitulo=[String(d.medico||'').trim(),String(d.clinica||'').trim()].filter(Boolean).join(' · ');
+      CACHE.set(id,c); muestra(id,c);
+    }catch(e){ if(run!==RUN) return; sl.classList.remove('is-load'); sl.innerHTML='<div class="ac-wait err"><b>No se pudo generar la presentación</b><small>'+H(String(e&&e.message||e||'').slice(0,300))+'</small></div>'; $i('acPR').hidden=true; estado(''); const b=document.createElement('button'); b.type='button'; b.className='ac-b'; b.textContent='Reintentar'; b.onclick=()=>genera(id); sl.firstChild.appendChild(b); } }
+  function presenta(id){ if(!can('academia')){ say('Tu usuario no tiene el permiso «Academia».','warn'); return; } const d=pdlg(); $i('acPT').textContent='Presentación del caso'; if(!d.open) d.showModal(); if(CACHE.has(id)) muestra(id,CACHE.get(id)); else genera(id); }
+  function descarga(){ if(!CUR) return; try{ const b=pptx(CUR.E,CUR.c.titulo||'Caso clínico'), a=document.createElement('a'), u=URL.createObjectURL(b); a.href=u; a.download='Caso_'+(String(CUR.c.exp||'').replace(/[^\w-]/g,'')||'clinico')+'.pptx'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),30000); estado('Descargada ✓'); }catch(e){ estado('No se pudo crear el archivo.',true); try{ console.error(e); }catch(_){} } }
+  window.__hjmAcad={abrir,presenta,piezas,vista,pptx,sync};
+  const ini=()=>{ sync(); setInterval(sync,2500); }; if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',ini); else ini();
+})();}catch(e){try{console.error(e);}catch(_){}}
+</script>
 <style id="hjm1339-blanco">
 /* 13.39 · Imprimir en blanco de Nota de Evolución y Consulta Externa: solo el texto, en la posición de la hoja HJM/DMc/F005/17 ya impresa (medidas en pt desde la esquina superior izquierda de la hoja carta) */
 #clinicalPrint .cp-page.cpb-page{position:relative!important;display:block!important;width:8.5in!important;height:11in!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;box-sizing:border-box!important;background:#fff!important;color:#000!important;font-family:Arial,"HJM Arial","Liberation Sans",Helvetica,sans-serif!important;box-shadow:none!important}
