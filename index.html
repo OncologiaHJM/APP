@@ -366,7 +366,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.45">
+<meta name="application-version" content="13.46">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3036,7 +3036,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.45 · Fecha de publicación: 11.12.26</div>
+  <div class="app-footer-version">Versión 13.46 · Fecha de publicación: 11.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -13415,6 +13415,12 @@ async function pendingAdmissionToggle(panel){
   job.paint=()=>{
     const out=output();if(!out)return;
     const pending=files.filter(f=>cache.get(key(f))===false), verified=files.filter(f=>cache.has(key(f))).length;
+    /* 13.46 · orden: primero quien tiene hospitalización (la más reciente arriba; hospitalizado hoy sin fecha cuenta como reciente) y después el resto por última modificación del archivo */
+    {const fN=v=>{const m=String(v||"").trim().match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2}|\d{4})$/);if(!m)return 0;const y=+m[3]<100?2000+ +m[3]:+m[3];return y*10000+(+m[2])*100+(+m[1]);},
+      mT=f=>{const t=Date.parse(f.modified||"");return isNaN(t)?0:t;},
+      hK=f=>{const m=f.meta||{};let h=false;try{h=camaHosp(m.cama,m.hosp);}catch(_){}const d=fN(m.ingreso);return d?d:h?99999999:0;};
+     const K=new Map(pending.map(f=>[f,[hK(f),mT(f)]]));
+     pending.sort((a,b)=>{const x=K.get(a),y=K.get(b);return (y[0]-x[0])||(y[1]-x[1])||String(a.meta?.nombre||"").localeCompare(String(b.meta?.nombre||""),"es");});}
     /* 13.18 · «Sin ingreso» (etiqueta, para todos) y «Descartar» (de cada cuenta) se guardan en Drive (_SIN_INGRESO_HJM.json): no se pierden al recargar ni en otro equipo. Nadie sale de la lista: pendientes arriba; descartados y sin ingreso al final con su etiqueta y «Volver a mostrar» */
     const SIG=window.__hjmSinIng,storeKey="hjm.pendingHidden."+actor;let legacy=[];try{legacy=JSON.parse(localStorage.getItem(storeKey)||"[]");}catch(_){}
     if(SIG&&Array.isArray(legacy)&&legacy.length){try{legacy.forEach(id=>SIG.set("desc",id,true));localStorage.removeItem(storeKey);}catch(_){}legacy=[];}
