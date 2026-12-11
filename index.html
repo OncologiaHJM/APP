@@ -363,7 +363,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.28">
+<meta name="application-version" content="13.29">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3050,7 +3050,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.28 · Fecha de publicación: 10.12.26</div>
+  <div class="app-footer-version">Versión 13.29 · Fecha de publicación: 10.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -11843,7 +11843,28 @@ let SRV_OLD=false, NET_BAD=0, NET_OK_AT=Date.now();
 const isOldServer=e=>{ const o=!!e&&(e.code==="accion"||/Acci[oó]n no permitida/.test(String(e.message||""))); if(o) SRV_OLD=true; return o; };
 /* 13.09 · hjmStamp lo preguntan varios relojes (lista, censo, mensajes): si ya hay una pregunta en curso o una respuesta de hace menos de 2 s, se comparte */
 let STAMP_P=null, STAMP_V=null, STAMP_AT=0;
+/* 13.29 · Lista incremental: con Codigo.gs 100 solo se piden los expedientes que cambiaron desde la última lectura y se combinan con la lista que ya se tiene. Cada 10 min (o con ⟳) se pide completa. Con un servidor anterior llega la lista entera, como siempre. */
+let LISTA=null;
+const listaCopia=l=>l.map(f=>Object.assign({},f,{meta:f&&f.meta&&typeof f.meta==="object"?Object.assign({},f.meta):f.meta}));
+async function listaInc(args,otra){
+  let opt={}; const o0=args[1]; if(typeof o0==="string"){ try{ opt=JSON.parse(o0)||{}; }catch(_){ opt={}; } } else if(o0&&typeof o0==="object") opt=Object.assign({},o0);
+  const forzar=!!otra||!!window.__hjmListaFull; window.__hjmListaFull=false;
+  const L=LISTA, inc=!forzar&&L&&L.t&&Date.now()-L.full<600000&&Date.now()-L.at<900000;
+  opt.conSello=true; if(inc) opt.desde=L.t;
+  const v=await call0("hjmList",args[0]==null?null:args[0],opt);
+  if(Array.isArray(v)){ LISTA=null; return v; }
+  if(v&&v.delta&&Array.isArray(v.files)){
+    const B=LISTA; if(!B||!inc){ if(otra) throw new Error("respuesta"); return listaInc(args,true); }
+    const m=new Map(B.files.map(f=>[f.id,f])); (v.borrados||[]).forEach(id=>m.delete(String(id))); v.files.forEach(f=>{ if(f&&f.id) m.set(f.id,f); });
+    const l=[...m.values()].sort((a,b)=>String(b.modified).localeCompare(String(a.modified)));
+    LISTA={t:String(v.ahora||B.t)>String(B.t)?String(v.ahora):B.t,full:B.full,at:Date.now(),files:l}; window.__hjmListaN=(window.__hjmListaN||0)+1;
+    const c=listaCopia(l); try{ window.__hjmRawL={t:Date.now(),l:c}; }catch(_){} return c;
+  }
+  if(v&&Array.isArray(v.files)){ if(v.ahora) LISTA={t:String(v.ahora),full:Date.now(),at:Date.now(),files:v.files}; else LISTA=null; const c=listaCopia(v.files); try{ window.__hjmRawL={t:Date.now(),l:c}; }catch(_){} return c; }
+  throw new Error("respuesta");
+}
 function call(fn,...args){
+  if(fn==="hjmList") return listaInc(args);
   if(fn==="hjmStamp"&&!args.length){ if(STAMP_P) return STAMP_P; if(STAMP_V&&Date.now()-STAMP_AT<2000) return Promise.resolve(STAMP_V);
     STAMP_P=call0(fn).then(v=>{ STAMP_V=v; STAMP_AT=Date.now(); return v; }).finally(()=>{ STAMP_P=null; }); return STAMP_P; }
   if(fn==="hjmSave"){ STAMP_V=null; }
@@ -11853,7 +11874,7 @@ async function call0(fn,...args){
   const u=apiUrl(); if(!u) throw new Error("nourl");
   const read=SRV_READS.has(fn), ms=fn==="hjmSave"?60000:30000;
   for(let i=0;;i++){
-    try{ const v=await call1(u,fn,args,ms); NET_BAD=0; NET_OK_AT=Date.now(); if(NET_FAIL){ NET_FAIL=false; renderSync(); } try{ if(fn==="hjmList"&&Array.isArray(v)) window.__hjmRawL={t:Date.now(),l:v}; else if(fn==="hjmInit"&&v&&Array.isArray(v.files)){ window.__hjmRawL={t:Date.now(),l:v.files}; if(v.stamp!=null){ STAMP_V={stamp:v.stamp}; STAMP_AT=Date.now(); } } }catch(_){} try{ if(window.__hjmIngVio) window.__hjmIngVio(fn,args,v); }catch(_){} return v; }
+    try{ const v=await call1(u,fn,args,ms); NET_BAD=0; NET_OK_AT=Date.now(); if(NET_FAIL){ NET_FAIL=false; renderSync(); } try{ if(fn==="hjmList"&&Array.isArray(v)) window.__hjmRawL={t:Date.now(),l:v}; else if(fn==="hjmInit"&&v&&Array.isArray(v.files)){ window.__hjmRawL={t:Date.now(),l:v.files}; if(v.ahora) LISTA={t:String(v.ahora),full:Date.now(),at:Date.now(),files:listaCopia(v.files)}; if(v.stamp!=null){ STAMP_V={stamp:v.stamp}; STAMP_AT=Date.now(); } } }catch(_){} try{ if(window.__hjmIngVio) window.__hjmIngVio(fn,args,v); }catch(_){} return v; }
     catch(e){
       if(e.code==="ocupado"&&i<4){ await sleep(1200*(i+1)); continue; }
       if(read&&isTransient(e)&&i<2&&navigator.onLine!==false){ await sleep(i?3000:1000); continue; }
@@ -13725,7 +13746,7 @@ async function loadPatients(opt){
 }
 /* Borrar la búsqueda también es manual: no reponer el expediente del paciente. */
 $("ppSearch").oninput=()=>{ clearTimeout(_expT); PP_MANUAL=true; PP_AUTO=false; renderPP(); };
-$("ppRefresh").onclick=()=>{ PP_LAST=0; loadPatients({fresco:true}); };   // ⟳ trae la lista directo de Drive (sin caché)
+$("ppRefresh").onclick=()=>{ PP_LAST=0; window.__hjmListaFull=true; loadPatients({fresco:true}); };   // ⟳ trae la lista directo de Drive (sin caché)
 const ppScroll=d=>{ const l=$("ppList"); l.scrollBy({left:d*Math.max(200,l.clientWidth*0.85),behavior:"smooth"}); };
 $("ppPrev").onclick=()=>ppScroll(-1); $("ppNext").onclick=()=>ppScroll(1);
 const ppPCont=t=>t&&t.closest?t.closest("[data-pend]"):null, ppIsPT=t=>!!(t&&t.classList&&t.classList.contains("pp-pt"));
@@ -17555,6 +17576,37 @@ function scOpen(){ return new Promise((res,rej)=>{ try{ const q=indexedDB.open(S
 async function scGet(){ try{ const db=await scOpen(); return await new Promise(res=>{ const r=db.transaction("k").objectStore("k").get("s"); r.onsuccess=()=>{ res(r.result||null); db.close(); }; r.onerror=()=>{ res(null); db.close(); }; }); }catch(_){ return null; } }
 async function scPut(v){ try{ const db=await scOpen(); db.transaction("k","readwrite").objectStore("k").put(v,"s"); setTimeout(()=>{ try{ db.close(); }catch(_){} },2000); }catch(_){} }
 try{ if(!apiKey()||localStorage.getItem("hjm-beta-out")==="1") indexedDB.deleteDatabase(SCDB); }catch(_){}
+/* 13.29 · Estadísticas por mes: el archivo principal conserva el mes en curso y el anterior; los días más viejos pasan a _ESTADISTICAS_USO_AAAAMM.json (uno por mes, que ya no cambia y se guarda en la copia local). Para mostrar, se suman los meses archivados. Con un servidor anterior a Codigo.gs 100 no se archiva nada. */
+const ARCH_RE=/^_ESTADISTICAS_USO_(\d{6})\.json$/; let ARCH={}, ARCH_AT=0, STAT_ARCH_NO=false;
+async function scGetK(k){ try{ const db=await scOpen(); return await new Promise(res=>{ const r=db.transaction("k").objectStore("k").get(k); r.onsuccess=()=>{ res(r.result||null); db.close(); }; r.onerror=()=>{ res(null); db.close(); }; }); }catch(_){ return null; } }
+async function scPutK(k,v){ try{ const db=await scOpen(); db.transaction("k","readwrite").objectStore("k").put(v,k); setTimeout(()=>{ try{ db.close(); }catch(_){} },2000); }catch(_){} }
+const statCorte=()=>{ const d=new Date(Date.now()-6*36e5), p=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()-1,1)); return p.getUTCFullYear()+"-"+String(p.getUTCMonth()+1).padStart(2,"0")+"-01"; };
+const conArch=o=>{ if(!o) return o; const ms=Object.keys(ARCH); if(!ms.length) return o; const dv={}; ms.forEach(m=>Object.entries(ARCH[m]||{}).forEach(([d,dd])=>{ dv[d]=Object.assign(dv[d]||{},dd); })); Object.entries(o.dev||{}).forEach(([d,dd])=>{ dv[d]=Object.assign(dv[d]||{},dd); }); return Object.assign({},o,{dev:dv}); };
+async function statArchLoad(){ try{ if(Date.now()-ARCH_AT<300000) return; const R=window.__hjmRawL; const l=(R&&Date.now()-R.t<60000)?R.l:await G("hjmList",FOLDER.id);
+    const fs=(Array.isArray(l)?l:[]).filter(f=>f&&ARCH_RE.test(String(f.name||"").trim())), out={};
+    for(const f of fs){ const mes=ARCH_RE.exec(String(f.name).trim())[1]; let txt=""; const c=await scGetK("a"+mes);
+      if(c&&c.id===f.id&&c.mod&&c.mod===String(f.modified||"")&&c.u===sessionUserName()) txt=c.txt;
+      else { try{ const r=await G("hjmReadFull",f.id); txt=(r&&r.content)||""; if(txt.length>2&&r.modified&&String(f.modified||"")===r.modified) scPutK("a"+mes,{id:f.id,mod:r.modified,u:sessionUserName(),txt}); }catch(_){} }
+      let j=null; try{ j=JSON.parse(txt); }catch(_){} if(j&&j.dev&&typeof j.dev==="object") out[mes]=j.dev; else if(ARCH[mes]) out[mes]=ARCH[mes]; }
+    Object.keys(ARCH).forEach(m=>{ if(!out[m]) out[m]=ARCH[m]; }); ARCH=out; ARCH_AT=Date.now(); }catch(_){} }
+/* Pasa a su archivo mensual los días anteriores al corte y los quita de «o» (solo los de los meses que sí quedaron guardados). Devuelve los meses archivados. */
+async function statArchivar(o){ const hechos=new Set(); if(STAT_ARCH_NO||!o||!o.dev) return hechos; const corte=statCorte(), por={};
+  Object.entries(o.dev).forEach(([d,dd])=>Object.keys(dd||{}).forEach(dk=>{ if(/^\d{4}-\d{2}-\d{2}$/.test(dk)&&dk<corte){ const mes=dk.slice(0,4)+dk.slice(5,7); ((por[mes]=por[mes]||{})[d]=por[mes][d]||{})[dk]=dd[dk]; } }));
+  const meses=Object.keys(por).sort().slice(0,3); if(!meses.length) return hechos;
+  let lista=null; try{ lista=await G("hjmList",FOLDER.id); }catch(_){ return hechos; }
+  for(const mes of meses){ const name="_ESTADISTICAS_USO_"+mes+".json"; let ok=false, id=((Array.isArray(lista)?lista:[]).find(x=>x&&String(x.name||"").trim()===name)||{}).id||"";
+    for(let i=0;i<3&&!ok;i++){ let a={app:"hjm-stats",v:1,mes,dev:{}}, base="nuevo", antes="";
+      if(id){ const r=await G("hjmReadFull",id); let j=null; try{ j=JSON.parse(r.content); }catch(_){} if(!j||!j.dev||typeof j.dev!=="object") return hechos; a=j; base=r.modified; antes=JSON.stringify(a.dev); }
+      a.dev=statMerge(a.dev||{},por[mes]); a.upd=Date.now();
+      if(id&&JSON.stringify(a.dev)===antes){ ok=true; ARCH[mes]=a.dev; break; }
+      const wire=Object.assign({},a,{app:"solicitudes-hjm",tipo:"hjm-stats",mes,datos:{expediente:"_ESTADISTICAS",nombres:"Estadísticas de uso "+mes}});
+      let res=null; try{ res=await G("hjmSave",FOLDER.id,name,JSON.stringify(wire),JSON.stringify({app:"hjm-stats",nombre:"Estadísticas de uso "+mes,exp:"_estadisticas",cama:"",dx:""}),JSON.stringify({forzar:true,base})); }
+      catch(e){ if(e&&(e.code==="nombre"||isOldServer(e)||/no se guarda desde la aplicaci/i.test(String(e.message||"")))) STAT_ARCH_NO=true; return hechos; }
+      if(res&&res.conflicto){ id=res.id||id; continue; }
+      if(res&&res.id){ ok=true; ARCH[mes]=a.dev; } }
+    if(!ok) break;
+    Object.keys(por[mes]).forEach(d=>{ Object.keys(por[mes][d]).forEach(dk=>{ try{ delete o.dev[d][dk]; }catch(_){} }); if(o.dev[d]&&!Object.keys(o.dev[d]).length&&d!==dev) delete o.dev[d]; }); hechos.add(mes); }
+  return hechos; }
 async function readStats(cached){ const f=await findStats(cached); if(!f) return {obj:null,modified:"",id:null};
   if(cached){ const c=await scGet(); if(c&&c.id===f.id&&c.mod&&c.mod===String(f.modified||"")&&c.u===sessionUserName()){ let o=null; try{ o=JSON.parse(c.txt); }catch(_){} if(o&&(o.app==="hjm-stats"||o.tipo==="hjm-stats")) return {obj:o,modified:c.mod,id:f.id}; } }
   let txt="",mod=""; try{ const r=await G("hjmReadFull",f.id); txt=r&&r.content; mod=(r&&r.modified)||""; }catch(_){ txt=await G("hjmRead",f.id); }
@@ -17582,14 +17634,16 @@ async function syncRemote(extra){
       o.censos=(o.censos&&typeof o.censos==="object"&&!Array.isArray(o.censos))?o.censos:{}; if(extra&&extra.censos) Object.keys(extra.censos).forEach(k=>{ if(!(extra.keep&&o.censos[k])) o.censos[k]=extra.censos[k]; });
       o.errs=(extra&&extra.clearErrs)?{}:(o.errs||{}); o.errs[dev]=errLocal; if(!STATS_HEALED){ STATS_HEALED=true; try{ const bk=await G("hjmEstadisticasUltimo"); if(bk&&bk.content){ const bo=JSON.parse(bk.content); if(bo&&bo.dev) o.dev=statMerge(o.dev,bo.dev); } }catch(_){} }   /* si Drive perdió algo, se recupera del último respaldo (solo suben los contadores) */
       o.upd=Date.now();
+      let archMes=new Set(); try{ archMes=await statArchivar(o); }catch(_){}
       let res=null; try{ res=await writeStats(o,r.modified); }catch(e){ if(isTransient(e)&&i<2){ continue; } throw e; }   /* 13.25 · un guardado que vence se reintenta (se vuelve a leer y combinar) */
       if(res&&res.conflicto){ continue; }
-      statBackup(o); remoteCache=cenChainFix(o); dirty=false; lastSync=Date.now(); syncMsg=""; return true;
+      if(archMes.size){ try{ const c=statCorte(); let n=0; Object.keys(local).forEach(k=>{ if(k<c&&archMes.has(k.slice(0,4)+k.slice(5,7))){ delete local[k]; n++; } }); if(n) persist(); }catch(_){} }
+      statBackup(o); remoteCache=cenChainFix(conArch(o)); dirty=false; lastSync=Date.now(); syncMsg=""; return true;
     }
     syncMsg="Otro equipo estaba guardando las estadísticas; se reintentará."; if(!syncRemote._t) syncRemote._t=setTimeout(()=>{ syncRemote._t=0; syncRemote(extra).catch(()=>{}); },20000+Math.random()*10000); return false;   /* 12.05 · reintento real en segundo plano */
   }catch(e){ syncMsg="No se pudieron sincronizar las estadísticas: "+friendly(e); if(isTransient(e)&&!syncRemote._t) syncRemote._t=setTimeout(()=>{ syncRemote._t=0; syncRemote(extra).catch(()=>{}); },45000+Math.random()*20000); return false; }
 }
-window.__statSync=x=>syncRemote(x); window.__hjmStatsCensos=()=>(remoteCache&&remoteCache.censos)||{}; window.__hjmStatsLoad=()=>loadRemote();
+window.__statSync=x=>syncRemote(x); window.__hjmStatsCensos=()=>(remoteCache&&remoteCache.censos)||{}; window.__hjmStatsLoad=()=>loadRemote(); window.__hjmStatsDias=()=>{ const s=new Set(); Object.values((remoteCache&&remoteCache.dev)||{}).forEach(dd=>Object.keys(dd||{}).forEach(k=>s.add(k))); return [...s].sort(); };
 
 /* v8.18 · Cifras del censo contadas en cadena (no se confía en la suma escrita a mano en el reverso):
    - Ingreso = paciente hospitalizado (o que egresó) en este censo que NO estaba hospitalizado en el censo anterior ni en el de dos días antes.
@@ -17622,7 +17676,7 @@ function cenChainFix(o){
   }catch(_){} return o;
 }
 
-async function loadRemote(){ if(!driveOK()) return null; try{ const r=await readStats(true); remoteCache=cenChainFix(r.obj); if(/^No se pudieron (sincronizar|leer)/.test(syncMsg)){ syncMsg=""; if(dirty&&!syncRemote._t) syncRemote._t=setTimeout(()=>{ syncRemote._t=0; syncRemote().catch(()=>{}); },4000); }   /* 13.25 · leer bien borra el aviso de un guardado anterior que falló; lo pendiente se vuelve a subir solo */ return r.obj; }catch(e){ syncMsg="No se pudieron leer las estadísticas: "+friendly(e); return remoteCache; } }
+async function loadRemote(){ if(!driveOK()) return null; try{ const r=await readStats(true); try{ await Promise.race([statArchLoad(),new Promise(z=>setTimeout(z,20000))]); }catch(_){} remoteCache=cenChainFix(conArch(r.obj)); if(/^No se pudieron (sincronizar|leer)/.test(syncMsg)){ syncMsg=""; if(dirty&&!syncRemote._t) syncRemote._t=setTimeout(()=>{ syncRemote._t=0; syncRemote().catch(()=>{}); },4000); }   /* 13.25 · leer bien borra el aviso de un guardado anterior que falló; lo pendiente se vuelve a subir solo */ return r.obj; }catch(e){ syncMsg="No se pudieron leer las estadísticas: "+friendly(e); return remoteCache; } }
 
 /* ---------- Agregación ---------- */
 /* v3.13 · Una sola cuenta por persona: las variantes del mismo usuario (usuario, nombre completo, nombre con «R5CO», con o sin DR./DRA.) se suman bajo su usuario de la lista.
@@ -17655,7 +17709,7 @@ const rngFmt=k=>k?k.split("-").reverse().join("."):"";
 function rngLabel(){ const a=rangeA||dayKey(Date.now()), b=rangeB; return (!b||b===a)?"día "+rngFmt(a):"del "+rngFmt(a)+" al "+rngFmt(b); }
 function agg(remote,days){
   const cutoff=days>0?dayKey(Date.now()-(days-1)*864e5):(days===-1?(rangeA||dayKey(Date.now())):"0000-00-00"), upper=days===-1?(rangeB||rangeA||dayKey(Date.now())):"9999-99-99", users={}, fmt={}, hr=Array(24).fill(0), perDay={};
-  const devs=Object.assign({},(remote&&remote.dev)||{}); devs[dev]=local;
+  const devs=Object.assign({},(remote&&remote.dev)||{}); devs[dev]=Object.assign({},devs[dev]||{},local);
   Object.values(devs).forEach(dd=>Object.entries(dd||{}).forEach(([dk,us])=>{ if(dk<cutoff||dk>upper) return;
     Object.entries(us||{}).forEach(([u0,r])=>{ const u=statUser(u0); const o=users[u]=users[u]||{acc:0,sav:0,opn:0,min:0,lib:0,crt:0,nts:0,ind:0,ia:0,prt:0,pgs:0,upd:0,_u:new Set(),lg:{},pd:{}};
       ["sav","opn","min","lib","crt","nts","ind","ia","prt","pgs"].forEach(k=>o[k]+=r[k]||0);
