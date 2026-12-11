@@ -363,7 +363,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.26">
+<meta name="application-version" content="13.27">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3050,7 +3050,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.26 · Fecha de publicación: 10.12.26</div>
+  <div class="app-footer-version">Versión 13.27 · Fecha de publicación: 10.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -19942,7 +19942,8 @@ async function autoIntegrarPend(){
     const todo=data.out.filter(p=>!/^\(sin/.test(p.exp)&&!p.items.some(it=>{ const i=pendInfo(it); return i.bad||(i.hasAltas&&!quieto&&typeof window.__ppAltaBg!=="function"); }));
     if(!todo.length){ mini(""); autoPendUser=u; return; }
     let i=0, ok=0, skip=0;
-    for(const p of todo){ i++; mini(""); pirShow("Integrando · Exp. "+p.exp+(todo.length>1?" ("+i+" de "+todo.length+")":"")); let r=''; try{ r=String(await window.__hjmTO(integrarExp(p.exp),5*60000,'La integración')); }catch(e){ r='error: '+(e&&e.message); } if(/^ok:[1-9]/.test(r)) ok++; else { skip++; reint=true; } }
+    /* 13.27 · tres expedientes a la vez (antes uno por uno: 164 pendientes tardaban más de media hora) */
+    { const cola=todo.slice(); const wk=async()=>{ for(let p;(p=cola.shift());){ i++; mini(""); pirShow("Integrando · Exp. "+p.exp+(todo.length>1?" ("+i+" de "+todo.length+")":"")); let r=''; try{ r=String(await window.__hjmTO(integrarExp(p.exp),5*60000,'La integración')); }catch(e){ r='error: '+(e&&e.message); } if(/^ok:[1-9]/.test(r)) ok++; else { skip++; reint=true; } } }; await Promise.all([wk(),wk(),wk()]); }
     autoPendUser=u; if(reint) autoPendLast=Date.now()-60000;   /* lo que no entró se reintenta en ~30 s, no hasta el siguiente ciclo largo */
     mini(""); if(ok) pirShow(ok===1&&todo.length===1?"Integrado · Exp. "+todo[0].exp:"Integrados: "+ok+(skip?" · "+skip+" por revisar":""),"ok",4500); else pirShow(skip?skip+" pendiente(s) por revisar en el Panel":"","warn",5000);
   }catch(_){ try{ mini(""); }catch(__){} }
@@ -19992,7 +19993,7 @@ async function pendRapido(motivo){
     if(!grupos.size) return;
     autoPendBusy=true; window.__autoPendT0=Date.now();
     let i=0, ok=0, revisar=0, ultimo="";
-    for(const [e,items] of grupos){ i++;
+    const ent=[...grupos]; const wk=async()=>{ for(let g;(g=ent.shift());){ const e=g[0],items=g[1]; i++;
       const marcar=()=>items.forEach(x=>PIR.seen.set(x.id,x.modified));
       let f=pirArchivo(e); if(!f){ await pirLista(); f=pirArchivo(e); }   /* paciente nuevo (Ingreso/Archivo): su JCF aún no estaba en la lista */
       if(!f){ const n=(PIR.tries.get(e)||0)+1; PIR.tries.set(e,n); if(n>=5) marcar(); continue; }   /* la skill aún sube su JCF: se reintenta en el siguiente sondeo */
@@ -20002,7 +20003,7 @@ async function pendRapido(motivo){
       try{ const pr=window.__hjmTO(integrarExp(e),5*60000,"La integración"); try{ PEND_PRIO.set(f.id,pr.catch(()=>null)); setTimeout(()=>PEND_PRIO.delete(f.id),8000); }catch(_){} r=String(await pr); }catch(err){ r="error"; }
       marcar();   /* lo que no entró (alta, conflicto, archivo dañado) lo sigue revisando el ciclo largo */
       if(/^ok:[1-9]/.test(r)){ ok++; ultimo=e; } else revisar++;
-    }
+    } }; await Promise.all([wk(),wk(),wk()]);
     if(ok) pirShow(ok===1?"Integrado · Exp. "+ultimo:"Integrados: "+ok+" expedientes","ok",4000);
     else if(revisar) pirShow(revisar+" pendiente(s) por revisar en el Panel","warn",5000);
     else pirShow("");
