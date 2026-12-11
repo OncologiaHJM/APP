@@ -168,7 +168,7 @@ B.usrCard=function(host,kind){if(!host||!isTechnicalAdmin()||!B.ses)return;kind=
  const s=B.ses,us=[...HJM_USERS].sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre),'es')),
   opts=sel=>'<option value="">Elige usuario…</option>'+us.map(u=>'<option value="'+esc(u.usuario)+'"'+(sel&&ukey(sel)===ukey(u.usuario)?' selected':'')+'>'+esc(printName(u))+'</option>').join('');
  {const so=s.solicitudes||{},pend=Object.keys(so).sort((a,b)=>(so[b].ts||0)-(so[a].ts||0));
-  c.innerHTML='<h4 class="beta-h4">Solicitudes</h4>'+(pend.length?pend.map(e=>{const q=so[e];return '<div class="beta-acc-row beta-pend" data-mail="'+esc(e)+'"><div><b>'+esc(e)+'</b><small>'+esc((q.nombre?q.nombre+' · ':'')+(q.ts?new Date(q.ts).toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'}):''))+'</small></div><select class="st-in" data-acc-user>'+opts(q.usuario)+'</select><button type="button" class="st-btn beta-ok" data-acc-link>Autorizar</button><button type="button" class="st-btn" data-acc-drop data-pend="1">Rechazar</button></div>';}).join(''):'<p class="st-msg">Sin solicitudes pendientes.</p>');}
+  c.innerHTML='<h4 class="beta-h4">Solicitudes</h4>'+(pend.length?pend.map(e=>{const q=so[e];return '<div class="beta-acc-row beta-pend" data-mail="'+esc(e)+'"><div><b>'+esc(e)+'</b><small>'+esc((q.nombre?q.nombre+' · ':'')+(q.ts?new Date(q.ts).toLocaleString('es-MX',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).replace(/\//g,'.').replace(',',''):''))+'</small></div><select class="st-in" data-acc-user>'+opts(q.usuario)+'</select><button type="button" class="st-btn beta-ok" data-acc-link>Autorizar</button><button type="button" class="st-btn" data-acc-drop data-pend="1">Rechazar</button></div>';}).join(''):'<p class="st-msg">Sin solicitudes pendientes.</p>');}
  {const cm=s.compartidas||{},ks=Object.keys(cm).sort();
   c.innerHTML+='<h4 class="beta-h4">Cuentas compartidas</h4>'+ks.map(e=>'<div class="beta-acc-row" data-mail="'+esc(e)+'" data-comp="1"><div><b>'+esc(e)+'</b><small class="'+(cm[e].activa?'beta-on':'beta-off')+'">'+(cm[e].activa?'Activa':'Desactivada')+'</small></div><button type="button" class="st-btn'+(cm[e].activa?'':' beta-ok')+'" data-comp-set="'+(cm[e].activa?'0':'1')+'">'+(cm[e].activa?'Desactivar':'Activar')+'</button>'+(cm[e].fija?'':'<button type="button" class="st-btn" data-acc-drop>Quitar</button>')+'</div>').join('')
   +'<div class="beta-acc-row" data-comp="1"><input class="st-in" type="email" data-acc-mail placeholder="Agregar correo compartido" autocomplete="off"><button type="button" class="st-btn" data-acc-comp>Agregar</button></div><p class="st-msg" data-acc-msg role="status"></p>';}
@@ -365,7 +365,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.32">
+<meta name="application-version" content="13.33">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3035,7 +3035,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.32 · Fecha de publicación: 11.12.26</div>
+  <div class="app-footer-version">Versión 13.33 · Fecha de publicación: 11.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -11763,7 +11763,7 @@ async function call0(fn,...args){
 }
 
 /* ---------- v2.52 · Indicador de guardado en la banda del paciente ---------- */
-const hhmm=t=>new Date(t).toLocaleTimeString("es-MX",{hour:"2-digit",minute:"2-digit"});
+const hhmm=t=>new Date(t).toLocaleTimeString("es-MX",{hour:"2-digit",minute:"2-digit",hour12:false});
 function renderSync(){
   try{
     const el=$("syncSt"); if(!el) return;
@@ -12714,7 +12714,7 @@ async function integrarPendientes(id,obj){
     if(res.id&&res.modified) try{ upsertDriveFile(res); }catch(_){}
     /* v2.154 · Notas hechas con el skill notion-hjm: cuentan como «Notas realizadas» del residente asignado a la nota (solo si se guardaron bien y no estaban ya) */
     try{ if(window.__hjmStatsBumpAs) contar.forEach(r=>{ const k=noteStatsUser(r); if(k) window.__hjmStatsBumpAs(k,"nts"); }); }catch(_){}    /* v9.64 · Notas de comité que llegan por PendientesJCF (skill): ligan la agenda de Comité/Quirófano y marcan sesionado, igual que si se guardaran en la app */
-    try{ let q=window.HJM_QX; try{ if(!q&&parent!==window) q=parent.HJM_QX; }catch(_){} if(q&&q.noteSaved) contar.forEach(r=>{ const p=r&&r.p||{}; try{ if(normalizedNoteType(p.tipo)==="Resumen Sesión"){ if(q.rsSaved) q.rsSaved({exp:String(exp||"").trim(),id:r.id,autor:savedBy(r),fecha:p.fecha}); return; } }catch(_){} let isC=false; try{ isC=normalizedNoteType(p.tipo)==="Comité Multidisciplinario"; }catch(_){ isC=/comit|sesi[oó]n multi/i.test(String(p.tipo||"")); } if(!isC) return; const tx=String(p.dictamen||p.contenido||p.texto||"").replace(/<[^>]+>|\*\*/g,"").replace(/\s+/g," ").trim(), sinDic=window.hjmComiteSinDictamen(p); q.noteSaved({exp:String(exp||"").trim(),id:r.id,autor:savedBy(r),fecha:p.fecha,hora:p.hora,parcial:sinDic,dic:sinDic?"":tx.slice(0,240),nombre:(p.enc&&p.enc.nombreCompleto)||""}); }); }catch(_){}
+    try{ let q=window.HJM_QX; try{ if(!q&&parent!==window) q=parent.HJM_QX; }catch(_){} if(q&&q.noteSaved) contar.forEach(r=>{ const p=r&&r.p||{}; try{ if(normalizedNoteType(p.tipo)==="Resumen Sesión"){ if(q.rsSaved) q.rsSaved({exp:String(exp||"").trim(),id:r.id,autor:savedBy(r),fecha:p.fecha}); return; } }catch(_){} let isC=false; try{ isC=normalizedNoteType(p.tipo)==="Comité Multidisciplinario"; }catch(_){ isC=/comit|sesi[oó]n multi/i.test(String(p.tipo||"")); } if(!isC) return; const tx=String(p.dictamen||p.contenido||p.texto||"").replace(/<[^>]+>|\*\*/g,"").replace(/&(?:amp;)*nbsp;/gi," ").replace(/&(?:amp;)+/gi,"&").replace(/\s+/g," ").trim(), sinDic=window.hjmComiteSinDictamen(p); q.noteSaved({exp:String(exp||"").trim(),id:r.id,autor:savedBy(r),fecha:p.fecha,hora:p.hora,parcial:sinDic,dic:sinDic?"":tx.slice(0,240),nombre:(p.enc&&p.enc.nombreCompleto)||""}); }); }catch(_){}
   }
   await Promise.all(listos.map(pid=>gcall("hjmBorrarPendiente",pid).catch(()=>null)));   /* 13.08 · en paralelo */   // solo después de guardar bien
   if(descartados) try{ mini("Se descartaron "+descartados+" pendiente(s) dañados o vacíos del Exp. "+exp+".","",0); }catch(_){}
@@ -18432,7 +18432,7 @@ async function cenAutoImport(force){
     if(!remoteCache) await statsWait(loadRemote(),60000);
     const r=await statsWait(bg(()=>cenStatBackfill((i,t)=>{ CENAUTO.msg=t?"Actualizando censos "+i+" de "+t+"…":"Censos al día"; paint(); },(remoteCache&&remoteCache.censos)||{})),9*60000);
     if(r.n){ await statsWait(loadRemote(),60000); try{ await statsWait(bg(()=>statDayFiles(r.recs)),5*60000); }catch(_){} }
-    CENAUTO.done=Date.now(); CENAUTO.msg="Censos al día · "+new Date().toLocaleTimeString("es-MX",{hour:"2-digit",minute:"2-digit"})+(r.n?" · "+r.n+" actualizado(s)":"");
+    CENAUTO.done=Date.now(); CENAUTO.msg="Censos al día · "+new Date().toLocaleTimeString("es-MX",{hour:"2-digit",minute:"2-digit",hour12:false})+(r.n?" · "+r.n+" actualizado(s)":"");
     if(r.errors.length)CENAUTO.msg+=" · Revisar "+r.errors.join(", ");
     CENAUTO.on=false; const d=$s("dlgStats"); if(r.n&&d&&d.open&&tab==="stats"&&!DETV) await render(); else paint();
   }catch(e){ CENAUTO.msg="No se pudieron actualizar los censos ("+friendly(e)+"); se reintentará."; CENAUTO.last=Date.now()-25*60000; }
@@ -18458,7 +18458,7 @@ function prevBounds(){ if(period===0) return null; const b=curBounds(), len=kNum
 /* Flecha de cambio contra el periodo anterior. inv=true: bajar es bueno (estancia, mortalidad, suspensiones). */
 function dlt(cur,prev,o){ o=o||{}; if(prev==null||cur==null||!isFinite(prev)||!isFinite(cur)) return "";
   const d=cur-prev, u=o.u||""; if(Math.abs(d)<(o.dec?Math.pow(10,-o.dec)/2:.5)) return `<small class="st-dl eq" title="Periodo anterior: ${fmtN(prev,o.dec)}${u}">= sin cambio vs anterior</small>`;
-  const good=o.inv?d<0:d>0, pct=(!u&&prev)?Math.round(Math.abs(d)/prev*100):null;
+  const good=o.inv?d<0:d>0, pct0=(!u&&prev)?Math.round(Math.abs(d)/prev*100):null, pct=pct0!=null&&pct0<=999?pct0:null;
   return `<small class="st-dl ${d>0?"up":"dn"} ${o.neutral?"nt":good?"ok":"bad"}" title="Periodo anterior: ${fmtN(prev,o.dec)}${u}">${d>0?"▲":"▼"} ${fmtN(Math.abs(d),o.dec)}${u}${pct!=null?` (${pct}%)`:""} vs anterior</small>`; }
 function kpi(n,label,sub,attrs,delta,cls){ return `<div class="st-kpi${attrs?" st-click":""}${cls?" "+cls:""}"${attrs?` ${attrs} role="button" tabindex="0"`:""}><b>${n}</b><span>${label}</span>${sub?`<small class="st-sub">${sub}</small>`:""}${delta||""}</div>`; }
 
@@ -18888,7 +18888,7 @@ function drawPacStats(){
     const headers=["Expediente","Paciente","Diagnóstico","Cama","Adscrito","Residente","Edad","Género","Ingreso","Última edición","Tamaño","Notas","Indicaciones"];
     const rows=records.map(f=>{
       const c=(fresh(f)&&PCACHE[f.id])||{}, m=f.meta||{}, exp=fexp(f);
-      const cells=[exp,c.patientName||m.nombre,c.patientDx||m.dx,m.cama,c.med,c.res,c.fn&&edad(c.fn,todayStr()),c.gen,c.ing,fileTime(f)&&new Date(fileTime(f)).toLocaleDateString("es-MX"),c.sz!=null&&kb(c.sz),c.nn,c.ni];
+      const cells=[exp,c.patientName||m.nombre,c.patientDx||m.dx,m.cama,c.med,c.res,c.fn&&edad(c.fn,todayStr()),c.gen,c.ing,fileTime(f)&&new Date(fileTime(f)).toLocaleDateString("es-MX",{day:"2-digit",month:"2-digit",year:"2-digit"}).replace(/\//g,"."),c.sz!=null&&kb(c.sz),c.nn,c.ni];
       return detTr(arCl(exp,cells.map(v=>esc(String(v===false||v==null||v===""?"—":v)))));
     });
     dialog.querySelector("#stlB").innerHTML=rows.length?detTbl(arHd(headers),rows):'<p class="st-msg">Ningún paciente en este rubro.</p>';
@@ -19724,7 +19724,7 @@ async function bakAuto(){
 }
 wrap("applyGateUser",()=>{ [90000,180000,300000].forEach(t=>setTimeout(()=>{ try{ bakAuto(); }catch(_){} },t)); });
 setInterval(()=>{ try{ bakAuto(); }catch(_){} },120000);
-function bakStamp(x){ if(!x||!x.modified) return "Sin copia en línea todavía"; const d=new Date(x.modified); return "Última copia en línea: "+d.toLocaleDateString("es-MX",{timeZone:"America/Mexico_City",day:"2-digit",month:"2-digit",year:"2-digit"})+" "+d.toLocaleTimeString("es-MX",{timeZone:"America/Mexico_City",hour:"2-digit",minute:"2-digit"}); }
+function bakStamp(x){ if(!x||!x.modified) return "Sin copia en línea todavía"; const d=new Date(x.modified); return "Última copia en línea: "+d.toLocaleDateString("es-MX",{timeZone:"America/Mexico_City",day:"2-digit",month:"2-digit",year:"2-digit"}).replace(/\//g,".")+" "+d.toLocaleTimeString("es-MX",{timeZone:"America/Mexico_City",hour:"2-digit",minute:"2-digit",hour12:false}); }
 function bakPaint(root){ try{ root.querySelectorAll("[data-bak]").forEach(el=>{ el.textContent=BAKERR&&!BAKINFO?BAKERR:bakStamp(BAKINFO&&BAKINFO[el.dataset.bak]); }); }catch(_){} }
 
 /* v3.42 · Descargas: base de datos (pacientes, censos, estadísticas) con botones en mosaico; «Actualizar» en Usuarios */
@@ -20284,7 +20284,7 @@ const cmPend=h=>{ const l=cmLast(h); return !!l&&l.r==="u"&&l.ts>(+h.vis||0); };
 function cmPendingCount(){ const own=cmKey(); return Object.entries(CM.hilos).filter(([k,h])=>k!==own&&cmPend(h)).length; }
 function cmMarkViewed(key){ const h=CM.hilos[key]; if(!h||!cmPend(h)) return; h.vis=cmLast(h).ts; CM.dirty=true; CM.ver++; cmPersist(); cmRefreshUI(); cmSyncSoon(300); }
 function cmTabDot(){ return isAdmin()&&cmPendingCount()?' <i class="cm-dot cm-dot-inl" title="Hay comentarios sin responder"></i>':""; }
-const cmTime=ts=>{ const d=new Date(ts); return (dayKey(ts)===dayKey(Date.now())?"":d.toLocaleDateString("es-MX",{day:"2-digit",month:"short"})+" ")+d.toLocaleTimeString("es-MX",{hour:"2-digit",minute:"2-digit"}); };
+const cmTime=ts=>{ const d=new Date(ts); return (dayKey(ts)===dayKey(Date.now())?"":d.toLocaleDateString("es-MX",{day:"2-digit",month:"short"})+" ")+d.toLocaleTimeString("es-MX",{hour:"2-digit",minute:"2-digit",hour12:false}); };
 function cmBubbles(h,view){   /* view «u»: quien escribió el hilo · «a»: administrador */
   return h.m.map(x=>{ const mine=x.r===view, who=x.r==="a"?x.by:(view==="a"?h.u:"");
     return `<div class="cm-row ${mine?"me":"ot"}"><div class="cm-b">${who?`<b class="cm-who">${esc(who)}</b>`:""}${cmTxt(x.t)}<small>${esc(cmTime(x.ts))}</small>${view==="a"&&canPerm("borrar_comentarios")?`<button type="button" class="cm-del${CM_ARM===x.i?" st-danger":""}" data-cmdel="${esc(x.i)}" aria-label="Borrar mensaje" title="Borrar mensaje">${CM_ARM===x.i?"¿Borrar?":"✕"}</button>`:""}</div></div>`; }).join("");
@@ -20852,7 +20852,7 @@ const IS_PC=()=>!/Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(navigator.u
 const ready=()=>!!LIST&&IS_PC();
 const FILES=()=>((LIST&&LIST.files)||[]).filter(f=>IDX[f.id]||f.local);
 const COPY_N=()=>FILES().filter(f=>!f.local).length;
-const fdate=t=>{ try{ return new Date(t).toLocaleString("es-MX",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}); }catch(_){ return ""; } };
+const fdate=t=>{ try{ return new Date(t).toLocaleString("es-MX",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).replace(/\//g,".").replace(",",""); }catch(_){ return ""; } };
 
 /* ---------- Mensaje inferior izquierdo ---------- */
 function mini(text,state,ms){ try{
@@ -20867,7 +20867,7 @@ function mini(text,state,ms){ try{
 window.__hjmOffMini=mini;
 function showOffMini(){ mini(""); }   /* v2.143 · sin aviso inferior: el estado «Sin conexión» ya se ve arriba y en el pie */
 /* ---------- Texto fijo abajo a la izquierda: última copia sin conexión y pendientes ---------- */
-const fdt=t=>{ try{ return new Date(t).toLocaleString("es-MX",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}); }catch(_){ return ""; } };
+const fdt=t=>{ try{ return new Date(t).toLocaleString("es-MX",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).replace(/\//g,".").replace(",",""); }catch(_){ return ""; } };
 function updInfo(){ try{
   const el=$o("hjmOffInfo"); if(!el) return;
   if(!IS_PC()){ el.hidden=true; return; } el.hidden=false;
@@ -22235,7 +22235,7 @@ try{(function(){
           continue;
         }
         if(!p&&hosp){ const q=byName.get(nn(m.nombre)); if(q&&ek(q.exp)!==ek(exp)){ cambios.push({f,ch:{cama:"CE",camaPrevia:norm(m.cama),camaLiberada:new Date().toISOString(),hospOnco:""},t:"dup",txt:(m.nombre||exp)+": exp. "+exp+" duplicado de exp. "+String(q.exp).trim()+" (el del censo "+o.fecha+"); se liberó su cama "+norm(m.cama)+". Revisa en Panel › Pacientes si sobra ese archivo."}); continue; } }
-        if(p&&(p.sec==="H"||p.sec==="P")&&def>0&&Number.isFinite(ing)&&def<ing){ cambios.push({f,ch:{defEn:""},t:"defv",txt:(m.nombre||exp)+": se quitó una defunción del "+new Date(def).toLocaleDateString("es-MX")+" anterior a su ingreso ("+m.ingreso+"); el censo "+o.fecha+" lo trae hospitalizado"}); }
+        if(p&&(p.sec==="H"||p.sec==="P")&&def>0&&Number.isFinite(ing)&&def<ing){ cambios.push({f,ch:{defEn:""},t:"defv",txt:(m.nombre||exp)+": se quitó una defunción del "+new Date(def).toLocaleDateString("es-MX",{day:"2-digit",month:"2-digit",year:"2-digit"}).replace(/\//g,".")+" anterior a su ingreso ("+m.ingreso+"); el censo "+o.fecha+" lo trae hospitalizado"}); }
         if(edit>cut){ const pc=p?norm(p.cama):"", ac=norm(m.cama); if((p&&(p.sec==="H"||p.sec==="P")&&pc&&pc!==ac)||(!p&&hosp&&!despues)) respeta.push((m.nombre||exp)+": se conserva "+(ac||"sin cama")+" (editado en la app después del censo "+o.fecha+(pc?", que decía "+pc:"")+")"); continue; }
         if(p&&(p.sec==="H"||p.sec==="P")){
           const cama=norm(p.cama); if(!cama) continue;
@@ -23249,6 +23249,7 @@ function agDefOk(st,e){ const d=st.fdef; if(!d||st.fad||st.fcl) return true; con
   if(hC){ const ck=clinOf(e.clin).k; if(d.clin.some(c=>clinOf(c).k===ck)) return true; } return false; }   /* 10.91 · clínica O adscrito */
 window.__agSetDef=f=>{ ['qx','cm'].forEach(k=>{ const st=V[k]; if(!st) return; st.fdef=f&&(f.ads.length||f.clin.length)?{ads:f.ads.slice(),clin:f.clin.slice()}:null; st.fad=''; st.fcl=''; st.cur=null; }); try{ renderAll(); }catch(_){} };
 try{ if(window.__agFiltDef) window.__agSetDef(window.__agFiltDef); }catch(_){}
+function agOcultos(st,t){ if(!(st.fad||st.fcl||nz(st.query||''))) return ''; const n=byDay(t,st.sel).filter(e=>!offE(e)).length; return n?`<div class="qx-empty"><b>${n} paciente${n===1?'':'s'} de este día no se muestra${n===1?'':'n'}</b>Los oculta el filtro o la búsqueda. Quita el filtro de Clínica o Adscrito, o borra la búsqueda, para verlo${n===1?'':'s'}.</div>`:''; }
 function agF(st,es){ const terms=nz(st.query||'').split(/\s+/).filter(Boolean); return es.filter(e=>terms.every(word=>nz([e.nombre,e.exp].join(' ')).includes(word))&&(!st.fad||adsK(e)===st.fad)&&(!st.fcl||clinOf(e.clin).k===st.fcl)&&agDefOk(st,e)); }
 function filtHTML(k){ const st=V[k], t=T(k), ads=[...new Set(list(t).map(adsK).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
   if(st.fad&&!ads.includes(st.fad)) ads.unshift(st.fad);
@@ -23436,7 +23437,7 @@ function qxAgendaHTML(){ if(V.qx.allDates)return agendaCompleta('qx'); const st=
   const pending=pendingSurgeryRows(st); curFix(st,es.concat(off,pending)); const groups=[['M','Matutino'],['V','Vespertino'],['','Turno por definir']].map(([tk,l])=>[l,es.filter(e=>(e.turno||'')===tk)]).filter(g=>g[1].length);
   const empty=`<div class="qx-empty"><b>Sin pacientes para este día</b>Elige otra fecha en el calendario${can('editar_quirofano')?' o usa «Agregar paciente». También puedes agregar desde una Solicitud de cirugía.':'.'}</div>`;
   const rejected=off.filter(e=>!e.can), cancelled=off.filter(e=>e.can);
-  const body=(es.length?groups.map(([l,g])=>(groups.length>1||l!=='Turno por definir'?`<div class="qx-grp"><i style="--c:#1F3864"></i>${l}${(()=>{ const sa=[...new Set(g.filter(e=>e.turno).map(e=>String(e.sala||'10')))].sort((a,b)=>a-b); return sa.length?' · Sala '+sa.join(', '):''; })()} · ${g.length}</div>`:'')+g.map(e=>item(e,'quirofano')).join('')).join(''):empty)+(rejected.length?`<div class="qx-grp"><i style="--c:#B5BCC4"></i>No autorizadas · ${rejected.length}</div>`+rejected.map(e=>item(e,'quirofano')).join(''):'')+(cancelled.length?`<div class="qx-grp"><i style="--c:#89929C"></i>Programaciones canceladas · ${cancelled.length}</div>`+cancelled.map(e=>item(e,'quirofano')).join(''):'');
+  const body=(es.length?groups.map(([l,g])=>(groups.length>1||l!=='Turno por definir'?`<div class="qx-grp"><i style="--c:#1F3864"></i>${l}${(()=>{ const sa=[...new Set(g.filter(e=>e.turno).map(e=>String(e.sala||'10')))].sort((a,b)=>a-b); return sa.length?' · Sala '+sa.join(', '):''; })()} · ${g.length}</div>`:'')+g.map(e=>item(e,'quirofano')).join('')).join(''):(agOcultos(st,'quirofano')||empty))+(rejected.length?`<div class="qx-grp"><i style="--c:#B5BCC4"></i>No autorizadas · ${rejected.length}</div>`+rejected.map(e=>item(e,'quirofano')).join(''):'')+(cancelled.length?`<div class="qx-grp"><i style="--c:#89929C"></i>Programaciones canceladas · ${cancelled.length}</div>`+cancelled.map(e=>item(e,'quirofano')).join(''):'');
   return shell('qx','quirofano',es,off,all,body,pendingSurgeryTable(st,pending),pending); }
 function committeeNoteActions(e,canEdit){
   const button=(action,label,icon)=>`<button type="button" class="qx-btn sm" data-ce="${action}" data-id="${H(e.id)}">${icon}<span>${label}</span></button>`;
@@ -23466,13 +23467,13 @@ function cmCard(e){ if(offE(e)) return offCard(e,'comite'); const ci=clinOf(e.cl
    <div class="qx-who">${whoLine(e,[['creado','Programado por']])}${e.nota?`${authorRow('Nota de sesión elaborada por','Consultando…','',`data-note-author="${H(e.nota.id)}" data-exp="${H(e.exp)}"`)}` : ''}</div><div class="qx-c-act">${act}${more}</div></article>`; }
 function cmAgendaHTML(){ if(V.cm.allDates)return agendaCompleta('cm'); const st=V.cm, all=agF(st,byDay('comite',st.sel)), off=all.filter(offE), es=fcF(st,all.filter(e=>!offE(e))); curFix(st,es.concat(off)); const by=new Map(); es.forEach(e=>{ const k=clinOf(e.clin).k; (by.get(k)||by.set(k,[]).get(k)).push(e); });
   const order=[...CLIN.map(c=>c.k),...[...by.keys()].filter(k=>!CLIN.some(c=>c.k===k))];
-  const body=(es.length?order.filter(k=>by.has(k)).map(k=>{ const g=by.get(k).sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre),'es')), ci=clinOf(k); return `<div class="qx-grp"><i style="--c:${ci.c}"></i>${H(ci.n)} · ${g.length}</div>`+g.map(e=>item(e,'comite')).join(''); }).join(''):`<div class="qx-empty"><b>Sin pacientes para esta sesión</b>Elige otra fecha${can('editar_comite')?' o usa «Agregar paciente».':'.'}</div>`)+(off.length?`<div class="qx-grp"><i style="--c:#B5BCC4"></i>Canceladas o no sesionadas · ${off.length}</div>`+off.map(e=>item(e,'comite')).join(''):'');
+  const body=(es.length?order.filter(k=>by.has(k)).map(k=>{ const g=by.get(k).sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre),'es')), ci=clinOf(k); return `<div class="qx-grp"><i style="--c:${ci.c}"></i>${H(ci.n)} · ${g.length}</div>`+g.map(e=>item(e,'comite')).join(''); }).join(''):agOcultos(st,'comite')||`<div class="qx-empty"><b>Sin pacientes para esta sesión</b>Elige otra fecha${can('editar_comite')?' o usa «Agregar paciente».':'.'}</div>`)+(off.length?`<div class="qx-grp"><i style="--c:#B5BCC4"></i>Canceladas o no sesionadas · ${off.length}</div>`+off.map(e=>item(e,'comite')).join(''):'');
   return shell('cm','comite',es,off,all,body); }
 function perFilter(st,e){ const d=pDMY(e.fecha); if(!d) return false; const M=monthOf(st); if(st.per==='mes') return d.getFullYear()===M.y&&d.getMonth()===M.m; if(st.per==='anio') return d.getFullYear()===M.y; return true; }
 function perSel(st){ const M=monthOf(st); return `<div class="qx-per"><select data-qper aria-label="Periodo"><option value="mes"${st.per==='mes'?' selected':''}>Mes: ${MES[M.m]} ${M.y}</option><option value="anio"${st.per==='anio'?' selected':''}>Año ${M.y}</option><option value="todo"${st.per==='todo'?' selected':''}>Todo el registro</option></select><button type="button" class="qx-btn sm" data-qcal="-1">‹ Mes anterior</button><button type="button" class="qx-btn sm" data-qcal="1">Mes siguiente ›</button></div>`; }
 function barsHTML(rows,max){ max=Math.max(1,max); return rows.map(r=>`<${r.k?'button type="button" data-qlist="'+r.k+'"':'div'} class="qx-bar"><span title="${H(r.n)}">${H(r.n)}${r.sub?`<small>${H(r.sub)}</small>`:''}</span><em><i style="width:${Math.round(100*r.v/max)}%;--c:${r.c}"></i></em><b>${r.v}</b></${r.k?'button':'div'}>`).join('')||'<p class="qd-note">Sin datos en el periodo.</p>'; }
 function cmNotesHTML(){ const st=V.cm, es=list('comite').filter(e=>e.nota&&perFilter(st,e)).sort((a,b)=>dkey(b.fecha)-dkey(a.fecha));
-  return perSel(st)+`<div class="qx-panel"><div class="qx-tblw"><table class="qx-tbl"><thead><tr><th>Sesión</th><th>Paciente</th><th>Expediente</th><th>Clínica</th><th>Dictamen</th><th></th></tr></thead><tbody>${es.map(e=>{ const ci=clinOf(e.clin); return `<tr><td>${H(e.fecha)}</td><td><b>${H(e.nombre)}</b></td><td>${H(e.exp)}</td><td><span class="qx-chip clin" style="--bg:${ci.bg};--fg:${ci.fg}">${H(ci.s)}</span></td><td>${H(String(e.nota.dic||'').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/\s+/g,' ').trim().slice(0,140))}</td><td class="a"><button type="button" class="qx-btn sm" data-ce="view" data-id="${H(e.id)}">Ver</button> ${can('imprimir_documentos')?`<button type="button" class="qx-btn sm" data-ce="print" data-id="${H(e.id)}">Imprimir</button>`:''}</td></tr>`; }).join('')||'<tr><td colspan="6" style="text-align:center;color:#7A8492;padding:24px">Sin notas de comité en el periodo.</td></tr>'}</tbody></table></div></div>`; }
+  return perSel(st)+`<div class="qx-panel"><div class="qx-tblw"><table class="qx-tbl"><thead><tr><th>Sesión</th><th>Paciente</th><th>Expediente</th><th>Clínica</th><th>Dictamen</th><th></th></tr></thead><tbody>${es.map(e=>{ const ci=clinOf(e.clin); return `<tr><td>${H(e.fecha)}</td><td><b>${H(e.nombre)}</b></td><td>${H(e.exp)}</td><td><span class="qx-chip clin" style="--bg:${ci.bg};--fg:${ci.fg}">${H(ci.s)}</span></td><td>${H(String(e.nota.dic||'').replace(/&(?:amp;)*nbsp;/gi,' ').replace(/&(?:amp;)+/gi,'&').replace(/\s+/g,' ').trim().slice(0,140))}</td><td class="a"><button type="button" class="qx-btn sm" data-ce="view" data-id="${H(e.id)}">Ver</button> ${can('imprimir_documentos')?`<button type="button" class="qx-btn sm" data-ce="print" data-id="${H(e.id)}">Imprimir</button>`:''}</td></tr>`; }).join('')||'<tr><td colspan="6" style="text-align:center;color:#7A8492;padding:24px">Sin notas de comité en el periodo.</td></tr>'}</tbody></table></div></div>`; }
 const pct=(a,b)=>b?Math.round(100*a/b)+'%':'—';
 const normM=s=>up(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[.,;:]+/g,' ').replace(/\b(DE|DEL|LA|EL|LOS|LAS|POR|EN|Y|A)\b/g,' ').replace(/\s+/g,' ').trim();
 function reg(k,t,es){ (V.L||(V.L={}))[k]={t,es}; return k; }
