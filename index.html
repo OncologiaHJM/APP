@@ -363,7 +363,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.27">
+<meta name="application-version" content="13.28">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -2808,7 +2808,7 @@ html:root body #avWrap #avEd,html:root body #avWrap #avEd *{-webkit-user-select:
 /* 13.08 · «Integrando · Exp. N»: mismo lugar y aspecto que «Analizando pacientes…» (#betaAna): abajo a la izquierda en PC; en Fold y móvil, centrado sobre la barra inferior */
 #hjmIntegra{position:fixed;left:14px;bottom:14px;z-index:2147482990;display:none;align-items:center;gap:8px;max-width:min(92vw,360px);padding:9px 14px;border-radius:12px;background:#1f3864;color:#fff;font:600 12.5px/1.35 var(--rd-sans,system-ui);box-shadow:0 6px 20px rgba(0,0,0,.25);box-sizing:border-box;white-space:nowrap;pointer-events:none;user-select:none}
 #hjmIntegra>span:last-child{overflow:hidden;text-overflow:ellipsis}
-#hjmIntegra.on{display:flex}
+#hjmIntegra.on{display:flex;max-width:min(92vw,460px)}
 #hjmIntegra.ok{background:#2E8B57}
 #hjmIntegra.warn{background:#9A5B00}
 #hjmIntegra .sp{width:10px;height:10px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:cmSpin .8s linear infinite;flex:none}
@@ -3050,7 +3050,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.27 · Fecha de publicación: 10.12.26</div>
+  <div class="app-footer-version">Versión 13.28 · Fecha de publicación: 10.12.26</div>
     <p>Página creada por el Servicio de Oncología del Hospital Juárez de México.</p>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p>La información se guarda en la misma cuenta y carpetas de Google Drive que la Jefatura designó para los censos y los ingresos. Esta página no almacena datos de pacientes ni de usuarios; se consultan por conexión cifrada (HTTPS) con una cuenta de Google autorizada.</p>
@@ -4287,7 +4287,11 @@ html:where([data-theme="dark"]) body #qxView .cpy.ok{background:#2E4732;border-c
 #dlgPatientFormat .pfw-head .pfw-actions button{min-height:32px}
 html body #dlgStats .st-head #stStatus.retry{pointer-events:auto!important;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
 /* 13.26 · avisos flotantes «Integrando…» y «Analizando pacientes…» con algo de transparencia */
-html body #betaAna,html body #hjmIntegra{opacity:.8!important;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+html body #betaAna,html body #hjmIntegra{opacity:.58!important;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+/* 13.28 · un solo aviso: mientras se integra, «Analizando pacientes…» se oculta y queda «Integrando N/M · Exp. …» en su lugar */
+html body:has(#hjmIntegra.on) #betaAna{display:none!important}
+html body:has(#betaAna:not([hidden])) #hjmIntegra.on{bottom:14px}
+@media screen and (max-width:1180px){ html body:has(#betaAna:not([hidden])) #hjmIntegra.on{bottom:calc(84px + env(safe-area-inset-bottom,0px));max-width:min(92vw,400px)} }
 /* Agenda (Quirófano y Comité): mismos colores de acción */
 html body .qx-c-act .qx-btn.bad{color:#B42318;border-color:#F4C7C2;background:#FEF3F2}html:where([data-theme="dark"]) body .qx-c-act .qx-btn.bad:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){color:#E28E88;border-color:#7B423C;background:#4C221E}
 html body .qx-c-act .qx-btn.bad:hover{background:#FDE4E1}html:where([data-theme="dark"]) body .qx-c-act .qx-btn.bad:hover:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){background:#522520}
@@ -11835,7 +11839,7 @@ async function call1(u,fn,args,ms){
 }
 const isTransient=e=>{ const m=String(e&&e.message); return m==="red"||m==="tiempo"||m==="respuesta"||!!(e&&e.code==="ocupado"); };
 /* El Codigo.gs anterior no conoce hjmInit / hjmReadFull / hjmStamp: se usan las llamadas de antes */
-let SRV_OLD=false;
+let SRV_OLD=false, NET_BAD=0, NET_OK_AT=Date.now();
 const isOldServer=e=>{ const o=!!e&&(e.code==="accion"||/Acci[oó]n no permitida/.test(String(e.message||""))); if(o) SRV_OLD=true; return o; };
 /* 13.09 · hjmStamp lo preguntan varios relojes (lista, censo, mensajes): si ya hay una pregunta en curso o una respuesta de hace menos de 2 s, se comparte */
 let STAMP_P=null, STAMP_V=null, STAMP_AT=0;
@@ -11849,11 +11853,12 @@ async function call0(fn,...args){
   const u=apiUrl(); if(!u) throw new Error("nourl");
   const read=SRV_READS.has(fn), ms=fn==="hjmSave"?60000:30000;
   for(let i=0;;i++){
-    try{ const v=await call1(u,fn,args,ms); if(NET_FAIL){ NET_FAIL=false; renderSync(); } try{ if(fn==="hjmList"&&Array.isArray(v)) window.__hjmRawL={t:Date.now(),l:v}; else if(fn==="hjmInit"&&v&&Array.isArray(v.files)){ window.__hjmRawL={t:Date.now(),l:v.files}; if(v.stamp!=null){ STAMP_V={stamp:v.stamp}; STAMP_AT=Date.now(); } } }catch(_){} try{ if(window.__hjmIngVio) window.__hjmIngVio(fn,args,v); }catch(_){} return v; }
+    try{ const v=await call1(u,fn,args,ms); NET_BAD=0; NET_OK_AT=Date.now(); if(NET_FAIL){ NET_FAIL=false; renderSync(); } try{ if(fn==="hjmList"&&Array.isArray(v)) window.__hjmRawL={t:Date.now(),l:v}; else if(fn==="hjmInit"&&v&&Array.isArray(v.files)){ window.__hjmRawL={t:Date.now(),l:v.files}; if(v.stamp!=null){ STAMP_V={stamp:v.stamp}; STAMP_AT=Date.now(); } } }catch(_){} try{ if(window.__hjmIngVio) window.__hjmIngVio(fn,args,v); }catch(_){} return v; }
     catch(e){
       if(e.code==="ocupado"&&i<4){ await sleep(1200*(i+1)); continue; }
       if(read&&isTransient(e)&&i<2&&navigator.onLine!==false){ await sleep(i?3000:1000); continue; }
-      if(isTransient(e)){ NET_FAIL=true; renderSync(); }
+      /* 13.28 · una llamada lenta o un «servidor ocupado» ya no pinta «Conectar» mientras otras llamadas sí responden: solo tres fallas seguidas sin ninguna respuesta buena en 25 s */
+      if(isTransient(e)){ NET_BAD++; if(navigator.onLine===false||(NET_BAD>=3&&Date.now()-NET_OK_AT>25000)){ if(!NET_FAIL){ NET_FAIL=true; renderSync(); } } }
       throw e;
     }
   }
@@ -19031,12 +19036,12 @@ const pendInfo=it=>{ if(typeof it.content!=="string") return {kind:"sin leer",by
   if(!by){ for(const x of ["notas","indicaciones","altas"]){ for(const r of (Array.isArray(o[x])?o[x]:[])){ by=(r&&(r.by||r.residente||r.autor||(r.p&&(r.p.residente||r.p.autor||r.p.medico||r.p.por))))||""; if(by) break; } if(by) break; } }
   let bad=""; if(o.app!=="solicitudes-hjm-pendiente") bad="no es un pendiente de la app"; else if(!kinds.length) bad="sin contenido reconocido";
   return {kind:kinds.join(", ")||"—",by:String(by||""),bad,exp:o.expediente,hasAltas:Array.isArray(o.altas)&&o.altas.length>0,hasOther:kinds.some(k=>!k.startsWith("altas"))}; };
-async function scanPend(msg){
+async function scanPend(msg,opt){
   const fs=uniqueFiles(DRIVE_FILES), exps=[...new Set(fs.map(fexp).filter(e=>e&&/[A-Za-z0-9]/.test(String(e))))], nm={}; fs.forEach(f=>nm[fexp(f)]=(f.meta&&f.meta.nombre)||"");
   let i=0,fail=0,unsupported=false; const out=[];
   let listed=false; try{ const all=await G("hjmPendientes","",JSON.stringify({contenido:true})); /* 13.25 · con Codigo.gs 99 llega la lista con su contenido en una sola llamada */ if(Array.isArray(all)){ listed=true; } if(Array.isArray(all)&&all.length){ const g={}; all.forEach(it=>{ let e=""; try{ e=String((JSON.parse(it.content||"")||{}).expediente||""); }catch(_){} if(!e){ const m=/^JCF(\w+?)[.\-_]/i.exec(String(it.name||"")); e=m?m[1]:"(sin expediente)"; } (g[e]=g[e]||[]).push(it); }); Object.entries(g).forEach(([e,items])=>out.push({exp:e,nombre:nm[e]||"",items})); } }catch(_){}
   /* v2.150 · La lista general del servidor trae solo nombres (sin contenido): se lee cada expediente con su contenido para no marcarlos «ilegibles» */
-  { let j=0; const need=out.filter(o=>o.items.some(it=>typeof it.content!=="string")); const wk=async()=>{ while(j<need.length){ const o=need[j++]; if(!/^\(sin/.test(o.exp)){ try{ const r=await G("hjmPendientes",o.exp); if(Array.isArray(r)&&r.length) o.items=r; }catch(_){} } if(msg) msg.textContent=`Leyendo pendientes ${Math.min(j,need.length)} de ${need.length}…`; } }; await Promise.all([wk(),wk()]); }
+  if(!(opt&&opt.ligero)){ let j=0; const need=out.filter(o=>o.items.some(it=>typeof it.content!=="string")); const wk=async()=>{ while(j<need.length){ const o=need[j++]; if(!/^\(sin/.test(o.exp)){ try{ const r=await G("hjmPendientes",o.exp); if(Array.isArray(r)&&r.length) o.items=r; }catch(_){} } if(msg) msg.textContent=`Leyendo pendientes ${Math.min(j,need.length)} de ${need.length}…`; } }; await Promise.all([wk(),wk(),wk()]); }
   const have=new Set(out.map(o=>o.exp)); const todo=exps.filter(e=>!have.has(e)); /* v2.156 · si la carpeta se listó completa, no se revisa paciente por paciente */ exps.length=0; if(!listed) todo.forEach(e=>exps.push(e));
   const w=async()=>{ while(i<exps.length&&!unsupported){ const e=exps[i++]; try{ const r=await G("hjmPendientes",e); if(Array.isArray(r)&&r.length) out.push({exp:e,nombre:nm[e],items:r}); }catch(err){ fail++; if(isOldServer(err)||err.code==="accion") unsupported=true; }
       if(msg) msg.textContent=`Revisando ${Math.min(i,exps.length)} de ${exps.length}…`; } };
@@ -19936,14 +19941,14 @@ async function autoIntegrarPend(){
   autoPendBusy=true;autoPendLast=Date.now();autoPendUser=u;window.__autoPendT0=Date.now(); let reint=false; const mini=window.__hjmOffMini||(()=>{});
   try{
     const sink={ set textContent(v){ mini(v,"",0); } };
-    const data=await window.__hjmTO(scanPend(sink),180000,"La revisión de pendientes"); pendData=data;
+    const data=await window.__hjmTO(scanPend(sink,{ligero:true}),180000,"La revisión de pendientes"); if(!$("dlgStats").open) pendData=data;   /* 13.28 · para integrar basta la lista de nombres: ya no se lee antes el contenido de cada expediente (con 200 pendientes eran 200 llamadas lentas de más) */
     if(data.unsupported){ mini(""); return; }
     const quieto=!hasSelectedPatient()&&!document.querySelector("dialog[open]")&&(document.hidden||Date.now()-(window.__hjmLastInput||0)>120000);
     const todo=data.out.filter(p=>!/^\(sin/.test(p.exp)&&!p.items.some(it=>{ const i=pendInfo(it); return i.bad||(i.hasAltas&&!quieto&&typeof window.__ppAltaBg!=="function"); }));
     if(!todo.length){ mini(""); autoPendUser=u; return; }
     let i=0, ok=0, skip=0;
     /* 13.27 · tres expedientes a la vez (antes uno por uno: 164 pendientes tardaban más de media hora) */
-    { const cola=todo.slice(); const wk=async()=>{ for(let p;(p=cola.shift());){ i++; mini(""); pirShow("Integrando · Exp. "+p.exp+(todo.length>1?" ("+i+" de "+todo.length+")":"")); let r=''; try{ r=String(await window.__hjmTO(integrarExp(p.exp),5*60000,'La integración')); }catch(e){ r='error: '+(e&&e.message); } if(/^ok:[1-9]/.test(r)) ok++; else { skip++; reint=true; } } }; await Promise.all([wk(),wk(),wk()]); }
+    { const cola=todo.slice(), act=new Set(); let hechos=0; const ver=()=>{ if(act.size) pirShow("Integrando"+(todo.length>1?" "+hechos+"/"+todo.length:"")+" · Exp. "+[...act].join(", ")); }; const wk=async()=>{ for(let p;(p=cola.shift());){ i++; mini(""); act.add(p.exp); ver(); let r=''; try{ r=String(await window.__hjmTO(integrarExp(p.exp),5*60000,'La integración')); }catch(e){ r='error: '+(e&&e.message); } act.delete(p.exp); hechos++; ver(); if(/^ok:[1-9]/.test(r)) ok++; else { skip++; reint=true; } } }; await Promise.all([wk(),wk(),wk()]); }
     autoPendUser=u; if(reint) autoPendLast=Date.now()-60000;   /* lo que no entró se reintenta en ~30 s, no hasta el siguiente ciclo largo */
     mini(""); if(ok) pirShow(ok===1&&todo.length===1?"Integrado · Exp. "+todo[0].exp:"Integrados: "+ok+(skip?" · "+skip+" por revisar":""),"ok",4500); else pirShow(skip?skip+" pendiente(s) por revisar en el Panel":"","warn",5000);
   }catch(_){ try{ mini(""); }catch(__){} }
@@ -19993,14 +19998,16 @@ async function pendRapido(motivo){
     if(!grupos.size) return;
     autoPendBusy=true; window.__autoPendT0=Date.now();
     let i=0, ok=0, revisar=0, ultimo="";
+    const act=new Set(); let hechos=0; const ver=()=>{ if(act.size) pirShow("Integrando"+(grupos.size>1?" "+hechos+"/"+grupos.size:"")+" · Exp. "+[...act].join(", ")); };
     const ent=[...grupos]; const wk=async()=>{ for(let g;(g=ent.shift());){ const e=g[0],items=g[1]; i++;
       const marcar=()=>items.forEach(x=>PIR.seen.set(x.id,x.modified));
       let f=pirArchivo(e); if(!f){ await pirLista(); f=pirArchivo(e); }   /* paciente nuevo (Ingreso/Archivo): su JCF aún no estaba en la lista */
       if(!f){ const n=(PIR.tries.get(e)||0)+1; PIR.tries.set(e,n); if(n>=5) marcar(); continue; }   /* la skill aún sube su JCF: se reintenta en el siguiente sondeo */
       if(hasSelectedPatient()&&expKey(String($("expediente").value||"").trim())===expKey(e)){ marcar(); pirShow("Exp. "+e+": hay notas nuevas, se cargan al volver a abrirlo","warn",7000); continue; }
-      pirShow("Integrando · Exp. "+e+(grupos.size>1?" ("+i+" de "+grupos.size+")":""));
+      act.add(e); ver();
       let r="";
       try{ const pr=window.__hjmTO(integrarExp(e),5*60000,"La integración"); try{ PEND_PRIO.set(f.id,pr.catch(()=>null)); setTimeout(()=>PEND_PRIO.delete(f.id),8000); }catch(_){} r=String(await pr); }catch(err){ r="error"; }
+      act.delete(e); hechos++; ver();
       marcar();   /* lo que no entró (alta, conflicto, archivo dañado) lo sigue revisando el ciclo largo */
       if(/^ok:[1-9]/.test(r)){ ok++; ultimo=e; } else revisar++;
     } }; await Promise.all([wk(),wk(),wk()]);
