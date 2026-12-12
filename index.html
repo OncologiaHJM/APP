@@ -372,7 +372,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.85">
+<meta name="application-version" content="13.86">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3045,8 +3045,8 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.85 · Fecha de publicación: 12.12.26</div>
-  <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="124">Código del servidor: versión por confirmar al conectar · esta app espera la 124</div>
+  <div class="app-footer-version">Versión 13.86 · Fecha de publicación: 12.12.26</div>
+  <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="125">Código del servidor: versión por confirmar al conectar · esta app espera la 125</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
 <details id="privacidad" style="max-width:720px;margin:14px auto 0;padding:0 16px;font-size:13.5px;line-height:1.5">
@@ -12518,7 +12518,7 @@ function dxiaExp(){ return String(($("expediente")||{}).value||"").trim(); }
 function dxiaCan(k){ try{ return typeof canPerm!=="function"||canPerm(k); }catch(_){ return false; } }
 function dxiaPaint(){ try{ const a=$("dxIAOut"),b=$("tnmIAOut"),c=$("dxOncIAOut"); if(!a||!b) return; { const ver=dxiaCan("ver_dx_ia"), rec=ver&&dxiaCan("recargar_dx_ia"); document.querySelectorAll(".dxia-f").forEach(x=>{ if(x.hidden===ver) x.hidden=!ver; }); document.querySelectorAll("[data-dxia-r]").forEach(x=>{ if(x.hidden===rec) x.hidden=!rec; }); if(!ver) return; } try{ if(typeof window.__gmIco==="function") document.querySelectorAll("[data-dxia-gm]:empty").forEach(x=>{ const h=window.__gmIco(); if(h) x.innerHTML=h; }); }catch(_){} const ex=dxiaExp(), k=ex?expKey(ex):"", m=(k&&DXIA.mem[k])||null, bd=(k&&typeof LOADED_BASE!=="undefined"&&LOADED_BASE&&LOADED_BASE.datos&&LOADED_BASE.k===k)?LOADED_BASE.datos:{};
   const dx=String((m?m.dx:bd.dxIA)||"").trim(), tn=String((m?m.tnm:bd.tnmIA)||"").trim(), on=String((m?m.onc:bd.dxOncIA)||"").trim(), act=String((m?m.act:bd.dxIAAct)||"").trim(), busy=!!(k&&DXIA.busy[k]);
-  const set=(el,v,vacio)=>{ const real=v&&v!==vacio, t=busy&&!real?"Analizando…":(v||vacio); if(el.textContent!==t) el.textContent=t; if(el.classList.contains("empty")===!!real) el.classList.toggle("empty",!real); const tt=act?"Asignado con IA · "+act:"Se obtiene con ↻ o junto con Llenado automático o la Presentación de Academia"; if(el.title!==tt) el.title=tt; };
+  const set=(el,v,vacio)=>{ const real=v&&v!==vacio, t=busy&&!real?"Analizando…":(v||vacio); if(el.textContent!==t) el.textContent=t; if(el.classList.contains("empty")===!!real) el.classList.toggle("empty",!real); const tt=act?"Asignado con IA · "+act:"Se actualiza con ↻ o junto con Llenado automático, Cargar Notas e Indicaciones, Generar nota, Actualizar resumen o la Presentación de Academia"; if(el.title!==tt) el.title=tt; };
   set(a,dx,"Sin código"); set(b,tn,"No etapificable"); if(c) set(c,on,"Pulsa ↻ para obtenerlo");
   document.querySelectorAll("[data-dxia-r]").forEach(x=>{ if(x.classList.contains("busy")!==busy) x.classList.toggle("busy",busy); const off=busy||!k; if(x.disabled!==off) x.disabled=off; }); }catch(_){} }
 function dxiaRun(forzar){ try{ if(!forzar) return; if(!dxiaCan("ver_dx_ia")||(forzar&&!dxiaCan("recargar_dx_ia"))) return; const ex=dxiaExp(); if(!ex) return; const k=expKey(ex); if(!k||DXIA.busy[k]) return;
@@ -24768,6 +24768,7 @@ try{(function(){
     try{
       const vv=id=>String((document.getElementById(id)||{}).value||'').trim(), fechaNota=tp==='alta'?(vv('alta-egreso')||todayStr()):(vv('cl-fecha')||todayStr()), fechaIngreso=tp==='alta'?(vv('alta-ingreso')||vv('fIngreso')):vv('fIngreso');
       const r=await window.hjmLongCall('hjmGenerarNota',{tipo:tp,tipoNota:tp==='alta'?'':tipoNota(),mensaje,edad:ed0?ed0+' años':'',fechaNota,horaNota:tp==='defuncion'?vv('cl-hora'):'',fechaIngreso,paciente:pac},{step:m=>{ lbl.textContent='Reintentando…'; }});
+      try{ if(r&&r.dxia&&window.__hjmDxiaRecibe) window.__hjmDxiaRecibe(r.dxia); }catch(_){}   /* 13.86 · dx IA de aventón */
       const ed2=document.getElementById(gen.dataset.gmEd);
       let now=''; try{ now=String((document.getElementById('expediente')||{}).value||''); }catch(_){}
       if(!ed2||!ed2.isConnected||now!==exp0){ say('La nota generada se descartó porque cambiaste de paciente o cerraste la nota.','warn'); return; }
@@ -25219,6 +25220,7 @@ try{(function(){
     const b=$('idGuardar'); S.busy=true; b.disabled=true; b.textContent='Cargando'; b.classList.add('busy'); try{ $('btnIngDoc').classList.add('busy'); }catch(_){} err('');
     try{
       const r=await window.hjmLongCall('hjmIngresoDocGuardar',o,{step:()=>{ b.textContent='Reintentando…'; }});
+      try{ if(r&&r.dxia&&window.__hjmDxiaRecibe) window.__hjmDxiaRecibe(r.dxia); }catch(_){}   /* 13.86 · dx IA de aventón */
       const partes=[]; if(r.notas) partes.push(r.notas+' nota(s)'); if(r.indicaciones) partes.push(r.indicaciones+' indicación(es)');
       const extra=(r.duplicadas&&r.duplicadas.length?' '+r.duplicadas.length+' ya estaban en el expediente.':'')+((r.fallidos||[]).length?' No se pudieron subir '+r.fallidos.length+'; vuelve a cargar para reintentar.':'');
       $('dlgIngDoc').close();
@@ -25609,6 +25611,7 @@ try{(function(){
     b.classList.add('busy'); b.disabled=true; sp.textContent='Actualizando resumen';
     try{
       const r=await window.hjmLongCall('hjmResumen',{modo:'actualizar',resumen:juntos(),edad:ed0?ed0+' años':'',paciente:p},{step:()=>{ sp.textContent='Reintentando'; }});
+      try{ if(r&&r.dxia&&window.__hjmDxiaRecibe) window.__hjmDxiaRecibe(r.dxia); }catch(_){}   /* 13.86 · dx IA de aventón */
       if(!mismo(id0)){ say('El resumen generado se descartó porque cerraste la ventana.','warn'); return; }
       const t=String(r&&r.texto||'').trim(); if(!t){ say('Gemini no devolvió el resumen.','warn'); return; }
       const sp2=partir(t); const uu=unifica(ponDx(ordenProt(sp2.md),dxCenso()),sp2.lb==null?S.lb:sp2.lb); guardaPrev(); pintar(colorProt(uu.md),uu.lb); say('Resumen actualizado con Gemini'+(uu.c?' · se unificaron '+uu.c+' entradas repetidas':'')+'. Revísalo; puedes deshacerlo mientras la ventana siga abierta.');
