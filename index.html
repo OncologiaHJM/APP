@@ -369,7 +369,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.78">
+<meta name="application-version" content="13.79">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3041,8 +3041,8 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.78 · Fecha de publicación: 12.12.26</div>
-  <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="119">Código del servidor: versión por confirmar al conectar · esta app espera la 119</div>
+  <div class="app-footer-version">Versión 13.79 · Fecha de publicación: 12.12.26</div>
+  <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="121">Código del servidor: versión por confirmar al conectar · esta app espera la 121</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
 <details id="privacidad" style="max-width:720px;margin:14px auto 0;padding:0 16px;font-size:13.5px;line-height:1.5">
@@ -23256,15 +23256,17 @@ try{(function(){
     const U=(H.__hjmApi?H.__hjmApi.url():H.eval("typeof apiUrl==='function'?apiUrl():''")); if(!U) throw new Error("Sin conexión con el servidor");
     const body=()=>JSON.stringify({t:(H.__hjmApi?H.__hjmApi.key():H.eval("apiKey()")),u:H.HJM_BETA.who(),v:(H.document.querySelector('meta[name="application-version"]')||{}).content||"",fn,args:[o]});
     let last="";
-    for(let i=0;i<3;i++){
-      const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),180000);
+    /* 13.79 · IA: una sola llamada por pulsación. Si se corta o tarda, NO se reintenta (el servidor pudo seguir y gastar otra conexión con Gemini); el usuario decide si vuelve a pulsar */
+    const ia=/^hjm(DxIA|PuntosClave|Presentacion|CensoLabs|Resumen|OncoClasificar|GenerarNota|LlenadoIngreso)$/.test(String(fn)), N=ia?1:3;
+    for(let i=0;i<N;i++){
+      const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),ia?330000:180000);
       try{
         let r; try{ r=await fetch(U,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:body(),credentials:"omit",redirect:"follow",signal:ctl.signal}); }
-        catch(e){ last=ctl.signal.aborted?"el servidor tardó más de 3 minutos":"no hubo respuesta del servidor ("+String(e&&e.message||e)+")"; throw 0; }
+        catch(e){ last=ctl.signal.aborted?(ia?"el servidor tardó más de 5 minutos":"el servidor tardó más de 3 minutos"):"no hubo respuesta del servidor ("+String(e&&e.message||e)+")"; throw 0; }
         const txt=await r.text(); let j=null; try{ j=JSON.parse(txt); }catch(_){ last="respuesta no válida del servidor (HTTP "+r.status+"): "+txt.replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim().slice(0,220); throw 0; }
         if(!j.ok){ const er=new Error(j.error||"error"); er.code=j.code; throw er; }
         return j.data;
-      }catch(e){ if(e!==0) throw e; if(i<2){ if(job) job.step("Se cortó la conexión con el servidor; reintentando ("+(i+2)+" de 3)…"); await new Promise(r=>setTimeout(r,2500*(i+1))); } }
+      }catch(e){ if(e!==0) throw e; if(i<N-1){ if(job) job.step("Se cortó la conexión con el servidor; reintentando ("+(i+2)+" de 3)…"); await new Promise(r=>setTimeout(r,2500*(i+1))); } }
       finally{ clearTimeout(to); }
     }
     throw new Error(last||"se perdió la conexión con el servidor");
