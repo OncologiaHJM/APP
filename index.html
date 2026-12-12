@@ -21000,6 +21000,7 @@ async function xSync(st){
     if(st===CH) chFotoMine();
     for(let i=0;i<3;i++){
       const ver=st.ver, files=await xFiles(i>0), f=files.find(x=>x&&String(x.name||"").trim()===st.file);
+      if(!f&&i===0) continue;   /* 13.87 · si la lista guardada no trae el archivo, se confirma con la lista fresca antes de darlo por vacío (si no, un equipo nuevo creía que nadie había cerrado ningún aviso) */
       let remote=st.empty(), mod="";
       if(f){ let r; try{ r=await call("hjmReadFull",f.id); }catch(_){ r={content:await call("hjmRead",f.id),modified:""}; }
         let o=null; try{ o=JSON.parse((r&&r.content)||""); }catch(_){} remote=st.clean(o); mod=(r&&r.modified)||f.modified||""; }
@@ -21083,8 +21084,8 @@ function avQueue(){ return avItems().filter(a=>a&&a.id&&!avDismissed(a)&&!AV_CLO
 const AV_T0=Date.now();
 function avPopCheck(){
   xLoad(AV); xLoad(AVV); if(document.hidden||!userName()||!(AV.ok||AV.cache)||AVV.lk!==xLsKey(AVV)) return;
-  /* 13.12 · lo ocultado en otro equipo llega de Drive: con conexión se espera a leerlo (la copia del equipo puede estar vieja); sin conexión o si Drive no responde en 20 s, se usa la copia */
-  if(!AVV.ok&&!(AVV.cache&&(navigator.onLine===false||Date.now()-AV_T0>20000))) return;
+  /* 13.87 · un aviso solo sale en ventana después de leer de Drive, en esta sesión, lo que el usuario ya cerró en cualquier equipo. Antes, si Drive tardaba más de 20 s (o fallaba por cuota), se usaba la copia vieja de este navegador y volvían a salir avisos ya cerrados en otro equipo */
+  if(!AVV.ok) return;
   if(document.querySelector("dialog[open]")||document.querySelector("#dlgResidentGate[open]")) return;
   const q=avQueue(); if(q.length) avPopShow(q[0],{n:q.length});
 }
