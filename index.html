@@ -369,7 +369,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.77">
+<meta name="application-version" content="13.78">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3041,7 +3041,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.77 · Fecha de publicación: 11.12.26</div>
+  <div class="app-footer-version">Versión 13.78 · Fecha de publicación: 12.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="119">Código del servidor: versión por confirmar al conectar · esta app espera la 119</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -9601,7 +9601,7 @@ function captureValue(key,field){
  if(key==='repCx'&&field==='diagnostico')return BUILT.repCx?.querySelector('[data-c="I27"] > span')?.innerText||'';
  if(key==='repCx'&&field==='cirugia')return BUILT.repCx?.querySelector('[data-c="H28"] > span')?.innerText||'';
  if(field.startsWith('@')){const sp=BUILT[key]?.querySelector('[data-side-local="'+field.slice(1)+'"] > span');return sp?(key==='repCx'?sp.innerText:sp.textContent)||'':'';}
- if(key==='consInf'&&field==='medico')return $('medico').value||'';
+ if(key==='consInf'&&field==='medico'){const ov=BUILT[key]&&[...BUILT[key].querySelectorAll('[data-sync="medico"][data-ov]')].find(c=>!c.closest('.emb,.hf-mirror'));return ov?ov.firstElementChild.textContent:($('medico').value||'');}
  const root=BUILT[key],override=root&&[...root.querySelectorAll('[data-sync="'+field+'"]')].find(c=>c.hasAttribute('data-ov')&&!c.dataset.part&&!c.dataset.sideDatePart&&!c.closest('.emb,.hf-mirror'));
  if(override)return override.firstElementChild.textContent;
  return $(field)?.value||'';
@@ -9622,7 +9622,7 @@ function syncCaptureControls(){
 }
 function clearLinkedOverrides(field){
  const aliases=field==='fecha'?['fecha','mes','anio']:field==='fPlan'?['fPlan','fechaCx','mesCx','anioCx']:[field];
- Object.values(BUILT).forEach(root=>root.querySelectorAll('[data-sync]').forEach(cell=>{if(aliases.includes(cell.dataset.sync)&&!(cell.dataset.independentAdscrito&&cell.hasAttribute('data-ov')))cell.removeAttribute('data-ov');}));
+ Object.values(BUILT).forEach(root=>root.querySelectorAll('[data-sync]').forEach(cell=>{if(aliases.includes(cell.dataset.sync)&&!((cell.dataset.independentAdscrito||cell.dataset.sync==='medico'||cell.dataset.sync==='clinica')&&cell.hasAttribute('data-ov')))cell.removeAttribute('data-ov');}));
 }
 function bindCaptureCells(key,root){
  if(key==='repCx'){
@@ -9678,9 +9678,14 @@ document.addEventListener('input',e=>{
   BUILT[key]?.querySelectorAll('[data-sync="diagnostico"]').forEach(c=>{if(c.dataset.part||c.dataset.sideDatePart)return;const sp=c.firstElementChild;if(!sp)return;if(same){c.removeAttribute('data-ov');}else{sp.textContent=v;c.setAttribute('data-ov','');}shrinkOne(c);if(c.classList.contains('fit'))fitOne(c);});
   if(key==='repCx'){try{renderFormat(key);}catch(_){}}else refreshMirror(key);if(same&&!v.trim())syncCaptureControls();try{dxSideBtn(el,!same);}catch(_){}return;
  }
+ if(field==='medico'||field==='clinica'){   /* 13.78 · solo en este formato */
+  const main=String($(field).value||'').trim(),v=el.value.toUpperCase(),same=!v.trim()||v.trim()===main.toUpperCase();
+  BUILT[key]?.querySelectorAll('[data-sync="'+field+'"]').forEach(c=>{if(c.dataset.part||c.dataset.sideDatePart)return;const sp=c.firstElementChild;if(!sp)return;if(same){c.removeAttribute('data-ov');sp.textContent=main;}else{sp.textContent=v;c.setAttribute('data-ov','');}shrinkOne(c);if(c.classList.contains('fit'))fitOne(c);});
+  refreshMirror(key);return;
+ }
  const source=$(field);source.value=el.value;clearLinkedOverrides(field);source.dispatchEvent(new Event('input',{bubbles:true}));if(el.value!==source.value)el.value=source.value;
 });
-document.addEventListener('change',e=>{const el=e.target.closest?.('[data-side-field="medico"]');if(el)$('medico').dispatchEvent(new Event('change',{bubbles:true}));});
+/* 13.78 · el Adscrito del panel de un formato ya no toca el del paciente: no se dispara el cambio del principal */
 
 /* v2.04 · Texto ajustado a los renglones del formato original. */
 function prepareRequestedText204(key,root){
@@ -10887,8 +10892,8 @@ function dxPromoteAsk(v,after){
   let d=document.getElementById('dxAsk');
   if(d&&d._v===v) return;
   if(!d){d=document.createElement('div');d.id='dxAsk';d.setAttribute('role','alertdialog');d.setAttribute('aria-modal','false');document.body.appendChild(d);}
-  d._v=v; d.className='dx2';
-  d.innerHTML='<div class="dxa-h"><span class="dxa-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h4"/></svg></span><div><p class="dxa-q">¿Cambiar el diagnóstico en el Censo?</p><div class="dxa-s">En este formato escribiste un diagnóstico distinto al del Censo.</div></div></div><div class="dxa-cmp"><div class="dxa-c dxa-old"><small>Ahora en el Censo</small>'+esc(old||'—')+'</div><span class="dxa-ar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><div class="dxa-c dxa-new"><small>Lo que escribiste</small>'+esc(v)+'</div></div><div class="dxa-b"><button type="button" class="dxa-no"><b>No, solo en este formato</b><span>El Censo se queda igual</span></button><button type="button" class="dxa-si"><b>Sí, cambiar en el Censo</b><span>Se usa en el Censo y la hoja de datos</span></button></div>';
+  d._v=v; d.className='dx2 dx3';
+  d.innerHTML='<div class="dxa-h"><span class="dxa-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h4"/></svg></span><div><p class="dxa-q">Cambiar diagnóstico en Censo</p><div class="dxa-s">En este formato escribiste uno distinto al del Censo.</div></div></div><div class="dxa-bd"><div class="dxa-cmp"><div class="dxa-c dxa-old"><small>Ahora en el Censo</small>'+esc(old||'—')+'</div><span class="dxa-ar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><div class="dxa-c dxa-new"><small>Lo que escribiste</small>'+esc(v)+'</div></div><div class="dxa-b"><button type="button" class="dxa-no"><b>No, solo en este formato</b><span>El Censo se queda igual</span></button><button type="button" class="dxa-si"><b>Sí, cambiar en el Censo</b><span>Se usa en el Censo y la hoja de datos</span></button></div></div>';
   const close=()=>{d.remove();};
   d.querySelector('.dxa-no').onclick=()=>{window.__dxNo.add(k);close();try{notify('El diagnóstico del Censo no cambió. Lo escrito queda solo en este formato.','info',{ms:4000});}catch(_){}};
   d.querySelector('.dxa-si').onclick=()=>{close();inp.value=v;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));try{after&&after();}catch(_){}try{syncCaptureControls();}catch(_){}try{notify('Diagnóstico del Censo actualizado.','ok');}catch(_){}};
@@ -10921,6 +10926,8 @@ function onSheetInput(e){
   const sp=e.target.closest(".c > span"); if(!sp) return;
   const cell=sp.parentElement;
   if(cell.dataset.independentAdscrito){cell.setAttribute('data-ov','');shrinkOne(cell);syncCaptureControls();refreshMirror(current);return;}
+  /* 13.78 · Adscrito y clínica escritos en un formato oficial son solo de ese formato: no cambian el adscrito ni la clínica a cargo del paciente (Censo / hoja de datos) */
+  if((cell.dataset.sync==='medico'||cell.dataset.sync==='clinica')&&!cell.dataset.part&&!cell.dataset.sideDatePart){const main=String($(cell.dataset.sync)?.value||'').trim(),txt=sp.textContent.trim();if(txt&&txt.toUpperCase()===main.toUpperCase())cell.removeAttribute('data-ov');else cell.setAttribute('data-ov','');shrinkOne(cell);if(cell.classList.contains('fit'))fitOne(cell);try{syncCaptureControls();}catch(_){}if(current)refreshMirror(current);return;}
   if(cell.dataset.sync==='diagnostico'&&!cell.dataset.part&&!cell.dataset.sideDatePart){
     const main=String($('diagnostico')?.value||'').trim(),txt=sp.textContent.trim();
     if(!txt||txt.toUpperCase()===main.toUpperCase()){cell.removeAttribute('data-ov');}else cell.setAttribute('data-ov','');
@@ -14037,6 +14044,11 @@ R.addEventListener("keydown",e=>{ const t=e.target; if(!ppIsPT(t)||e.isComposing
   else if(e.key==="ArrowUp"&&row.previousElementSibling&&t.selectionStart===0&&t.selectionEnd===0){ e.preventDefault(); foc(row.previousElementSibling); }
   else if(e.key==="ArrowDown"&&row.nextElementSibling&&t.selectionStart===t.value.length){ e.preventDefault(); foc(row.nextElementSibling); } });
 R.addEventListener("mousedown",e=>{ if(e.target.closest&&e.target.closest(".pp-px")) e.preventDefault(); });   /* la tacha no abre el teclado */
+/* 13.78 · Clic en cualquier parte del recuadro de pendientes (no solo sobre el renglón de texto): el foco va al renglón tocado (o al último), nunca a la tarjeta del paciente. Antes el foco se quedaba en la tarjeta y al escribir la barra espaciadora desplazaba la página y Enter abría al paciente. */
+R.addEventListener("mousedown",e=>{ if(e.button!==0) return; const box=e.target.closest&&e.target.closest(".pp-pend"); if(!box||!R.contains(box)||e.target.closest("textarea,input,button,a,label,select")) return;
+  const rows=[...box.querySelectorAll(".pp-pi")]; if(!rows.length) return; const y=e.clientY; let row=null;
+  for(const r of rows){ const b=r.getBoundingClientRect(); if(y<=b.bottom){ row=r; break; } } row=row||rows[rows.length-1]; const t=row.querySelector(".pp-pt"); if(!t) return;
+  e.preventDefault(); try{ t.focus({preventScroll:true}); const n=t.value.length; t.setSelectionRange(n,n); }catch(_){} });
 R.addEventListener("click",e=>{ const x=e.target.closest&&e.target.closest(".pp-px"); if(!x) return; const row=x.closest(".pp-pi"), c=ppPCont(row); if(!c) return; row.remove(); ppPendSet(c,ppPendRead(c).filter(r=>String(r.t).trim())); ppPendSave(c); });
 R.addEventListener("paste",e=>{ const t=e.target; if(!ppIsPT(t)) return; const tx=(e.clipboardData&&e.clipboardData.getData("text"))||""; if(!/\r?\n/.test(tx)) return; const c=ppPCont(t), row=t.closest(".pp-pi"); if(!c||!row) return; e.preventDefault();
   const parts=tx.split(/\r?\n/).map(x=>x.replace(/^\s*[•✔✓☑☐▪◦\-*]+\s*/,"").trim()).filter(Boolean); if(!parts.length) return;
@@ -26621,6 +26633,8 @@ html[data-theme="dark"] #dxAsk.dx2{border-color:#B48526}
 html[data-theme="dark"] #dxAsk.dx2 .dxa-no{background:#3B4046;border-color:#5E6670;color:#dce7f2}
 html[data-theme="dark"] #dxAsk.dx2 .dxa-si{background:#2E8555;border-color:#2E8555;color:#fff}
 @media (max-width:520px){#dxAsk.dx2 .dxa-b{flex-direction:column}#dxAsk.dx2 .dxa-q{font-size:16px}}
+/* 13.78 · Aviso «Cambiar diagnóstico en Censo» más compacto: encabezado con el ámbar de énfasis y título en negritas; mismo funcionamiento */
+#dxAsk.dx2.dx3{padding:0;width:min(460px,calc(100vw - 24px));border:1.5px solid #e0a526;border-radius:16px;box-shadow:0 14px 34px rgba(80,55,0,.22),0 2px 6px rgba(0,0,0,.08);overflow:auto}#dxAsk.dx3 .dxa-h{gap:10px;padding:10px 14px;background:linear-gradient(180deg,#fff6e2,#ffedc7);border-bottom:1px solid #f0d38f}#dxAsk.dx3 .dxa-ic{flex:0 0 32px;height:32px;border-radius:10px;background:#e0a526;color:#fff}#dxAsk.dx3 .dxa-ic svg{width:18px;height:18px}#dxAsk.dx2.dx3 .dxa-q{font-weight:800;font-size:15.5px;line-height:1.2;color:#7a4f00;letter-spacing:.005em}#dxAsk.dx2.dx3 .dxa-s{font-size:12px;color:#8b6a2b;margin-top:1px}#dxAsk.dx3 .dxa-bd{padding:11px 14px 13px}#dxAsk.dx3 .dxa-cmp{margin-top:0;gap:6px}#dxAsk.dx2.dx3 .dxa-c{font-size:12.5px;line-height:1.3;padding:7px 10px;border-radius:10px;max-height:120px}#dxAsk.dx3 .dxa-c small{font-size:10px;margin-bottom:3px}#dxAsk.dx3 .dxa-ar svg{width:16px;height:16px}#dxAsk.dx2.dx3 .dxa-b{margin-top:10px;gap:8px}#dxAsk.dx2.dx3 .dxa-no,#dxAsk.dx2.dx3 .dxa-si{min-height:44px;padding:8px 10px;gap:1px;border-radius:10px}#dxAsk.dx2.dx3 .dxa-no b,#dxAsk.dx2.dx3 .dxa-si b{font-weight:700;font-size:13px;line-height:1.15}#dxAsk.dx2.dx3 .dxa-no span,#dxAsk.dx2.dx3 .dxa-si span{font-size:11px}html[data-theme="dark"] #dxAsk.dx2.dx3{border-color:#B48526;box-shadow:0 14px 34px rgba(0,0,0,.45)}html[data-theme="dark"] #dxAsk.dx3 .dxa-h{background:linear-gradient(180deg,#42361d,#3a2f19);border-bottom-color:#5e4b22}html[data-theme="dark"] #dxAsk.dx3 .dxa-ic{background:#B48526;color:#1f1a10}html[data-theme="dark"] #dxAsk.dx2.dx3 .dxa-q{color:#F2CD7E}html[data-theme="dark"] #dxAsk.dx2.dx3 .dxa-s{color:#D2B781}@media (max-width:520px){#dxAsk.dx2.dx3 .dxa-b{flex-direction:row}#dxAsk.dx2.dx3 .dxa-q{font-size:15px}#dxAsk.dx2.dx3 .dxa-c{max-height:84px}}
 
 /* 13.16 · Estado de guardado dentro de la Hoja de datos (la cintilla con #syncSt queda tapada detrás de la hoja) */
 .hs-sv{flex:0 0 auto;display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 14px 0 10px;border-radius:999px;border:1px solid transparent;font:600 13px/1.15 var(--rd-sans,system-ui);white-space:nowrap;cursor:default;transition:background-color .25s,color .25s,border-color .25s;-webkit-user-select:none;user-select:none}
