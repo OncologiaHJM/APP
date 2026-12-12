@@ -187,6 +187,7 @@ setInterval(()=>{if(!child()&&B.ses&&!document.hidden)B.refresh();},300000);
 let anaShown=false,anaT=0;setInterval(()=>{try{if(child())return;const S=window.__hjmAnaS;if(!S||!S.run)return;const T={x:S.done},P={f:S.f,p:S.p};const d=document.getElementById('dlgStats'),open=!!(d&&d.open),keys=Object.keys(T||{}),busy=keys.length&&keys.some(k=>!T[k]);let el=document.getElementById('betaAna');
  if(!el){el=document.createElement('div');el.id='betaAna';el.setAttribute('role','status');el.hidden=true;document.body.appendChild(el);}
  if(busy&&!open){const f=(P&&P.f)||{},p=(P&&P.p)||{};el.textContent='Analizando pacientes…'+(f.t?' '+f.d+' de '+f.t:'')+(p.t?' · pendientes '+p.d+'/'+p.t:'');el.className='';el.hidden=false;anaShown=true;clearTimeout(anaT);}
+ else if(!busy&&anaShown&&!open&&window.__hjmAnaCancel){anaShown=false;clearTimeout(anaT);el.hidden=true;}
  else if(!busy&&anaShown&&!open){anaShown=false;el.textContent='✓ Análisis de pacientes terminado';el.className='ok';el.hidden=false;clearTimeout(anaT);anaT=setTimeout(()=>{el.hidden=true;},5000);}
  else if(open&&!el.hidden){el.hidden=true;anaShown=busy;}}catch(_){}},700);
 let pdT=null;document.addEventListener('pointerdown',e=>{pdT=e.target;},true);
@@ -368,7 +369,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.74">
+<meta name="application-version" content="13.75">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3040,7 +3041,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.74 · Fecha de publicación: 11.12.26</div>
+  <div class="app-footer-version">Versión 13.75 · Fecha de publicación: 11.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="119">Código del servidor: versión por confirmar al conectar · esta app espera la 119</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -20446,7 +20447,7 @@ tab=isTechAdminRecord(userRecord(sessionUserName()))?"stats":"cfg";
 if(!accessHasPanel()){openCfg();return;}
 usrQ='';DETV=null;svTab='res';CFG_ONLY=false;const dlg=$s('dlgStats');dlg.classList.remove('cfg-only');$s('stTitle').textContent='Panel de Control';$s('stSub').textContent='Solo visible para '+userName();
 if(!accessPanelTab(tab))tab=['stats','cmt','err','idx','usr','pend','cfg'].find(accessPanelTab)||'cfg';
-const run=++STATS_RUN;STATS_ISSUES=[];PROG={};
+const run=++STATS_RUN;STATS_ISSUES=[];PROG={};try{window.__hjmAnaCancel=false;}catch(_){}
 TASK={stats:!driveOK(),pac:!driveOK()||!canPerm('ver_estadisticas'),pend:!driveOK()||!canPerm('administrar_sistema'),err:!driveOK()||!canPerm('ver_errores')};
 setTimeout(()=>{try{cenAutoImport(true);}catch(_){}},1500);
 if(!dlg.open)dlg.showModal();try{updStatus();}catch(_){} await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));   /* 10.91 · la ventana se pinta antes de calcular */
@@ -20456,7 +20457,7 @@ let rq=0; const renderSoon=()=>{ if(rq) return; rq=requestAnimationFrame(()=>{ r
 const later=(ms,fn)=>()=>new Promise(r=>setTimeout(r,ms)).then(()=>run===STATS_RUN&&$s('dlgStats').open?fn():null);
 /* 13.25 · una tarea que pasa de su tiempo pero sigue viva se anuncia como «sigue cargando» y el aviso se quita solo al terminar; las cuatro tareas corren en fila (antes a la vez: ~10 llamadas simultáneas a Apps Script) */
 const task=async(key,label,fn)=>{if(TASK[key])return;const p=Promise.resolve().then(fn);try{await statsWait(p,key==='pac'||key==='err'?240000:90000);}catch(error){if(run===STATS_RUN){if(/no respondió a tiempo/.test(String(error&&error.message))){const tag=label+': sigue cargando, Google está lento';STATS_ISSUES.push(tag);p.then(()=>{if(run===STATS_RUN){STATS_ISSUES=STATS_ISSUES.filter(x=>x!==tag);updStatus();renderSoon();}},err=>{if(run===STATS_RUN){STATS_ISSUES=STATS_ISSUES.map(x=>x===tag?label+': '+friendly(err):x);updStatus();}});}else STATS_ISSUES.push(label+': '+friendly(error));}}finally{if(run===STATS_RUN){taskDone(key);if(['stats','pac','err','pend'].includes(tab))renderSoon();}}};
-const fila=async list=>{ for(const t of list){ if(run!==STATS_RUN||!$s('dlgStats').open){ list.forEach(x=>{ TASK[x[0]]=true; }); return; } await task(...t); } };
+const fila=async list=>{ for(const t of list){ if(run!==STATS_RUN||!$s('dlgStats').open){ list.forEach(x=>{ TASK[x[0]]=true; }); if(run===STATS_RUN){ try{ window.__hjmAnaCancel=true; PROG={}; updStatus(); }catch(_){} } return; } await task(...t); } };   /* 13.75 · al cerrar el Panel a medias se avisa al indicador: antes «Analizando pacientes…» se quedaba para siempre */
 await fila([
  ['stats','Estadísticas',async()=>{await loadRemote();if(syncMsg&&!/^Otro equipo/.test(syncMsg))throw Error(syncMsg);}],
  ['pend','Pendientes',async()=>{pendData=await scanPend(sink('pend','pendientes'));updPendBadge();}],
