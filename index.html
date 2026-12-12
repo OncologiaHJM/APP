@@ -369,7 +369,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.79">
+<meta name="application-version" content="13.80">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3041,7 +3041,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.79 · Fecha de publicación: 12.12.26</div>
+  <div class="app-footer-version">Versión 13.80 · Fecha de publicación: 12.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="121">Código del servidor: versión por confirmar al conectar · esta app espera la 121</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -4385,6 +4385,12 @@ html:root body #view-data #datos#datos>fieldset:not(.cen-mode):not(.cen-dlg)>.gr
 html:root body #view-data #datos#datos>fieldset:not(.cen-mode):not(.cen-dlg)>.grid>.f.dxia-f:has(#tnmIAOut){order:36!important;grid-column:span 3!important}
 @media (max-width:620px){html:root body #view-data #datos#datos>fieldset:not(.cen-mode):not(.cen-dlg)>.grid>.f.dxia-f:has(#dxIAOut),html:root body #view-data #datos#datos>fieldset:not(.cen-mode):not(.cen-dlg)>.grid>.f.dxia-f:has(#tnmIAOut){grid-column:1/-1!important}}
 html:root body #datos#datos>fieldset.cen-mode>.grid>.f.dxia-f,html:root body #datos#datos>fieldset.cen-dlg>.grid>.f.dxia-f{display:none!important}
+/* 13.80 · Agregar Últimos Laboratorios (Indicaciones) */
+.rich-tools .cl-lastlabs{margin-left:auto;display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:4px 12px;border-radius:999px;font:inherit;font-size:13px;font-weight:700;color:#1F3B73;cursor:pointer;white-space:nowrap}
+.rich-tools .cl-lastlabs>.gm-ico{width:16px;height:16px;flex:none}
+.rich-tools .gm-gen~.cl-lastlabs{margin-left:6px}
+html[data-theme="dark"] .rich-tools .cl-lastlabs{color:#DCE6FA}
+@media (max-width:520px){.rich-tools .cl-lastlabs{margin-left:0;flex-basis:100%;justify-content:center}}
 /* 13.54 · Botones de IA: mismo marco vivo (rojo, morado, azul) en todos, sin resplandor (13.57) */
 html:root body :is(button:has(> .gm-ico),.gm-fill,#ccGo,#idLeer):not(.gm-undo):not(.busy):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_){--gmb:#fff;border:1.5px solid transparent!important;background:linear-gradient(var(--gmb),var(--gmb)) padding-box,linear-gradient(110deg,#F0464A,#9B72CB,#3186FF) border-box!important;background-size:100% 100%,100% 100%!important;background-position:0 0,0 0!important}
 html:root body :is(button:has(> .gm-ico),.gm-fill,#ccGo,#idLeer):not(.gm-undo):not(.busy):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(:disabled){box-shadow:none!important}
@@ -13474,14 +13480,15 @@ async function ppCensusPrint(){
       let ed=""; try{ ed=edad(fn,todayStr()); }catch(_){}
       const cama=String(m.cama||"").trim().replace(/^UCI\s*/i,"UCI ");
       const c=[cama,ppCenName(m.nombre),ed,expOf(f),fn,ppCensusAds(m.adscrito),ppCenDx(m.dx||d.diagnostico),ppCensusClin(f),ppCensusEH(ing),ing], pend=ppPendPrint(ppRowPend(f));
-      return "<tr>"+c.map(x=>"<td>"+esc(String(x))+"</td>").join("")+'<td class="pend">'+esc(pend)+"</td></tr>"; };
-    const sec=t=>`<tr class="sec"><td colspan="11">${t}</td></tr>`;
+      /* 13.80 · columna LABS (la misma del Censo), solo en esta impresión */ let labs=String(d.censoLabs||"").trim(); try{ const o=typeof CEN_OVR!=="undefined"&&CEN_OVR.get(f.id); if(o&&o.censoLabs!=null) labs=String(o.censoLabs).trim(); }catch(_){}
+      return "<tr>"+c.map(x=>"<td>"+esc(String(x))+"</td>").join("")+'<td class="labs">'+esc(labs)+'</td><td class="pend">'+esc(pend)+"</td></tr>"; };
+    const sec=t=>`<tr class="sec"><td colspan="12">${t}</td></tr>`;
     const inMain=f=>{ const c=String(f.meta.cama||"").trim(), n=camaNum(c); return n!=null&&n>=150&&n<=197&&!/^UCI/i.test(c); };
     const main=hosp.filter(inMain), per=hosp.filter(f=>!inMain(f));
     let body=main.map(row).join("");
     if(per.length) body+=sec("Periféricos")+per.map(row).join("");
     let fonts=""; try{ for(const ss of document.styleSheets){ let rules; try{ rules=ss.cssRules; }catch(_){ continue; } for(const r of rules){ if(r.type===5&&/HJM Calibri|HJM Censo Condensado/.test(r.style.getPropertyValue("font-family"))) fonts+=r.cssText+"\n"; } } }catch(_){}
-    const cols=[["Cama",5],["Nombre",13.5],["Edad",4.7],["EXP",7],["F. NAC",7],["Adscrito",8],["Diagnóstico",21],["Clínica",6.3],["EH",3.5],["Ingreso",7.5],["Pendientes",16.5]];
+    const cols=[["Cama",4.5],["Nombre",12],["Edad",4.6],["EXP",6.5],["F. NAC",6.5],["Adscrito",7],["Diagnóstico",15],["Clínica",5.5],["EH",3],["Ingreso",6.5],["Labs",14.4],["Pendientes",14.5]];
     const html=`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Lista ${esc(todayStr())}</title><style>
 ${fonts}
 @page{size:letter landscape;margin:8mm 8mm}
@@ -13496,9 +13503,10 @@ tr{page-break-inside:avoid;break-inside:avoid}
 .t2 th{font-size:12pt;font-weight:700}
 .sec td{font-weight:700}
 td.pend{text-align:left;white-space:pre-wrap;font-size:9pt}
+td.labs{text-align:left;white-space:pre-wrap;font-size:8.5pt}
 *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .t1 th,.t2 th,.sec td{background:#d9d9d9!important}
-</style><style>.qx-c-act>.qx-auth-pair,.qd-step .row.qx-auth-pair{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;width:100%}.qx-auth-pair>.qx-btn{grid-column:auto!important;width:100%;min-width:0;margin:0}.chemo-picker{border:1px solid #ccdbea;border-radius:16px;color:#183150;width:min(92vw,30rem);padding:1.2rem}.chemo-picker input,.chemo-picker button{width:100%;padding:.7rem;margin:.25rem 0}</style></head><body><table><colgroup>${cols.map(c=>`<col style="width:${c[1]}%">`).join("")}</colgroup><thead><tr class="t1"><th colspan="11">${esc(todayStr())}</th></tr><tr class="t2">${cols.map(c=>`<th>${esc(c[0])}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table>
+</style><style>.qx-c-act>.qx-auth-pair,.qd-step .row.qx-auth-pair{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;width:100%}.qx-auth-pair>.qx-btn{grid-column:auto!important;width:100%;min-width:0;margin:0}.chemo-picker{border:1px solid #ccdbea;border-radius:16px;color:#183150;width:min(92vw,30rem);padding:1.2rem}.chemo-picker input,.chemo-picker button{width:100%;padding:.7rem;margin:.25rem 0}</style></head><body><table><colgroup>${cols.map(c=>`<col style="width:${c[1]}%">`).join("")}</colgroup><thead><tr class="t1"><th colspan="12">${esc(todayStr())}</th></tr><tr class="t2">${cols.map(c=>`<th>${esc(c[0])}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table>
 
 
 
@@ -14322,8 +14330,36 @@ function changeClinicalCase(button){
 document.addEventListener('mousedown',e=>{if(e.target.closest('[data-rich-case]'))e.preventDefault();});
 document.addEventListener('click',e=>{const button=e.target.closest('[data-rich-case]');if(button)changeClinicalCase(button);});
 function clinicalRichField(id,label,value,{content=false,large=false}={}){
-  return `<div class="clinical-field main-text clinical-${id}">${/^cl(?:2)?-dieta$/.test(id)?`<div class="clinical-shortcut-head"><span class="clinical-label">${label}</span><span class="clinical-shortcuts" role="group" aria-label="Elegir dieta">${["Normal","Líquida","Ayuno"].map(option=>`<button type="button" data-diet-preset-editor="${id}" data-diet-preset="${option.toLocaleUpperCase('es-MX')}" title="Reemplazar toda la dieta por ${option.toLocaleUpperCase('es-MX')}">${option}</button>`).join("")}</span></div>`:/^cl(?:2)?-cuidados$/.test(id)?`<div class="clinical-shortcut-head"><span class="clinical-label">${label}</span><span class="clinical-shortcuts" role="group" aria-label="Texto predeterminado"><button type="button" data-default-care-editor="${id}" title="Reemplazar cuidados generales por el texto predeterminado">Predeterminado</button></span></div>`:`<span class="clinical-label">${label}</span>`}<div class="rich-box"><div class="rich-tools">${content?`<button type="button" data-rich-font="-1" title="Disminuir el tamaño de letra de la nota impresa" aria-label="Disminuir tamaño de letra">A−</button><span id="cl-fs-lbl" title="Tamaño de letra de la nota impresa" style="align-self:center;font-size:11px;font-weight:700;color:#64676B;min-width:38px;text-align:center">100 %</span><button type="button" data-rich-font="1" title="Aumentar el tamaño de letra de la nota impresa" aria-label="Aumentar tamaño de letra">A+</button>`:""}<button type="button" data-rich-command="bold" data-rich-editor="${id}" title="Negrita"><strong>B</strong></button><button type="button" data-rich-command="underline" data-rich-editor="${id}" title="Subrayado"><u>S</u></button><button type="button" data-rich-command="insertUnorderedList" data-rich-editor="${id}" title="Agregar viñetas">• Lista</button><button type="button" data-rich-case="toggle" data-rich-editor="${id}" title="Alternar mayúsculas/minúsculas en la selección o todo el cuadro" aria-label="Alternar mayúsculas y minúsculas">A/a</button>${id==="cl-contenido"?'<button type="button" class="rich-copy-last" data-copy-last-note title="Copiar contenido, Adscrito y Otros de la última nota (no crea ni modifica notas)">Copiar última nota</button><button type="button" class="rich-base-note" data-base-note hidden title="Reemplazar el contenido por el texto base de esta nota">Reiniciar</button><button type="button" class="rich-clear-content" data-clear-note-content aria-live="polite" title="Borrar solo el contenido de la nota">Borrar todo</button>':""}</div><div id="${id}" class="rich-editor${content?" content":""}${large?" indication-large":""}" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Escribe aquí...">${clinicalRichHTML(value)}</div></div></div>`;
+  return `<div class="clinical-field main-text clinical-${id}">${/^cl(?:2)?-dieta$/.test(id)?`<div class="clinical-shortcut-head"><span class="clinical-label">${label}</span><span class="clinical-shortcuts" role="group" aria-label="Elegir dieta">${["Normal","Líquida","Ayuno"].map(option=>`<button type="button" data-diet-preset-editor="${id}" data-diet-preset="${option.toLocaleUpperCase('es-MX')}" title="Reemplazar toda la dieta por ${option.toLocaleUpperCase('es-MX')}">${option}</button>`).join("")}</span></div>`:/^cl(?:2)?-cuidados$/.test(id)?`<div class="clinical-shortcut-head"><span class="clinical-label">${label}</span><span class="clinical-shortcuts" role="group" aria-label="Texto predeterminado"><button type="button" data-default-care-editor="${id}" title="Reemplazar cuidados generales por el texto predeterminado">Predeterminado</button></span></div>`:`<span class="clinical-label">${label}</span>`}<div class="rich-box"><div class="rich-tools">${content?`<button type="button" data-rich-font="-1" title="Disminuir el tamaño de letra de la nota impresa" aria-label="Disminuir tamaño de letra">A−</button><span id="cl-fs-lbl" title="Tamaño de letra de la nota impresa" style="align-self:center;font-size:11px;font-weight:700;color:#64676B;min-width:38px;text-align:center">100 %</span><button type="button" data-rich-font="1" title="Aumentar el tamaño de letra de la nota impresa" aria-label="Aumentar tamaño de letra">A+</button>`:""}<button type="button" data-rich-command="bold" data-rich-editor="${id}" title="Negrita"><strong>B</strong></button><button type="button" data-rich-command="underline" data-rich-editor="${id}" title="Subrayado"><u>S</u></button><button type="button" data-rich-command="insertUnorderedList" data-rich-editor="${id}" title="Agregar viñetas">• Lista</button><button type="button" data-rich-case="toggle" data-rich-editor="${id}" title="Alternar mayúsculas/minúsculas en la selección o todo el cuadro" aria-label="Alternar mayúsculas y minúsculas">A/a</button>${/^cl(?:2)?-pendientes$/.test(id)?`<button type="button" class="cl-lastlabs" data-last-labs="${id}" title="Agrega debajo de lo escrito la línea de laboratorios más reciente del paciente (no borra nada)">${(typeof window.__gmIco==="function"&&window.__gmIco())||""}<span>Agregar Últimos Laboratorios</span></button>`:""}${id==="cl-contenido"?'<button type="button" class="rich-copy-last" data-copy-last-note title="Copiar contenido, Adscrito y Otros de la última nota (no crea ni modifica notas)">Copiar última nota</button><button type="button" class="rich-base-note" data-base-note hidden title="Reemplazar el contenido por el texto base de esta nota">Reiniciar</button><button type="button" class="rich-clear-content" data-clear-note-content aria-live="polite" title="Borrar solo el contenido de la nota">Borrar todo</button>':""}</div><div id="${id}" class="rich-editor${content?" content":""}${large?" indication-large":""}" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Escribe aquí...">${clinicalRichHTML(value)}</div></div></div>`;
 }
+/* 13.80 · Indicaciones › Pendientes / Laboratorios / Otros: «Agregar Últimos Laboratorios» copia la línea de laboratorios más reciente del paciente
+   (LABS del censo y LABORATORIOS del resumen, lo que ya está en la hoja de datos: no usa el servidor ni Gemini), con la fecha en negritas, debajo de lo escrito. */
+function clLastLabsLine(){
+  const fk=t=>{ const m=/(\d{2})\.(\d{2})\.(\d{2,4})/.exec(t); return m?(+String(m[3]).slice(-2))*10000+(+m[2])*100+(+m[1]):-1; };
+  const clean=l=>String(l||"").replace(/\r/g,"").replace(/^\s*[-•*▪◦]\s+/,"").replace(/\*\*/g,"").replace(/\s+/g," ").trim();
+  const cands=[];
+  String(($("censoLabs")||{}).value||"").split(/\n+/).map(clean).filter(Boolean).forEach((l,i)=>cands.push({l,k:fk(l),o:i}));
+  const rs=String(($("resumen")||{}).value||"").replace(/\r/g,"").split("\n"), isH=l=>/^\s*(#{1,4}\s*)?(\*\*)?\s*[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ /().,-]{2,}:?\s*(\*\*)?\s*:?\s*$/.test(l)&&!/\d/.test(l);
+  const h=rs.findIndex(l=>isH(l)&&/LABORATORIO/i.test(l));
+  if(h>=0){ for(let e=h+1;e<rs.length&&!isH(rs[e]);e++){ const l=clean(rs[e]); if(l) cands.push({l,k:fk(l),o:1000+e}); } }
+  if(!cands.length) return null;
+  cands.sort((a,b)=>(b.k-a.k)||(a.o-b.o)); return cands[0].l;
+}
+function clLastLabsHTML(line){
+  const m=/^(.*?)(\d{2}\.\d{2}\.\d{2,4}\s*:?)(.*)$/.exec(line);
+  return m?esc(m[1])+"<strong>"+esc(m[2].trim())+"</strong>"+(m[3].trim()?" "+esc(m[3].trim().replace(/^:\s*/,"")):""):esc(line);
+}
+document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("[data-last-labs]"); if(!b) return; e.preventDefault();
+  const ed=$(b.dataset.lastLabs); if(!ed) return; const line=clLastLabsLine();
+  if(!line){ try{ notify("Este paciente aún no tiene laboratorios en LABS del censo ni en el resumen.","info",{ms:5000}); }catch(_){} return; }
+  const item=clLastLabsHTML(line);
+  const norm=t=>String(t||"").replace(/\s+/g," ").trim().toUpperCase();
+  if(norm(ed.textContent).includes(norm(line))){ try{ notify("Esos laboratorios ya están en el cuadro.","info",{ms:4000}); }catch(_){} return; }
+  const last=[...ed.childNodes].reverse().find(n=>!(n.nodeType===3&&!n.nodeValue.trim())&&!(n.nodeType===1&&n.tagName==="BR"));
+  if(last&&last.nodeType===1&&/^(UL|OL)$/.test(last.tagName)) last.insertAdjacentHTML("beforeend","<li>"+item+"</li>");
+  else ed.insertAdjacentHTML("beforeend","<ul><li>"+item+"</li></ul>");
+  ed.dispatchEvent(new Event("input",{bubbles:true}));
+  try{ notify("Últimos laboratorios agregados.","ok",{ms:3000}); }catch(_){} });
 function setClinicalDiet(id,value){
   if(!/^cl(?:2)?-dieta$/.test(id)||!["NORMAL","LÍQUIDA","AYUNO"].includes(value))return;
   const editor=$(id);if(!editor)return;
