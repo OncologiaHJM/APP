@@ -369,7 +369,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.81">
+<meta name="application-version" content="13.82">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3041,7 +3041,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.81 · Fecha de publicación: 12.12.26</div>
+  <div class="app-footer-version">Versión 13.82 · Fecha de publicación: 12.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="121">Código del servidor: versión por confirmar al conectar · esta app espera la 121</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -13488,11 +13488,11 @@ async function ppCensusPrint(){
     let body=main.map(row).join("");
     if(per.length) body+=sec("Periféricos")+per.map(row).join("");
     let fonts=""; try{ for(const ss of document.styleSheets){ let rules; try{ rules=ss.cssRules; }catch(_){ continue; } for(const r of rules){ if(r.type===5&&/HJM Calibri|HJM Censo Condensado/.test(r.style.getPropertyValue("font-family"))) fonts+=r.cssText+"\n"; } } }catch(_){}
-    const cols=[["Cama",4.5],["Nombre",12],["Edad",4.6],["EXP",6.5],["F. NAC",6.5],["Adscrito",7],["Diagnóstico",15],["Clínica",5.5],["EH",3],["Ingreso",6.5],["Labs",14.4],["Pendientes",14.5]];
+    const cols=[["Cama",5],["Nombre",12],["Edad",4.6],["EXP",6.5],["F. NAC",6.5],["Adscrito",7.5],["Diagnóstico",14],["Clínica",6],["EH",3],["Ingreso",7],["Labs",13.4],["Pendientes",14.5]];
     const html=`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Lista ${esc(todayStr())}</title><style>
 ${fonts}
 @page{size:letter landscape;margin:8mm 8mm}
-html{--k:1}
+html{--k:1;--kl:1}
 html,body{margin:0;padding:0;background:#fff;color:#000}
 body{font-family:"HJM Calibri",Calibri,Carlito,"Segoe UI",Arial,sans-serif}
 table{width:100%;border-collapse:collapse;table-layout:fixed}
@@ -13501,10 +13501,10 @@ thead{display:table-header-group}
 tr{page-break-inside:avoid;break-inside:avoid}
 .t1 th,.t2 th,.sec td{text-transform:uppercase;background:#e7e7e7}
 .t1 th{font-size:calc(11pt*var(--k));font-weight:700;padding:calc(4px*var(--k))}
-.t2 th{font-size:calc(12pt*var(--k));font-weight:700}
+.t2 th{font-size:calc(11pt*var(--k));font-weight:700;overflow-wrap:normal;word-break:keep-all}
 .sec td{font-weight:700}
 td.pend{text-align:left;white-space:pre-wrap;font-size:calc(9pt*var(--k))}
-td.labs{text-align:left;white-space:pre-wrap;font-size:calc(8.5pt*var(--k))}
+td.labs{text-align:left;white-space:pre-wrap;font-size:calc(8.5pt*var(--kl));line-height:1.1}
 *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .t1 th,.t2 th,.sec td{background:#d9d9d9!important}
 </style><style>.qx-c-act>.qx-auth-pair,.qd-step .row.qx-auth-pair{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;width:100%}.qx-auth-pair>.qx-btn{grid-column:auto!important;width:100%;min-width:0;margin:0}.chemo-picker{border:1px solid #ccdbea;border-radius:16px;color:#183150;width:min(92vw,30rem);padding:1.2rem}.chemo-picker input,.chemo-picker button{width:100%;padding:.7rem;margin:.25rem 0}</style></head><body><table><colgroup>${cols.map(c=>`<col style="width:${c[1]}%">`).join("")}</colgroup><thead><tr class="t1"><th colspan="12">${esc(todayStr())}</th></tr><tr class="t2">${cols.map(c=>`<th>${esc(c[0])}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table>
@@ -13514,11 +13514,14 @@ td.labs{text-align:left;white-space:pre-wrap;font-size:calc(8.5pt*var(--k))}
 </body></html>`.replace("","");
     const fr=document.createElement("iframe"); fr.setAttribute("aria-hidden","true"); fr.style.cssText="position:fixed;left:-20000px;top:0;width:996px;height:760px;border:0;visibility:hidden"; /* 13.81 · ancho real de carta horizontal para medir */
     document.body.appendChild(fr); const doc=fr.contentDocument; doc.open(); doc.write(html); doc.close();
-    /* 13.81 · Igual que el Censo: máximo 2 hojas, y 1 sola si cabe sin bajar de ~7 pt. Se reduce letra y relleno de a poco (--k) midiendo la tabla a 96 dpi. */
-    const fit=()=>{ try{ const t=doc.querySelector("table"); if(!t) return 1; const P=745, set=k=>{ doc.documentElement.style.setProperty("--k",String(k)); return t.getBoundingClientRect().height; };
-      if(set(1)<=P) return 1; for(let k=0.97;k>=0.719;k-=0.03) if(set(+k.toFixed(2))<=P) return 1;
-      const two=k=>{ const H=set(k), hh=(doc.querySelector("thead")||{}).offsetHeight||0; let mr=0; doc.querySelectorAll("tbody tr").forEach(r=>{ mr=Math.max(mr,r.offsetHeight); }); return H<=2*P-hh-mr; };
-      for(let k=1;k>=0.449;k-=0.03) if(two(+k.toFixed(2))) return 2; set(0.45); return 3; }catch(_){ return 0; } };
+    /* 13.82 · Máximo 2 hojas (1 si cabe). La letra grande se respeta: primero solo se achica la letra de LABS (--kl); las demás columnas (--k) bajan solo si aun así no cabe en 2 hojas. */
+    const fit=()=>{ try{ const t=doc.querySelector("table"); if(!t) return 1; const P=745, st=doc.documentElement.style;
+      const set=(k,kl)=>{ st.setProperty("--k",String(k)); st.setProperty("--kl",String(kl)); return t.getBoundingClientRect().height; };
+      const two=(k,kl)=>{ const H=set(k,kl), hh=(doc.querySelector("thead")||{}).offsetHeight||0; let mr=0; doc.querySelectorAll("tbody tr").forEach(r=>{ mr=Math.max(mr,r.offsetHeight); }); return H<=2*P-hh-mr; };
+      const KL=[1,0.94,0.88,0.82,0.76,0.7,0.65];
+      for(const kl of KL) if(set(1,kl)<=P) return 1;
+      for(const kl of KL) if(two(1,kl)) return 2;
+      for(let k=0.97;k>=0.599;k-=0.03) if(two(+k.toFixed(2),0.65)) return 2; set(0.6,0.65); return 3; }catch(_){ return 0; } };
     fr.__fit=fit;
     const go=()=>{ fit(); try{ fr.contentWindow.focus(); fr.contentWindow.print(); }catch(_){ } setTimeout(()=>{ try{ fr.remove(); }catch(_){} },120000); };
     (doc.fonts&&doc.fonts.ready?doc.fonts.ready:Promise.resolve()).then(()=>setTimeout(go,150),()=>setTimeout(go,300));
