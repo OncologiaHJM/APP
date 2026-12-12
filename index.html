@@ -368,7 +368,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.69">
+<meta name="application-version" content="13.70">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3040,7 +3040,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.69 · Fecha de publicación: 11.12.26</div>
+  <div class="app-footer-version">Versión 13.70 · Fecha de publicación: 11.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="119">Código del servidor: versión por confirmar al conectar · esta app espera la 119</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -4508,6 +4508,16 @@ html[data-theme="dark"] #dlgAvisoNo{background:#1D232C;color:#E6EBF2}
 html[data-theme="dark"] #dlgAvisoNo h2{color:#A9C7F5}
 html[data-theme="dark"] #dlgAvisoNo p,html[data-theme="dark"] #dlgAvisoNo .av-out{color:#AEB8C7}
 html[data-theme="dark"] #dlgAvisoNo .av-ok{background:#4F8DE6;color:#0B1220}
+/* 13.70 · Ventana de aceptación: Cerrar sesión a la izquierda, respuestas a la derecha */
+#dlgAviso .av-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#dlgAviso .av-right{display:flex;align-items:center;gap:10px;margin-left:auto}
+#dlgAviso .av-exit{display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:13.5px;font-weight:600;padding:9px 13px;border-radius:10px;border:1px solid #E3B7B7;background:#fff;color:#A32A2A;cursor:pointer}
+#dlgAviso .av-exit:hover{background:#FCEEEE}
+#dlgAviso .av-right .av-out{font:inherit;font-size:13.5px;font-weight:600;padding:9px 13px;border-radius:10px;border:1px solid #C5CEDB;background:#fff;color:#3A4658;text-decoration:none;cursor:pointer}
+html[data-theme="dark"] #dlgAviso .av-exit{background:transparent;border-color:#6E3B3B;color:#F0A3A3}
+html[data-theme="dark"] #dlgAviso .av-exit:hover{background:#2E1F22}
+html[data-theme="dark"] #dlgAviso .av-right .av-out{background:transparent;border-color:#3A4554;color:#C9D2DE}
+@media (max-width:560px){#dlgAviso .av-actions{flex-direction:column-reverse;align-items:stretch}#dlgAviso .av-right{margin-left:0;flex-direction:column-reverse;align-items:stretch}#dlgAviso .av-exit{justify-content:center}}
 /* Agenda (Quirófano y Comité): mismos colores de acción */
 html body .qx-c-act .qx-btn.bad{color:#B42318;border-color:#F4C7C2;background:#FEF3F2}html:where([data-theme="dark"]) body .qx-c-act .qx-btn.bad:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){color:#E28E88;border-color:#7B423C;background:#4C221E}
 html body .qx-c-act .qx-btn.bad:hover{background:#FDE4E1}html:where([data-theme="dark"]) body .qx-c-act .qx-btn.bad:hover:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){background:#522520}
@@ -20745,8 +20755,8 @@ const cmPersist=()=>{ try{ LS.set(CM_LS,JSON.stringify({hilos:CM.hilos,dirty:CM.
 const cmKey=()=>ukey(userName());
 const cmSeenKey=()=>"hjm-cm-seen-"+cmKey();
 const cmLast=h=>h&&h.m.length?h.m[h.m.length-1]:null;
-function cmUnseen(){ const h=CM.hilos[cmKey()]; if(!h) return false; let seen=0; try{ seen=+LS.get(cmSeenKey())||0; }catch(_){} return h.m.some(x=>x.r==="a"&&x.ts>seen); }
-function cmMarkSeen(){ const h=CM.hilos[cmKey()]; if(!h) return; const t=Math.max(0,...h.m.map(x=>x.ts)); try{ LS.set(cmSeenKey(),String(t)); }catch(_){} }
+function cmUnseen(){ const h=CM.hilos[cmKey()]; if(!h) return false; let seen=0; try{ seen=+LS.get(cmSeenKey())||0; }catch(_){} try{ seen=Math.max(seen,seenSrv("_cmleido")); }catch(_){} return h.m.some(x=>x.r==="a"&&x.ts>seen); }
+function cmMarkSeen(){ const h=CM.hilos[cmKey()]; if(!h) return; const t=Math.max(0,...h.m.map(x=>x.ts)); try{ LS.set(cmSeenKey(),String(t)); }catch(_){} try{ seenPush("_cmleido",t); }catch(_){} }
 /* v3.13 · Un comentario queda «pendiente» (punto rojo en el engrane y en la pestaña) hasta que un administrador lo responde o lo marca como visto; si el usuario escribe de nuevo, vuelve a quedar pendiente */
 const cmPend=h=>{ const l=cmLast(h); return !!l&&l.r==="u"&&l.ts>(+h.vis||0); };
 function cmPendingCount(){ const own=cmKey(); return Object.entries(CM.hilos).filter(([k,h])=>k!==own&&cmPend(h)).length; }
@@ -20913,9 +20923,13 @@ function chFotoMine(){ try{ const B=window.HJM_BETA, me=meK(); if(!B||!me||(B.sh
 /* Leídos (por usuario, en este equipo) */
 let SEEN=null, SEEN_K="";
 function seenMap(){ const k="hjm-ch-seen-"+meK(); if(SEEN_K!==k){ SEEN_K=k; try{ SEEN=JSON.parse(LS.get(k)||"null"); }catch(_){ SEEN=null; } if(!SEEN||typeof SEEN!=="object"){ SEEN={_init:Date.now()-3*864e5}; LS.set(k,JSON.stringify(SEEN)); } } return SEEN; }
-function seenSet(th,ts){ const s=seenMap(); if((+s[th]||0)>=ts) return; s[th]=ts; LS.set(SEEN_K,JSON.stringify(s)); }
-function unreadOf(th){ const h=CH.d.hilos[th]; if(!h) return 0; const s=seenMap(), t=Math.max(+s[th]||0,+s._init||0), me=meK(); return h.m.filter(x=>x.ts>t&&x.k!==me).length; }
-function cmUnseenN(){ const h=CM.hilos[cmKey()]; if(!h) return 0; let seen=0; try{ seen=+LS.get(cmSeenKey())||0; }catch(_){} return h.m.filter(x=>x.r==="a"&&x.ts>seen).length; }
+/* 13.70 · lo leído en mensajes y comentarios se guarda también por usuario en _AVISOS_VISTOS_HJM.json: ya no vuelve a salir como nuevo en otro equipo */
+const seenSK=th=>{ let h=5381; const t=String(th); for(let i=0;i<t.length;i++) h=((h<<5)+h+t.charCodeAt(i))>>>0; return "_s"+h.toString(36).padStart(7,"0"); };
+const seenSrv=k=>{ try{ return +((AVV.d.v[meK()]||{})[k])||0; }catch(_){ return 0; } };
+function seenPush(k,ts){ try{ const me=meK(); if(!me||!ts) return; const cur=AVV.d.v[me]||{}; if((+cur[k]||0)<ts){ AVV.d.v[me]=Object.assign({},cur,{[k]:ts}); xTouch(AVV); } }catch(_){} }
+function seenSet(th,ts){ if(th!=="_av"&&th!=="_init") seenPush(seenSK(th),ts); const s=seenMap(); if((+s[th]||0)>=ts) return; s[th]=ts; LS.set(SEEN_K,JSON.stringify(s)); }
+function unreadOf(th){ const h=CH.d.hilos[th]; if(!h) return 0; const s=seenMap(), t=Math.max(+s[th]||0,+s._init||0,seenSrv(seenSK(th))), me=meK(); return h.m.filter(x=>x.ts>t&&x.k!==me).length; }
+function cmUnseenN(){ const h=CM.hilos[cmKey()]; if(!h) return 0; let seen=0; try{ seen=+LS.get(cmSeenKey())||0; }catch(_){} try{ seen=Math.max(seen,seenSrv("_cmleido")); }catch(_){} return h.m.filter(x=>x.r==="a"&&x.ts>seen).length; }
 /* 12.14 · orden manual (a.ord), destinatarios (a.para) y reenvío (a.rv: editar o «Volver a enviar» reinicia «No volver a mostrar») */
 const avT=a=>Math.max(+a.ts||0,+a.rv||0);
 const avDismissed=a=>{ const t=+((AVV.d.v[meK()]||{})[a.id])||0; return t>0&&t>=(+a.rv||0); };
@@ -20977,13 +20991,13 @@ function avPopCheck(){
 function avPopShow(a,o){
   o=o||{}; let d=document.getElementById("avPop");
   if(!d){ d=document.createElement("dialog"); d.id="avPop"; d.className="av-pop"; d.setAttribute("aria-labelledby","avPopT"); document.body.appendChild(d);
-    d.addEventListener("cancel",e=>{ e.preventDefault(); avPopClose(false); });
-    d.addEventListener("click",e=>{ if(e.target.closest("[data-avno]")) avPopClose(true); else if(e.target.closest("[data-avx]")) avPopClose(false); }); }
+    d.addEventListener("cancel",e=>{ e.preventDefault(); avPopClose(true); });
+    d.addEventListener("click",e=>{ if(e.target.closest("[data-avno]")||e.target.closest("[data-avx]")) avPopClose(true); }); }   /* 13.70 · cerrar un aviso lo deja leído para ese usuario en todos sus equipos; el Técnico lo reenvía con «Volver a enviar» */
   const only=o.view||o.prev, dis=!o.prev&&avDismissed(a);
   d.dataset.id=a.id||""; d.dataset.mode=o.prev?"prev":o.view?"view":"new";
   d.innerHTML=`<div class="av-pop-h"><span class="av-pop-k">${o.prev?"Vista previa del aviso":"Aviso"}${o.n>1?` · ${o.n} pendientes`:""}</span><h2 id="avPopT">${esc(a.ti||"Aviso")}</h2><small>${esc(fmtD(a.ts||Date.now()))}</small><button type="button" class="av-x" data-avx aria-label="Cerrar">✕</button></div>
     <div class="av-pop-b av-body">${avSan(a.h,!!o.prev)}</div>
-    <div class="av-pop-f">${only||dis?"":`<button type="button" class="av-btn" data-avno>No volver a mostrar</button>`}<button type="button" class="av-btn pri" data-avx>Cerrar</button></div>`;
+    <div class="av-pop-f"><button type="button" class="av-btn pri" data-avx>${only||dis?"Cerrar":"Entendido"}</button></div>`;
   avImgs(d); if(!d.open) d.showModal();
   setTimeout(()=>{ try{ d.querySelector(".av-pop-f .pri").focus({preventScroll:true}); }catch(_){} },40);
 }
@@ -27080,7 +27094,7 @@ html:where([data-theme="dark"]):root body div#ppFrequentPop#ppFrequentPop#ppFreq
     let d=$i('dlgAviso'); if(d) return d;
     d=document.createElement('dialog'); d.id='dlgAviso';
     const src=$i('privacidad'), txt=src?[...src.children].filter(e=>e.tagName!=='SUMMARY').map(e=>e.outerHTML).join(''):'';
-    d.innerHTML='<form class="av-box" method="dialog" novalidate><div class="av-head"><h2>Condiciones de uso de la aplicación</h2><p>Escribe tu nombre completo, lee el aviso hasta el final y presiona «Estoy de acuerdo». Solo se pide una vez.</p></div><div class="av-fields"><label>Nombre completo<input id="avNombre" class="up" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="90" placeholder="Nombre(s) y apellidos"></label><label>Cédula profesional (opcional)<input id="avCp" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="Solo números"></label></div><div class="av-text" id="avText" tabindex="0">'+txt+'</div><p class="av-msg" id="avMsg" role="status"></p><div class="av-actions"><button type="button" class="av-out" id="avNo">No estoy de acuerdo</button><button type="button" class="av-ok" id="avOk" disabled>Estoy de acuerdo</button></div></form>';
+    d.innerHTML='<form class="av-box" method="dialog" novalidate><div class="av-head"><h2>Condiciones de uso de la aplicación</h2><p>Escribe tu nombre completo, lee el aviso hasta el final y presiona «Estoy de acuerdo». Solo se pide una vez.</p></div><div class="av-fields"><label>Nombre completo<input id="avNombre" class="up" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="90" placeholder="Nombre(s) y apellidos"></label><label>Cédula profesional (opcional)<input id="avCp" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="Solo números"></label></div><div class="av-text" id="avText" tabindex="0">'+txt+'</div><p class="av-msg" id="avMsg" role="status"></p><div class="av-actions"><button type="button" class="av-exit" id="avOut"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>Cerrar sesión</button><span class="av-right"><button type="button" class="av-out" id="avNo">No estoy de acuerdo</button><button type="button" class="av-ok" id="avOk" disabled>Estoy de acuerdo</button></span></div></form>';
     document.body.appendChild(d);
     d.addEventListener('cancel',e=>e.preventDefault());
     d.querySelector('form').addEventListener('submit',e=>e.preventDefault());
@@ -27093,6 +27107,7 @@ html:where([data-theme="dark"]):root body div#ppFrequentPop#ppFrequentPop#ppFreq
     $i('avNombre').addEventListener('input',paint);
     $i('avCp').addEventListener('input',()=>{ const e=$i('avCp'), v=cp(); if(e.value!==v) e.value=v; paint(); });
     $i('avText').addEventListener('scroll',paint,{passive:true});
+    $i('avOut').addEventListener('click',()=>{ if(d.dataset.busy==='1') return; try{ d.close(); }catch(_){} salir(); });
     $i('avNo').addEventListener('click',()=>{ if(d.dataset.busy==='1') return; setNo(true); try{ d.close(); }catch(_){} bloqueo(); });
     $i('avOk').addEventListener('click',async()=>{
       if($i('avOk').disabled) return; const m=$i('avMsg'); d.dataset.busy='1'; $i('avOk').disabled=true; m.classList.remove('err'); m.textContent='Guardando tu aceptación…';
