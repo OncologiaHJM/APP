@@ -372,7 +372,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.14">
+<meta name="application-version" content="14.15">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3048,8 +3048,8 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.14 · Fecha de publicación: 13.12.26</div>
-  <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="137">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
+  <div class="app-footer-version">Versión 14.15 · Fecha de publicación: 13.12.26</div>
+  <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="138">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
 <details id="privacidad" style="max-width:720px;margin:14px auto 0;padding:0 16px;font-size:13.5px;line-height:1.5">
@@ -22904,7 +22904,12 @@ try{(function(){
       if(!force&&done.key===key) return;
       const r=await cenReadEntry(last.x), o=r&&r.obj;
       if(!isImported(o)||o.fecha!==cenDot(last.t)){ CEN._hoja={modo:"app",censo:last.x.name}; done={key}; localStorage.setItem(LS,JSON.stringify(done)); return; }
-      const cut=Math.min(cenCut(last.t),Date.parse(last.x.modified||"")||Infinity), cday=cenIngDay(cenDot(last.t)), byExp=new Map(), PRI={H:1,P:1,E:2,D:3}, secs=new Map();
+      const cut=Math.min(cenCut(last.t),Date.parse(last.x.modified||"")||Infinity); const n=await aplicar(o,cut,cenDot(last.t),last.x.name); done={key,n,at:Date.now()}; localStorage.setItem(LS,JSON.stringify(done));
+    }catch(_){ } finally{ busy=false; }
+  };
+  /* 14.15 · el mismo ajuste de pacientes, reutilizable para un censo cargado antes de su corte (no se guarda en Censos) */
+  async function aplicar(o,cut,fdot,nombre){
+      const cday=cenIngDay(fdot), byExp=new Map(), PRI={H:1,P:1,E:2,D:3}, secs=new Map();
       const nn=cenNomK;
       const icExp=new Set(); (o.pac||[]).forEach(p=>{ if(p.exc){ if(p.sec==="I"&&ek(p.exp)) icExp.add(ek(p.exp)); return; } const e=ek(p.exp); if(!e) return; (secs.get(e)||secs.set(e,new Set()).get(e)).add(p.sec); const q=byExp.get(e); if(!q||(PRI[p.sec]||0)>=(PRI[q.sec]||0)) byExp.set(e,p); });
       const files=uniqueFiles(DRIVE_FILES), cambios=[], respeta=[], notas=[];
@@ -22938,11 +22943,11 @@ try{(function(){
         }
       }
       for(const c of cambios){ await new Promise((resolve,reject)=>ppApply(c.f,c.ch,{quiet:true,auto:true,save:true,done:err=>err?reject(err):resolve()})); }
-      CEN._hoja={modo:"hoja",censo:last.x.name,fecha:o.fecha,cambios:cambios.map(c=>c.txt).concat(notas,respeta),at:Date.now()};
-      done={key,n:cambios.length,at:Date.now()}; localStorage.setItem(LS,JSON.stringify(done));
+      CEN._hoja={modo:"hoja",censo:nombre,fecha:o.fecha,cambios:cambios.map(c=>c.txt).concat(notas,respeta),at:Date.now()};
       if(cambios.length||notas.length){ try{ if(cambios.length) notify("Censo "+o.fecha+" integrado: "+cambios.length+" paciente(s) puestos al día (defunciones, altas, camas y duplicados). El detalle está arriba del Censo actual.","info",{ms:8000}); }catch(_){} setTimeout(()=>{ try{ renderPP(); cenRender(); }catch(_){} },400); }
-    }catch(_){ } finally{ busy=false; }
-  };
+      return cambios.length;
+  }
+  window.__hjmCenAplicar=o=>aplicar(o,Date.now(),o.fecha,"");
   /* cuándo corre: al ver Censo u Hospitalizados, cada vez que cambia la carpeta de Censos y al volver a la app */
   setInterval(()=>{ try{ if(window.__hjmScrolling&&window.__hjmScrolling()) return; if(!document.hidden&&document.body.classList.contains("pp-browse")&&(PP_VIEW==="censoActual"||PP_VIEW==="cama"||PP_VIEW==="hospitalizados")) cenHojaSync(); }catch(_){} },15000);
   document.addEventListener("visibilitychange",()=>{ if(!document.hidden) setTimeout(()=>{ try{ cenHojaSync(); }catch(_){} },1500); });
@@ -25495,12 +25500,13 @@ try{(function(){
   const say=(m,k,o)=>{ try{ notify(m,k||'ok',o||{}); }catch(_){} };
   const ico=()=>{ try{ return window.__gmIco?window.__gmIco():''; }catch(_){ return ''; } };
   const TIPO={cr:'Realizada',cp:'Programada',cs:'Suspendida'};
+  const corteTxt=iso=>{ const t=Date.parse(iso||''); if(!t) return ''; const d=new Date(t-6*36e5), p=n=>String(n).padStart(2,'0'); return p(d.getUTCDate())+'.'+p(d.getUTCMonth()+1)+'.'+p(d.getUTCFullYear()%100)+' a las '+p(d.getUTCHours())+':'+p(d.getUTCMinutes()); };
   const S={busy:false,r:null};
   function dlg(){
     let d=$('dlgCarCenso'); if(d) return d;
     d=document.createElement('dialog'); d.id='dlgCarCenso'; d.className='dlg ing-doc';
     d.innerHTML=`<div class="id-head"><b>Cargar censo</b><button type="button" class="id-x" aria-label="Cerrar">×</button></div>
-    <div class="id-body"><div class="id-s1"><label for="ccLink">Link de la hoja de Google Sheets del censo</label><div class="id-row"><input id="ccLink" type="url" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="off"><button type="button" class="ok" id="ccGo">Cargar</button></div>
+    <div class="id-body"><div class="id-s1"><label for="ccLink">Link de la hoja de Google Sheets del censo</label><div class="id-row"><input id="ccLink" type="url" placeholder="Link de la hoja (de Drive o del navegador)" autocomplete="off"><button type="button" class="ok" id="ccGo">Cargar</button></div>
     <div class="id-grid" style="margin-top:10px"><div class="id-f"><label for="ccFecha">Fecha del censo (solo si la hoja no la trae)</label><input id="ccFecha" placeholder="DD.MM.AA" inputmode="numeric"></div></div>
     <small>Se copia exacto, celda por celda, y se verifica antes de guardar; si ya existe ese censo no se sobrescribe. Gemini solo revisa las cirugías del reverso que no se ligan solas y no recibe nombres ni expedientes.</small></div>
     <div class="id-s2" id="ccS2" hidden></div></div>
@@ -25519,7 +25525,8 @@ try{(function(){
     return `<div class="id-sec cc-conc"><div class="id-h">${mal.length?'Revisión: '+mal.length+' punto(s) no cuadran':'Revisión: todo cuadra'}</div><ul class="cc-list">${c.lista.map(x=>`<li class="${x.ok?'ok':'bad'}"><b>${x.ok?'✓':'!'} ${E(x.t)}</b><span>${E(x.d)}</span>${(x.l||[]).length?`<small>${x.l.map(E).join(' · ')}</small>`:''}</li>`).join('')}</ul></div>`;
   }
   function pintar(r){
-    let h=`<p class="id-note"><b>${E(r.name)}</b> guardado y verificado: copia idéntica (${r.celdas} celdas). ${r.pacientes} pacientes: ${r.H} hospitalizados, ${r.E} altas, ${r.D} defunciones.</p>`;
+    let h=r.previo?`<p class="id-note"><b>Censo ${E(r.fecha)}: aún no llega su corte</b> (${E(corteTxt(r.corte))}). No se guardó en el Archivo de Censos; solo se puso al día el censo actual: camas, altas y defunciones. Copia verificada (${r.celdas} celdas), ${r.pacientes} pacientes: ${r.H} hospitalizados, ${r.E} altas, ${r.D} defunciones.</p>`:`<p class="id-note"><b>${E(r.name)}</b> guardado y verificado: copia idéntica (${r.celdas} celdas). ${r.pacientes} pacientes: ${r.H} hospitalizados, ${r.E} altas, ${r.D} defunciones.</p>`;
+    if(r.previo){ if((r.avisos||[]).length) h+=`<details class="id-av"><summary>${r.avisos.length} aviso(s)</summary><ul>${r.avisos.map(a=>'<li>'+E(a)+'</li>').join('')}</ul></details>`; h+=concHTML(r.conc)+(r.n!=null?`<p class="id-note">${r.n?r.n+' paciente(s) puestos al día. El detalle sale arriba del Censo actual.':'Los pacientes ya estaban al día con este censo.'}</p>`:''); $('ccS2').innerHTML=h; $('ccS2').hidden=false; $('ccLig').hidden=true; return; }
     if((r.avisos||[]).length) h+=`<details class="id-av"><summary>${r.avisos.length} aviso(s)</summary><ul>${r.avisos.map(a=>'<li>'+E(a)+'</li>').join('')}</ul></details>`;
     if(r.falta&&r.falta.length) h+=`<small>La hoja no trae: ${E(r.falta.join(', '))}.</small>`;
     const sin=r.sinLigar||[], pr=r.propuestas||[];
@@ -25537,7 +25544,9 @@ try{(function(){
     if(S.busy) return; const v=$('ccLink').value.trim(); if(!v){ $('ccErr').textContent='Pega el link de la hoja.'; return; }
     if(typeof window.hjmLongCall!=='function'){ $('ccErr').textContent='Sin conexión con el servidor.'; return; }
     const b=$('ccGo'); S.busy=true; b.disabled=true; b.textContent='Cargando…'; $('ccErr').textContent=''; $('ccS2').hidden=true; $('ccLig').hidden=true;
-    try{ const r=await window.hjmLongCall('hjmCargarCenso',{hoja:v,fecha:$('ccFecha').value.trim()},{step:()=>{ b.textContent='Reintentando…'; }}); S.r=r; pintar(r); refrescar(); ponerAlDia(); say('Censo '+r.name+' cargado y verificado ('+r.pacientes+' pacientes). Entra a las estadísticas en la siguiente actualización automática.','ok',{ms:12000}); }
+    try{ const r=await window.hjmLongCall('hjmCargarCenso',{hoja:v,fecha:$('ccFecha').value.trim()},{step:()=>{ b.textContent='Reintentando…'; }}); S.r=r;
+      if(r&&r.previo){ b.textContent='Poniendo al día…'; try{ r.n=window.__hjmCenAplicar?await window.__hjmCenAplicar(r.obj):null; }catch(_){ r.n=null; } pintar(r); say('Censo '+r.fecha+': aún no llega su corte. Se puso al día el censo actual; no se guardó en el Archivo de Censos.','ok',{ms:12000}); try{ renderPP(); cenRender(); }catch(_){} return; }
+      pintar(r); refrescar(); ponerAlDia(); say('Censo '+r.name+' cargado y verificado ('+r.pacientes+' pacientes). Entra a las estadísticas en la siguiente actualización automática.','ok',{ms:12000}); }
     catch(e){ $('ccErr').textContent=String(e&&e.message||e); if(e&&e.code==='fecha') $('ccFecha').focus();
       const nm=(String(e&&e.message||'').match(/JCF\d{6}\.json/)||[])[0];
       if(e&&e.code==='existe'&&nm){ try{ const c=await window.hjmLongCall('hjmCensoConcordancia',{name:nm}); $('ccS2').innerHTML=`<p class="id-note"><b>${E(nm)}</b> ya estaba cargado. Así cuadra:</p>`+concHTML(c); $('ccS2').hidden=false; ponerAlDia(); }catch(_){} } }
