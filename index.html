@@ -372,7 +372,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.95">
+<meta name="application-version" content="13.96">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3045,7 +3045,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.95 · Fecha de publicación: 12.12.26</div>
+  <div class="app-footer-version">Versión 13.96 · Fecha de publicación: 12.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="128">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -25271,7 +25271,10 @@ try{(function(){
     let h='', av=[], nN=0, nI=0, lista='';
     docs.forEach((dc,d)=>{ const rr=dc.r||{}, nt=rr.notas||[], ind=rr.indicaciones||[];
       nt.forEach(n=>{ if(n&&!TIPOS.includes(n.tipo)){ const t=window.__hjmTipoNotaDe(n.tipo,n.inicio); if(t) n.tipo=t; } });
-      (rr.avisos||[]).forEach(a=>av.push((varios?'Link '+(d+1)+': ':'')+a)); if(dc.error) av.push('Link '+(d+1)+': '+dc.error);
+      /* 13.96 · si la nota empieza con «FECHA 28.07.2026 HORA 07:00», esa fecha y hora mandan sobre la de la columna izquierda (evita fechas repetidas y duplicados falsos) */
+      nt.forEach(n=>{ if(!n||n.__fx) return; n.__fx=1; const t0=String(n.inicio||'').replace(/<[^>]+>/g,' ').replace(/[*_]/g,'').slice(0,120), m=t0.match(/\bFECHA\b\s*:?\s*(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})/i); if(!m) return; const dd=('0'+m[1]).slice(-2), mm=('0'+m[2]).slice(-2), yy=m[3].slice(-2); if(+mm<1||+mm>12||+dd<1||+dd>31) return; n.fecha=dd+'.'+mm+'.'+yy; const h=t0.slice(m.index).match(/\bHORA\b\s*:?\s*(\d{1,2})[:.](\d{2})/i); if(h&&+h[1]<24) n.hora=('0'+h[1]).slice(-2)+':'+h[2]; });
+      /* 13.96 · regla de Jaime: sin avisos de rutina; solo se avisa si el Doc no es del paciente, si se excluyó algo de otro paciente o si un link no se pudo leer */
+      (rr.avisos||[]).filter(a=>/otro paciente|excluy/i.test(a)).forEach(a=>av.push((varios?'Link '+(d+1)+': ':'')+a)); if(dc.error) av.push('Link '+(d+1)+': '+dc.error);
       /* 13.93 · el Doc debe mencionar el nombre o el expediente del paciente (servidor 127); si no, sus renglones quedan sin marcar */
       const co=rr.coincide; dc.ajeno=!!(co&&(co.otro||!(co.exp||co.nombre)));
       if(dc.ajeno&&(nt.length||ind.length)) av.unshift((varios?'Link '+(d+1)+': ':'')+(co.otro?'el Doc trae otro expediente':'el Doc no menciona el nombre ni el expediente de '+(S.nombre||'este paciente'))+'. Sus notas quedan sin marcar; márcalas solo si estás seguro de que son de este paciente.');
@@ -25313,11 +25316,15 @@ try{(function(){
       for(let j=0;j<envios.length;j++){ const o=envios[j], ult=j===envios.length-1; if(!ult) o.sinDx=true; else if(hubo) o.huboNotas=true;
         if(envios.length>1) b.textContent='Cargando '+(j+1)+'/'+envios.length;
         let rj; try{ rj=await window.hjmLongCall('hjmIngresoDocGuardar',o,{step:()=>{ b.textContent='Reintentando…'; }}); }
-        catch(e){ if(!j) throw e; throw new Error('Se cargó lo de '+j+' link(s); el link '+(j+1)+' falló: '+String(e&&e.message||e)); }
+        catch(e){ const msg=String(e&&e.message||e), dm=msg.match(/Todo lo marcado ya está en el expediente \((.*)\)/);
+          /* 13.96 · lo repetido se omite en silencio y se sigue con los demás links */
+          if(dm){ tot.duplicadas=tot.duplicadas.concat(dm[1].split(', ')); continue; }
+          if(!j) throw e; throw new Error('Se cargó lo de '+j+' link(s); el link '+(j+1)+' falló: '+msg); }
         r=rj||r; if(rj){ tot.notas+=rj.notas||0; tot.indicaciones+=rj.indicaciones||0; tot.duplicadas=tot.duplicadas.concat(rj.duplicadas||[]); tot.fallidos=tot.fallidos.concat(rj.fallidos||[]); if(rj.notas) hubo=true; } }
       r=Object.assign({},r||{},tot);
       try{ if(r&&r.dxia&&window.__hjmDxiaRecibe) window.__hjmDxiaRecibe(r.dxia); }catch(_){}   /* 13.86 · dx IA de aventón */
       const partes=[]; if(r.notas) partes.push(r.notas+' nota(s)'); if(r.indicaciones) partes.push(r.indicaciones+' indicación(es)');
+      if(!partes.length){ $('dlgIngDoc').close(); say('No había nada nuevo: todo lo marcado ya estaba en el expediente.','ok',{ms:8000}); return; }
       const extra=(r.duplicadas&&r.duplicadas.length?' '+r.duplicadas.length+' ya estaban en el expediente.':'')+((r.fallidos||[]).length?' No se pudieron subir '+r.fallidos.length+'; vuelve a cargar para reintentar.':'');
       $('dlgIngDoc').close();
       say('Se cargaron '+partes.join(' y ')+' a '+(r.paciente||S.nombre)+'.'+extra,(r.fallidos||[]).length?'warn':'ok',{ms:12000});
