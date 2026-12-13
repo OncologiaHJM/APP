@@ -372,7 +372,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.06">
+<meta name="application-version" content="14.07">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3048,8 +3048,8 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.06 · Fecha de publicación: 13.12.26</div>
-  <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="130">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
+  <div class="app-footer-version">Versión 14.07 · Fecha de publicación: 13.12.26</div>
+  <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="131">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
 <details id="privacidad" style="max-width:720px;margin:14px auto 0;padding:0 16px;font-size:13.5px;line-height:1.5">
@@ -27122,20 +27122,24 @@ try{(function(){
       if(h){ fin(); est=/SUGERENCIAS/i.test(h[1]); out.push('<h4'+(est?' class="ak-est"':'')+'>'+H(h[1].replace(/:$/,''))+'</h4>'); return; }
       const m=/^[-•*·]\s+(.*)$/.exec(t)||/^\d{1,2}[.)]\s+(.*)$/.exec(t); if(m){ (ul=ul||[]).push('<li>'+kinl(m[1])+'</li>'); return; }
       fin(); out.push('<p>'+kinl(t)+'</p>'); }); fin(); return out.join(''); }
-  /* 14.06 · regla de Jaime: orden Abordaje diagnóstico, Reporte histopatológico, Diagnóstico IA, Etapificación IA con su porqué, Puntos clave del tratamiento, Sugerencias de estudio. Diagnóstico y etapa salen de lo ya guardado (datos.dxOncIA / tnmIA / tnmIAWhy), sin llamadas ni tokens */
-  function ketapa(md,d){ try{ d=d||{}; const es=l=>{ const t=String(l).trim(), h=/^(?:#{1,4}\s*)?\*\*([^*]{2,60})\*\*:?$/.exec(t)||/^#{1,4}\s*(.{2,60})$/.exec(t); return h?h[1]:''; };
-      const L=String(md).split('\n'), dx=String(d.dxOncIA||'').replace(/\*\*/g,'').trim(), tn=String(d.tnmIA||'').replace(/\*\*/g,'').trim();
-      let it=[]; if(tn&&!/^No etapificable/i.test(tn)){ let w={}; try{ w=JSON.parse(String(d.tnmIAWhy||'')||'{}')||{}; }catch(_){ w={}; }
-        it=[['src',0],['pre',1],['t',0],['n',0],['m',0],['figo',0],['est',0]].filter(([k])=>Array.isArray(w[k])&&w[k][1]).map(([k])=>{ const v=String(w[k][0]||''), x=String(w[k][1]).replace(/\*\*/g,''); return k==='src'?'- '+x:'- **'+(k==='pre'?v.toUpperCase():v)+'**: '+x; }); }
-      const etapa=tn&&!/^No etapificable/i.test(tn)?['**Etapificación IA**','- **'+tn+'**',...it]:[];
-      let i=L.findIndex(l=>/^DIAGN[ÓO]STICO$/i.test(es(l).trim()));
-      if(i>=0){ let j=i+1; while(j<L.length&&!es(L[j])) j++;
-        if(dx){ const resto=L.slice(i+1,j).filter(l=>/^\s*[-•*·]\s+/.test(l)).slice(1); L.splice(i,j-i,'**Diagnóstico IA**','- **'+dx+'**',...resto,'',...(etapa.length?etapa.concat(''):[])); }
-        else { L[i]='**Diagnóstico**'; if(etapa.length) L.splice(j,0,'',...etapa,''); }
-        return L.join('\n'); }
-      const blk=[...(dx?['**Diagnóstico IA**','- **'+dx+'**','']:[]),...etapa]; if(!blk.length) return md;
-      i=L.findIndex(l=>/TRATAMIENTO|MANEJO/i.test(es(l))); if(i<0) i=L.findIndex(l=>/SUGERENCIAS/i.test(es(l))); if(i<0) return md+'\n\n'+blk.join('\n');
-      L.splice(i,0,...blk,''); return L.join('\n'); }catch(_){ return md; } }
+  /* 14.07 · regla de Jaime: orden Abordaje diagnóstico, Reporte histopatológico, Diagnóstico IA, Etapificación IA con su porqué, Puntos clave del tratamiento, Sugerencias de estudio.
+     Diagnóstico y etapa guardados (datos.dxOncIA / tnmIA / tnmIAWhy) mandan sobre lo que escribió Gemini, sin llamadas ni tokens. No se muestran ausencias («Sin estudios…»): esas viñetas y los apartados vacíos se quitan. */
+  function ketapa(md,d){ try{ d=d||{}; const es=l=>{ const t=String(l).trim(), h=/^(?:#{1,4}\s*)?\*\*([^*]{2,60})\*\*:?$/.exec(t)||/^#{1,4}\s*(.{2,60})$/.exec(t); return h?h[1].replace(/:$/,'').trim():''; };
+      const nz=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase();
+      const aus=l=>{ const t=nz(String(l).replace(/[*_=]|(?:am|ro|az|mo|na|ve|gr|ca):/g,'')).replace(/^\s*[-•·]\s*/,'').trim(); return /^(SIN|NO (HAY|SE |CUENTA|EXISTE|DOCUMENTA|REPORTA)|NINGUN|NO DOCUMENTAD|NO DISPONIBLE|NO REPORTAD|PENDIENTE DE DATOS)/.test(t)&&/(EXPEDIENTE|REPORTAD|DOCUMENTAD|DISPONIBLE|REGISTRAD|PREVIO|DATOS|ESTUDIOS|REPORTE|TRATAMIENTO|MARCADOR|BIOPSIA)/.test(t); };
+      const secs=[]; let cur=null; String(md).replace(/\r/g,'').split('\n').forEach(l=>{ const h=es(l); if(h){ cur={h,b:[]}; secs.push(cur); return; } if(!l.trim()) return; if(!cur){ cur={h:'',b:[]}; secs.push(cur); } if(!aus(l)) cur.b.push(l); });
+      const k=h=>{ const t=nz(h); return /^ABORDAJE/.test(t)?'ab':/HISTOPATOL|PATOLOG/.test(t)?'hp':/^DIAGNOSTICO/.test(t)?'dx':/ETAPIFIC|ESTADIF|ETAPA/.test(t)?'et':/TRATAMIENTO|MANEJO/.test(t)?'tx':/SUGERENCIA/.test(t)?'su':'ot'; };
+      const dx=String(d.dxOncIA||'').replace(/\*\*/g,'').trim(), tn=String(d.tnmIA||'').replace(/\*\*/g,'').trim(), tnOk=tn&&!/^No etapificable/i.test(tn);
+      let it=[]; if(tnOk){ let w={}; try{ w=JSON.parse(String(d.tnmIAWhy||'')||'{}')||{}; }catch(_){ w={}; }
+        it=[['src',0],['pre',1],['t',0],['n',0],['m',0],['figo',0],['est',0]].filter(([q])=>Array.isArray(w[q])&&w[q][1]).map(([q])=>{ const v=String(w[q][0]||''), x=String(w[q][1]).replace(/\*\*/g,''); return q==='src'?'- '+x:'- **'+(q==='pre'?v.toUpperCase():v)+'**: '+x; }); }
+      const by={}; secs.forEach(x=>{ const q=x.h?k(x.h):'ot'; if(!by[q]) by[q]=x; else by[q].b.push(...x.b); });
+      if(dx){ const r=(by.dx&&by.dx.b||[]).filter(l=>/^\s*[-•*·]\s+/.test(l)).slice(1); by.dx={h:'',b:['- **'+dx+'**',...r]}; }
+      if(by.dx) by.dx.h='Diagnóstico IA';
+      if(tnOk&&(it.length||!by.et||!by.et.b.length)) by.et={h:'',b:['- **'+tn+'**',...it]};
+      if(by.et) by.et.h='Etapificación IA';
+      const T={ab:'Abordaje diagnóstico',hp:'Reporte histopatológico',tx:'Puntos clave del tratamiento',su:'Sugerencias de estudio'};
+      const out=[]; ['ab','hp','dx','et','tx','su','ot'].forEach(q=>{ const x=by[q]; if(!x||!x.b.length) return; if(out.length) out.push(''); if(x.h||T[q]) out.push('**'+(T[q]||x.h)+'**'); out.push(...x.b); });
+      return out.length?out.join('\n'):md; }catch(_){ return md; } }
   function kdlg(){ let d=$i('dlgAcadK'); if(d) return d; d=document.createElement('dialog'); d.id='dlgAcadK'; d.className='ac-dlg ac-kd';
     d.innerHTML='<div class="ac-head"><span class="ac-ti">'+gm()+'<b id="acKT">Puntos Clave</b></span><span class="ac-st" id="acKS" role="status" aria-live="polite"></span><button type="button" class="ac-b" id="acKR" title="Volver a generar con Gemini" hidden>'+gm()+'<span>Regenerar</span></button><button type="button" class="ac-b" id="acKC" title="Copiar el texto" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Copiar</span></button><button type="button" class="ac-x" id="acKX" aria-label="Cerrar">×</button></div><div class="ac-kbody"><div class="ac-k" id="acKB"></div><p class="ac-note">Hecho con Gemini a partir del expediente, sin enviarle nombre, expediente ni fecha de nacimiento. Es material de repaso: verifica los datos contra el expediente y las guías.</p></div>';
     document.body.appendChild(d);
