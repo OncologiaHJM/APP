@@ -372,7 +372,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.02">
+<meta name="application-version" content="14.03">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3045,7 +3045,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.02 · Fecha de publicación: 12.12.26</div>
+  <div class="app-footer-version">Versión 14.03 · Fecha de publicación: 12.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="129">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -27084,6 +27084,13 @@ try{(function(){
       if(h){ fin(); est=/SUGERENCIAS/i.test(h[1]); out.push('<h4'+(est?' class="ak-est"':'')+'>'+H(h[1].replace(/:$/,''))+'</h4>'); return; }
       const m=/^[-•*·]\s+(.*)$/.exec(t)||/^\d{1,2}[.)]\s+(.*)$/.exec(t); if(m){ (ul=ul||[]).push('<li>'+kinl(m[1])+'</li>'); return; }
       fin(); out.push('<p>'+kinl(t)+'</p>'); }); fin(); return out.join(''); }
+  /* 14.03 · regla de Jaime: antes de «Tratamiento» va la Etapificación ya calculada con su porqué (lo guardado en datos.tnmIA / tnmIAWhy, sin llamadas ni tokens); si no hay etapa o no hay porqué, no se agrega */
+  function ketapa(md,d){ try{ const tn=String(d&&d.tnmIA||'').trim(); if(!tn||/^No etapificable/i.test(tn)) return md; let w={}; try{ w=JSON.parse(String(d.tnmIAWhy||'')||'{}')||{}; }catch(_){ return md; }
+      const it=[['src',0],['pre',1],['t',0],['n',0],['m',0],['figo',0],['est',0]].filter(([k])=>Array.isArray(w[k])&&w[k][1]).map(([k])=>{ const v=String(w[k][0]||''), x=String(w[k][1]).replace(/\*\*/g,''); return k==='src'?'- '+x:'- **'+(k==='pre'?v.toUpperCase():v)+'**: '+x; });
+      if(!it.length) return md; const blk=['**Etapificación**',tn.replace(/\*\*/g,''),...it].join('\n');
+      const L=String(md).split('\n'), es=l=>{ const t=l.trim(), h=/^(?:#{1,4}\s*)?\*\*([^*]{2,60})\*\*:?$/.exec(t)||/^#{1,4}\s*(.{2,60})$/.exec(t); return h?h[1]:''; };
+      let i=L.findIndex(l=>/TRATAMIENTO|MANEJO/i.test(es(l))); if(i<0) i=L.findIndex(l=>/SUGERENCIAS/i.test(es(l))); if(i<0) return md+'\n\n'+blk;
+      L.splice(i,0,blk,''); return L.join('\n'); }catch(_){ return md; } }
   function kdlg(){ let d=$i('dlgAcadK'); if(d) return d; d=document.createElement('dialog'); d.id='dlgAcadK'; d.className='ac-dlg ac-kd';
     d.innerHTML='<div class="ac-head"><span class="ac-ti">'+gm()+'<b id="acKT">Puntos Clave</b></span><span class="ac-st" id="acKS" role="status" aria-live="polite"></span><button type="button" class="ac-b" id="acKR" title="Volver a generar con Gemini" hidden>'+gm()+'<span>Regenerar</span></button><button type="button" class="ac-b" id="acKC" title="Copiar el texto" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Copiar</span></button><button type="button" class="ac-x" id="acKX" aria-label="Cerrar">×</button></div><div class="ac-kbody"><div class="ac-k" id="acKB"></div><p class="ac-note">Hecho con Gemini a partir del expediente, sin enviarle nombre, expediente ni fecha de nacimiento. Es material de repaso: verifica los datos contra el expediente y las guías.</p></div>';
     document.body.appendChild(d);
@@ -27102,7 +27109,8 @@ try{(function(){
       const d=o.datos, ed=(()=>{ try{ return edad(d.fnac,todayStr()); }catch(_){ return ''; } })(), sx=/^F/i.test(String(d.genero||''))?'Femenino':/^M/i.test(String(d.genero||''))?'Masculino':'';
       kest('Generando con Gemini…');
       const g=await window.hjmLongCall('hjmPuntosClave',{exp:String(d.expediente||''),edad:ed?ed+' años':'',paciente:{datos:Object.assign({},d),historial:o.historial||{}}},{step:()=>kest('Reintentando…')}); if(run!==KRUN) return;
-      const texto=String(g&&g.texto||'').trim(); if(!texto) throw new Error('Gemini no devolvió los puntos clave. Vuelve a intentar.');
+      let texto=String(g&&g.texto||'').trim(); if(!texto) throw new Error('Gemini no devolvió los puntos clave. Vuelve a intentar.');
+      texto=ketapa(texto,d);
       const ex=String(d.expediente||'').trim(), k={texto,ident:[ex?'Exp. '+ex:'',[sx,ed?ed+' a':''].filter(Boolean).join(' ')].filter(Boolean).join(' · ')};
       KC.set(id,k); kmuestra(id,k);
     }catch(e){ if(run!==KRUN) return; b.classList.remove('is-load'); b.innerHTML='<div class="ac-kwait err"><b>No se pudieron generar los puntos clave</b><small>'+H(String((window.__hjmCuotaTxt?window.__hjmCuotaTxt(String(e&&e.message||e||'')):(e&&e.message||e||''))).slice(0,300))+'</small></div>'; kest(''); const rb=document.createElement('button'); rb.type='button'; rb.className='ac-b'; rb.textContent='Reintentar'; rb.onclick=()=>kgenera(id); b.firstChild.appendChild(rb); } }
