@@ -372,7 +372,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.92">
+<meta name="application-version" content="13.93">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3045,7 +3045,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.92 · Fecha de publicación: 12.12.26</div>
+  <div class="app-footer-version">Versión 13.93 · Fecha de publicación: 12.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="127">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -3868,7 +3868,7 @@ dialog.ing-doc input,dialog.ing-doc select,dialog.ing-doc textarea{width:100%;bo
 dialog.ing-doc textarea{resize:vertical}
 dialog.ing-doc .id-row{display:flex;gap:8px}
 dialog.ing-doc .id-row input{flex:1}
-dialog.ing-doc .id-mas .id-row2{margin-top:6px}dialog.ing-doc .id-rm{flex:0 0 auto;min-width:38px;border:1px solid var(--rd-line,#ccd);border-radius:9px;background:transparent;color:inherit;font-size:18px;line-height:1;cursor:pointer}dialog.ing-doc .id-add{margin-top:6px;border:0;background:transparent;color:var(--accent,#1f4e79);font:inherit;font-size:12.5px;font-weight:700;padding:4px 0;cursor:pointer}dialog.ing-doc .id-doc{font-size:12px;font-weight:800;opacity:.75;margin:10px 0 4px}dialog.ing-doc .id-doc:first-child{margin-top:0}
+dialog.ing-doc .id-mas .id-row2{margin-top:6px}dialog.ing-doc .id-rm{flex:0 0 auto;min-width:38px;border:1px solid var(--rd-line,#ccd);border-radius:9px;background:transparent;color:inherit;font-size:18px;line-height:1;cursor:pointer}dialog.ing-doc .id-add{margin-top:6px;border:0;background:transparent;color:var(--accent,#1f4e79);font:inherit;font-size:12.5px;font-weight:700;padding:4px 0;cursor:pointer}dialog.ing-doc .id-it.id-ajeno{border-color:#c0392b!important}dialog.ing-doc .id-doc{font-size:12px;font-weight:800;opacity:.75;margin:10px 0 4px}dialog.ing-doc .id-doc:first-child{margin-top:0}
 dialog.ing-doc small{display:block;font-size:11.5px;opacity:.8;margin-top:6px}
 dialog.ing-doc .id-sec{border:1px solid var(--rd-line,#d9e2ec);border-radius:14px;padding:10px 12px 12px;margin:12px 0 0}:where(html[data-theme="dark"]) dialog.ing-doc .id-sec:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){border:1px solid var(--rd-line,#505862)}
 dialog.ing-doc .id-h{font-weight:800;font-size:13px;margin:0 0 8px}
@@ -25260,12 +25260,15 @@ try{(function(){
     docs.forEach((dc,d)=>{ const rr=dc.r||{}, nt=rr.notas||[], ind=rr.indicaciones||[];
       nt.forEach(n=>{ if(n&&!TIPOS.includes(n.tipo)){ const t=window.__hjmTipoNotaDe(n.tipo,n.inicio); if(t) n.tipo=t; } });
       (rr.avisos||[]).forEach(a=>av.push((varios?'Link '+(d+1)+': ':'')+a)); if(dc.error) av.push('Link '+(d+1)+': '+dc.error);
+      /* 13.93 · el Doc debe mencionar el nombre o el expediente del paciente (servidor 127); si no, sus renglones quedan sin marcar */
+      const co=rr.coincide; dc.ajeno=!!(co&&(co.otro||!(co.exp||co.nombre)));
+      if(dc.ajeno&&(nt.length||ind.length)) av.unshift((varios?'Link '+(d+1)+': ':'')+(co.otro?'el Doc trae otro expediente':'el Doc no menciona el nombre ni el expediente de '+(S.nombre||'este paciente'))+'. Sus notas quedan sin marcar; márcalas solo si estás seguro de que son de este paciente.');
       nN+=nt.length; nI+=ind.length;
       if(varios&&(nt.length||ind.length)) lista+=`<div class="id-doc">Link ${d+1} · ${nt.length} nota(s) y ${ind.length} indicación(es)</div>`;
       lista+=nt.map(n=>fila('n',n,d)).join('')+ind.map(n=>fila('i',n,d)).join(''); });
     if(av.length) h+=`<div class="id-note warn">${av.map(a=>E(a)).join('<br>')}</div>`;
     h+=`<div class="id-sec"><div class="id-h">Se encontraron ${nN} nota(s) y ${nI} indicación(es)${varios?' en '+docs.filter(x=>x.r).length+' links':''}</div><small style="margin:-4px 0 8px">Revisa el tipo y la fecha de cada una. Solo se cargan las marcadas.</small><div class="id-list">${lista}</div></div>`;
-    const s2=$('idS2'); s2.innerHTML=h; s2.hidden=false; s2.querySelectorAll('.id-it').forEach(revisar); contar();
+    const s2=$('idS2'); s2.innerHTML=h; s2.hidden=false; s2.querySelectorAll('.id-it').forEach(it=>{ const dc=docs[+(it.dataset.doc||0)]; if(dc&&dc.ajeno){ it.querySelector('[data-sel]').checked=false; it.classList.add('id-ajeno'); } }); s2.querySelectorAll('.id-it').forEach(revisar); contar();
   }
   async function leer(){
     if(S.busy) return; const ls=links(), v=ls[0]||''; if(!v){ err('Pega el link del Google Doc.'); return; }
