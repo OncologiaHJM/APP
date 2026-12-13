@@ -372,7 +372,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.99">
+<meta name="application-version" content="14.00">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3045,8 +3045,8 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.99 · Fecha de publicación: 12.12.26</div>
-  <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="128">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
+  <div class="app-footer-version">Versión 14.00 · Fecha de publicación: 12.12.26</div>
+  <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="129">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
 <details id="privacidad" style="max-width:720px;margin:14px auto 0;padding:0 16px;font-size:13.5px;line-height:1.5">
@@ -12534,7 +12534,9 @@ function dxiaRun(forzar){ try{ if(!forzar) return; if(!dxiaCan("ver_dx_ia")||(fo
   DXIA.last[k]=Date.now(); DXIA.busy[k]=1; if(!forzar) DXIA.auto[k]=1; dxiaPaint();
   Promise.resolve().then(()=>call("hjmDxIA",{exp:ex,forzar:!!forzar,censoDx:dxiaCensos(ex)})).then(r=>{ if(!r||typeof r!=="object") return; DXIA.mem[k]={dx:String(r.dx||""),tnm:String(r.tnm||""),onc:String(r.onc||""),why:String(r.why||""),v:String(r.v||""),act:String(r.act||"")};
     try{ if(typeof LOADED_BASE!=="undefined"&&LOADED_BASE&&LOADED_BASE.datos&&LOADED_BASE.k===k) Object.assign(LOADED_BASE.datos,{dxIA:DXIA.mem[k].dx,tnmIA:DXIA.mem[k].tnm,tnmIAWhy:DXIA.mem[k].why,...(r.v?{dxOncIA:DXIA.mem[k].onc,dxIAV:DXIA.mem[k].v}:{}),dxIAAct:DXIA.mem[k].act,dxIAFirma:String(r.firma||"")}); }catch(_){}
-    aviso("Diagnóstico, CIE-11 y etapificación actualizados.","ok"); },
+    aviso("Diagnóstico, CIE-11 y etapificación actualizados.","ok");
+    /* 14.00 · regla de Jaime: al terminar ↻ se guarda la Hoja de datos sola */
+    if(forzar) setTimeout(()=>{ try{ if(dxiaExp()&&expKey(dxiaExp())===k&&typeof doSaveNow==="function") doSaveNow(); }catch(_){} },300); },
    e=>{ const t=String((e&&e.message)||e), q=hjmCuotaTxt(t); aviso(q!==t?q:"No se pudo actualizar el diagnóstico: "+t); }).then(()=>{ delete DXIA.busy[k]; dxiaPaint(); }); }catch(_){} }
 function dxiaKick(){ try{ const k=expKey(dxiaExp()); if(k&&DXIA.mem[k]&&LOADED_BASE&&LOADED_BASE.k===k&&LOADED_BASE.datos&&LOADED_BASE.datos.dxIAFirma!==undefined&&!DXIA.busy[k]) delete DXIA.mem[k]; }catch(_){} dxiaPaint(); clearTimeout(DXIA.t); }   /* 13.84 · ya no se llama sola: solo con ↻ o junto con otra llamada de IA (Llenado automático, Presentación), para no gastar conexiones */
 /* 13.97 · «?» junto a la Etapificación: ventanita en el sitio del clic con el porqué de cada categoría (lo escribe Gemini en la misma llamada, servidor 128); se cierra al presionar fuera o con Esc */
@@ -25322,7 +25324,7 @@ try{(function(){
     const docs=(S.docs&&S.docs.length)?S.docs:[{link:S.link,r:S.r}], porDoc=new Map(), omitidas=[];
     /* 13.99 · el servidor anterior al 128 no acepta «Nota de Interconsulta»: esas se apartan con un aviso claro y lo demás se carga */
     const srvV=(()=>{ try{ return parseInt(SRV_V,10)||0; }catch(_){ return 0; } })();
-    sel.forEach(it=>{ const tp=String((it.querySelector('[data-f="tipo"]')||{}).value||''); if(it.dataset.k==='n'&&tp==='Nota de Interconsulta'&&srvV&&srvV<128){ omitidas.push('Nota de Interconsulta del '+String((it.querySelector('[data-f="fecha"]')||{}).value||'')+': se podrá cargar cuando se pegue el Codigo.gs 128'); return; } const d=+(it.dataset.doc||0); if(!porDoc.has(d)) porDoc.set(d,{doc:(docs[d]||docs[0]).link,exp:S.exp,cargar:{n:[],i:[]},ajustes:{n:{},i:{}},decisiones:{n:{},i:{}}}); const o=porDoc.get(d);
+    sel.forEach(it=>{ const tp=String((it.querySelector('[data-f="tipo"]')||{}).value||''); if(it.dataset.k==='n'&&tp==='Nota de Interconsulta'&&srvV&&srvV<129){ omitidas.push('Nota de Interconsulta del '+String((it.querySelector('[data-f="fecha"]')||{}).value||'')+': se podrá cargar cuando se pegue el Codigo.gs 129'); return; } const d=+(it.dataset.doc||0); if(!porDoc.has(d)) porDoc.set(d,{doc:(docs[d]||docs[0]).link,exp:S.exp,cargar:{n:[],i:[]},ajustes:{n:{},i:{}},decisiones:{n:{},i:{}}}); const o=porDoc.get(d);
       const k=it.dataset.k, i=+it.dataset.ix; o.cargar[k].push(i); o.ajustes[k][i]={fecha:dmy(it.querySelector('[data-f="fecha"]').value),hora:String(it.querySelector('[data-f="hora"]').value||'').trim(),tipo:String((it.querySelector('[data-f="tipo"]')||{}).value||'')}; const dc=it.querySelector('[data-dec]'); if(dc) o.decisiones[k][i]=dc.value; });
     const envios=[...porDoc.keys()].sort((a,b)=>a-b).map(d=>Object.assign(porDoc.get(d),{__d:d}));
     if(!envios.length){ err(omitidas.join(' · ')); return; }
