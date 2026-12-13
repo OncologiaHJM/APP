@@ -372,7 +372,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.90">
+<meta name="application-version" content="13.91">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3045,7 +3045,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.90 · Fecha de publicación: 12.12.26</div>
+  <div class="app-footer-version">Versión 13.91 · Fecha de publicación: 12.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="127">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -3868,6 +3868,7 @@ dialog.ing-doc input,dialog.ing-doc select,dialog.ing-doc textarea{width:100%;bo
 dialog.ing-doc textarea{resize:vertical}
 dialog.ing-doc .id-row{display:flex;gap:8px}
 dialog.ing-doc .id-row input{flex:1}
+dialog.ing-doc .id-mas .id-row2{margin-top:6px}dialog.ing-doc .id-rm{flex:0 0 auto;min-width:38px;border:1px solid var(--rd-line,#ccd);border-radius:9px;background:transparent;color:inherit;font-size:18px;line-height:1;cursor:pointer}dialog.ing-doc .id-add{margin-top:6px;border:0;background:transparent;color:var(--accent,#1f4e79);font:inherit;font-size:12.5px;font-weight:700;padding:4px 0;cursor:pointer}dialog.ing-doc .id-doc{font-size:12px;font-weight:800;opacity:.75;margin:10px 0 4px}dialog.ing-doc .id-doc:first-child{margin-top:0}
 dialog.ing-doc small{display:block;font-size:11.5px;opacity:.8;margin-top:6px}
 dialog.ing-doc .id-sec{border:1px solid var(--rd-line,#d9e2ec);border-radius:14px;padding:10px 12px 12px;margin:12px 0 0}:where(html[data-theme="dark"]) dialog.ing-doc .id-sec:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){border:1px solid var(--rd-line,#505862)}
 dialog.ing-doc .id-h{font-weight:800;font-size:13px;margin:0 0 8px}
@@ -25182,7 +25183,7 @@ try{(function(){
     let d=$('dlgIngDoc'); if(d) return d;
     d=document.createElement('dialog'); d.id='dlgIngDoc'; d.className='dlg ing-doc';
     d.innerHTML=`<div class="id-head"><div><b>Cargar Notas e Indicaciones</b><small class="id-pac" id="idPac"></small></div><button type="button" class="id-x" aria-label="Cerrar">×</button></div>
-    <div class="id-body"><div class="id-s1"><label for="idLink">Link del Google Doc del paciente</label><div class="id-row"><input id="idLink" type="url" placeholder="https://docs.google.com/document/d/…" autocomplete="off"><button type="button" class="ok" id="idLeer">Leer</button></div>
+    <div class="id-body"><div class="id-s1"><label for="idLink">Link del Google Doc del paciente</label><div class="id-row"><input id="idLink" type="url" placeholder="https://docs.google.com/document/d/…" autocomplete="off"><button type="button" class="ok" id="idLeer">Leer</button></div><div id="idMas" class="id-mas"></div><button type="button" class="id-add" id="idAdd">+ Agregar otro link</button>
     <small>Se agregan las notas e indicaciones que marques al expediente de este paciente, con el texto tal cual. La ficha y la hoja de datos no se tocan.</small></div>
     <div class="id-s2" id="idS2" hidden></div></div>
     <small class="id-err" id="idErr" role="alert"></small>
@@ -25192,6 +25193,8 @@ try{(function(){
     d.querySelector('.id-x').onclick=d.querySelector('[data-no]').onclick=cerrar;
     d.addEventListener('cancel',e=>{ e.preventDefault(); cerrar(); });
     $('idLeer').onclick=leer; $('idLink').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); leer(); } });
+    /* 13.91 · varios links: se leen todos con «Leer» y sale una sola lista */
+    $('idAdd').onclick=()=>{ const w=document.createElement('div'); w.className='id-row id-row2'; w.innerHTML='<input type="url" class="id-lk" placeholder="https://docs.google.com/document/d/…" autocomplete="off" aria-label="Otro link"><button type="button" class="id-rm" aria-label="Quitar este link">×</button>'; $('idMas').appendChild(w); const i=w.querySelector('input'); i.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); leer(); } }); w.querySelector('.id-rm').onclick=()=>w.remove(); i.focus(); };
     $('idGuardar').onclick=guardar;
     $('idS2').addEventListener('change',e=>{ const it=e.target.closest('.id-it'); if(it) revisar(it); contar(); });
     $('idS2').addEventListener('input',e=>{ const it=e.target.closest('.id-it'); if(it&&e.target.matches('[data-f]')) revisar(it); });
@@ -25217,21 +25220,25 @@ try{(function(){
     if(!listo) return;
     const exp=val('expediente');
     const d=dlg(); S.r=null; S.quick=''; S.exp=exp; S.nombre=[val('apPaterno'),val('apMaterno'),val('nombres')].filter(Boolean).join(' ');
-    $('idPac').textContent=(S.nombre||'Paciente')+' · Exp. '+exp; $('idS2').hidden=true; $('idS2').innerHTML=''; err(''); $('idGuardar').disabled=true; $('idLink').value='';
+    $('idPac').textContent=(S.nombre||'Paciente')+' · Exp. '+exp; $('idS2').hidden=true; $('idS2').innerHTML=''; err(''); $('idGuardar').disabled=true; resetLinks();
     if(!d.open) d.showModal(); setTimeout(()=>$('idLink').focus(),50);
   }
   function err(m){ $('idErr').textContent=m||''; }
-  function fila(k,n){
-    const ind=k==='i', fecha=n.fecha||(ind?'':(n.tipo==='Nota de Ingreso'?S.r.fIngreso:n.tipo==='Consulta Externa'?S.r.f1vez:''))||'';
+  function resetLinks(){ $('idLink').value=''; const m=$('idMas'); if(m) m.innerHTML=''; S.docs=[]; }
+  function links(){ const out=[]; [$('idLink'),...document.querySelectorAll('#idMas .id-lk')].forEach(i=>{ String(i&&i.value||'').split(/\s+/).map(x=>x.trim()).filter(Boolean).forEach(x=>{ if(!out.includes(x)) out.push(x); }); }); return out; }
+  const docR=it=>{ const d=S.docs&&S.docs[+((it&&it.dataset&&it.dataset.doc)||0)]; return (d&&d.r)||S.r||{}; };
+  function fila(k,n,d){
+    d=d||0; const R=(S.docs&&S.docs[d]&&S.docs[d].r)||S.r||{};
+    const ind=k==='i', fecha=n.fecha||(ind?'':(n.tipo==='Nota de Ingreso'?R.fIngreso:n.tipo==='Consulta Externa'?R.f1vez:''))||'';
     const tipoSel=ind?'<span class="id-tipo">Indicaciones médicas</span>':`<select data-f="tipo" aria-label="Tipo de nota"><option value="">¿Tipo?</option>${TIPOS.map(t=>`<option${t===n.tipo?' selected':''}>${t}</option>`).join('')}</select>`;
     const pre=ind?`${n.renglones} renglón(es)`:E(n.inicio)+(n.largo>160?'…':'');
-    return `<div class="id-it" data-k="${k}" data-ix="${n.i}" data-dup="${n.dup?1:''}"><input type="checkbox" data-sel aria-label="Cargar"${n.dup?'':' checked'}>
+    return `<div class="id-it" data-k="${k}" data-ix="${n.i}" data-doc="${d}" data-dup="${n.dup?1:''}"><input type="checkbox" data-sel aria-label="Cargar"${n.dup?'':' checked'}>
       <div class="id-main"><div class="id-meta">${tipoSel}<input data-f="fecha" value="${E(fecha)}" placeholder="DD.MM.AA" inputmode="numeric" aria-label="Fecha"><input data-f="hora" value="${E(n.hora||'')}" placeholder="HH:MM" inputmode="numeric" aria-label="Hora"></div>
       <small class="id-pre">${pre}</small><div class="id-st"></div></div></div>`;
   }
   function revisar(it){
     const k=it.dataset.k, f=dmy(it.querySelector('[data-f="fecha"]').value), t=k==='i'?'':String((it.querySelector('[data-f="tipo"]')||{}).value||''), on=it.querySelector('[data-sel]').checked, st=it.querySelector('.id-st');
-    const dia=f&&S.r&&S.r.dias?S.r.dias[[f,(t||'').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'')].join('|')]:'';
+    const RR=docR(it), dia=f&&RR.dias?RR.dias[[f,(t||'').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'')].join('|')]:'';
     let h='';
     if(it.dataset.dup) h+='<em>Ya está en el expediente.</em>';
     else if(dia){ const sel=it.querySelector('[data-dec]'); const v=sel?sel.value:'agregar'; h+=`<em>Ya hay ${k==='i'?'indicaciones':'una nota de este tipo'} del ${E(f)}.</em> <select data-dec aria-label="Qué hacer"><option value="agregar"${v==='agregar'?' selected':''}>Agregar como otra</option><option value="sobrescribir"${v==='sobrescribir'?' selected':''}>Sobrescribir la existente</option></select>`; }
@@ -25248,20 +25255,30 @@ try{(function(){
   const tipoEnTexto=tx=>{ for(const l of String(tx||'').replace(/<[^>]+>/g,'\n').replace(/[*_#]/g,'').split('\n').map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean).slice(0,3)){ const n=tNorm(l); if(/^\W*NOTA\b(?!\s*:)/.test(n)){ const t0=tipoDe(l.slice(0,45).replace(/\bFECHA\b[\s\S]*$/i,'')); if(t0) return t0; continue; } if(l.length>90) continue; const le=l.replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ]/g,''); const t=le.length>=4&&le===le.toUpperCase()?tipoDe(l.slice(0,30)):''; if(t) return t; } return ''; };
   window.__hjmTipoNotaDe=(tipo,texto)=>TIPOS.includes(tipo)?tipo:(tipoDe(tipo)||tipoEnTexto(texto));
   function pintar(r){
-    const nt=r.notas||[], ind=r.indicaciones||[];
-    nt.forEach(n=>{ if(n&&!TIPOS.includes(n.tipo)){ const t=window.__hjmTipoNotaDe(n.tipo,n.inicio); if(t) n.tipo=t; } });
-    let h='';
-    if((r.avisos||[]).length) h+=`<div class="id-note warn">${r.avisos.map(a=>E(a)).join('<br>')}</div>`;
-    h+=`<div class="id-sec"><div class="id-h">Se encontraron ${nt.length} nota(s) y ${ind.length} indicación(es)</div><small style="margin:-4px 0 8px">Revisa el tipo y la fecha de cada una. Solo se cargan las marcadas.</small><div class="id-list">${nt.map(n=>fila('n',n)).join('')}${ind.map(n=>fila('i',n)).join('')}</div></div>`;
+    const docs=(S.docs&&S.docs.length)?S.docs:[{link:S.link,r}], varios=docs.length>1;
+    let h='', av=[], nN=0, nI=0, lista='';
+    docs.forEach((dc,d)=>{ const rr=dc.r||{}, nt=rr.notas||[], ind=rr.indicaciones||[];
+      nt.forEach(n=>{ if(n&&!TIPOS.includes(n.tipo)){ const t=window.__hjmTipoNotaDe(n.tipo,n.inicio); if(t) n.tipo=t; } });
+      (rr.avisos||[]).forEach(a=>av.push((varios?'Link '+(d+1)+': ':'')+a)); if(dc.error) av.push('Link '+(d+1)+': '+dc.error);
+      nN+=nt.length; nI+=ind.length;
+      if(varios&&(nt.length||ind.length)) lista+=`<div class="id-doc">Link ${d+1} · ${nt.length} nota(s) y ${ind.length} indicación(es)</div>`;
+      lista+=nt.map(n=>fila('n',n,d)).join('')+ind.map(n=>fila('i',n,d)).join(''); });
+    if(av.length) h+=`<div class="id-note warn">${av.map(a=>E(a)).join('<br>')}</div>`;
+    h+=`<div class="id-sec"><div class="id-h">Se encontraron ${nN} nota(s) y ${nI} indicación(es)${varios?' en '+docs.filter(x=>x.r).length+' links':''}</div><small style="margin:-4px 0 8px">Revisa el tipo y la fecha de cada una. Solo se cargan las marcadas.</small><div class="id-list">${lista}</div></div>`;
     const s2=$('idS2'); s2.innerHTML=h; s2.hidden=false; s2.querySelectorAll('.id-it').forEach(revisar); contar();
   }
   async function leer(){
-    if(S.busy) return; const v=$('idLink').value.trim(); if(!v){ err('Pega el link del Google Doc.'); return; }
+    if(S.busy) return; const ls=links(), v=ls[0]||''; if(!v){ err('Pega el link del Google Doc.'); return; }
     if(typeof window.hjmLongCall!=='function'){ err('Sin conexión con el servidor.'); return; }
     const b=$('idLeer'); S.busy=true; b.disabled=true; $('idGuardar').disabled=true; b.textContent='Leyendo'; b.classList.add('busy'); try{ $('btnIngDoc').classList.add('busy'); }catch(_){} err(''); $('idS2').hidden=true;
-    try{ const r=await window.hjmLongCall('hjmIngresoDocLeer',{doc:v,exp:S.exp},{step:t=>{ b.textContent='Reintentando…'; }});
-      if(!r||r.modo!=='paciente') throw new Error('El servidor aún no tiene la versión nueva de «Cargar Notas e Indicaciones». Avisa al Técnico.');
-      S.r=r; S.link=v; pintar(r); }
+    try{ const docs=[];
+      for(let j=0;j<ls.length;j++){ if(ls.length>1) b.textContent='Leyendo '+(j+1)+'/'+ls.length;
+        try{ const r=await window.hjmLongCall('hjmIngresoDocLeer',{doc:ls[j],exp:S.exp},{step:t=>{ b.textContent='Reintentando…'; }});
+          if(!r||r.modo!=='paciente') throw new Error('El servidor aún no tiene la versión nueva de «Cargar Notas e Indicaciones». Avisa al Técnico.');
+          docs.push({link:ls[j],r}); }
+        catch(e){ if(ls.length===1) throw e; docs.push({link:ls[j],r:null,error:String(e&&e.message||e)}); } }
+      const ok=docs.filter(x=>x.r); if(!ok.length) throw new Error(docs.map((x,j)=>'Link '+(j+1)+': '+x.error).join(' · '));
+      S.docs=docs; S.r=ok[0].r; S.link=ok[0].link; pintar(S.r); }
     catch(e){ err(String(e&&e.message||e)); }
     finally{ S.busy=false; b.disabled=false; b.textContent='Leer'; b.classList.remove('busy'); try{ $('btnIngDoc').classList.remove('busy'); }catch(_){} contar(); }
   }
@@ -25270,11 +25287,20 @@ try{(function(){
     const its=[...document.querySelectorAll('#idS2 .id-it')], sel=its.filter(it=>it.querySelector('[data-sel]').checked);
     if(!sel.length){ err('Marca al menos una nota o indicación.'); return; }
     const mal=sel.find(it=>it.classList.contains('falta')); if(mal){ err('Completa la fecha y el tipo de las notas marcadas.'); (mal.querySelector('[data-f="fecha"]')).focus(); return; }
-    const o={doc:S.link,exp:S.exp,cargar:{n:[],i:[]},ajustes:{n:{},i:{}},decisiones:{n:{},i:{}}};
-    sel.forEach(it=>{ const k=it.dataset.k, i=+it.dataset.ix; o.cargar[k].push(i); o.ajustes[k][i]={fecha:dmy(it.querySelector('[data-f="fecha"]').value),hora:String(it.querySelector('[data-f="hora"]').value||'').trim(),tipo:String((it.querySelector('[data-f="tipo"]')||{}).value||'')}; const dc=it.querySelector('[data-dec]'); if(dc) o.decisiones[k][i]=dc.value; });
+    const docs=(S.docs&&S.docs.length)?S.docs:[{link:S.link,r:S.r}], porDoc=new Map();
+    sel.forEach(it=>{ const d=+(it.dataset.doc||0); if(!porDoc.has(d)) porDoc.set(d,{doc:(docs[d]||docs[0]).link,exp:S.exp,cargar:{n:[],i:[]},ajustes:{n:{},i:{}},decisiones:{n:{},i:{}}}); const o=porDoc.get(d);
+      const k=it.dataset.k, i=+it.dataset.ix; o.cargar[k].push(i); o.ajustes[k][i]={fecha:dmy(it.querySelector('[data-f="fecha"]').value),hora:String(it.querySelector('[data-f="hora"]').value||'').trim(),tipo:String((it.querySelector('[data-f="tipo"]')||{}).value||'')}; const dc=it.querySelector('[data-dec]'); if(dc) o.decisiones[k][i]=dc.value; });
+    const envios=[...porDoc.keys()].sort((a,b)=>a-b).map(d=>porDoc.get(d));
     const b=$('idGuardar'); S.busy=true; b.disabled=true; b.textContent='Cargando'; b.classList.add('busy'); try{ $('btnIngDoc').classList.add('busy'); }catch(_){} err('');
     try{
-      const r=await window.hjmLongCall('hjmIngresoDocGuardar',o,{step:()=>{ b.textContent='Reintentando…'; }});
+      /* 13.91 · un envío por link, uno tras otro; el diagnóstico IA solo se pide en el último (sinDx en los demás) */
+      let r=null; const tot={notas:0,indicaciones:0,duplicadas:[],fallidos:[]}; let hubo=false;
+      for(let j=0;j<envios.length;j++){ const o=envios[j], ult=j===envios.length-1; if(!ult) o.sinDx=true; else if(hubo) o.huboNotas=true;
+        if(envios.length>1) b.textContent='Cargando '+(j+1)+'/'+envios.length;
+        let rj; try{ rj=await window.hjmLongCall('hjmIngresoDocGuardar',o,{step:()=>{ b.textContent='Reintentando…'; }}); }
+        catch(e){ if(!j) throw e; throw new Error('Se cargó lo de '+j+' link(s); el link '+(j+1)+' falló: '+String(e&&e.message||e)); }
+        r=rj||r; if(rj){ tot.notas+=rj.notas||0; tot.indicaciones+=rj.indicaciones||0; tot.duplicadas=tot.duplicadas.concat(rj.duplicadas||[]); tot.fallidos=tot.fallidos.concat(rj.fallidos||[]); if(rj.notas) hubo=true; } }
+      r=Object.assign({},r||{},tot);
       try{ if(r&&r.dxia&&window.__hjmDxiaRecibe) window.__hjmDxiaRecibe(r.dxia); }catch(_){}   /* 13.86 · dx IA de aventón */
       const partes=[]; if(r.notas) partes.push(r.notas+' nota(s)'); if(r.indicaciones) partes.push(r.indicaciones+' indicación(es)');
       const extra=(r.duplicadas&&r.duplicadas.length?' '+r.duplicadas.length+' ya estaban en el expediente.':'')+((r.fallidos||[]).length?' No se pudieron subir '+r.fallidos.length+'; vuelve a cargar para reintentar.':'');
@@ -25310,7 +25336,7 @@ try{(function(){
     const f=(DRIVE_FILES||[]).find(x=>x&&x.id===id); if(!f){ say('No encontré al paciente en la lista. Actualiza la lista y vuelve a intentarlo.','warn'); return; }
     const m=f.meta||{}; let exp=''; try{ exp=String(expOf(f)||m.exp||'').trim(); }catch(_){ exp=String(m.exp||'').trim(); } if(!exp){ say('Este paciente no tiene expediente; ábrelo y completa su ficha.','warn'); return; }
     const d=dlg(); S.r=null; S.quick=id; S.exp=exp; S.nombre=String(m.nombre||'').trim();
-    $('idPac').textContent=(S.nombre||'Paciente')+' · Exp. '+exp; $('idS2').hidden=true; $('idS2').innerHTML=''; err(''); $('idGuardar').disabled=true; $('idLink').value='';
+    $('idPac').textContent=(S.nombre||'Paciente')+' · Exp. '+exp; $('idS2').hidden=true; $('idS2').innerHTML=''; err(''); $('idGuardar').disabled=true; resetLinks();
     if(!d.open) d.showModal(); setTimeout(()=>$('idLink').focus(),50);
   };
 })();}catch(e){try{console.error(e);}catch(_){}}
