@@ -372,7 +372,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.19">
+<meta name="application-version" content="14.20">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3048,7 +3048,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.19 · Fecha de publicación: 13.12.26</div>
+  <div class="app-footer-version">Versión 14.20 · Fecha de publicación: 13.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="140">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -15440,10 +15440,13 @@ function cenPeriodRaw(now){ now=now||Date.now(); const t=cenMx(now); let p=cenDa
 function cenContinuidad(per,cen){
   try{
     const Td=per.next, pvDay=cenDay(Td.y,Td.m,Td.d,-1), name=cenFile(pvDay), prev=CEN.prevRows&&CEN.prevRows.get(name); if(!prev||!prev.length) return [];
-    const S=cenCut(pvDay), en=new Set((cen.pac||[]).concat(cen._all||[]).map(r=>cenEk(r.exp)));
+    const S=cenCut(pvDay), hoyR=(cen.pac||[]).concat(cen._all||[]), en=new Set(hoyR.map(r=>cenEk(r.exp)));
     const byExp=new Map(); uniqueFiles(DRIVE_FILES).forEach(f=>{ const x=cenEk(expOf(f)); if(x&&!byExp.has(x)) byExp.set(x,f); });
     const egPrev=new Set(((CEN.prevEg&&CEN.prevEg.get(name))||[]).map(cenEk));
-    return prev.filter(p=>p.exp&&!en.has(cenEk(p.exp))&&!egPrev.has(cenEk(p.exp))).map(p=>{ const f=byExp.get(cenEk(p.exp)), m=(f&&f.meta)||{}, t=Math.max(Date.parse(m.egr||"")||0,Date.parse(m.def||"")||0), ing=cenIngDay(m.ingreso||""), cama=String(m.cama||"").trim().toUpperCase();
+    /* 14.20 · el mismo paciente con otro expediente en la hoja (dígito de menos, nombre invertido) sigue en el censo: se busca también por nombre */
+    const sigue=p=>hoyR.some(r=>cenNomSim(r.nombre,p.nombre)&&(cenExpCerca(r.exp,p.exp)||cenNomK(r.nombre)===cenNomK(p.nombre)||String(r.cama||"").trim().toUpperCase()===String(p.cama||"").trim().toUpperCase()));
+    const porNom=p=>{ const c=uniqueFiles(DRIVE_FILES).filter(f=>cenNomSim((f.meta||{}).nombre,p.nombre)); return c.length===1?c[0]:null; };
+    return prev.filter(p=>p.exp&&!en.has(cenEk(p.exp))&&!egPrev.has(cenEk(p.exp))&&!sigue(p)).map(p=>{ const f=byExp.get(cenEk(p.exp))||porNom(p), m=(f&&f.meta)||{}, t=Math.max(Date.parse(m.egr||"")||0,Date.parse(m.def||"")||0), ing=cenIngDay(m.ingreso||""), cama=String(m.cama||"").trim().toUpperCase();
       if(f&&(metaHosp(m)||t>S||(t>0&&(!Number.isFinite(ing)||t>=ing))||cama==="RIP")) return null; return {p,f}; }).filter(Boolean);
   }catch(_){ return []; }
 }
@@ -15451,7 +15454,8 @@ function cenSinPrevio(per,cen){
   try{ const Td=per.next, pvDay=cenDay(Td.y,Td.m,Td.d,-1), prev=CEN.prevRows&&CEN.prevRows.get(cenFile(pvDay)); if(!prev||!prev.length) return [];
     const en=(CEN.prevHP&&CEN.prevHP.get(cenFile(pvDay)))||new Set(prev.map(p=>cenEk(p.exp))), hoy=cenDot(Td), ok=new Set(cenSinPrevioOk(hoy).map(cenEk));
     const byId=new Map(uniqueFiles(DRIVE_FILES).map(f=>[f.id,f]));
-    return (cen._all||cen.pac||[]).filter(r=>r.sec==="H"&&r.exp&&!en.has(cenEk(r.exp))&&!cenIngresoEnPeriodo(r,hoy)&&!(cenIngresoMarcado(r)&&!String(r.ing||"").trim())&&!ok.has(cenEk(r.exp)))
+    const ayer=r=>prev.some(p=>cenNomSim(p.nombre,r.nombre)&&(cenExpCerca(p.exp,r.exp)||cenNomK(p.nombre)===cenNomK(r.nombre)||String(p.cama||"").trim().toUpperCase()===String(r.cama||"").trim().toUpperCase()));   /* 14.20 */
+    return (cen._all||cen.pac||[]).filter(r=>r.sec==="H"&&r.exp&&!en.has(cenEk(r.exp))&&!ayer(r)&&!cenIngresoEnPeriodo(r,hoy)&&!(cenIngresoMarcado(r)&&!String(r.ing||"").trim())&&!ok.has(cenEk(r.exp)))
       .map(r=>({r,f:byId.get(r.k)||uniqueFiles(DRIVE_FILES).find(f=>cenEk(expOf(f))===cenEk(r.exp))}));
   }catch(_){ return []; }
 }
@@ -15627,6 +15631,28 @@ const cenExKey=r=>r.k+"|"+((r.sec==="E"||r.sec==="D")?r.sec:"A");
 /* 12.95 · Liga censo ↔ expedientes: el expediente se compara normalizado (sin espacios, puntos, guiones ni ceros a la izquierda: «0929967», «929967|» y «92 9967» son el mismo) y el nombre sin «(R)», acentos ni puntuación */
 const cenEk=v=>String(v==null?"":v).trim().toUpperCase().replace(/[^0-9A-Z]/g,"").replace(/^0+(?=\d)/,"");
 const cenNomK=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/\(\s*R\s*\)/g," ").replace(/[^A-Z ]+/g," ").split(" ").filter(w=>w.length>1).sort().join(" ");
+/* 14.20 · Liga hoja del censo ↔ expedientes SIN confiar solo en el expediente: la hoja a veces repite un expediente en dos pacientes, le falta un dígito o invierte el nombre.
+   Se liga por expediente + nombre compatible; si no, por el mismo nombre (en cualquier orden); si no, por nombre parecido + expediente con un dígito de diferencia o la misma cama.
+   Un conflicto nunca mueve ni libera a nadie: queda como aviso. */
+function cenLev1(a,b){ if(a===b) return true; if(Math.abs(a.length-b.length)>1) return false; let i=0,j=0,d=0; while(i<a.length&&j<b.length){ if(a[i]===b[j]){ i++; j++; continue; } if(++d>1) return false; if(a.length>b.length) i++; else if(b.length>a.length) j++; else { i++; j++; } } return d+(a.length-i)+(b.length-j)<=1; }
+const cenNomToks=t=>cenNomK(t).split(" ").filter(w=>w.length>2);
+function cenNomComun(a,b){ const A=cenNomToks(a), B=cenNomToks(b), u=new Set(); let n=0; A.forEach(x=>{ const k=B.findIndex((y,i)=>!u.has(i)&&(x===y||(x.length>=5&&y.length>=5&&cenLev1(x,y)))); if(k>=0){ u.add(k); n++; } }); return {n,a:A.length,b:B.length}; }
+function cenNomSim(a,b){ const c=cenNomComun(a,b); if(!c.a||!c.b) return false; if(cenNomK(a)===cenNomK(b)) return true; return c.n>=2&&c.n>=Math.ceil(Math.min(c.a,c.b)*0.6); }
+function cenExpCerca(a,b){ a=cenEk(a); b=cenEk(b); if(!a||!b) return false; if(a===b) return true; return Math.min(a.length,b.length)>=5&&cenLev1(a,b); }
+function cenLigaHoja(rows,files){
+  const PRI={I:0,H:1,P:1,E:2,D:3}, up=c=>String(c==null?"":c).trim().toUpperCase();
+  const R=(rows||[]).map((p,i)=>({p,i,e:cenEk(p&&p.exp),k:cenNomK(p&&p.nombre)})).filter(r=>r.p&&(!r.p.exc||r.p.sec==="I")&&(r.e||r.k));
+  const F=(files||[]).map(f=>{ const m=f.meta||{}; return {f,e:cenEk(m.exp),k:cenNomK(m.nombre),nom:String(m.nombre||""),cama:up(m.cama)}; }).filter(x=>x.e);
+  const fila=new Map(), via=new Map(), usado=new Set(), notas=[], dudoso=new Set();
+  const tomar=(x,c,como)=>{ c.forEach(r=>usado.add(r.i)); fila.set(x.f.id,c.reduce((a,b)=>(PRI[b.p.sec]||0)>=(PRI[a.p.sec]||0)?b:a).p); via.set(x.f.id,como); };
+  F.forEach(x=>{ const c=R.filter(r=>r.e===x.e&&(!r.k||!x.k||cenNomComun(r.p.nombre,x.nom).n>=1)); if(c.length) tomar(x,c,"exp"); });
+  F.forEach(x=>{ if(fila.has(x.f.id)||!x.k||F.some(y=>y!==x&&y.k===x.k&&!fila.has(y.f.id))) return; const c=R.filter(r=>!usado.has(r.i)&&r.k===x.k); if(c.length&&new Set(c.map(r=>r.e)).size<=1) tomar(x,c,"nombre"); });
+  F.forEach(x=>{ if(fila.has(x.f.id)||!x.k) return; const c=R.filter(r=>!usado.has(r.i)&&r.k&&cenNomSim(r.p.nombre,x.nom)&&(cenExpCerca(r.e,x.e)||(x.cama&&up(r.p.cama)===x.cama))); if(c.length&&new Set(c.map(r=>r.k)).size===1&&!F.some(y=>y!==x&&!fila.has(y.f.id)&&cenNomSim(c[0].p.nombre,y.nom))) tomar(x,c,"parecido"); });
+  F.forEach(x=>{ const p=fila.get(x.f.id); if(p&&cenEk(p.exp)!==x.e) notas.push((x.nom||x.e)+": la hoja lo trae con exp. "+(String(p.exp||"").trim()||"vacío")+(cenNomK(p.nombre)!==x.k?" y nombre «"+String(p.nombre||"").trim()+"»":"")+"; en la app es exp. "+x.e+". Se tomó como el mismo paciente; corrige la hoja."); });
+  R.forEach(r=>{ if(usado.has(r.i)||!r.e) return; const y=F.find(x=>x.e===r.e); if(!y) return; dudoso.add(y.f.id); notas.push("La hoja trae a «"+String(r.p.nombre||"").trim()+"»"+(r.p.cama?" (cama "+up(r.p.cama)+")":"")+" con exp. "+String(r.p.exp).trim()+", que en la app es de "+(y.nom||"otro paciente")+". No se movió ni se liberó a nadie: corrige el expediente en la hoja."); });
+  F.forEach(x=>{ if(!fila.has(x.f.id)&&x.k&&R.some(r=>!usado.has(r.i)&&r.k&&cenNomSim(r.p.nombre,x.nom))) dudoso.add(x.f.id); });
+  return {fila,via,notas,dudoso,libres:R.filter(r=>!usado.has(r.i)).map(r=>r.p)};
+}
 function cenOpApply(o,op){
   if(!o) return;
   if(op.t==="p") cenSetPath(o,op.p,op.v);
@@ -16276,8 +16302,11 @@ async function cenIntegrarActual(opt){
   /* 12.27 · fila sin expediente (o con uno que no existe en la app): se busca al paciente por nombre (sin acentos, en cualquier orden) si hay uno solo */
   const nnI=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z ]+/g," ").split(" ").filter(Boolean).sort().join(" ");
   const byNom=new Map(); uniqueFiles(DRIVE_FILES).forEach(f=>{ const k=nnI((f.meta||{}).nombre); if(!k) return; byNom.set(k,byNom.has(k)?null:f); });
-  const rows=o.pac.filter(p=>p&&!p.exc&&(p.sec==="H"||p.sec==="P")), match=[], fuera=[];
-  rows.forEach(p=>{ let f=byExp.get(String(p.exp||"").trim()); if(!f){ const g=byNom.get(nnI(p.nombre)); if(g) f=g; } if(f) match.push([p,f]); else fuera.push(p); });
+  const rows=o.pac.filter(p=>p&&!p.exc&&(p.sec==="H"||p.sec==="P")), match=[];
+  /* 14.20 · antes un expediente repetido en la hoja copiaba los datos de un paciente en el archivo de otro: ahora se liga por expediente Y nombre */
+  const LG=cenLigaHoja(rows,uniqueFiles(DRIVE_FILES)), usadas=new Set();
+  uniqueFiles(DRIVE_FILES).forEach(f=>{ const p=LG.fila.get(f.id); if(p&&!usadas.has(p)){ usadas.add(p); match.push([p,f]); } });
+  const fuera=LG.libres.filter(p=>p.sec==="H"||p.sec==="P"); void byExp; void byNom;
   CEN.hojaSinArchivo={name,rows:fuera};
   const firma=marca+"|"+match.map(x=>x[1].id).sort().join(",");
   if(!opt.forzar&&localStorage.getItem("cenIntegrado")===firma)return {estado:"hecho",name,fecha:o.fecha};
@@ -22948,16 +22977,16 @@ try{(function(){
   async function aplicar(o,cut,fdot,nombre){
       const cday=cenIngDay(fdot), byExp=new Map(), PRI={H:1,P:1,E:2,D:3}, secs=new Map();
       const nn=cenNomK;
-      const icExp=new Set(); (o.pac||[]).forEach(p=>{ if(p.exc){ if(p.sec==="I"&&ek(p.exp)) icExp.add(ek(p.exp)); return; } const e=ek(p.exp); if(!e) return; (secs.get(e)||secs.set(e,new Set()).get(e)).add(p.sec); const q=byExp.get(e); if(!q||(PRI[p.sec]||0)>=(PRI[q.sec]||0)) byExp.set(e,p); });
+      (o.pac||[]).forEach(p=>{ if(p.exc) return; const e=ek(p.exp); if(!e) return; (secs.get(e)||secs.set(e,new Set()).get(e)).add(p.sec); const q=byExp.get(e); if(!q||(PRI[p.sec]||0)>=(PRI[q.sec]||0)) byExp.set(e,p); });
       const files=uniqueFiles(DRIVE_FILES), cambios=[], respeta=[], notas=[];
+      const LG=cenLigaHoja(o.pac||[],files); notas.push(...LG.notas);   /* 14.20 */
       secs.forEach((st,e)=>{ if((st.has("H")||st.has("P"))&&(st.has("D")||st.has("E"))){ const p=byExp.get(e); notas.push((p.nombre||e)+": en el censo "+o.fecha+" sale hospitalizado y también en "+(p.sec==="D"?"DEFUNCIONES":"ALTAS")+"; se tomó como "+(p.sec==="D"?"defunción":"alta")); } });
-      const expApp=new Set(files.map(f=>ek((f.meta||{}).exp)).filter(Boolean)), byName=new Map();
-      const byNameSin=new Map(); byExp.forEach((p,e)=>{ const k=nn(p.nombre); if(k&&expApp.has(e)) byName.set(k,p); else if(k) byNameSin.set(k,p); });
+      void nn;
+      const libs=[];
       for(const f of files){
         const m=f.meta||{}, exp=String(m.exp||"").trim(); if(!exp) continue;
-        let p=byExp.get(ek(exp)); const hosp=metaHosp(m), ing=cenIngDay(m.ingreso||"");
-        if(!p&&icExp.has(ek(exp))) continue;   /* 12.28 · interconsulta / otro servicio en la hoja: no se le asigna ni se le libera cama */
-        if(!p){ const q=byNameSin.get(nn(m.nombre)); if(q&&!files.some(g=>g!==f&&nn((g.meta||{}).nombre)===nn(m.nombre)&&!byExp.get(ek((g.meta||{}).exp)))){ p=q; notas.push((m.nombre||exp)+": la hoja lo trae con exp. "+String(q.exp).trim()+" y la app con exp. "+exp+"; se tomó como el mismo paciente. Corrige el expediente que esté mal."); } }
+        let p=LG.fila.get(f.id)||null; const hosp=metaHosp(m), ing=cenIngDay(m.ingreso||"");
+        if(p&&p.sec==="I") continue;   /* 12.28 · interconsulta / otro servicio en la hoja: no se le asigna ni se le libera cama */
         const despues=Number.isFinite(ing)&&Number.isFinite(cday)&&ing>=cday;
         const egr=Date.parse(m.egr||"")||0, def=Date.parse(m.def||"")||0;
         const edit=Date.parse(m.modEn||"")||0;
@@ -22965,20 +22994,32 @@ try{(function(){
           if(norm(m.cama)!=="RIP") cambios.push({f,ch:{cama:"RIP",camaPrevia:norm(p.cama||m.cama),defEn:def>0?String(m.def):new Date(cut-60000).toISOString(),hospOnco:""},t:"def",txt:(m.nombre||exp)+": defunción (censo "+o.fecha+")"});
           continue;
         }
-        if(!p&&hosp){ const q=byName.get(nn(m.nombre)); if(q&&ek(q.exp)!==ek(exp)){ cambios.push({f,ch:{cama:"CE",camaPrevia:norm(m.cama),camaLiberada:new Date().toISOString(),hospOnco:""},t:"dup",txt:(m.nombre||exp)+": exp. "+exp+" duplicado de exp. "+String(q.exp).trim()+" (el del censo "+o.fecha+"); se liberó su cama "+norm(m.cama)+". Revisa en Panel › Pacientes si sobra ese archivo."}); continue; } }
+        /* 14.20 · ya no se libera la cama de un «duplicado»: si la liga es dudosa, solo se avisa */
+        if(!p&&hosp&&LG.dudoso.has(f.id)){ notas.push((m.nombre||exp)+": la hoja trae a alguien parecido con otros datos; se conserva su cama "+(norm(m.cama)||"")+". Revisa la hoja."); continue; }
         if(p&&(p.sec==="H"||p.sec==="P")&&def>0&&Number.isFinite(ing)&&def<ing){ cambios.push({f,ch:{defEn:""},t:"defv",txt:(m.nombre||exp)+": se quitó una defunción del "+new Date(def).toLocaleDateString("es-MX",{day:"2-digit",month:"2-digit",year:"2-digit"}).replace(/\//g,".")+" anterior a su ingreso ("+m.ingreso+"); el censo "+o.fecha+" lo trae hospitalizado"}); }
         if(edit>cut){ const pc=p?norm(p.cama):"", ac=norm(m.cama); if((p&&(p.sec==="H"||p.sec==="P")&&pc&&pc!==ac)||(!p&&hosp&&!despues)) respeta.push((m.nombre||exp)+": se conserva "+(ac||"sin cama")+" (editado en la app después del censo "+o.fecha+(pc?", que decía "+pc:"")+")"); continue; }
         if(p&&(p.sec==="H"||p.sec==="P")){
           const cama=norm(p.cama); if(!cama) continue;
           if(egr>cut||def>cut) continue;
           if(!camaValida(cama)){ notas.push((m.nombre||exp)+": la hoja trae la cama «"+cama+"», que no es de piso, UCI ni Urgencias; no se le asignó. Corrígela en la hoja o en la app."); continue; }
-          if(norm(m.cama)!==cama){ const ch={cama}; cambios.push({f,ch,t:"cama",txt:(m.nombre||exp)+": cama "+(m.cama||"vacía")+" → "+cama}); }
+          const ch={}, tx=[];
+          if(norm(m.cama)!==cama){ ch.cama=cama; tx.push("cama "+(m.cama||"vacía")+" → "+cama); }
+          /* 14.20 · ingreso más reciente en la hoja (reingreso o ingreso de hoy) y adscrito/clínica vacíos: se ponen al día; lo que ya tiene la app no se borra */
+          let iv=String(p.ing||"").trim().replace(/([.\/-])[.\/ -]+/g,"$1"); const ni=cenIngDay(iv);
+          if(Number.isFinite(ni)&&(!Number.isFinite(ing)||ni>ing)&&(!Number.isFinite(cday)||ni<=cday+864e5)){ ch.fIngreso=iv; tx.push("ingreso "+(m.ingreso||"vacío")+" → "+iv); }
+          if(!String(m.adscrito||"").trim()){ let a=String(p.adsRaw||p.ads||"").trim(); try{ if(a&&typeof adsClean==="function"){ const c=adsClean(a); if(c) a=c; } }catch(_){} if(a){ ch.medico=a; tx.push("adscrito "+a); } }
+          if(!String(m.clinica||"").trim()){ let c=String(p.clin||"").trim(); try{ if(c&&typeof clinClean==="function"){ const z=clinClean(c); if(z) c=z; } }catch(_){} if(c){ ch.clinica=c; tx.push("clínica "+c); } }
+          if(tx.length) cambios.push({f,ch,t:ch.cama?"cama":"datos",txt:(m.nombre||exp)+": "+tx.join(", ")});
         } else if(hosp){
           if(despues) continue;
           if(egr>cut||def>cut) continue;
-          cambios.push({f,ch:{cama:"CE",camaPrevia:norm(m.cama),camaLiberada:new Date().toISOString(),hospOnco:""},t:"lib",txt:(m.nombre||exp)+": cama "+norm(m.cama)+" liberada ("+(p?"alta en el censo "+o.fecha:"no está en el censo "+o.fecha)+")"});
+          libs.push({f,ch:{cama:"CE",camaPrevia:norm(m.cama),camaLiberada:new Date().toISOString(),hospOnco:""},t:"lib",txt:(m.nombre||exp)+": cama "+norm(m.cama)+" liberada ("+(p?"alta en el censo "+o.fecha:"no está en el censo "+o.fecha)+")"});
         }
       }
+      /* 14.20 · una hoja incompleta o mal leída no vacía el censo: si pide liberar muchas camas a la vez, no se libera ninguna y se avisa */
+      const nHosp=files.filter(f=>f.meta&&f.meta.exp&&metaHosp(f.meta)).length, nH=(o.pac||[]).filter(p=>!p.exc&&(p.sec==="H"||p.sec==="P")).length;
+      if(libs.length&&(libs.length>Math.max(6,Math.round(nHosp*0.25))||nH<nHosp*0.5)) notas.push("La hoja pedía liberar "+libs.length+" cama(s) a la vez ("+libs.slice(0,4).map(c=>(c.f.meta||{}).nombre||"").join(", ")+(libs.length>4?"…":"")+"); no se liberó ninguna. Si de verdad salieron, dales alta en la app.");
+      else cambios.push(...libs);
       for(const c of cambios){ await new Promise((resolve,reject)=>ppApply(c.f,c.ch,{quiet:true,auto:true,save:true,done:err=>err?reject(err):resolve()})); }
       CEN._hoja={modo:"hoja",censo:nombre,fecha:o.fecha,cambios:cambios.map(c=>c.txt).concat(notas,respeta),at:Date.now()};
       if(cambios.length||notas.length){ try{ if(cambios.length) notify("Censo "+o.fecha+" integrado: "+cambios.length+" paciente(s) puestos al día (defunciones, altas, camas y duplicados). El detalle está arriba del Censo actual.","info",{ms:8000}); }catch(_){} setTimeout(()=>{ try{ renderPP(); cenRender(); }catch(_){} },400); }
