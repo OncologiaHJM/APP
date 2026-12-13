@@ -372,7 +372,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.98">
+<meta name="application-version" content="13.99">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3045,7 +3045,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.98 · Fecha de publicación: 12.12.26</div>
+  <div class="app-footer-version">Versión 13.99 · Fecha de publicación: 12.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="128">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -25319,10 +25319,13 @@ try{(function(){
     const its=[...document.querySelectorAll('#idS2 .id-it')], sel=its.filter(it=>it.querySelector('[data-sel]').checked);
     if(!sel.length){ err('Marca al menos una nota o indicación.'); return; }
     const mal=sel.find(it=>it.classList.contains('falta')); if(mal){ err('Completa la fecha y el tipo de las notas marcadas.'); (mal.querySelector('[data-f="fecha"]')).focus(); return; }
-    const docs=(S.docs&&S.docs.length)?S.docs:[{link:S.link,r:S.r}], porDoc=new Map();
-    sel.forEach(it=>{ const d=+(it.dataset.doc||0); if(!porDoc.has(d)) porDoc.set(d,{doc:(docs[d]||docs[0]).link,exp:S.exp,cargar:{n:[],i:[]},ajustes:{n:{},i:{}},decisiones:{n:{},i:{}}}); const o=porDoc.get(d);
+    const docs=(S.docs&&S.docs.length)?S.docs:[{link:S.link,r:S.r}], porDoc=new Map(), omitidas=[];
+    /* 13.99 · el servidor anterior al 128 no acepta «Nota de Interconsulta»: esas se apartan con un aviso claro y lo demás se carga */
+    const srvV=(()=>{ try{ return parseInt(SRV_V,10)||0; }catch(_){ return 0; } })();
+    sel.forEach(it=>{ const tp=String((it.querySelector('[data-f="tipo"]')||{}).value||''); if(it.dataset.k==='n'&&tp==='Nota de Interconsulta'&&srvV&&srvV<128){ omitidas.push('Nota de Interconsulta del '+String((it.querySelector('[data-f="fecha"]')||{}).value||'')+': se podrá cargar cuando se pegue el Codigo.gs 128'); return; } const d=+(it.dataset.doc||0); if(!porDoc.has(d)) porDoc.set(d,{doc:(docs[d]||docs[0]).link,exp:S.exp,cargar:{n:[],i:[]},ajustes:{n:{},i:{}},decisiones:{n:{},i:{}}}); const o=porDoc.get(d);
       const k=it.dataset.k, i=+it.dataset.ix; o.cargar[k].push(i); o.ajustes[k][i]={fecha:dmy(it.querySelector('[data-f="fecha"]').value),hora:String(it.querySelector('[data-f="hora"]').value||'').trim(),tipo:String((it.querySelector('[data-f="tipo"]')||{}).value||'')}; const dc=it.querySelector('[data-dec]'); if(dc) o.decisiones[k][i]=dc.value; });
-    const envios=[...porDoc.keys()].sort((a,b)=>a-b).map(d=>porDoc.get(d));
+    const envios=[...porDoc.keys()].sort((a,b)=>a-b).map(d=>Object.assign(porDoc.get(d),{__d:d}));
+    if(!envios.length){ err(omitidas.join(' · ')); return; }
     const b=$('idGuardar'); S.busy=true; b.disabled=true; b.textContent='Cargando'; b.classList.add('busy'); try{ $('btnIngDoc').classList.add('busy'); }catch(_){} err('');
     try{
       /* 13.91 · un envío por link, uno tras otro; el diagnóstico IA solo se pide en el último (sinDx en los demás) */
@@ -25333,15 +25336,17 @@ try{(function(){
         catch(e){ const msg=String(e&&e.message||e), dm=msg.match(/Todo lo marcado ya está en el expediente \((.*)\)/);
           /* 13.96 · lo repetido se omite en silencio y se sigue con los demás links */
           if(dm){ tot.duplicadas=tot.duplicadas.concat(dm[1].split(', ')); continue; }
-          if(!j) throw e; throw new Error('Se cargó lo de '+j+' link(s); el link '+(j+1)+' falló: '+msg); }
+          /* 13.99 · un link que falla no detiene a los demás; al final se dice cuáles no entraron y por qué, en palabras simples */
+          omitidas.push('Link '+(+(o.__d||0)+1)+': '+msg.replace(/^Completa antes de cargar:\s*/,'').replace(/Nota (\d+): falta el tipo/g,'una nota sin tipo reconocido (elige el tipo y vuelve a cargar)').replace(/\.$/,'')); continue; }
         r=rj||r; if(rj){ tot.notas+=rj.notas||0; tot.indicaciones+=rj.indicaciones||0; tot.duplicadas=tot.duplicadas.concat(rj.duplicadas||[]); tot.fallidos=tot.fallidos.concat(rj.fallidos||[]); if(rj.notas) hubo=true; } }
       r=Object.assign({},r||{},tot);
       try{ if(r&&r.dxia&&window.__hjmDxiaRecibe) window.__hjmDxiaRecibe(r.dxia); }catch(_){}   /* 13.86 · dx IA de aventón */
       const partes=[]; if(r.notas) partes.push(r.notas+' nota(s)'); if(r.indicaciones) partes.push(r.indicaciones+' indicación(es)');
-      if(!partes.length){ $('dlgIngDoc').close(); say('No había nada nuevo: todo lo marcado ya estaba en el expediente.','ok',{ms:8000}); return; }
+      const noEntr=omitidas.length?' No se cargó: '+omitidas.join('; ')+'.':'';
+      if(!partes.length){ $('dlgIngDoc').close(); say((omitidas.length?'No se cargó nada nuevo.':'No había nada nuevo: todo lo marcado ya estaba en el expediente.')+noEntr,omitidas.length?'warn':'ok',{ms:omitidas.length?15000:8000}); return; }
       const extra=(r.duplicadas&&r.duplicadas.length?' '+r.duplicadas.length+' ya estaban en el expediente.':'')+((r.fallidos||[]).length?' No se pudieron subir '+r.fallidos.length+'; vuelve a cargar para reintentar.':'');
       $('dlgIngDoc').close();
-      say('Se cargaron '+partes.join(' y ')+' a '+(r.paciente||S.nombre)+'.'+extra,(r.fallidos||[]).length?'warn':'ok',{ms:12000});
+      say('Se cargaron '+partes.join(' y ')+' a '+(r.paciente||S.nombre)+'.'+extra+noEntr,((r.fallidos||[]).length||omitidas.length)?'warn':'ok',{ms:omitidas.length?15000:12000});
       try{ const ingOk=r.notas&&sel.some(it=>it.dataset.k==='n'&&/^(?:nota (?:de )?)?ingreso$/i.test(String((it.querySelector('[data-f="tipo"]')||{}).value||'').trim())); if(window.__hjmIngMark) window.__hjmIngMark(r.id||S.quick,ingOk?true:null); }catch(_){}
       if(S.quick){ const q=S.quick; S.quick=''; try{ if(typeof loadPatients==='function') setTimeout(()=>{ try{ loadPatients(); }catch(_){} },1500); }catch(_){} void q; }
       else recargar(r.id);
