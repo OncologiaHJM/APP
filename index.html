@@ -372,7 +372,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.27">
+<meta name="application-version" content="14.28">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3048,7 +3048,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.27 · Fecha de publicación: 13.12.26</div>
+  <div class="app-footer-version">Versión 14.28 · Fecha de publicación: 13.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="144">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -3651,6 +3651,15 @@ html body.qx-on #qxView [data-qa="add"]{display:none!important}
 }
 @media (prefers-color-scheme:dark){html:not([data-theme="light"]) body #formatos #archiveOpen2{background:#524528!important;border-color:#816A35!important;color:#F2D593!important}}
 html[data-theme="dark"] body #formatos #archiveOpen2{background:#524528!important;border-color:#816A35!important;color:#F2D593!important}
+/* 14.28 · la fila de 4 botones + carpeta se decide por el ancho real de la columna de formatos (no por el de la pantalla): en la PC a ~950 px la columna mide ~380 px y los 5 botones se encimaban */
+html body .rcol:has(>#formatos){container:hjmfmt/inline-size}
+@media screen and (max-width:1180px){
+@container hjmfmt (max-width:560px){
+  html body #formatos .clinical-index:has(#archiveOpen2){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  html body #formatos #archiveOpen2{grid-column:1/-1!important;width:auto!important;min-height:40px!important;display:flex!important;gap:8px;justify-content:center;align-items:center}
+  html body #formatos #archiveOpen2>span{position:static!important;width:auto!important;height:auto!important;clip:auto!important;font-weight:700;font-size:13.5px}
+}
+}
 /* v10.63 · «Analizando pacientes…» no tapa la barra de pestañas inferior (Fold y móvil) */
 @media screen and (max-width:1180px){
   html body #betaAna{left:50%!important;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;max-width:min(80vw,340px);font-size:12px;padding:7px 12px;opacity:.95}
@@ -22778,7 +22787,13 @@ function hjmChooseDiagnosisFiles(items,query,unread=0){
 try{(()=>{'use strict';let installEvent=null;const label='Instalar aplicación',buttons=()=>document.querySelectorAll('[data-hjm-install]');
 function addButton(parent,footer=false){if(!parent||parent.querySelector('[data-hjm-install]'))return;const button=document.createElement('button');button.type='button';button.hidden=true;button.dataset.hjmInstall='';button.className='btn';button.innerHTML='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 15v6h16v-6"/></svg><span>'+label+'</span><img class="hjm-inst-crab" alt="" data-logo="crab" src="'+((document.querySelector('header.top img.crab')||{}).src||'')+'">';button.addEventListener('click',async()=>{if(!installEvent)return;const event=installEvent;installEvent=null;buttons().forEach(b=>b.hidden=true);await event.prompt();await event.userChoice;});if(footer){const wrap=document.createElement('div');wrap.className='hjm-install-footer';wrap.append(button);parent.append(wrap);}else parent.append(button);}
 addButton(document.querySelector('.app-footer')||document.body,true);
-addEventListener('beforeinstallprompt',event=>{event.preventDefault();installEvent=event;buttons().forEach(b=>b.hidden=false);});addEventListener('appinstalled',()=>{installEvent=null;buttons().forEach(b=>b.hidden=true);});
+/* 14.28 · si la app ya está instalada (se abre como app o ya se instaló en este equipo) nunca se muestra «Instalar aplicación» */
+const KEY='hjm-pwa-instalada',standalone=()=>{try{return navigator.standalone===true||['standalone','window-controls-overlay','minimal-ui','fullscreen'].some(m=>matchMedia('(display-mode: '+m+')').matches);}catch(_){return false;}};
+let installed=false;try{installed=localStorage.getItem(KEY)==='1';}catch(_){}
+const markInstalled=()=>{installed=true;installEvent=null;try{localStorage.setItem(KEY,'1');}catch(_){}buttons().forEach(b=>b.hidden=true);};
+if(standalone())markInstalled();
+try{if(navigator.getInstalledRelatedApps)navigator.getInstalledRelatedApps().then(a=>{if(a&&a.length)markInstalled();}).catch(()=>{});}catch(_){}
+addEventListener('beforeinstallprompt',event=>{event.preventDefault();if(installed||standalone()){installEvent=null;return;}installEvent=event;buttons().forEach(b=>b.hidden=false);});addEventListener('appinstalled',markInstalled);
 })();
 }catch(e){try{console.error(e);}catch(_){}}
 ;
