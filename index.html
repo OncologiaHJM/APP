@@ -372,7 +372,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="13.88">
+<meta name="application-version" content="13.89">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3045,8 +3045,8 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 13.88 · Fecha de publicación: 12.12.26</div>
-  <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="126">Código del servidor: versión por confirmar al conectar · esta app espera la 126</div>
+  <div class="app-footer-version">Versión 13.89 · Fecha de publicación: 12.12.26</div>
+  <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="127">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
 <details id="privacidad" style="max-width:720px;margin:14px auto 0;padding:0 16px;font-size:13.5px;line-height:1.5">
@@ -13124,9 +13124,11 @@ async function integrarPendientes(id,obj){
     /* 13.35 · Las notas que llegan integradas desde Pendientes (skill) ya NO suman al contador de «Notas realizadas»: solo cuentan las hechas en la app */    /* v9.64 · Notas de comité que llegan por PendientesJCF (skill): ligan la agenda de Comité/Quirófano y marcan sesionado, igual que si se guardaran en la app */
     try{ let q=window.HJM_QX; try{ if(!q&&parent!==window) q=parent.HJM_QX; }catch(_){} if(q&&q.noteSaved) contar.forEach(r=>{ const p=r&&r.p||{}; try{ if(normalizedNoteType(p.tipo)==="Historia Clínica"){ if(q.rsSaved) q.rsSaved({exp:String(exp||"").trim(),id:r.id,autor:savedBy(r),fecha:p.fecha}); return; } }catch(_){} let isC=false; try{ isC=normalizedNoteType(p.tipo)==="Comité Multidisciplinario"; }catch(_){ isC=/comit|sesi[oó]n multi/i.test(String(p.tipo||"")); } if(!isC) return; const tx=String(p.dictamen||p.contenido||p.texto||"").replace(/<[^>]+>|\*\*/g,"").replace(/&(?:amp;)*nbsp;/gi," ").replace(/&(?:amp;)+/gi,"&").replace(/\s+/g," ").trim(), sinDic=window.hjmComiteSinDictamen(p); q.noteSaved({exp:String(exp||"").trim(),id:r.id,autor:savedBy(r),fecha:p.fecha,hora:p.hora,parcial:sinDic,dic:sinDic?"":tx.slice(0,240),nombre:(p.enc&&p.enc.nombreCompleto)||""}); }); }catch(_){}
   }
-  await Promise.all(listos.map(pid=>gcall("hjmBorrarPendiente",pid).catch(()=>null)));   /* 13.08 · en paralelo */   // solo después de guardar bien
+  const borr=await Promise.all(listos.map(pid=>gcall("hjmBorrarPendiente",pid).then(()=>pid).catch(()=>null)));   /* 13.08 · en paralelo */   // solo después de guardar bien
   if(descartados) try{ mini("Se descartaron "+descartados+" pendiente(s) dañados o vacíos del Exp. "+exp+".","",0); }catch(_){}
-  return { obj:base, n, altasPend };
+  /* 13.89 · lo que queda en Pendientes ya se sabe aquí: el Panel no vuelve a consultar al servidor */
+  const quitados=new Set(borr.filter(Boolean)), quedan=pend.filter(f=>!quitados.has(f.id)).map(f=>({id:f.id,name:f.name,modified:f.modified,content:f.content}));
+  return { obj:base, n, altasPend, quedan };
 }
 /* v2.55 · Notas de Alta que dejó la skill (Resumen, Indicaciones y Medicamentos): con el paciente ya abierto se arman con el
    propio formato de Nota de Alta, se activa «Agregar Receta / Pase» con los medicamentos en la receta, se guardan en
@@ -19546,7 +19548,9 @@ async function refreshExp(exp){ if(!pendData) return; try{ const r=await G("hjmP
 async function integrarExp(exp){
   if(!pendData) pendData={out:[],fail:0,unsupported:false,total:0}; const f=uniqueFiles(DRIVE_FILES).find(x=>fexp(x)===exp)||(typeof dupKey==="function"&&dupKey(exp)?uniqueFiles(DRIVE_FILES).find(x=>dupKey(fexp(x))===dupKey(exp)):null); if(!f) return "sin archivo de paciente";
   if(hasSelectedPatient()&&String($("expediente").value||"").trim()===exp) return "paciente abierto en pantalla";
-  try{ const r=await integrarPendientes(f.id,{datos:{expediente:exp}}); await refreshExp(exp);
+  try{ const r=await integrarPendientes(f.id,{datos:{expediente:exp}});
+    if(r&&Array.isArray(r.quedan)){ const row0=pendData.out.find(p=>p.exp===exp); if(row0) row0.items=r.quedan; if(!r.quedan.length) pendData.out=pendData.out.filter(p=>p.exp!==exp); }   /* 13.89 · sin segunda consulta */
+    else await refreshExp(exp);
     let row=pendData.out.find(p=>p.exp===exp)||{items:[]}, left=row.items.length, n=(r&&r.n)||0;
     /* v2.163 · Las altas se arman con el formato de la Nota de Alta: se abre al paciente por detrás (así se integran también sus notas), se guarda y se vuelve a Inicio */
     if(left&&row.items.some(it=>pendInfo(it).hasAltas)){
@@ -25237,8 +25241,15 @@ try{(function(){
     it.classList.toggle('off',!on); it.classList.toggle('falta',on&&(!f||(k==='n'&&!t)));
   }
   function contar(){ const n=document.querySelectorAll('#idS2 .id-it [data-sel]:checked').length; const b=$('idGuardar'); b.disabled=!n||S.busy; b.textContent=n?'Cargar '+n:'Cargar'; }
+  /* 13.89 · Tipo de nota que no llegó del servidor (título «NOTA INGRESO - …», mayúsculas, acentos, abreviaturas): se busca en el tipo recibido y en los primeros renglones de la nota */
+  const TIPO_RX=[[/PRIMERA\s*VEZ|\b1\s*(?:RA|ERA|A)?\.?\s*VEZ\b|PRIMERA\s+CONSULTA/,'Consulta Externa'],[/\bRE[\s.-]*INGRESO|\bREING\b/,'Reingreso a piso'],[/INGRESO|\bNOTA\s+(?:DE\s+)?ING\b/,'Nota de Ingreso'],[/EVOLUCI|\bNOTA\s+(?:DE\s+)?EVOL\b/,'Nota de Evolución'],[/\bPRE[\s.-]*(?:QUIR|OPERAT|QX\b)/,'Nota Prequirúrgica'],[/\bPOST?[\s.-]*(?:QUIR|OPERAT|QX\b)/,'Nota Postoperatoria'],[/DEFUNCI/,'Nota de Defunción'],[/GRAVEDAD/,'Nota de Gravedad'],[/AGREGADA|PROCEDIMIENTO/,'Nota Agregada'],[/DIFERIMIENTO|\bDIFERID/,'Nota de Diferimiento'],[/CONSULTA\s+EXTERNA|\bNOTA\s+DE\s+CONSULTA\b/,'Consulta Externa']];
+  const tNorm=s=>String(s||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[*\[\]]/g,' ').replace(/\s+/g,' ');
+  const tipoDe=s=>{ const t=tNorm(s); for(const [rx,v] of TIPO_RX) if(rx.test(t)) return v; return ''; };
+  const tipoEnTexto=tx=>{ for(const l of String(tx||'').replace(/<[^>]+>/g,'\n').replace(/[*_#]/g,'').split('\n').map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean).slice(0,3)){ if(l.length>90) continue; const n=tNorm(l), le=l.replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ]/g,''); const t=/^\W*NOTA\b/.test(n)?tipoDe(l):(le.length>=4&&le===le.toUpperCase()?tipoDe(l.slice(0,30)):''); if(t) return t; } return ''; };
+  window.__hjmTipoNotaDe=(tipo,texto)=>TIPOS.includes(tipo)?tipo:(tipoDe(tipo)||tipoEnTexto(texto));
   function pintar(r){
     const nt=r.notas||[], ind=r.indicaciones||[];
+    nt.forEach(n=>{ if(n&&!TIPOS.includes(n.tipo)){ const t=window.__hjmTipoNotaDe(n.tipo,n.inicio); if(t) n.tipo=t; } });
     let h='';
     if((r.avisos||[]).length) h+=`<div class="id-note warn">${r.avisos.map(a=>E(a)).join('<br>')}</div>`;
     h+=`<div class="id-sec"><div class="id-h">Se encontraron ${nt.length} nota(s) y ${ind.length} indicación(es)</div><small style="margin:-4px 0 8px">Revisa el tipo y la fecha de cada una. Solo se cargan las marcadas.</small><div class="id-list">${nt.map(n=>fila('n',n)).join('')}${ind.map(n=>fila('i',n)).join('')}</div></div>`;
