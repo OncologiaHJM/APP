@@ -372,7 +372,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.03">
+<meta name="application-version" content="14.04">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3045,7 +3045,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.03 · Fecha de publicación: 12.12.26</div>
+  <div class="app-footer-version">Versión 14.04 · Fecha de publicación: 12.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="129">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -25541,7 +25541,7 @@ try{(function(){
   /* texto ⇄ HTML: **negritas**, viñetas «- » y renglones */
   const inl=t=>E(t).replace(/==(am|az|mo|na|ve|gr|ro|ca):(.+?)==/g,'<mark class="rm-$1">$2</mark>').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/==/g,'').replace(/(^|[\s(>])(am|az|mo|na|ve|gr|ro|ca):([^\s<,;.()][^<,;.()\n]{0,70}?)(?=[,;.()]|<|$)/g,'$1<mark class="rm-$2">$3</mark>').replace(/(^|[\s(>])(?:am|az|mo|na|ve|gr|ro|ca):(?=[^\s<])/g,'$1');
   function toHTML(md){ const out=[]; let ul=null; String(md||'').replace(/\r/g,'').split('\n').forEach(l=>{ const m=/^\s*[-•*]\s+(.*)$/.exec(l); if(m&&!/^\s*\*\*/.test(l)){ (ul=ul||[]).push('<li>'+inl(m[1])+'</li>'); return; } if(ul){ out.push('<ul>'+ul.join('')+'</ul>'); ul=null; } out.push('<div>'+(l.trim()?inl(l):'<br>')+'</div>'); }); if(ul) out.push('<ul>'+ul.join('')+'</ul>'); return out.join(''); }
-  function nodeMd(n){ if(n.nodeType===3) return n.nodeValue.replace(/ /g,' '); if(n.nodeType!==1) return ''; const tg=n.tagName, kids=()=>[...n.childNodes].map(nodeMd).join('');
+  function nodeMd(n){ if(n.nodeType===3) return n.nodeValue.replace(/ /g,' '); if(n.nodeType!==1) return ''; if(n.classList&&n.classList.contains('dxia-q')) return ''; const tg=n.tagName, kids=()=>[...n.childNodes].map(nodeMd).join('');
     if(tg==='BR') return '\n';
     if(tg==='MARK'){ const c=(/rm-(am|az|mo|na|ve|gr|ro|ca)/.exec(n.className)||[])[1]||'am', t=kids().replace(/==/g,''); return t.split('\n').map(x=>x.trim()?'=='+c+':'+x+'==':x).join('\n'); }
     if(tg==='STRONG'||tg==='B'||(tg==='SPAN'&&/bold|[6-9]00/.test(n.style.fontWeight||''))){ const t=kids(); return t.trim()?'**'+t.replace(/\*\*/g,'')+'**':t; }
@@ -25571,7 +25571,7 @@ try{(function(){
   function unifica(md,lb){ let c=0; const L=String(md||'').split('\n'); const h=L.findIndex(l=>isHead(l)&&headKey(l).startsWith('PROTOCOLO')); if(h>=0){ let e=h+1; while(e<L.length&&!isHead(L[e])) e++; const u=unificaL(L.slice(h+1,e),false); c+=u.c; L.splice(h+1,e-h-1,...u.L); } const ul=unificaL(String(lb||'').split('\n'),true); c+=ul.c; return {md:L.join('\n'),lb:ul.L.join('\n'),c}; }
   window.__hjmResUnifica=unifica;
   /* 11.16 · DIAGNÓSTICO después de PADECIMIENTO ACTUAL, con el diagnóstico actual del censo */
-  function ponDx(md,dx){ dx=String(dx||'').replace(/\s+/g,' ').trim(); let L=String(md||'').replace(/\r/g,'').split('\n');
+  function ponDx(md,dx,et){ dx=String(dx||'').replace(/\s+/g,' ').trim(); et=String(et||'').replace(/\s+/g,' ').trim(); let L=String(md||'').replace(/\r/g,'').split('\n');
     L=L.map(l=>{ if(!isHead(l)) return l; const k=headKey(l); return /^DIAGNOSTICO\s*PROTOCOLO/.test(k)?l.replace(/DIAGN[OÓ]STICO\s*(?=PROTOCOLO)/i,''):l; });
     for(let i=0;i<L.length;i++){ if(isHead(L[i])&&/^DIAGNOSTICOS?$/.test(headKey(L[i]))){ let e=i+1; while(e<L.length&&!isHead(L[e])) e++; L.splice(i,e-i); i--; } }
     if(!dx) return L.join('\n').replace(/\n{3,}/g,'\n\n');
@@ -25579,10 +25579,18 @@ try{(function(){
     if(h>=0){ at=h+1; while(at<L.length&&!isHead(L[at])) at++; }
     else { at=L.findIndex(l=>isHead(l)&&/^(MOTIVO|PROTOCOLO)/.test(headKey(l))); if(at<0) at=L.length; }
     while(at>0&&!L[at-1].trim()) at--;
-    L.splice(at,0,'','**DIAGNÓSTICO**',dx.toUpperCase(),'');
+    L.splice(at,0,'','**DIAGNÓSTICO**',dx.toUpperCase(),...(et?['Etapificación: '+et]:[]),'');
     return L.join('\n').replace(/\n{3,}/g,'\n\n').trim(); }
   window.__hjmResDx=(m,d)=>ponDx(m,d);
   const dxCenso=()=>{ try{ return String(((S.obj&&S.obj.datos)||{}).diagnostico||'').trim(); }catch(_){ return ''; } };
+  /* 14.04 · regla de Jaime: en el Resumen manda el Diagnóstico IA con su Etapificación y el «?» del TNM; sin Diagnóstico IA se queda el del censo */
+  const dxIAres=()=>{ try{ const dd=(S.obj&&S.obj.datos)||{}, k=S.exp&&typeof expKey==='function'?expKey(S.exp):'', m=(k&&typeof DXIA!=='undefined'&&DXIA.mem&&DXIA.mem[k])||null;
+      const dx=String((m?m.onc:dd.dxOncIA)||'').trim(), tn=String((m?m.tnm:dd.tnmIA)||'').trim(), wy=String((m?m.why:dd.tnmIAWhy)||'').trim(); return dx?{dx,tn:tn&&!/^No etapificable/i.test(tn)?tn:'',wy}:null; }catch(_){ return null; } };
+  const dxPref=()=>{ const a=dxIAres(); return a?a.dx:dxCenso(); };
+  const etPref=()=>{ const a=dxIAres(); return a?a.tn:''; };
+  function dxQ(){ try{ const a=dxIAres(), ed=$i('resEd'); if(!ed) return; ed.querySelectorAll('.dxia-q').forEach(x=>x.remove()); if(!a||!a.tn||!a.wy) return;
+      const all=[...ed.querySelectorAll('*')], tgt=all.find(x=>/^Etapificación:/.test(String(x.textContent||'').trim())&&x.querySelectorAll('*').length<4)||all.find(x=>!x.children.length&&/^DIAGN[OÓ]STICOS?:?$/i.test(String(x.textContent||'').trim())); if(!tgt) return;
+      const b=document.createElement('button'); b.type='button'; b.className='dxia-q'; b.contentEditable='false'; b.dataset.dxiaWhy=''; b.dataset.why=a.wy; b.title='¿Por qué esta etapificación?'; b.setAttribute('aria-label','¿Por qué esta etapificación?'); b.textContent='?'; tgt.appendChild(b); }catch(_){} }
   function insertar(md,sec,nuevas){
     const L=String(md||'').replace(/\r/g,'').split('\n'); let n=0;
     const want=headKey(sec);
@@ -25641,7 +25649,7 @@ try{(function(){
   /* si ese mismo paciente está abierto en la app, su copia en pantalla recibe el resumen nuevo */
   function syncMain(id,md,lb,ex){ try{ const ta=$i('resumenHJM'), tb=$i('labsHJM'); if(!ta||!tb) return; ex=ex||S.exp; if(ex&&String((($i('expediente')||{}).value)||'').trim()&&expKey($i('expediente').value)===expKey(ex)){ ta.value=md; tb.value=lb; if(typeof LOADED_BASE!=='undefined'&&LOADED_BASE&&LOADED_BASE.datos&&LOADED_BASE.k===expKey(ex)){ LOADED_BASE.datos.resumenHJM=md; LOADED_BASE.datos.labsHJM=lb; } } }catch(_){} }
   function upd(t){ const e=$i('resUpd'); if(!e) return; t=String(t||'').trim(); e.textContent=t?'Últ. act. '+t:''; e.hidden=!t; if(S.obj&&S.obj.datos&&t) S.obj.datos.resumenAct=t; }
-  function pintar(md,lb){ $i('resEd').innerHTML=toHTML(md); if(lb!=null) $i('resLab').innerHTML=toHTML(lb); sync(); }
+  function pintar(md,lb){ $i('resEd').innerHTML=toHTML(md); dxQ(); if(lb!=null) $i('resLab').innerHTML=toHTML(lb); sync(); }
   function botones(){ const g=canGem(), e=canEdit(); $i('resGen').hidden=!(g&&e); $i('resAdd').hidden=!(g&&e); $i('resBold').hidden=!e; $i('resHl').hidden=!e; try{ $i('resPrint').hidden=typeof canPerm==='function'&&!canPerm('imprimir_documentos'); }catch(_){} $i('resEd').contentEditable=$i('resLab').contentEditable=e?'true':'false'; }
   /* Laboratorios: del más nuevo (arriba) al más viejo (abajo) */
   const bullets=md=>String(md||'').replace(/\r/g,'').split('\n').map(l=>l.trim()).filter(l=>l&&!isHead(l)).map(l=>/^[-•*]\s/.test(l)&&!/^\*\*/.test(l)?l.replace(/^[•*]\s/,'- '):'- '+l);
@@ -25701,7 +25709,7 @@ try{(function(){
   try{ const pre=e=>{ const b=e.target.closest&&e.target.closest('[data-pqa="resumen"]'); if(!b) return; const card=b.closest('[data-id]'); if(card) adelantar(card.dataset.id); }; document.addEventListener('pointerover',pre,{passive:true}); document.addEventListener('touchstart',pre,{passive:true}); document.addEventListener('focusin',pre); }catch(_){}
   function mostrar(id,c,f,m){ const o=c.o, dd=o.datos; S.obj=o; S.id=c.rid; S.exp=String(dd.expediente||''); S.md=String(dd.resumenHJM||''); S.lb=String(dd.labsHJM||'');
       $i('resTitle').textContent='Resumen · '+((window.__hjmPacLine&&window.__hjmPacLine(dd))||m.nombre||'Paciente');
-      $i('resEd').innerHTML=toHTML(S.md.trim()?colorProt(S.md):(canEdit()?SKEL:'')); $i('resLab').innerHTML=toHTML(S.lb); estado(''); botones(); upd(dd.resumenAct||'');
+      $i('resEd').innerHTML=toHTML(S.md.trim()?colorProt(dxIAres()?ponDx(S.md,dxPref(),etPref()):S.md):(canEdit()?SKEL:'')); dxQ(); $i('resLab').innerHTML=toHTML(S.lb); estado(''); botones(); upd(dd.resumenAct||'');
       S.md=toMd($i('resEd')); S.lb=toMd($i('resLab')); S.dirty=false; }
   /* 13.51 · si el paciente no tiene resumen, al abrir la ventana se genera solo con Gemini (mismo camino que «Actualizar resumen») */
   function autoGen(){ return; /* 13.58 · sin generación automática: solo con el botón */ try{ if(!S.open||!S.id||S.dirty||S.prev) return; const t=String((S.obj&&S.obj.datos&&S.obj.datos.resumenHJM)||'').replace(/\*\*[^*\n]*\*\*/g,'').trim(); if(t||!canGem()||!canEdit()||typeof window.hjmLongCall!=='function') return; const id0=S.id; setTimeout(()=>{ if(S.open&&S.id===id0&&!S.dirty&&!S.prev) actualizar(); },0); }catch(_){} }
@@ -25740,7 +25748,7 @@ try{(function(){
       try{ if(r&&r.dxia&&window.__hjmDxiaRecibe) window.__hjmDxiaRecibe(r.dxia); }catch(_){}   /* 13.86 · dx IA de aventón */
       if(!mismo(id0)){ say('El resumen generado se descartó porque cerraste la ventana.','warn'); return; }
       const t=String(r&&r.texto||'').trim(); if(!t){ say('Gemini no devolvió el resumen.','warn'); return; }
-      const sp2=partir(t); const uu=unifica(ponDx(ordenProt(sp2.md),dxCenso()),sp2.lb==null?S.lb:sp2.lb); guardaPrev(); pintar(colorProt(uu.md),uu.lb); say('Resumen actualizado con Gemini'+(uu.c?' · se unificaron '+uu.c+' entradas repetidas':'')+'. Revísalo; puedes deshacerlo mientras la ventana siga abierta.');
+      const sp2=partir(t); const uu=unifica(ponDx(ordenProt(sp2.md),dxPref(),etPref()),sp2.lb==null?S.lb:sp2.lb); guardaPrev(); pintar(colorProt(uu.md),uu.lb); say('Resumen actualizado con Gemini'+(uu.c?' · se unificaron '+uu.c+' entradas repetidas':'')+'. Revísalo; puedes deshacerlo mientras la ventana siga abierta.');
       try{ window.__hjmStatsBump&&window.__hjmStatsBump('ia'); }catch(_){}
     }catch(e){ say('No se pudo actualizar el resumen: '+String(e&&e.message||e),'warn'); }
     finally{ b.classList.remove('busy'); b.disabled=false; sp.textContent='Actualizar resumen'; }
