@@ -372,7 +372,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.16">
+<meta name="application-version" content="14.17">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3048,7 +3048,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.16 · Fecha de publicación: 13.12.26</div>
+  <div class="app-footer-version">Versión 14.17 · Fecha de publicación: 13.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="139">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -3164,6 +3164,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
 <div id="clinicalPrint" aria-hidden="true"></div>
 
 <style id="hjm-estilos">
+:where([data-hjm-av][popover]){inset:auto;margin:0;border:0;padding:0;background:transparent;color:inherit;overflow:visible;width:auto;height:auto;max-height:none}:where([data-hjm-av][popover])::backdrop{display:none}
 /* Hospitalizados en Z Fold 7 desplegado (601–900 px): tarjeta en dos columnas simétricas
    [cama] [nombre / expediente·FN·edad / diagnóstico] [adscrito·clínica·ingreso / pendientes] [acciones] */
 @media (min-width:601px) and (max-width:900px){
@@ -11760,7 +11761,7 @@ function hjmCuotaTxt(msg){ try{ const t=String(msg==null?"":msg); if(!/demasiada
 try{ window.__hjmCuotaTxt=hjmCuotaTxt; }catch(_){}
 function popHostTop(){ let h=$("popHost"); try{ if(!h){ h=document.createElement("div"); h.id="popHost"; h.className="pophost"; h.setAttribute("aria-live","polite"); document.body.appendChild(h); }
   if(h.querySelector("dialog[open]")) return h; let top=null; const ms=[...document.querySelectorAll("dialog[open]")].filter(d=>d.matches(":modal")&&!h.contains(d));
-  if(ms.length){ const e=document.elementFromPoint(innerWidth/2,innerHeight/2); top=(e&&ms.find(d=>d.contains(e)))||ms[ms.length-1]; }
+  if(ms.length){ try{ const t=window.__hjmTopModal&&window.__hjmTopModal(); if(t&&ms.includes(t)) top=t; }catch(_){} if(!top){ const e=document.elementFromPoint(innerWidth/2,innerHeight/2); top=(e&&ms.find(d=>d.contains(e)))||ms[ms.length-1]; } }
   const dest=top||document.body; if(h.parentNode!==dest){ dest.appendChild(h); if(top) top.addEventListener("close",()=>{ try{ if(h.parentNode===top) document.body.appendChild(h); }catch(_){} },{once:true}); } }catch(_){} return h; }
 function notify(msg,kind="info",opt={}){
   msg=hjmCuotaTxt(msg);
@@ -11785,6 +11786,42 @@ function notify(msg,kind="info",opt={}){
   try{ if(typeof h.showPopover==="function"){ if(h.getAttribute("popover")!=="manual") h.setAttribute("popover","manual"); if(h.matches(":popover-open")) h.hidePopover(); h.showPopover(); } }catch(_){}
   if(!opt.persist&&!opt.modal)_popT=setTimeout(()=>{ if(h.firstChild===d) close(); },opt.ms||({ok:3200,warn:6500,err:8000,info:20000}[kind]||4000));
 }
+/* 14.17 · regla de Jaime: todo aviso (toast, notify, cambio de diagnóstico, avisos flotantes) se ve SIEMPRE encima de cualquier ventana abierta. Las ventanas modales viven en la capa superior; el aviso se vuelve popover y se sube encima de la más reciente cada vez que se abre o cierra una. Los que tienen botones se meten en esa ventana para que se puedan tocar. */
+(function(){ try{
+  if(!window.HTMLDialogElement||window.__hjmAvArriba) return; window.__hjmAvArriba=1;
+  const SEL=".toast,#popHost,#dxAsk,#hjmMergeNote,#betaAna,#hjmIntegra,#hjmCamaMini,#hjmOffMini";
+  const NATIVO=new Set(["popHost","hjmCamaMini","hjmOffMini"]), DENTRO=new Set(["popHost","dxAsk","hjmMergeNote"]);
+  let pila=[];
+  const esModal=d=>{ try{ return d.isConnected&&d.open&&d.matches(":modal"); }catch(_){ return false; } };
+  function arriba(){ pila=pila.filter(esModal); if(pila.length) return pila[pila.length-1]; const ms=[...document.querySelectorAll("dialog[open]")].filter(esModal); return ms[ms.length-1]||null; }
+  window.__hjmTopModal=arriba;
+  const visible=el=>{ try{ if(!el.isConnected) return false; if(el.id==="popHost") return !!el.firstElementChild; if(NATIVO.has(el.id)) return el.matches(":popover-open"); if(el.hidden) return false; return getComputedStyle(el).display!=="none"; }catch(_){ return false; } };
+  function subir(el,top,forzar){ try{
+    if(typeof el.showPopover!=="function") return;
+    if(top&&el.contains(top)) return;
+    const nat=NATIVO.has(el.id), dest=(top&&DENTRO.has(el.id))?top:document.body;
+    if(!top){ if(el.parentNode!==document.body&&!(el.parentNode&&el.parentNode.closest&&el.parentNode.closest("dialog"))&&el.parentNode) return;
+      if(el.parentNode!==document.body){ const ab=el.matches(":popover-open"); try{ if(ab) el.hidePopover(); }catch(_){} document.body.appendChild(el); if(ab&&nat) el.showPopover(); }
+      if(!nat&&el.hasAttribute("popover")){ try{ if(el.matches(":popover-open")) el.hidePopover(); }catch(_){} el.removeAttribute("popover"); el.removeAttribute("data-hjm-av"); }
+      el.__hjmAvTop=null; return; }
+    if(!visible(el)) return;
+    if(el.parentNode!==dest){ try{ if(el.matches(":popover-open")) el.hidePopover(); }catch(_){} dest.appendChild(el); }
+    if(!nat&&el.getAttribute("popover")!=="manual"){ el.setAttribute("popover","manual"); el.setAttribute("data-hjm-av",""); }
+    if(el.matches(":popover-open")){ if(!forzar&&el.__hjmAvTop===top) return; el.hidePopover(); }
+    el.showPopover(); el.__hjmAvTop=top;
+  }catch(_){} }
+  function todos(forzar){ const top=arriba(); document.querySelectorAll(SEL).forEach(el=>subir(el,top,forzar)); }
+  let pend=0; const pronto=f=>{ if(f){ todos(true); return; } if(pend) return; pend=setTimeout(()=>{ pend=0; todos(false); },0); };
+  window.__hjmAvisosArriba=()=>todos(true);
+  const P=HTMLDialogElement.prototype, sm=P.showModal;
+  P.showModal=function(){ const r=sm.apply(this,arguments); pila=pila.filter(d=>d!==this); pila.push(this);
+    if(!this.__hjmAvC){ this.__hjmAvC=1; this.addEventListener("close",()=>{ pila=pila.filter(d=>d!==this); todos(true); setTimeout(()=>todos(false),60); }); }
+    if(!(this.parentNode&&this.parentNode.id==="popHost")) todos(true); return r; };
+  const obsAttr=new MutationObserver(()=>pronto());
+  const vigilar=()=>{ document.querySelectorAll(SEL).forEach(el=>{ if(!el.__hjmAvObs){ el.__hjmAvObs=1; obsAttr.observe(el,{attributes:true,attributeFilter:["hidden","class","style"]}); } }); };
+  const ini=()=>{ try{ new MutationObserver(()=>{ if(!arriba()) return; vigilar(); pronto(); }).observe(document.body,{childList:true}); }catch(_){} };
+  if(document.body) ini(); else document.addEventListener("DOMContentLoaded",ini,{once:true});
+}catch(_){} })();
 function joinEs(a){ return a.length<2?a.join(""):a.slice(0,-1).join(", ")+" y "+a[a.length-1]; }
 /* Datos mínimos para guardar: expediente y nombre. Devuelve true si falta algo (y avisa). */
 function warnMissing(d){
@@ -23461,7 +23498,7 @@ try{(function(){
   let lastTop=null;
   function raise(){ const r=document.getElementById("hjmJobs"); if(!r) return; if(!r.children.length){ try{ if(r.matches(":popover-open")) r.hidePopover(); }catch(_){} return; }
     if(typeof r.showPopover!=="function") return;
-    const dl=[...document.querySelectorAll("dialog[open]")], top=dl[dl.length-1]||null;
+    const dl=[...document.querySelectorAll("dialog[open]")]; let top=null; try{ top=window.__hjmTopModal?window.__hjmTopModal():null; }catch(_){} if(!top) top=dl[dl.length-1]||null;
     const host=top||document.body;
     try{ if(r.parentNode!==host){ try{ r.hidePopover(); }catch(_){} host.appendChild(r); }
       if(!r.matches(":popover-open")){ r.showPopover(); lastTop=top; return; } if(top!==lastTop){ r.hidePopover(); r.showPopover(); lastTop=top; } }catch(_){} }
