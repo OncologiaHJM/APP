@@ -372,7 +372,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.23">
+<meta name="application-version" content="14.24">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3048,8 +3048,8 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.23 · Fecha de publicación: 13.12.26</div>
-  <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="141">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
+  <div class="app-footer-version">Versión 14.24 · Fecha de publicación: 13.12.26</div>
+  <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="142">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
 <details id="privacidad" style="max-width:720px;margin:14px auto 0;padding:0 16px;font-size:13.5px;line-height:1.5">
@@ -12985,14 +12985,20 @@ window.unificarDuplicadosAuto=unificarDuplicadosAuto;
 function dupKey(v){ return expKey(v).replace(/^0+(?=[0-9])/,""); }
 const dupNom=f=>{ const m=(f&&f.meta)||{}; return String(m.nombre||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/[^A-ZÑ ]+/g," ").replace(/\s+/g," ").trim(); };
 const dupFn=f=>{ try{ const pc=window.__hjmPC?window.__hjmPC():{}, c=pc[f.id]; return (window.hjmDMY||(x=>x))(String((c&&c.fn)||"").trim()); }catch(_){ return ""; } };
+/* 14.24 · cuál expediente conservar: el que tiene el largo habitual de los expedientes (la numeración es consecutiva) y el que más aparece en los censos */
+function dupSugerido(a){ try{ const len={}; (DRIVE_FILES||[]).forEach(f=>{ const x=String(expOf(f)||"").replace(/\D/g,""); if(x) len[x.length]=(len[x.length]||0)+1; }); const modo=+Object.keys(len).sort((p,q)=>len[q]-len[p])[0]||0;
+  let C={}; try{ C=(window.__hjmStatsCensos&&window.__hjmStatsCensos())||{}; }catch(_){} const vez={}; Object.values(C).forEach(c=>((c&&c.hx)||[]).forEach(h=>{ const k=cenEk(h[0]); if(k) vez[k]=(vez[k]||0)+1; }));
+  const sc=f=>{ const e=String(expOf(f)||""), d=e.replace(/\D/g,""); if(!d) return -1; return (d.length===modo?100:0)+Math.min(50,vez[cenEk(e)]||0)+fileTime(f)/1e14; };
+  const r=a.slice().sort((p,q)=>sc(q)-sc(p)); return sc(r[0])>sc(r[1]||{})?r[0].id:""; }catch(_){ return ""; } }
 function dupProbables(){
   const fs=(DRIVE_FILES||[]).filter(f=>f&&f.meta&&!/^_/.test(String(f.name||""))&&dupNom(f).split(" ").length>=3), by=new Map();
   fs.forEach(f=>{ const k=dupNom(f); (by.get(k)||by.set(k,[]).get(k)).push(f); });
   const out=[]; by.forEach((a,nom)=>{ const ks=new Set(a.map(f=>dupKey(expOf(f)))); if(ks.size<2) return;
     const fns=new Set(a.map(dupFn).filter(Boolean)), sinExp=a.some(f=>!dupKey(expOf(f)));
-    if(fns.size>1) return; if(fns.size===0&&!sinExp) return;   /* mismo nombre y misma fecha de nacimiento, o uno sin expediente */
+    const cerca=(()=>{ try{ const xs=[...ks].filter(Boolean); return xs.some((x,i)=>xs.some((y,j)=>j>i&&cenExpCerca(x,y))); }catch(_){ return false; } })();   /* 14.24 · expedientes a un dígito de distancia = error de captura */
+    if(fns.size>1) return; if(fns.size===0&&!sinExp&&!cerca) return;   /* mismo nombre y misma fecha de nacimiento, o uno sin expediente */
     const ign=(()=>{ try{ return JSON.parse(localStorage.getItem("hjm-dup-no")||"[]"); }catch(_){ return []; } })(), sig=nom+"|"+[...ks].sort().join(",");
-    if(ign.includes(sig)) return; out.push({nom,files:a,fn:[...fns][0]||"",sig}); });
+    if(ign.includes(sig)) return; out.push({nom,files:a,fn:[...fns][0]||"",sig,sug:dupSugerido(a)}); });
   return out;
 }
 async function unificarConExp(ids,keepId,opt){
@@ -13853,6 +13859,8 @@ function ppNoJsonList(){ let C={}; try{ C=(window.__hjmStatsCensos&&window.__hjm
   ks.forEach(k=>C[k].hx.forEach(h=>{ const e=String(h[0]||"").trim(), ek=njKey(e); if(!ek||have.has(ek)||!/\d{3,}/.test(ek)) return; let x=M.get(ek); if(!x){ x={e,first:k,n:0}; M.set(ek,x); } x.last=k; x.n++; x.nom=h[2]||x.nom; x.srv=h[1]||x.srv; x.cama=h[3]||x.cama; if(String(h[5]||"").trim().length>3) x.dx=String(h[5]).trim(); }));
   /* 14.06 · regla de Jaime: primero los hospitalizados más de 3 días en los últimos 6 meses de censos, por prioridad de diagnóstico (tumores mixtos: tubo digestivo, HPB, uro-oncología, sarcomas y melanoma; luego mama; luego ginecológicos; luego el resto); después todos los demás, del más reciente al más antiguo */
   const lim6=(()=>{ const d=new Date(lastK+"T12:00:00"); if(isNaN(d)) return ""; d.setMonth(d.getMonth()-6); return d.toISOString().slice(0,10); })();
+  /* 14.24 · el mismo paciente con el expediente mal escrito en el censo (un dígito de más o de menos, nombre en otro orden) ya tiene archivo: no se ofrece crearlo otra vez */
+  try{ const FS=uniqueFiles(DRIVE_FILES||[]).map(f=>({e:String(expOf(f)||""),n:String((f.meta||{}).nombre||"")})).filter(x=>x.e&&x.n); [...M.keys()].forEach(k=>{ const x=M.get(k); if(FS.some(f=>cenExpCerca(f.e,x.e)&&cenNomSim(f.n,x.nom))) M.delete(k); }); }catch(_){}
   const all0=[...M.values()], D=NJ_DESC||{}; all0.forEach(x=>{ x.tier=njTier(x.dx); x.prio=!!(lim6&&x.last>=lim6&&x.n>3); });
   const all=all0.filter(njValido).sort((a,b)=>(b.prio-a.prio)||(a.prio&&b.prio?(a.tier-b.tier):0)||b.last.localeCompare(a.last)||String(a.nom).localeCompare(String(b.nom))); PP_NJ_BAD=all0.length-all.length;
   const SIG=window.__hjmSinIng, sinOf=x=>{ try{ return !!(SIG&&SIG.state("e_"+njKey(x.e)).sin); }catch(_){ return false; } };   /* 13.18 · «Sin ingreso»: del paciente, para todos (_SIN_INGRESO_HJM.json, clave e_<expediente>) */
@@ -19625,7 +19633,7 @@ async function drawDup(){
 function dupProbDraw(){
   const h=$s("stDup"); if(!h||typeof window.dupProbables!=="function") return; let box=h.querySelector("#stDupProb"); if(!box){ box=document.createElement("div"); box.id="stDupProb"; h.appendChild(box); }
   const L=window.dupProbables(); if(!L.length){ box.innerHTML=""; return; } const adm=isAdmin();
-  box.innerHTML=`<h3 style="margin-top:14px">Posibles duplicados <small style="font-weight:500;color:#7B7E81">· ${L.length} · mismo nombre${L.some(x=>x.fn)?" y fecha de nacimiento":""} con expediente distinto</small></h3><div class="st-msg" style="margin:0 0 6px">No se unifican solos porque el expediente no coincide. Elige qué expediente se queda: se juntan todos los registros en ese archivo y el otro va a la papelera de Drive.</div>`+L.map((g,gi)=>`<div class="st-card" style="margin-top:8px;padding:8px 10px"><b style="font-size:12.5px">${esc(g.nom)}</b>${g.fn?` <small>· F. nac. ${esc(g.fn)}</small>`:""}<div class="st-scroll"><table class="st-act"><thead><tr><th>Expediente</th><th>Cama</th><th>Última modificación</th><th></th></tr></thead><tbody>${g.files.map(f=>`<tr><td class="nm">${esc(expOf(f)||"(sin expediente)")}</td><td>${esc((f.meta&&f.meta.cama)||"")}</td><td>${new Date(fileTime(f)).toLocaleString("es-MX",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).replace(/\//g,".").replace(",","")}</td><td>${adm&&expOf(f)?`<button type="button" class="st-btn st-sm" data-dpkeep="${gi}|${f.id}">Unificar en este expediente</button>`:""}</td></tr>`).join("")}</tbody></table></div>${adm?`<button type="button" class="st-btn st-sm" data-dpno="${gi}" style="margin-top:6px">No son la misma persona</button>`:""}</div>`).join("")+`<div class="st-msg" id="stDupProbMsg" aria-live="polite"></div>`;
+  box.innerHTML=`<h3 style="margin-top:14px">Posibles duplicados <small style="font-weight:500;color:#7B7E81">· ${L.length} · mismo nombre${L.some(x=>x.fn)?" y fecha de nacimiento":""} con expediente distinto</small></h3><div class="st-msg" style="margin:0 0 6px">No se unifican solos porque el expediente no coincide. «Sugerido» marca el expediente con el largo habitual y el que más aparece en los censos. Elige qué expediente se queda: se juntan todos los registros en ese archivo y el otro va a la papelera de Drive.</div>`+L.map((g,gi)=>`<div class="st-card" style="margin-top:8px;padding:8px 10px"><b style="font-size:12.5px">${esc(g.nom)}</b>${g.fn?` <small>· F. nac. ${esc(g.fn)}</small>`:""}<div class="st-scroll"><table class="st-act"><thead><tr><th>Expediente</th><th>Cama</th><th>Última modificación</th><th></th></tr></thead><tbody>${g.files.slice().sort((p,q)=>(q.id===g.sug)-(p.id===g.sug)).map(f=>`<tr><td class="nm">${esc(expOf(f)||"(sin expediente)")}${f.id===g.sug?' <small class="dp-sug" title="Tiene el largo habitual de los expedientes y es el que más aparece en los censos">sugerido</small>':""}</td><td>${esc((f.meta&&f.meta.cama)||"")}</td><td>${new Date(fileTime(f)).toLocaleString("es-MX",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).replace(/\//g,".").replace(",","")}</td><td>${adm&&expOf(f)?`<button type="button" class="st-btn st-sm" data-dpkeep="${gi}|${f.id}">Unificar en este expediente</button>`:""}</td></tr>`).join("")}</tbody></table></div>${adm?`<button type="button" class="st-btn st-sm" data-dpno="${gi}" style="margin-top:6px">No son la misma persona</button>`:""}</div>`).join("")+`<div class="st-msg" id="stDupProbMsg" aria-live="polite"></div>`;
   box.querySelectorAll("[data-dpkeep]").forEach(b=>b.onclick=async()=>{ if(!isAdmin()) return; const [gi,id]=b.dataset.dpkeep.split("|"), g=L[+gi];
     if(!b.dataset.ok){ b.dataset.ok="1"; b.textContent="¿Seguro? toca otra vez"; b.classList.add("st-danger"); setTimeout(()=>{ if(b.isConnected){ delete b.dataset.ok; b.textContent="Unificar en este expediente"; b.classList.remove("st-danger"); } },6000); return; }
     b.disabled=true; const m=$s("stDupProbMsg"); if(m) m.textContent="Unificando…";
@@ -27049,6 +27057,7 @@ dialog.ac-dlg.ac-pd{width:min(1120px,calc(100vw - 24px))}
 .ac-dlg .ac-nm b{display:block;font-size:14px;overflow-wrap:anywhere}
 .ac-dlg .ac-nm small{display:block;font-size:12px;color:#5a6473;line-height:1.35;overflow-wrap:anywhere}
 .ac-dlg .ac-sinexp{display:inline-block;margin-top:3px;font-style:normal;font-size:11.5px;font-weight:700;color:#8a5a00;background:#fff4dc;border:1px solid #f0d9a6;border-radius:999px;padding:1px 8px}
+.dp-sug{display:inline-block;margin-left:6px;font-size:10.5px;font-weight:800;color:#0f6b3c;background:#e3f6ea;border:1px solid #b6e2c6;border-radius:999px;padding:0 7px;vertical-align:1px}html[data-theme="dark"] .dp-sug{color:#8EDEBE;background:rgba(142,222,190,.12);border-color:rgba(142,222,190,.35)}
 html[data-theme="dark"] .ac-dlg .ac-sinexp{color:#F3C97A;background:rgba(243,201,122,.12);border-color:rgba(243,201,122,.35)}
 .ac-dlg .ac-act{display:flex;gap:6px;flex:none}
 .ac-dlg .ac-b{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:13px;font-weight:650;padding:7px 11px;border:1px solid #c9d2df;border-radius:10px;background:#fff;color:#1d2733;cursor:pointer;white-space:nowrap}
