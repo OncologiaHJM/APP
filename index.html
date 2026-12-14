@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.64">
+<meta name="application-version" content="14.65">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3122,7 +3122,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.64 · Fecha de publicación: 14.12.26</div>
+  <div class="app-footer-version">Versión 14.65 · Fecha de publicación: 14.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="156">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -14670,6 +14670,12 @@ function addClinicalDays(fecha,amount=1){
   return [d.getDate(),d.getMonth()+1,d.getFullYear()%100].map(n=>String(n).padStart(2,"0")).join(".");
 }
 function duplicateIndications(first){return {...first,fecha:addClinicalDays(first.fecha,1)};}
+/* 14.65 · regla de Jaime: hospitalizado → Nota de Evolución; consulta externa sin ninguna nota → Nota de Primera Vez; con al menos una nota de cualquier tipo → Nota Subsecuente */
+function clinicalDefaultNoteType(){
+  try{ if(camaHosp(($("cama")||{}).value,($("hospOnco")||{}).value)) return "Nota de Evolución"; }catch(_){ return "Nota de Evolución"; }
+  let n=0; try{ n=["notas","prequx","altas"].reduce((a,tp)=>a+(HIST[tp]||[]).filter(r=>!isCx(r)).length,0); }catch(_){}
+  return n?"Nota Subsecuente":"Nota de Primera Vez";
+}
 function clinicalDefaults(tp,dayOffset=0){
   const user=currentResidentName(),isAdscrito=currentAuthorRole()==="adscrito";
   const meds=String($("medico").value||"").split("/").map(x=>x.trim()).filter(Boolean);
@@ -14678,7 +14684,7 @@ function clinicalDefaults(tp,dayOffset=0){
      El texto es el del último registro guardado del paciente (si lo hay);
      en indicaciones, si no hay ninguno, el texto predeterminado. Nada se guarda hasta presionar Guardar o Imprimir. */
   const last=arCollectLive([tp])[0],lp=last&&last.r&&last.r.p;
-  if(tp==="notas")return {fecha:todayStr(),hora:roundedNoteTime(),tipo:"Nota de Evolución",contenido:"",...linked};
+  if(tp==="notas")return {fecha:todayStr(),hora:roundedNoteTime(),tipo:clinicalDefaultNoteType(),contenido:"",...linked};
   const txt={};for(const k of ["dieta","soluciones","medicamentos","cuidados"])txt[k]=(lp&&typeof lp[k]==="string")?lp[k]:INDICATION_DEFAULTS[k];
   return {fecha:addClinicalDays(todayStr(),dayOffset),hora:"07:00",...txt,pendientes:(lp&&typeof lp.pendientes==="string"&&clinicalRichHasText(lp.pendientes))?lp.pendientes:"",...linked,adscrito:(lp&&typeof lp.adscrito==="string"&&lp.adscrito.trim())?lp.adscrito:linked.adscrito};
 }
@@ -14767,7 +14773,7 @@ function resetClinicalCare(id){
   editor.dispatchEvent(new Event("input",{bubbles:true}));editor.focus();
 }
 function normalizedNoteType(value){
-  return ({"Sesión Multidisciplinaria":"Comité Multidisciplinario","Sesion Multidisciplinaria":"Comité Multidisciplinario","SESIÓN MULTIDISCIPLINARIA":"Comité Multidisciplinario","Nota de Sesión":"Comité Multidisciplinario","Comité":"Comité Multidisciplinario","Nota de Comité Multidisciplinario":"Comité Multidisciplinario","Resumen Sesión":"Nota de Primera Vez","Historia Clínica":"Nota de Primera Vez","Primera Vez":"Nota de Primera Vez","Primera vez":"Nota de Primera Vez","Nota de Primera vez":"Nota de Primera Vez","Nota de primera vez":"Nota de Primera Vez","NOTA DE PRIMERA VEZ":"Nota de Primera Vez","PRIMERA VEZ":"Nota de Primera Vez","Historia Clinica":"Nota de Primera Vez","HISTORIA CLÍNICA":"Nota de Primera Vez","HISTORIA CLINICA":"Nota de Primera Vez","Resumen Clínico Oficial":"Resumen Clínico","Resumen de Sesión":"Nota de Primera Vez","Resumen de sesión":"Nota de Primera Vez","Resumen Sesion":"Nota de Primera Vez","Resumen de Sesion":"Nota de Primera Vez","RESUMEN SESIÓN":"Nota de Primera Vez","RESUMEN DE SESIÓN":"Nota de Primera Vez","Nota de Resumen de Sesión":"Nota de Primera Vez","Evolución":"Nota de Evolución","Agregada":"Nota Agregada","Gravedad":"Nota de Gravedad","Prequirúrgica":"Nota Preoperatoria","Nota Prequirúrgica":"Nota Preoperatoria","Postquirúrgica":"Nota Postoperatoria","Interconsulta":"Nota de Interconsulta","Valoración":"Nota de Interconsulta"})[value]||value||"Nota de Evolución";
+  return ({"Sesión Multidisciplinaria":"Comité Multidisciplinario","Sesion Multidisciplinaria":"Comité Multidisciplinario","SESIÓN MULTIDISCIPLINARIA":"Comité Multidisciplinario","Nota de Sesión":"Comité Multidisciplinario","Comité":"Comité Multidisciplinario","Nota de Comité Multidisciplinario":"Comité Multidisciplinario","Resumen Sesión":"Nota de Primera Vez","Historia Clínica":"Nota de Primera Vez","Primera Vez":"Nota de Primera Vez","Primera vez":"Nota de Primera Vez","Nota de Primera vez":"Nota de Primera Vez","Nota de primera vez":"Nota de Primera Vez","NOTA DE PRIMERA VEZ":"Nota de Primera Vez","PRIMERA VEZ":"Nota de Primera Vez","Historia Clinica":"Nota de Primera Vez","HISTORIA CLÍNICA":"Nota de Primera Vez","HISTORIA CLINICA":"Nota de Primera Vez","Resumen Clínico Oficial":"Resumen Clínico","Resumen de Sesión":"Nota de Primera Vez","Resumen de sesión":"Nota de Primera Vez","Resumen Sesion":"Nota de Primera Vez","Resumen de Sesion":"Nota de Primera Vez","RESUMEN SESIÓN":"Nota de Primera Vez","RESUMEN DE SESIÓN":"Nota de Primera Vez","Nota de Resumen de Sesión":"Nota de Primera Vez","Evolución":"Nota de Evolución","Agregada":"Nota Agregada","Gravedad":"Nota de Gravedad","Prequirúrgica":"Nota Preoperatoria","Nota Prequirúrgica":"Nota Preoperatoria","Postquirúrgica":"Nota Postoperatoria","Interconsulta":"Nota de Interconsulta","Valoración":"Nota de Interconsulta","Consulta Externa":"Nota Subsecuente","Consulta externa":"Nota Subsecuente","CONSULTA EXTERNA":"Nota Subsecuente","Nota de Consulta Externa":"Nota Subsecuente","Nota de consulta externa":"Nota Subsecuente","Nota de Consulta":"Nota Subsecuente","Nota de consulta":"Nota Subsecuente","Subsecuente":"Nota Subsecuente","Nota subsecuente":"Nota Subsecuente","NOTA SUBSECUENTE":"Nota Subsecuente","SUBSECUENTE":"Nota Subsecuente","Nota de Subsecuente":"Nota Subsecuente"})[value]||value||"Nota de Evolución";
 }
 /* v2.87 · Plantillas editables en el mismo cuadro; el espacio tras cada subtítulo no lleva negritas. */
 const CLINICAL_NOTE_TEMPLATES={"Nota Preoperatoria": "<div><strong>Diagnostico Preoperatorio:</strong> </div><div><strong>Procedimiento Planeado:</strong> </div><div><strong>Cirujano:</strong> </div><div><strong>Ayudantes:</strong> </div><div><strong>Anestesiologo:</strong> </div><div><strong>Antibiotico Profilactico:</strong> </div><div><strong>Tiempo Quirurgico Estimado:</strong> </div><div><strong>Tipo de Anestesia Planeada:</strong> </div><div><strong>Tipo de Procedimiento:</strong> Urgencia</div><div><strong>Sangrado Estimado:</strong> </div><div><br></div><div><strong>Riesgo Quirúrgico</strong> </div><div>Paciente no exento de complicaciones generales como: hemorragia, infección de sitio quirúrgico, sepsis, trombosis venosa profunda, tromboembolia pulmonar, complicaciones anestésicas, paro cardiorrespiratorio y muerte.</div><div><br></div><div><strong>Plan Preoperatorio</strong> </div><div>Consentimiento informado firmado y agregado al expediente clínico, ayuno, profilaxis antibiótica intravenosa, marcaje de sitio quirúrgico , tromboprofilaxis mecánica y farmacológica según escala de Caprini, valoración preanestésica, colocación de sonda nasogástrica a derivación para descompresión gastrointestinal y sonda vesical para monitorización estricta de uresis.</div>", "Nota Postoperatoria": "<div><strong>Diagnóstico de Ingreso:</strong> </div><div><strong>Diagnóstico de Egreso:</strong> </div><div><strong>Cirugía programada:</strong> </div><div><strong>Cirugía realizada:</strong> </div><div><strong>Cirujano:</strong> </div><div><strong>Ayudantes:</strong> </div><div><strong>Anestesiología:</strong> </div><div><strong>Anestesia:</strong> </div><div><strong>Instrumentista:</strong> </div><div><strong>Circulante:</strong> </div><div><strong>Tiempo Quirúrgico:</strong> </div><div><strong>Tiempo Anestésico:</strong> </div><div><strong>Antibiótico profiláctico:</strong> </div><div><strong>Sangrado estimado:</strong> </div><div><strong>Tipo de cirugía:</strong> Limpia-contaminada</div><div><strong>Cuenta textil:</strong> </div><div><strong>Envío de muestras a patología:</strong> </div><div><strong>HALLAZGOS TRANSOPERATORIOS:</strong> </div><div><strong>TÉCNICA QUIRÚRGICA:</strong> </div><div><strong>INCIDENTES Y ACCIDENTES:</strong> </div><div>Ninguno</div><div><strong>PLAN DE MANEJO, TRATAMIENTO POSTOPERATORIO Y PRONÓSTICO:</strong> </div><div>Ayuno hasta nueva orden, con inicio de vía oral progresiva según tolerancia y presencia de peristalsis.</div><div>Líquidos parenterales a requerimiento basal.</div><div>Antibioticoterapia: Continuar esquema.</div><div>Analgesia Multimodal.</div><div>Profilaxis Antitrombótica (según Score de Caprini).</div><div>Vigilancia estrecha: Monitorización de signos vitales, diuresis horaria</div><div>Protocolo ERAS: Movilización temprana asistida y fisioterapia pulmonar incentiva.</div><div>Pronóstico reservado a evolución postquirúrgica inmediata.</div>"};
@@ -14791,7 +14797,10 @@ const NOTE_VITAL_FIELDS=[
 function clinicalNoteUsesTable(tipo){return !["Nota de Ingreso","Nota de Interconsulta","Comité Multidisciplinario","Resumen Clínico","Historia Clínica","Nota de Primera Vez","Resumen Sesión","Nota de Defunción","Nota Preoperatoria","Nota Prequirúrgica","Nota Postoperatoria","Nota Postquirúrgica"].includes(normalizedNoteType(tipo));}
 /* v8.33 · Tabla de la nota: cada tipo tiene su forma de fábrica (con o sin tabla). La preferencia «Imprimir notas médicas con formato de tabla» del usuario (Configuración) en desmarcado deja TODAS sin tabla. La casilla de la nota (Quitar/Agregar tabla) guarda en la nota p.tabla "0"/"1" y manda sobre lo anterior. Sin tabla no hay apartado de signos vitales. */
 /* 14.10 · regla de Jaime: los tipos de nota de Notas médicas son LA lista; Cargar Notas usa la misma (window.__hjmNoteTypes). «Nota de Primera Vez» sustituye a Historia Clínica. */
-const NOTE_TYPE_GROUPS=[["Hospitalización",["Nota de Ingreso","Nota de Evolución","Nota Agregada","Nota de Gravedad","Reingreso a piso","Nota de Defunción"]],["Cirugía",["Nota Preoperatoria","Nota Postoperatoria","Nota de Diferimiento"]],["Consulta y valoración",["Consulta Externa","Nota de Interconsulta","Nota de Primera Vez","Comité Multidisciplinario","Resumen Clínico"]]];
+/* 14.65 · regla de Jaime: apartado «Consulta externa» con Nota de Primera Vez y Nota Subsecuente (antes «Consulta Externa»; las notas guardadas con el nombre viejo se leen como Subsecuente) */
+const NOTE_TYPE_GROUPS=[["Consulta externa",["Nota de Primera Vez","Nota Subsecuente"]],["Hospitalización",["Nota de Ingreso","Nota de Evolución","Nota Agregada","Nota de Gravedad","Reingreso a piso","Nota de Defunción"]],["Cirugía",["Nota Preoperatoria","Nota Postoperatoria","Nota de Diferimiento"]],["Valoración",["Nota de Interconsulta","Comité Multidisciplinario","Resumen Clínico"]]];
+/* El servidor (Codigo.gs, Prompts.gs) sigue llamando «Consulta Externa» a la Subsecuente: se traduce solo al enviarle */
+window.__hjmTipoSrv=t=>{ try{ return normalizedNoteType(t)==="Nota Subsecuente"?"Consulta Externa":t; }catch(_){ return t; } };
 try{ window.__hjmNoteTypes=()=>NOTE_TYPE_GROUPS.flatMap(g=>g[1]); window.__hjmNormTipo=t=>normalizedNoteType(t); }catch(_){}
 const NOTE_FREE_TYPES_TXT="Ingreso, Interconsulta, Primera Vez, Comité Multidisciplinario, Resumen Clínico Oficial, Defunción, Preoperatoria y Postoperatoria";
 function noteTablePref(){ let n=""; try{ n=String(sessionUserName()||""); }catch(_){}
@@ -25376,7 +25385,7 @@ try{(function(){
   const ico=()=>{ const g='gm'+Math.random().toString(36).slice(2,8)+(++GN); /* 12.21 · logo de Gemini como el oficial (rojo arriba, amarillo izq., verde abajo, azul der.) */ return '<svg class="gm-ico" viewBox="0 0 24 24" aria-hidden="true" shape-rendering="geometricPrecision"><defs><clipPath id="'+g+'c"><path d="M12 .5C13.2 5.2 18.8 10.8 23.5 12 18.8 13.2 13.2 18.8 12 23.5 10.8 18.8 5.2 13.2 .5 12 5.2 10.8 10.8 5.2 12 .5Z"/></clipPath><filter id="'+g+'f" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2"/></filter></defs><g clip-path="url(#'+g+'c)"><rect width="24" height="24" fill="#3186FF"/><g filter="url(#'+g+'f)"><path d="M3 -3H21L11 10Z" fill="#F84645"/><path d="M-3 3V21L10 12Z" fill="#F8BD14"/><path d="M3 27H21L11 14Z" fill="#10B866"/><circle cx="6" cy="6" r="3.5" fill="#F27D2E"/><circle cx="6" cy="18" r="3.5" fill="#8CC63F"/></g></g></svg>'; };
   const E=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const can=()=>{ try{ return typeof canPerm==='function'&&canPerm('generar_gemini'); }catch(_){ return false; } };
-  const GM_TIPOS=['Nota de Ingreso','Nota de Interconsulta','Consulta Externa','Nota de Evolución','Nota Agregada','Nota de Gravedad','Reingreso a piso','Nota de Diferimiento'];
+  const GM_TIPOS=['Nota de Ingreso','Nota de Interconsulta','Nota Subsecuente','Nota de Evolución','Nota Agregada','Nota de Gravedad','Reingreso a piso','Nota de Diferimiento'];
   const tipoNota=()=>{ const t=document.getElementById('cl-tipo'); try{ return t?normalizedNoteType(t.value):''; }catch(_){ return ''; } };
   const isEvo=()=>GM_TIPOS.includes(tipoNota());
   const isPrePost=()=>/^Nota (Pre|Post)operatoria$/.test(tipoNota());
@@ -25440,7 +25449,7 @@ try{(function(){
     gen.classList.add('busy'); gen.disabled=true; lbl.textContent='Generando…';
     try{
       const vv=id=>String((document.getElementById(id)||{}).value||'').trim(), fechaNota=tp==='alta'?(vv('alta-egreso')||todayStr()):(vv('cl-fecha')||todayStr()), fechaIngreso=tp==='alta'?(vv('alta-ingreso')||vv('fIngreso')):vv('fIngreso');
-      const r=await window.hjmLongCall('hjmGenerarNota',{tipo:tp,tipoNota:tp==='alta'?'':tipoNota(),mensaje,edad:ed0?ed0+' años':'',fechaNota,horaNota:tp==='defuncion'?vv('cl-hora'):'',fechaIngreso,paciente:pac},{step:m=>{ lbl.textContent='Reintentando…'; }});
+      const r=await window.hjmLongCall('hjmGenerarNota',{tipo:tp,tipoNota:tp==='alta'?'':window.__hjmTipoSrv(tipoNota()),mensaje,edad:ed0?ed0+' años':'',fechaNota,horaNota:tp==='defuncion'?vv('cl-hora'):'',fechaIngreso,paciente:pac},{step:m=>{ lbl.textContent='Reintentando…'; }});
       try{ if(r&&r.dxia&&window.__hjmDxiaRecibe) window.__hjmDxiaRecibe(r.dxia); }catch(_){}   /* 13.86 · dx IA de aventón */
       const ed2=document.getElementById(gen.dataset.gmEd);
       let now=''; try{ now=String((document.getElementById('expediente')||{}).value||''); }catch(_){}
@@ -25465,7 +25474,7 @@ try{(function(){
             const f=typeof recFields==='function'?recFields('alta-receta')[0]:null; if(f){ gen._prevRec={was,txt:f.innerText}; f.innerText=meds; f.dispatchEvent(new Event('input',{bubbles:true})); } else say('No se encontró la Receta: copia los medicamentos manualmente.','warn'); }catch(_){ say('No se pudieron pasar los medicamentos a la Receta.','warn'); } } }
         else put(ed2,html(txt));
         try{ altaChecks(gen,(m?m[1]:txt)+'\n'+mensaje); }catch(_){}
-      } else put(ed2,html(txt.replace(/^\s*(\*\*)?\s*(Nota de Evoluci[oó]n|Nota de Ingreso|Nota de Interconsulta|Nota Agregada|Nota de Gravedad|Reingreso a piso|Nota de Diferimiento|Consulta Externa|Nota de Consulta Externa)\s*[—–-][^\n]*\n+/i,'').replace(/^\s*(\*\*)?\s*NOTA (PRE|POST)OPERATORIA\s*(\*\*)?\s*\n+/i,'')));
+      } else put(ed2,html(txt.replace(/^\s*(\*\*)?\s*(Nota de Evoluci[oó]n|Nota de Ingreso|Nota de Interconsulta|Nota Agregada|Nota de Gravedad|Reingreso a piso|Nota de Diferimiento|Consulta Externa|Nota de Consulta Externa|Nota Subsecuente)\s*[—–-][^\n]*\n+/i,'').replace(/^\s*(\*\*)?\s*NOTA (PRE|POST)OPERATORIA\s*(\*\*)?\s*\n+/i,'')));
       if(und) und.hidden=false; say(tp==='preop'||tp==='postop'?'Nota completada con Gemini. Revísala antes de guardar.':'Nota generada con Gemini. Revísala antes de guardar.');
       try{ window.__hjmStatsBump&&window.__hjmStatsBump('ia'); const nm=['apPaterno','apMaterno','nombres'].map(i=>String((document.getElementById(i)||{}).value||'').trim()).filter(Boolean).join(' '); window.__hjmStatsBumpLog&&window.__hjmStatsBumpLog('ia',{e:(typeof expKey==='function'?expKey(exp0):exp0),n:nm,t:tp==='alta'?'Nota de Alta':tp==='comite'?'Comité Multidisciplinario':tipoNota()}); }catch(_){}
     }catch(e){ say('No se pudo generar la nota: '+String(e&&e.message||e),'warn'); }
@@ -25799,7 +25808,7 @@ try{(function(){
   const can=()=>{ try{ return typeof canPerm==='function'&&canPerm('cargar_ingreso'); }catch(_){ return false; } };
   const say=(m,k,o)=>{ try{ notify(m,k||'ok',o||{}); }catch(_){} };
   const ico=()=>{ try{ return window.__gmIco?window.__gmIco():''; }catch(_){ return ''; } };
-  const TIPOS0=['Nota de Ingreso','Nota de Evolución','Nota Agregada','Nota de Gravedad','Reingreso a piso','Nota de Defunción','Nota Preoperatoria','Nota Postoperatoria','Nota de Diferimiento','Consulta Externa','Nota de Interconsulta','Nota de Primera Vez','Comité Multidisciplinario','Resumen Clínico'];
+  const TIPOS0=['Nota de Ingreso','Nota de Evolución','Nota Agregada','Nota de Gravedad','Reingreso a piso','Nota de Defunción','Nota Preoperatoria','Nota Postoperatoria','Nota de Diferimiento','Nota de Primera Vez','Nota Subsecuente','Nota de Interconsulta','Comité Multidisciplinario','Resumen Clínico'];
   const TIPOS=()=>{ try{ const l=window.__hjmNoteTypes&&window.__hjmNoteTypes(); if(l&&l.length) return l; }catch(_){} return TIPOS0; };
   const tNormal=t=>{ let x=String(t||'').trim(); if(!x) return ''; try{ if(window.__hjmNormTipo) x=window.__hjmNormTipo(x)||x; }catch(_){} return x; };
   const S={r:null,busy:false,exp:'',nombre:'',link:'',quick:''};
@@ -25858,7 +25867,7 @@ try{(function(){
   const docR=it=>{ const d=S.docs&&S.docs[+((it&&it.dataset&&it.dataset.doc)||0)]; return (d&&d.r)||S.r||{}; };
   function fila(k,n,d){
     d=d||0; const R=(S.docs&&S.docs[d]&&S.docs[d].r)||S.r||{};
-    const ind=k==='i', fecha=n.fecha||(ind?'':(n.tipo==='Nota de Ingreso'?R.fIngreso:n.tipo==='Consulta Externa'?R.f1vez:''))||'';
+    const ind=k==='i', fecha=n.fecha||(ind?'':(n.tipo==='Nota de Ingreso'?R.fIngreso:/^(?:Nota Subsecuente|Nota de Primera Vez)$/.test(tNormal(n.tipo))?R.f1vez:''))||'';
     const tipoSel=ind?'<span class="id-tipo">Indicaciones médicas</span>':`<select data-f="tipo" aria-label="Tipo de nota"><option value="">¿Tipo?</option>${TIPOS().map(t=>`<option value="${t}"${t===tNormal(n.tipo)?' selected':''}>${t==='Resumen Clínico'?'Resumen Clínico Oficial':t}</option>`).join('')}</select>`;
     const pre=ind?`${n.renglones} renglón(es)`:E(n.inicio)+(n.largo>160?'…':'');
     /* 14.06 · firma leída del Doc: el adscrito solo si está registrado (adsClean); si no, se usa el del paciente */
@@ -25871,7 +25880,7 @@ try{(function(){
   }
   function revisar(it){
     const k=it.dataset.k, f=dmy(it.querySelector('[data-f="fecha"]').value), t=k==='i'?'':String((it.querySelector('[data-f="tipo"]')||{}).value||''), on=it.querySelector('[data-sel]').checked, st=it.querySelector('.id-st');
-    const RR=docR(it), dia=f&&RR.dias&&(k==='i'||t)?RR.dias[[f,(t||'').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'')].join('|')]:'';
+    const RR=docR(it), dk=x=>[f,(x||'').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'')].join('|'), dia=f&&RR.dias&&(k==='i'||t)?(RR.dias[dk(t)]||RR.dias[dk(window.__hjmTipoSrv(t))]||''):'';
     let h='';
     if(it.dataset.dup) h+='<em>Ya está en el expediente.</em>';
     else if(dia){ const sel=it.querySelector('[data-dec]'); const v=sel?sel.value:'agregar'; h+=`<em>Ya hay ${k==='i'?'indicaciones':'una nota de este tipo'} del ${E(f)}.</em> <select data-dec aria-label="Qué hacer"><option value="agregar"${v==='agregar'?' selected':''}>Agregar como otra</option><option value="sobrescribir"${v==='sobrescribir'?' selected':''}>Sobrescribir la existente</option></select>`; }
@@ -25882,7 +25891,7 @@ try{(function(){
   }
   function contar(){ const n=document.querySelectorAll('#idS2 .id-it [data-sel]:checked').length; const b=$('idGuardar'); b.disabled=!n||S.busy; b.textContent=n?'Cargar '+n:'Cargar'; }
   /* 13.89 · Tipo de nota que no llegó del servidor (título «NOTA INGRESO - …», mayúsculas, acentos, abreviaturas): se busca en el tipo recibido y en los primeros renglones de la nota */
-  const TIPO_RX=[[/INTERCONSULTA|\bNOTA\s+DE\s+VALORACION\b/,'Nota de Interconsulta'],[/\bCOMITE\b|SESION\s+(?:MULTIDISCIPLINARI|FUNCIONAL)|UNIDAD\s+FUNCIONAL/,'Comité Multidisciplinario'],[/PRIMERA\s*VEZ|\b1\s*(?:RA|ERA|A)?\.?\s*VEZ\b|PRIMERA\s+CONSULTA/,'Nota de Primera Vez'],[/\bRE[\s.-]*INGRESO|\bREING\b/,'Reingreso a piso'],[/INGRESO|\bNOTA\s+(?:DE\s+)?ING\b/,'Nota de Ingreso'],[/EVOLUCI|\bNOTA\s+(?:DE\s+)?EVOL\b/,'Nota de Evolución'],[/\bPRE[\s.-]*(?:QUIR|OPERAT|QX\b)/,'Nota Prequirúrgica'],[/\bPOST?[\s.-]*(?:QUIR|OPERAT|QX\b)/,'Nota Postoperatoria'],[/DEFUNCI/,'Nota de Defunción'],[/GRAVEDAD/,'Nota de Gravedad'],[/AGREGADA|PROCEDIMIENTO/,'Nota Agregada'],[/DIFERIMIENTO|\bDIFERID/,'Nota de Diferimiento'],[/HISTORIA\s+CLINICA/,'Nota de Primera Vez'],[/RESUMEN\s+CLINICO/,'Resumen Clínico'],[/CONSULTA\s+EXTERNA|\bNOTA\s+DE\s+CONSULTA\b/,'Consulta Externa']];
+  const TIPO_RX=[[/INTERCONSULTA|\bNOTA\s+DE\s+VALORACION\b/,'Nota de Interconsulta'],[/\bCOMITE\b|SESION\s+(?:MULTIDISCIPLINARI|FUNCIONAL)|UNIDAD\s+FUNCIONAL/,'Comité Multidisciplinario'],[/PRIMERA\s*VEZ|\b1\s*(?:RA|ERA|A)?\.?\s*VEZ\b|PRIMERA\s+CONSULTA/,'Nota de Primera Vez'],[/\bRE[\s.-]*INGRESO|\bREING\b/,'Reingreso a piso'],[/INGRESO|\bNOTA\s+(?:DE\s+)?ING\b/,'Nota de Ingreso'],[/EVOLUCI|\bNOTA\s+(?:DE\s+)?EVOL\b/,'Nota de Evolución'],[/\bPRE[\s.-]*(?:QUIR|OPERAT|QX\b)/,'Nota Prequirúrgica'],[/\bPOST?[\s.-]*(?:QUIR|OPERAT|QX\b)/,'Nota Postoperatoria'],[/DEFUNCI/,'Nota de Defunción'],[/GRAVEDAD/,'Nota de Gravedad'],[/AGREGADA|PROCEDIMIENTO/,'Nota Agregada'],[/DIFERIMIENTO|\bDIFERID/,'Nota de Diferimiento'],[/HISTORIA\s+CLINICA/,'Nota de Primera Vez'],[/RESUMEN\s+CLINICO/,'Resumen Clínico'],[/CONSULTA\s+EXTERNA|\bNOTA\s+DE\s+CONSULTA\b|SUBSECUENTE/,'Nota Subsecuente']];
   const tNorm=s=>String(s||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[*\[\]]/g,' ').replace(/\s+/g,' ');
   const tipoDe=s=>{ const t=tNorm(s); for(const [rx,v] of TIPO_RX) if(rx.test(t)) return v; return ''; };
   const tipoEnTexto=tx=>{ for(const l of String(tx||'').replace(/<[^>]+>/g,'\n').replace(/[*_#]/g,'').split('\n').map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean).slice(0,3)){ const n=tNorm(l); if(/^\W*(?:NOTA\b(?!\s*:)|SESION\b|UNIDAD\s+FUNCIONAL\b|RESUMEN\s+(?:MEDICO\s+)?(?:DE\s+(?:LA\s+)?)?(?:UNIDAD\s+FUNCIONAL|COMITE|SESION)\b|COMITE\b|INTERCONSULTA\b)/.test(n)){ const t0=tipoDe(l.slice(0,45).replace(/\bFECHA\b[\s\S]*$/i,'')); if(t0) return t0; continue; } if(l.length>90) continue; const le=l.replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ]/g,''); const t=le.length>=4&&le===le.toUpperCase()?tipoDe(l.slice(0,30)):''; if(t) return t; } /* 14.11 · «NOTA DE INGRESO» a media línea tras el encabezado (nombre, exp., servicio): se busca el título en mayúsculas en los primeros 600 caracteres */ const pl=String(tx||'').replace(/<[^>]+>/g,' ').replace(/[*_#]/g,'').replace(/\s+/g,' ').slice(0,600); const m=/\bNOTA\s+(?:DE\s+)?(?:INGRESO|EVOLUCI[OÓ]N|INTERCONSULTA|VALORACI[OÓ]N|PRIMERA\s+VEZ|DEFUNCI[OÓ]N|GRAVEDAD|DIFERIMIENTO|REINGRESO|AGREGADA|PRE[\s-]*(?:QUIR[UÚ]RGICA|OPERATORIA)|POST?[\s-]*(?:QUIR[UÚ]RGICA|OPERATORIA))\b/.exec(pl); return m?tipoDe(m[0]):''; };
@@ -25932,7 +25941,7 @@ try{(function(){
     /* 13.99 · el servidor anterior al 128 no acepta «Nota de Interconsulta»: esas se apartan con un aviso claro y lo demás se carga */
     const srvV=(()=>{ try{ return parseInt(SRV_V,10)||0; }catch(_){ return 0; } })();
     sel.forEach(it=>{ const tp=String((it.querySelector('[data-f="tipo"]')||{}).value||''); if(it.dataset.k==='n'&&tp==='Nota de Interconsulta'&&srvV&&srvV<129){ omitidas.push('Nota de Interconsulta del '+String((it.querySelector('[data-f="fecha"]')||{}).value||'')+': se podrá cargar cuando se pegue el Codigo.gs 129'); return; } const d=+(it.dataset.doc||0); if(!porDoc.has(d)) porDoc.set(d,Object.assign({doc:(docs[d]||docs[0]).link,exp:S.exp,cargar:{n:[],i:[]},ajustes:{n:{},i:{}},decisiones:{n:{},i:{}}},S.est?{est:true}:{})); const o=porDoc.get(d);
-      const k=it.dataset.k, i=+it.dataset.ix; o.cargar[k].push(i); o.ajustes[k][i]={fecha:dmy(it.querySelector('[data-f="fecha"]').value),hora:String(it.querySelector('[data-f="hora"]').value||'').trim(),tipo:String((it.querySelector('[data-f="tipo"]')||{}).value||''),adscrito:it.dataset.ads||'',residente:it.dataset.res||''}; const dc=it.querySelector('[data-dec]'); if(dc) o.decisiones[k][i]=dc.value; });
+      const k=it.dataset.k, i=+it.dataset.ix; o.cargar[k].push(i); o.ajustes[k][i]={fecha:dmy(it.querySelector('[data-f="fecha"]').value),hora:String(it.querySelector('[data-f="hora"]').value||'').trim(),tipo:window.__hjmTipoSrv(String((it.querySelector('[data-f="tipo"]')||{}).value||'')),adscrito:it.dataset.ads||'',residente:it.dataset.res||''}; const dc=it.querySelector('[data-dec]'); if(dc) o.decisiones[k][i]=dc.value; });
     const envios=[...porDoc.keys()].sort((a,b)=>a-b).map(d=>Object.assign(porDoc.get(d),{__d:d}));
     if(!envios.length){ err(omitidas.join(' · ')); return; }
     /* 14.33 · regla de Jaime: «Cargar» ya no espera con la ventana abierta. La carga entra a una cola que trabaja en segundo plano con un mini aviso inferior (marco de Gemini); la ventana se cierra y se puede seguir con otro paciente. Mismas llamadas que antes: una por link y el dx IA solo en el último. */
@@ -26648,7 +26657,7 @@ try{(function(){
   const OPEN=new Map();
   const now=new Date(), CUR=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
   const E=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  const MARK=[['Ingreso',/nota de ingreso|^ingreso$/i,'mk-ing'],['Comité',/comit[eé]|sesi[oó]n multidisciplinaria/i,'mk-com'],['Resumen sesión',/resumen (de )?sesi[oó]n/i,'mk-rs'],['Postquirúrgica',/postoperatoria|postquir[uú]rgica/i,'mk-post'],['Interconsulta',/interconsulta|valoraci[oó]n/i,'mk-ic'],['Consulta externa',/consulta externa/i,'mk-ce']];
+  const MARK=[['Ingreso',/nota de ingreso|^ingreso$/i,'mk-ing'],['Comité',/comit[eé]|sesi[oó]n multidisciplinaria/i,'mk-com'],['Resumen sesión',/resumen (de )?sesi[oó]n/i,'mk-rs'],['Postquirúrgica',/postoperatoria|postquir[uú]rgica/i,'mk-post'],['Interconsulta',/interconsulta|valoraci[oó]n/i,'mk-ic'],['Subsecuente',/consulta externa|subsecuente/i,'mk-ce'],['Primera Vez',/primera vez|historia cl[ií]nica/i,'mk-rs']];
   const monthOfTxt=t=>{ const m=/(\d{1,2})[.\/](\d{1,2})[.\/](20\d{2}(?!\d)|\d{2})/.exec(String(t||'')); if(!m) return ''; const y=m[3].length===2?'20'+m[3]:m[3]; return y+'-'+String(+m[2]).padStart(2,'0'); };
   const monthOfTs=ts=>{ const d=new Date(+ts||0); return isNaN(d)||!+ts?'':d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); };
   const label=k=>{ const [y,m]=k.split('-'); return (MES[+m-1]||'')+' '+y; };
@@ -27904,7 +27913,7 @@ try{(function(){
 })();}catch(e){try{console.error(e);}catch(_){}}
 </script>
 <style id="hjm1339-blanco">
-/* 13.39 · Imprimir en blanco de Nota de Evolución y Consulta Externa: solo el texto, en la posición de la hoja HJM/DMc/F005/17 ya impresa (medidas en pt desde la esquina superior izquierda de la hoja carta) */
+/* 13.39 · Imprimir en blanco de Nota de Evolución y Consulta Externa (14.65: también Nota de Primera Vez y Nota Subsecuente): solo el texto, en la posición de la hoja HJM/DMc/F005/17 ya impresa (medidas en pt desde la esquina superior izquierda de la hoja carta) */
 #clinicalPrint .cp-page.cpb-page{position:relative!important;display:block!important;width:8.5in!important;height:11in!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;box-sizing:border-box!important;background:#fff!important;color:#000!important;font-family:Arial,"HJM Arial","Liberation Sans",Helvetica,sans-serif!important;box-shadow:none!important}
 .cpb-page .cpb-f{position:absolute;white-space:nowrap;font-weight:700;line-height:1;color:#000}
 .cpb-page .cpb-meta{position:absolute;left:36pt;top:211pt;width:83pt;font-size:9pt;line-height:1.3;overflow-wrap:anywhere;color:#000}
@@ -27920,7 +27929,7 @@ try{(function(){
 <script id="hjm1339-blanco-js">
 try{(function(){
   const $=id=>document.getElementById(id), E=v=>String(v==null?"":v).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-  const TIPOS=["Nota de Evolución","Consulta Externa"];
+  const TIPOS=["Nota de Evolución","Nota de Primera Vez","Nota Subsecuente"];
   window.hjmNotaBlancoOk=t=>{ try{ return TIPOS.includes(normalizedNoteType(t)); }catch(_){ return false; } };
   /* Rubros del encabezado de la hoja impresa: x (izquierda o centro), línea base, ancho y tamaño, en pt */
   const F={ nombre:{x:160,base:117.3,w:390,fs:11,al:"l"}, genero:{x:110.5,base:138.2,w:50,fs:10}, exp:{x:293,base:138.2,w:94,fs:10},
@@ -27932,7 +27941,7 @@ try{(function(){
   window.hjmNotaBlancoHTML=function(p,d){
     try{ p=clinStaffFixV(p); }catch(_){}
     d=d||{}; const e=(p.enc&&typeof p.enc==="object")?p.enc:{}, g=k=>{ const a=String(e[k]==null?"":e[k]).trim(); return a||String(d[k]==null?"":d[k]).trim(); };
-    const fn=g("fnac").split(/[.\/-]/).map(x=>x.trim()), ce=normalizedNoteType(p.tipo)==="Consulta Externa";
+    const fn=g("fnac").split(/[.\/-]/).map(x=>x.trim()), ce=/^(?:Nota Subsecuente|Nota de Primera Vez)$/.test(normalizedNoteType(p.tipo));
     let sx=d.genero||d.sexo||""; try{ if(!sx){ const el=document.querySelector('#genero,#sexo'); if(el) sx=el.value; } }catch(_){}
     const head=campo("nombre",g("nombreCompleto"))+campo("genero",generoTxt(sx))+campo("exp",g("expediente"))+campo("fd",fn[0])+campo("fm",fn[1])+campo("fa",fn[2])+campo("servicio",g("servicio"))+campo("cama",g("cama")||(ce?"C. EXT.":""))+campo("alergias",g("alergias"));
     let vit=""; try{ vit=clinicalNoteVitalRows(p).replace(/cp-note-meta-row/g,"cpb-v"); }catch(_){}
