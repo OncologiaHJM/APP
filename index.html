@@ -372,7 +372,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.40">
+<meta name="application-version" content="14.41">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3048,7 +3048,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.40 · Fecha de publicación: 13.12.26</div>
+  <div class="app-footer-version">Versión 14.41 · Fecha de publicación: 13.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="147">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -4605,6 +4605,9 @@ html[data-theme="dark"] #idCola{color:#DCE6FA;background:linear-gradient(#363B41
 #idCola .ic-bt button.ic-ok{border-color:#C3D8F1;background:#EEF5FD;color:#1F5FAD}
 html[data-theme="dark"] #idCola .ic-bt button{border-color:#4B5058;background:#2C3036;color:#DCE6FA}
 html[data-theme="dark"] #idCola .ic-bt button.ic-ok{border-color:#4B5A6D;background:#283444;color:#8CB1DE}
+dialog#dlgCenAdd .ca-njwhy{display:flex;flex-direction:column;gap:2px;margin:8px 16px 4px;padding:8px 12px;border-radius:10px;border:1px solid #F3D9A4;background:#FFF8E6;color:#7A4B00;font-size:12.5px;line-height:1.35}
+dialog#dlgCenAdd .ca-njwhy b{font-weight:800}
+html[data-theme="dark"] dialog#dlgCenAdd .ca-njwhy{border-color:#6B5426;background:#3A3020;color:#F2D49B}
 @media print{#idCola{display:none!important}}
 @media (max-width:520px){#idCola{max-width:calc(100vw - 150px)}}
 /* Agenda (Quirófano y Comité): mismos colores de acción */
@@ -14028,8 +14031,16 @@ function njCrearAuto(b){
   CQ.p=prom.catch(()=>{});
   try{ if(typeof window.__hjmColaCrear==="function") h=window.__hjmColaCrear(exp,nom,prom); }catch(_){}
   prom.then(res=>{ njCrearBtn(bk,null);
-    if(res&&res.rev){ const r=res.rev, abrir=()=>{ try{ const p=Object.assign({},r.p,{_auto:false}); if(r.p._k===r.lastK&&typeof window.cenCrearDesdeCenso==="function") window.cenCrearDesdeCenso(p); else if(typeof window.cenCrearHist==="function") window.cenCrearHist(p); }catch(e){ try{ console.error(e); }catch(_){} } };
-      const mot=r.dudas.join("; "); if(typeof window.__hjmColaRevisar==="function") window.__hjmColaRevisar(exp,nom||r.p.nombre,mot.charAt(0).toUpperCase()+mot.slice(1),abrir);
+    if(res&&res.rev){ const r=res.rev, mot=r.dudas.join("; "), abrir=async()=>{ try{
+        /* 14.41 · regla de Jaime: «Revisar» deja la lista donde estaba (no cambia a Hospitalizados ni mueve el fondo) y arriba de la ventana dice por qué no se creó solo */
+        window.__njVolver={y:window.scrollY,ts:Date.now()};
+        const p=Object.assign({},r.p,{_auto:true}), t0=Date.now();
+        const pon=()=>{ const d=document.getElementById("dlgCenAdd"), hd=d&&d.open&&d.querySelector(".ca-head"); if(!hd){ if(Date.now()-t0<8000) setTimeout(pon,120); return; } d.querySelectorAll(".ca-njwhy").forEach(x=>x.remove()); const w=document.createElement("div"); w.className="ca-njwhy"; w.setAttribute("role","note"); w.innerHTML="<b>No se creó en automático</b><span>"+esc(mot.charAt(0).toUpperCase()+mot.slice(1))+". Revisa los datos antes de crearlo.</span>"; hd.after(w); };
+        setTimeout(pon,60);
+        if(r.p._k===r.lastK&&typeof window.cenCrearDesdeCenso==="function") await window.cenCrearDesdeCenso(p); else if(typeof window.cenCrearHist==="function") await window.cenCrearHist(p);
+        if(r.sexo){ const g=document.getElementById("genero"); if(g&&!g.value){ g.value=r.sexo; g.dispatchEvent(new Event("input",{bubbles:true})); g.dispatchEvent(new Event("change",{bubbles:true})); } }
+      }catch(e){ try{ console.error(e); }catch(_){} } };
+      if(typeof window.__hjmColaRevisar==="function") window.__hjmColaRevisar(exp,nom||r.p.nombre,mot.charAt(0).toUpperCase()+mot.slice(1),abrir);
       else try{ notify("Exp. "+exp+": debe revisarse para crearse ("+mot+").","warn",{persist:true,actions:[{label:"Omitir",fn:()=>{}},{label:"Revisar",fn:abrir}]}); }catch(_){} return; }
     const y0=window.scrollY; try{ renderPP(); }catch(_){} requestAnimationFrame(()=>{ try{ if(Math.abs(window.scrollY-y0)>2) window.scrollTo(0,y0); }catch(_){} }); },
     err=>{ njCrearBtn(bk,null); try{ notify("No se pudo crear al paciente "+exp+": "+(err&&err.message||err),"error",{ms:12000}); }catch(_){} });
@@ -17197,7 +17208,9 @@ function cenAddClose(){
   try{ const dd=$("dlgCenAdd"); if(dd) dd.classList.remove("ca-hist"); }catch(_){}
   const d=$("dlgCenAdd"); try{ const e=$("expediente"); if(e) e.readOnly=false; }catch(_){} CENADD.open=false; cenAddRestore(); if(d){ d.classList.remove("loading"); if(d.open) d.close(); } document.body.classList.remove("cen-add-on"); window.__cenKeepBg=false;
   try{ fill(DEFAULTS()); if($("ppSearch")) $("ppSearch").value=""; PP_AUTO=false; PP_MANUAL=false; PP_BROWSE=true; ppLayout(); renderPP(); }catch(_){}
-  try{ if(CENADD.mode!=="hist"&&CENADD.mode!=="hosp"&&PP_VIEW!=="censoActual"){ const b=$("ppViewCenA"); if(b) b.click(); } }catch(_){}
+  const nv=window.__njVolver; window.__njVolver=null; try{ const dd=$("dlgCenAdd"); if(dd) dd.querySelectorAll(".ca-njwhy").forEach(x=>x.remove()); }catch(_){}
+  if(nv){ const y=nv.y, t0=Date.now(); const go=()=>{ try{ if(Math.abs(window.scrollY-y)>2) window.scrollTo(0,y); }catch(_){} if(Date.now()-t0<2500) requestAnimationFrame(go); }; go(); }   /* 14.41 · desde «Revisar» de censos sin archivo: se queda en la lista y en el mismo lugar */
+  else try{ if(CENADD.mode!=="hist"&&CENADD.mode!=="hosp"&&PP_VIEW!=="censoActual"){ const b=$("ppViewCenA"); if(b) b.click(); } }catch(_){}
   if(CENADD.mode==="edit"&&CENADD.sy!=null){ cenKeepScroll(900); setTimeout(()=>{ CENADD.sy=null; try{ document.body.style.minHeight=""; }catch(_){} },950); } else { CENADD.sy=null; try{ document.body.style.minHeight=""; }catch(_){} }
 }
 /* v10.29 · Hospitalizados › Agregar Paciente: mismo buscador; si no está, «Paciente nuevo» abre la hoja de datos */
@@ -23333,7 +23346,7 @@ try{(function(){
     put('censoCirugias',p.cir); put('censoQT',p.qt); put('censoMT',p.mt); put('censoLabs',p.labs); put('pendientes',p.pend); put('censoEstatus',p.est);
     try{ const ex=$('expediente'); if(ex) ex.dispatchEvent(new Event('blur')); }catch(_){}
     try{ refresh(); }catch(_){} try{ cenAddPresentation(false); }catch(_){}
-    try{ notify('Datos tomados del censo anterior. Verifica nombre y apellidos, sexo y adscrito, y presiona «Agregar paciente».','info',{ms:7000}); }catch(_){}
+    if(!p._auto) try{ notify('Datos tomados del censo anterior. Verifica nombre y apellidos, sexo y adscrito, y presiona «Agregar paciente».','info',{ms:7000}); }catch(_){}
   }
   window.cenCrearDesdeCenso=crear;
   /* v8.46 · Paciente de censos anteriores (ya no hospitalizado): se abre como Nuevo Paciente en la hoja de datos con los datos del censo, cama CE; se revisa y se guarda */
