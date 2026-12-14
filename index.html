@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.53">
+<meta name="application-version" content="14.54">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3095,7 +3095,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.53 · Fecha de publicación: 13.12.26</div>
+  <div class="app-footer-version">Versión 14.54 · Fecha de publicación: 13.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="156">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -19976,8 +19976,8 @@ async function scanPend(msg,opt){
 }
 async function refreshExp(exp){ if(!pendData) return; try{ const r=await G("hjmPendientes",exp); const row=pendData.out.find(p=>p.exp===exp); const items=Array.isArray(r)?r:[]; if(row){ row.items=items; } if(!items.length) pendData.out=pendData.out.filter(p=>p.exp!==exp); }catch(_){} }
 async function integrarExp(exp){
-  if(!pendData) pendData={out:[],fail:0,unsupported:false,total:0}; const f=uniqueFiles(DRIVE_FILES).find(x=>fexp(x)===exp)||(typeof dupKey==="function"&&dupKey(exp)?uniqueFiles(DRIVE_FILES).find(x=>dupKey(fexp(x))===dupKey(exp)):null); if(!f) return "sin archivo de paciente";
-  if(hasSelectedPatient()&&String($("expediente").value||"").trim()===exp) return "paciente abierto en pantalla";
+  if(!pendData) pendData={out:[],fail:0,unsupported:false,total:0}; const f=uniqueFiles(DRIVE_FILES).find(x=>fexp(x)===exp)||(typeof dupKey==="function"&&dupKey(exp)?uniqueFiles(DRIVE_FILES).find(x=>dupKey(fexp(x))===dupKey(exp)):null)||uniqueFiles(DRIVE_FILES).find(x=>expKey(fexp(x))===expKey(exp)); if(!f) return "sin archivo de paciente";
+  if(hasSelectedPatient()&&expKey(String($("expediente").value||"").trim())===expKey(exp)) return "paciente abierto en pantalla";
   try{ const r=await integrarPendientes(f.id,{datos:{expediente:exp}});
     if(r&&Array.isArray(r.quedan)){ const row0=pendData.out.find(p=>p.exp===exp); if(row0) row0.items=r.quedan; if(!r.quedan.length) pendData.out=pendData.out.filter(p=>p.exp!==exp); }   /* 13.89 · sin segunda consulta */
     else await refreshExp(exp);
@@ -20929,7 +20929,7 @@ async function autoIntegrarPend(){
     if(!todo.length){ mini(""); autoPendUser=u; return; }
     let i=0, ok=0, skip=0;
     /* 13.27 · tres expedientes a la vez (antes uno por uno: 164 pendientes tardaban más de media hora) */
-    { const cola=todo.slice(), act=new Set(); let hechos=0; const ver=()=>{ if(act.size) pirShow("Integrando"+(todo.length>1?" "+hechos+"/"+todo.length:"")+" · Exp. "+[...act].join(", ")); }; const wk=async()=>{ for(let p;(p=cola.shift());){ i++; mini(""); act.add(p.exp); ver(); let r=''; try{ r=String(await window.__hjmTO(integrarExp(p.exp),5*60000,'La integración')); }catch(e){ r='error: '+(e&&e.message); } act.delete(p.exp); hechos++; ver(); if(/^ok:[1-9]/.test(r)) ok++; else { skip++; reint=true; } } }; await Promise.all([wk(),wk(),wk()]); }
+    { const cola=todo.slice(), act=new Set(); let hechos=0; const ver=()=>{ if(act.size) pirShow("Integrando"+(todo.length>1?" "+hechos+"/"+todo.length:"")+" · Exp. "+[...act].join(", ")); }; const wk=async()=>{ for(let p;(p=cola.shift());){ i++; mini(""); act.add(p.exp); ver(); let r=''; try{ r=String(await window.__hjmTO(integrarExp(p.exp),5*60000,'La integración')); }catch(e){ r='error: '+(e&&e.message); } act.delete(p.exp); hechos++; ver(); if(/^ok:[1-9]/.test(r)) ok++; else if(window.__hjmPendReal(r,p.exp)){ skip++; reint=true; } else if(window.__hjmPendEspera(r,p.exp)) reint=true; } }; await Promise.all([wk(),wk(),wk()]); }
     autoPendUser=u; if(reint) autoPendLast=Date.now()-60000;   /* lo que no entró se reintenta en ~30 s, no hasta el siguiente ciclo largo */
     mini(""); if(ok) pirShow(ok===1&&todo.length===1?"Integrado · Exp. "+todo[0].exp:"Integrados: "+ok+(skip?" · "+skip+" por revisar":""),"ok",4500); else pirShow(skip?skip+" pendiente(s) por revisar en el Panel":"","warn",5000);
   }catch(_){ try{ mini(""); }catch(__){} }
@@ -20962,6 +20962,9 @@ function pirShow(text,state,ms){ try{
 }catch(_){} }
 window.__hjmIntegra=pirShow;
 const PIR={seen:new Map(),tries:new Map(),busy:false,last:0};
+/* 14.54 · regla de Jaime: el aviso «N pendiente(s) por revisar en el Panel» solo sale por un problema real (no se integró, conflicto, error). No cuentan: «ok:0» (otro proceso ya lo integró, no queda nada), el paciente abierto en pantalla, el archivo recién creado que aún no está en la lista, ni un expediente que entra a la fila de Cargar Notas / Crear mientras se integraba: esos se reintentan en el siguiente sondeo sin aviso. Sin llamadas nuevas. */
+window.__hjmPendEspera=function(r,e){ r=String(r||""); return /^(sin archivo de paciente|paciente abierto en pantalla)/.test(r)||!!(window.__hjmIngEnCurso&&window.__hjmIngEnCurso(e))||!!(window.__hjmColaOcupada&&window.__hjmColaOcupada()); };   /* mientras corre cualquier Cargar Notas, el resultado se revisa de nuevo al terminar la fila */
+window.__hjmPendReal=function(r,e){ r=String(r||""); return !/^ok:/.test(r)&&!window.__hjmPendEspera(r,e); };
 async function pirLista(){ try{ const r=onlyJsonFiles(await call("hjmList",null,{fresco:true})); if(Array.isArray(r)&&r.length){ DRIVE_FILES=r; PP_LAST=Date.now(); LIST_FULL=Date.now(); try{ renderPP(); }catch(_){} } }catch(_){} }
 function pirArchivo(e){ const fs=uniqueFiles(DRIVE_FILES); return fs.find(x=>fexp(x)===e)||(typeof dupKey==="function"&&dupKey(e)?fs.find(x=>dupKey(fexp(x))===dupKey(e)):null)||fs.find(x=>expKey(fexp(x))===expKey(e)); }
 async function pendRapido(motivo){
@@ -20991,7 +20994,7 @@ async function pendRapido(motivo){
       try{ const pr=window.__hjmTO(integrarExp(e),5*60000,"La integración"); try{ PEND_PRIO.set(f.id,pr.catch(()=>null)); setTimeout(()=>PEND_PRIO.delete(f.id),8000); }catch(_){} r=String(await pr); }catch(err){ r="error"; }
       act.delete(e); hechos++; ver();
       marcar();   /* lo que no entró (alta, conflicto, archivo dañado) lo sigue revisando el ciclo largo */
-      if(/^ok:[1-9]/.test(r)){ ok++; ultimo=e; } else revisar++;
+      if(/^ok:[1-9]/.test(r)){ ok++; ultimo=e; } else if(window.__hjmPendReal(r,e)) revisar++; else if(window.__hjmPendEspera(r,e)) items.forEach(x=>PIR.seen.delete(x.id));
     } }; await Promise.all([wk(),wk(),wk()]);
     if(ok) pirShow(ok===1?"Integrado · Exp. "+ultimo:"Integrados: "+ok+" expedientes","ok",4000);
     else if(revisar) pirShow(revisar+" pendiente(s) por revisar en el Panel","warn",5000);
@@ -25817,7 +25820,7 @@ try{(function(){
     if(Q.run) return; Q.run=true;
     try{ while(Q.jobs.length){ const j=Q.jobs.shift(); Q.cur=j; j.paso=1; j.tot=j.envios.length; qPintar();
       try{ await qEsperaCrear(); await qUno(j); try{ Q.ok.set(expKey(String(j.exp||'').trim()),Date.now()); }catch(_){} }catch(e){ say('No se pudieron cargar las notas de '+(j.nombre||('Exp. '+j.exp))+': '+String(e&&e.message||e),'warn',{ms:15000}); }
-      try{ Q.fin.set(expKey(String(j.exp||'').trim()),Date.now()); }catch(_){}
+      try{ Q.fin.set(expKey(String(j.exp||'').trim()),Date.now()); const ff=j.quick&&uniqueFiles(DRIVE_FILES||[]).find(x=>x.id===j.quick); if(ff&&expOf(ff)) Q.fin.set(expKey(String(expOf(ff)).trim()),Date.now()); }catch(_){}
       Q.cur=null; qPintar(); } }
     finally{ Q.run=false; Q.cur=null; qPintar();
       if(Q.refrescar){ Q.refrescar=false; try{ if(typeof loadPatients==='function') setTimeout(()=>{ try{ loadPatients(); }catch(_){} },1500); }catch(_){} } }
@@ -25870,7 +25873,8 @@ try{(function(){
   Q.fin=new Map();
   window.__hjmIngEnCurso=function(exp){ try{ const k=expKey(String(exp||'').trim()); if(!k) return false; const es=j=>j&&expKey(String(j.exp||'').trim())===k;
     if(es(Q.cur)||Q.jobs.some(es)||[...Q.pend.values()].some(es)) return true;
-    const t=Q.fin.get(k); return !!(t&&Date.now()-t<8000); }catch(_){ return false; } };
+    if([...Q.pend.values()].some(es)||(Q.crea&&Q.crea.size&&window.__njCola&&window.__njCola.st&&Object.keys(window.__njCola.st).some(x=>expKey(x)===k))) return true;
+    const t=Q.fin.get(k); return !!(t&&Date.now()-t<30000); }catch(_){ return false; } };
   async function recargar(id){ try{ if(!id||typeof openDriveFile!=='function') return; await openDriveFile(id); }catch(_){} }
   /* Botón en la Hoja de datos, en la misma fila que «Llenado automático» */
   /* 12.18 · solo en Ficha de identificación, Historia clínica y Censo; nunca en la ventana de Archivo clínico */
