@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.61">
+<meta name="application-version" content="14.64">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3122,7 +3122,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.61 · Fecha de publicación: 13.12.26</div>
+  <div class="app-footer-version">Versión 14.64 · Fecha de publicación: 14.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="156">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -4685,10 +4685,14 @@ html[data-theme="dark"] dialog#dlgCenAdd .ca-njwhy{border-color:#6B5426;backgrou
 .pp-nj>summary>.pp-nj-todos-b{float:right;margin:0 0 4px 12px}
 .pp-nj-rvm{display:block;margin-top:3px;font-size:11.5px;line-height:1.3;color:#8A5300;white-space:normal}
 .pp-nj-rvm b{font-weight:700}
+.pp-nj-dm{display:block;margin-top:3px;font-size:11.5px;line-height:1.3;color:#5B6878;white-space:normal}.pp-nj-dm b{font-weight:700}
+html[data-theme="dark"] .pp-nj-dm{color:#B9C2CE}
 tr.pp-nj-rv>td{background:rgba(242,177,52,.10)}
 html[data-theme="dark"] .pp-nj-rvm{color:#F2C37A}
 @media print{#idCola{display:none!important}}
 @media (max-width:520px){#idCola{max-width:calc(100vw - 150px)}}
+/* 14.62 · «Cargar ingreso» en la lista «Sin nota» de Estadísticas */
+#dlgStList .st-ing{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}#dlgStList .st-ing svg{width:16px;height:16px;flex:none}
 /* Agenda (Quirófano y Comité): mismos colores de acción */
 html body .qx-c-act .qx-btn.bad{color:#B42318;border-color:#F4C7C2;background:#FEF3F2}html:where([data-theme="dark"]) body .qx-c-act .qx-btn.bad:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){color:#E28E88;border-color:#7B423C;background:#4C221E}
 html body .qx-c-act .qx-btn.bad:hover{background:#FDE4E1}html:where([data-theme="dark"]) body .qx-c-act .qx-btn.bad:hover:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){background:#522520}
@@ -14009,11 +14013,13 @@ function ppNoJsonHTML(){ njDescLoad(); const {rows,desc,sin,lastK}=ppNoJsonList(
   let ING=false, ic=""; try{ ING=typeof window.__hjmIngresoDocPara==="function"&&canPerm("cargar_ingreso"); if(ING&&window.__gmIco) ic=window.__gmIco(); }catch(_){}
   /* 13.18 · Nadie sale de la lista: pendientes arriba; descartados y «Sin ingreso» al final, atenuados, con su etiqueta y «Volver a mostrar» */
   const row=(x,kind)=>{ const d=kind==="d"?((NJ_DESC||{})[njKey(x.e)]||{}):null, tag=kind==="s"?'<span class="pp-nj-tag" title="No tiene nota de ingreso en el Drive; no necesita cargarse">Sin ingreso'+(SIG?`<button type="button" class="pp-nj-tx" data-njsinx="${esc(x.e)}" aria-label="Quitar la etiqueta «Sin ingreso»" title="Quitar «Sin ingreso»: vuelve a la lista de pendientes">×</button>`:"")+'</span>':kind==="d"?`<span class="pp-nj-tag" title="Descartado${d&&d.por?" por "+esc(d.por):""}">Descartado</span>`:"";
+    /* 14.63 · regla de Jaime: cada descartado dice por qué (motivo guardado, quién y cuándo) */
+    const dm=kind==="d"?(()=>{ const f=d.ts?new Date(d.ts):null, ff=f&&!isNaN(f)?" · "+String(f.getDate()).padStart(2,"0")+"."+String(f.getMonth()+1).padStart(2,"0")+"."+String(f.getFullYear()).slice(-2):""; return `<small class="pp-nj-dm"><b>Motivo:</b> ${esc(d.m||"descartado a mano (no se guardó el motivo)")}${d.por?" · por "+esc(d.por):""}${ff}</small>`; })():"";
     const cq=(window.__njCola&&window.__njCola.st[njKey(x.e)])||"";   /* 14.39 · «Crear» en fila o creando */
     const rv=kind==="p"&&x.rev?`<small class="pp-nj-rvm" title="${esc(x.rev)}"><b>No se creó solo:</b> ${esc(x.rev)}</small>`:"";
     const acc=kind==="p"&&x.rev?`<button type="button" class="pp-nj-x" data-njrvd="${esc(x.e)}" title="Quita el aviso y lo manda al final de la lista">Descartar</button><button type="button" class="pp-nj-b pp-nj-rvr" data-njrvr="${esc(x.e)}" title="Abre la ventana para crearlo a mano, ya llenada con los datos de los censos">Revisar</button>`:kind==="p"?`<button type="button" class="pp-nj-b${cq?" nj-busy":""}" data-njcrear="${esc(x.e)}" data-njk="${x.last}"${cq?' disabled aria-busy="true"':""}>${cq||"Crear"}</button>${ING?(()=>{ const bz=!!(window.__njBusy&&window.__njBusy.has(njKey(x.e))); return `<button type="button" class="pp-nj-ing${bz?" nj-busy":""}" data-njing="${esc(x.e)}" data-njk="${x.last}"${bz?' disabled aria-busy="true"':""} title="Crea al paciente con los datos del censo (sin hospitalizar) y abre la ventana para pegar el link de su nota de ingreso">${ic}<span>${bz?"Creando…":"Cargar ingreso"}</span></button>`; })():""}${SIG?`<button type="button" class="pp-nj-x" data-njsin="${esc(x.e)}" title="Marcar que no tiene nota de ingreso en el Drive: pasa al final con la etiqueta «Sin ingreso»">Sin ingreso</button>`:""}<button type="button" class="pp-nj-x" data-njdesc="${esc(x.e)}" title="Descartar: pasa al final de la lista (sin nombre, sin nota de ingreso, expediente mal escrito o duplicado)">Descartar</button>`
       :kind==="s"?`<button type="button" class="pp-nj-b pp-nj-vm" data-njsinx="${esc(x.e)}">Volver a mostrar</button>`:`<button type="button" class="pp-nj-b pp-nj-vm" data-njundo="${esc(x.e)}">Volver a mostrar</button>`;
-    return `<tr class="${kind==="p"?(x.last===lastK?"on":"")+(x.rev?" pp-nj-rv":""):"dsc"}"><td>${kf(x.last)}${kind==="p"&&x.last===lastK?" <em>actual</em>":""}</td><td>${kf(x.first)}</td><td title="${esc(x.nom||"")}"><span class="pp-nj-nmw"><span class="pp-nj-nm">${esc(x.nom||"—")}</span>${tag}</span>${rv}</td><td><span class="pp-nj-ex">${typeof ppCpyHTML==="function"?ppCpyHTML():""}<span data-sel>${esc(x.e)}</span></span></td><td title="${esc(x.cama||"")}">${esc(x.cama||"")}</td><td>${esc(x.srv&&x.srv!=="OTRO"?x.srv:"—")}</td><td>${x.n}</td><td class="pp-nj-acc"><div class="pp-nj-btns">${acc}</div></td></tr>`; };
+    return `<tr class="${kind==="p"?(x.last===lastK?"on":"")+(x.rev?" pp-nj-rv":""):"dsc"}"><td>${kf(x.last)}${kind==="p"&&x.last===lastK?" <em>actual</em>":""}</td><td>${kf(x.first)}</td><td title="${esc(x.nom||"")}"><span class="pp-nj-nmw"><span class="pp-nj-nm">${esc(x.nom||"—")}</span>${tag}</span>${rv}${dm}</td><td><span class="pp-nj-ex">${typeof ppCpyHTML==="function"?ppCpyHTML():""}<span data-sel>${esc(x.e)}</span></span></td><td title="${esc(x.cama||"")}">${esc(x.cama||"")}</td><td>${esc(x.srv&&x.srv!=="OTRO"?x.srv:"—")}</td><td>${x.n}</td><td class="pp-nj-acc"><div class="pp-nj-btns">${acc}</div></td></tr>`; };
   const nRv=rows.filter(x=>x.rev).length;
   const extra=[nRv?nRv+" por revisar arriba":"",desc.length?desc.length+" descartados":"",sin.length?sin.length+" sin ingreso":""].filter(Boolean).join(" · ");
   /* 13.21 · de 10 en 10: con más de mil renglones la página se alentaba; el orden (pendientes, descartados, sin ingreso) no cambia */
@@ -14030,7 +14036,7 @@ document.addEventListener("click",e=>{ const t=e.target.closest&&e.target.closes
 document.addEventListener("click",async e=>{ const t=e.target.closest&&e.target.closest("[data-njdesc],[data-njundo],[data-njshowd]"); if(!t) return; e.preventDefault(); e.stopPropagation();
   if(t.hasAttribute("data-njshowd")){ PP_NJ_SHOWD=!PP_NJ_SHOWD; try{ renderPP(); }catch(_){} return; }
   const exp=t.dataset.njdesc||t.dataset.njundo, quitar=!!t.dataset.njundo; t.disabled=true;
-  try{ NJ_DESC=await gcall("hjmNjDescartar",exp,"",quitar)||{}; try{ renderPP(); }catch(_){}
+  try{ NJ_DESC=await gcall("hjmNjDescartar",exp,quitar?"":"Descartado a mano desde la lista",quitar)||{}; try{ renderPP(); }catch(_){}
     if(!quitar) notify("Expediente "+exp+" descartado: pasó al final de la lista.","ok",{actions:[{label:"Deshacer",fn:async()=>{ try{ NJ_DESC=await gcall("hjmNjDescartar",exp,"",true)||{}; renderPP(); }catch(_){} }}]});
   }catch(err){ t.disabled=false; notify((err&&err.code)==="accion"?"Falta actualizar Codigo.gs a la versión 40.":"No se pudo descartar: "+(err&&err.message||err),"error"); } },true);
 /* 13.18 · «Cargar ingreso» en «pacientes en censos sin archivo»: crea al paciente con los datos del censo (misma ventana que «Crear», para verificar) y, en cuanto queda guardado, abre «Cargar notas e indicaciones» de ese paciente. Si ya existe un archivo con ese expediente, no crea otro: abre la ventana directo */
@@ -14156,7 +14162,8 @@ async function njRevAbrir(exp,b){ if(b){ b.disabled=true; b.textContent="Abriend
   }catch(e){ try{ notify("No se pudo abrir: "+(e&&e.message||e),"error"); }catch(_){} }
   finally{ if(b&&b.isConnected){ b.disabled=false; b.textContent="Revisar"; } } }
 async function njRevDesc(exp,b){ if(b) b.disabled=true;
-  try{ NJ_DESC=await gcall("hjmNjDescartar",exp,"",false)||{}; njRevSet(exp,null); try{ renderPP(); }catch(_){}
+  const rvm=((njRevAll()[njKey(exp)]||{}).m||"").trim(), mot=rvm?("Discordancia: "+rvm):"Descartado a mano (no se creó solo)";
+  try{ NJ_DESC=await gcall("hjmNjDescartar",exp,mot.length>120?mot.slice(0,119)+"…":mot,false)||{}; njRevSet(exp,null); try{ renderPP(); }catch(_){}
     try{ notify("Expediente "+exp+" descartado: pasó al final de la lista.","ok",{actions:[{label:"Deshacer",fn:async()=>{ try{ NJ_DESC=await gcall("hjmNjDescartar",exp,"",true)||{}; renderPP(); }catch(_){} }}]}); }catch(_){} }
   catch(err){ if(b) b.disabled=false; try{ notify("No se pudo descartar: "+(err&&err.message||err),"error"); }catch(_){} } }
 document.addEventListener("click",e=>{ const t=e.target.closest&&e.target.closest("[data-njrvd],[data-njrvr]"); if(!t) return; e.preventDefault(); e.stopPropagation(); if(t.disabled) return;
@@ -19957,7 +19964,7 @@ function drawPacStats(){
     /* 14.50 · regla de Jaime: registrados / con Nota de Ingreso o Primera Vez / con cualquier nota. Usa la marca meta.nk de la lista (igual que Academia y «Pacientes creados sin nota de ingreso»: i = ingreso, h = Primera Vez, Historia Clínica vieja o Resumen Sesión) y, para «cualquier nota», también las notas ya leídas del expediente. Sin llamadas nuevas */
     {const nk=f.meta&&f.meta.nk, cc=fresh(f)&&PCACHE[f.id], hasNk=typeof nk==="string";
      if(hasNk&&/[ih]/.test(nk))add("admNote",f);
-     if((hasNk&&nk)||(cc&&cc.ok&&cc.nn>0))add("anyNote",f);
+     if((hasNk&&nk)||(cc&&cc.ok&&cc.nn>0))add("anyNote",f); else add("noNote",f);
      if(!hasNk)add("noMark",f);}
     const elapsed=now-fileTime(f), bed=String(f.meta?.cama||"").trim();
     if(bed&&!isCE(bed))add("bed",f);
@@ -20010,15 +20017,30 @@ function drawPacStats(){
     kpi(count("all"),"Total pacientes","",attr("all","Total pacientes"))+
     kpi(count("admNote"),"Con Nota de Ingreso",pct("admNote"),attr("admNote","Con Nota de Ingreso"))+
     kpi(count("anyNote"),"Con cualquier nota",pct("anyNote"),attr("anyNote","Con cualquier nota"))+
+    kpi(count("noNote"),"Sin nota",pct("noNote"),attr("noNote","Sin nota"))+
     '</div>'+(count("noMark")?`<p class="st-msg">${count("noMark")} archivo(s) aún sin marca de notas del servidor: no cuentan como «con Nota de Ingreso o Primera Vez» (en «cualquier nota» cuentan si ya se leyeron con notas).</p>`:"")+'<div class="st-kpis">'+
     tile("bed","Con cama asignada")+tile("day","Editados en 24 h")+tile("week","Editados en 7 días")+tile("old","Sin editar +30 días")+tile("withDocs","Con notas en Drive (ingreso, evolución, comité, indicaciones u otro documento)")+tile("noDocs","Sin ninguna nota ni documento")+(count("unread")?tile("unread",ANA_RUN?"Expedientes leyéndose… (las cifras se completan al terminar)":"Expedientes sin leer"):"")+
     tile("size","Tamaño promedio por archivo · total "+kb(totalBytes),count("size")?kb(totalBytes/count("size")):"—")+'</div><div class="st-grid2">'+
     chart("staff","Pacientes por adscrito")+chart("clinic","Pacientes por clínica")+chart("age","Por grupo etario")+chart("resident","Residentes con más pacientes (top 6)",6)+chart("gender","Por género")+chart("admission","Ingresos por mes (últimos 6)")+'</div><div class="st-kpis">'+
     tile("noStaff","Sin médico asignado")+tile("notes","Notas guardadas",totalNotes)+tile("orders","Indicaciones guardadas",totalOrders)+tile("month","Editados en 30 días")+'</div>'+
     (count("size")<files.length?`<p class="st-msg">Datos de contenido disponibles para ${count("size")} de ${files.length} expedientes.</p>`:"");
+  /* 14.62 · regla de Jaime: «Sin nota» abre la lista de esos pacientes con «Cargar ingreso» en cada uno, para cualquier usuario que vea Estadísticas (sin el permiso «Cargar ingreso»). Misma ventana y mismas llamadas de «Cargar ingreso» */
+  function showSinNota(records,dialog){
+    let ic=""; try{ ic=window.__gmIco?window.__gmIco():""; }catch(_){}
+    const rs=records.slice().sort((a,b)=>String((a.meta&&a.meta.nombre)||"").localeCompare(String((b.meta&&b.meta.nombre)||""),"es"));
+    const head=["Expediente","Paciente","","Diagnóstico","Cama","Adscrito"];
+    const rows=rs.map(f=>{ const c=(fresh(f)&&PCACHE[f.id])||{}, m=f.meta||{}, exp=fexp(f);
+      const cells=[exp,c.patientName||m.nombre,c.patientDx||m.dx,m.cama,c.med||m.adscrito].map(v=>esc(String(v===false||v==null||v===""?"—":v)));
+      cells.splice(2,0,'<button type="button" class="st-btn st-sm st-ing" data-st-ing="'+esc(f.id)+'" title="Pega el link del Google Doc y carga la nota de ingreso e indicaciones de este paciente">'+ic+'<span>Cargar ingreso</span></button>');
+      return detTr(arCl(exp,cells)); });
+    dialog.querySelector("#stlB").innerHTML=rows.length?detTbl(arHd(head),rows):'<p class="st-msg">Ningún paciente sin nota.</p>';
+    dialog.querySelector("#stlB").onclick=e=>{ const b=e.target.closest("[data-st-ing]"); if(!b) return; if(typeof window.__hjmIngresoDocPara==="function") window.__hjmIngresoDocPara(b.dataset.stIng,{est:true}); else notify("Cargar ingreso no está disponible.","warn"); };
+  }
   function show(key){
     const records=groups.get(key)||[], dialog=dlgList();
     dialog.querySelector("#stlT").textContent=titles.get(key)+" · "+records.length+" pacientes";
+    dialog.querySelector("#stlB").onclick=null;
+    if(key==="noNote"){ showSinNota(records,dialog); if(!dialog.open)dialog.showModal(); return; }
     const headers=["Expediente","Paciente","Diagnóstico","Cama","Adscrito","Residente","Edad","Género","Ingreso","Última edición","Tamaño","Notas","Indicaciones"];
     const rows=records.map(f=>{
       const c=(fresh(f)&&PCACHE[f.id])||{}, m=f.meta||{}, exp=fexp(f);
@@ -25824,7 +25846,7 @@ try{(function(){
     if(bI) bI.classList.add('busy'); let listo=false; try{ listo=await asegurarGuardado(); }finally{ if(bI) bI.classList.remove('busy'); }
     if(!listo) return;
     const exp=val('expediente');
-    const d=dlg(); S.r=null; S.quick=''; S.pend=null; S.exp=exp; S.nombre=[val('apPaterno'),val('apMaterno'),val('nombres')].filter(Boolean).join(' ');
+    const d=dlg(); S.r=null; S.quick=''; S.pend=null; S.est=false; S.exp=exp; S.nombre=[val('apPaterno'),val('apMaterno'),val('nombres')].filter(Boolean).join(' ');
     $('idPac').textContent=(S.nombre||'Paciente')+' · Exp. '+exp; $('idS2').hidden=true; $('idS2').innerHTML=''; err(''); $('idGuardar').disabled=true; resetLinks();
     if(!d.open) d.showModal(); setTimeout(()=>$('idLink').focus(),50);
   }
@@ -25892,7 +25914,7 @@ try{(function(){
       /* 14.33 · paciente que se está creando desde el censo: se espera a que exista antes de leer */
       if(S.pend){ b.textContent='Creando paciente…'; const pe=S.pend, ex0=S.exp; let f=null; try{ f=await pe; }catch(e){ throw new Error('No se pudo crear al paciente: '+String(e&&e.message||e)); } if(!f) throw new Error('No se pudo crear al paciente; revisa el aviso.'); if(S.pend===pe&&S.exp===ex0){ S.quick=f.id; S.pend=null; } b.textContent='Leyendo'; }
       for(let j=0;j<ls.length;j++){ if(ls.length>1) b.textContent='Leyendo '+(j+1)+'/'+ls.length;
-        try{ const r=await window.hjmLongCall('hjmIngresoDocLeer',{doc:ls[j],exp:S.exp},{step:t=>{ b.textContent='Reintentando…'; }});
+        try{ const r=await window.hjmLongCall('hjmIngresoDocLeer',Object.assign({doc:ls[j],exp:S.exp},S.est?{est:true}:{}),{step:t=>{ b.textContent='Reintentando…'; }});
           if(!r||r.modo!=='paciente') throw new Error('El servidor aún no tiene la versión nueva de «Cargar Notas e Indicaciones». Avisa al Técnico.');
           docs.push({link:ls[j],r}); }
         catch(e){ if(ls.length===1) throw e; docs.push({link:ls[j],r:null,error:String(e&&e.message||e)}); } }
@@ -25909,7 +25931,7 @@ try{(function(){
     const docs=(S.docs&&S.docs.length)?S.docs:[{link:S.link,r:S.r}], porDoc=new Map(), omitidas=[];
     /* 13.99 · el servidor anterior al 128 no acepta «Nota de Interconsulta»: esas se apartan con un aviso claro y lo demás se carga */
     const srvV=(()=>{ try{ return parseInt(SRV_V,10)||0; }catch(_){ return 0; } })();
-    sel.forEach(it=>{ const tp=String((it.querySelector('[data-f="tipo"]')||{}).value||''); if(it.dataset.k==='n'&&tp==='Nota de Interconsulta'&&srvV&&srvV<129){ omitidas.push('Nota de Interconsulta del '+String((it.querySelector('[data-f="fecha"]')||{}).value||'')+': se podrá cargar cuando se pegue el Codigo.gs 129'); return; } const d=+(it.dataset.doc||0); if(!porDoc.has(d)) porDoc.set(d,{doc:(docs[d]||docs[0]).link,exp:S.exp,cargar:{n:[],i:[]},ajustes:{n:{},i:{}},decisiones:{n:{},i:{}}}); const o=porDoc.get(d);
+    sel.forEach(it=>{ const tp=String((it.querySelector('[data-f="tipo"]')||{}).value||''); if(it.dataset.k==='n'&&tp==='Nota de Interconsulta'&&srvV&&srvV<129){ omitidas.push('Nota de Interconsulta del '+String((it.querySelector('[data-f="fecha"]')||{}).value||'')+': se podrá cargar cuando se pegue el Codigo.gs 129'); return; } const d=+(it.dataset.doc||0); if(!porDoc.has(d)) porDoc.set(d,Object.assign({doc:(docs[d]||docs[0]).link,exp:S.exp,cargar:{n:[],i:[]},ajustes:{n:{},i:{}},decisiones:{n:{},i:{}}},S.est?{est:true}:{})); const o=porDoc.get(d);
       const k=it.dataset.k, i=+it.dataset.ix; o.cargar[k].push(i); o.ajustes[k][i]={fecha:dmy(it.querySelector('[data-f="fecha"]').value),hora:String(it.querySelector('[data-f="hora"]').value||'').trim(),tipo:String((it.querySelector('[data-f="tipo"]')||{}).value||''),adscrito:it.dataset.ads||'',residente:it.dataset.res||''}; const dc=it.querySelector('[data-dec]'); if(dc) o.decisiones[k][i]=dc.value; });
     const envios=[...porDoc.keys()].sort((a,b)=>a-b).map(d=>Object.assign(porDoc.get(d),{__d:d}));
     if(!envios.length){ err(omitidas.join(' · ')); return; }
@@ -26035,11 +26057,11 @@ try{(function(){
   document.addEventListener('click',e=>{ if(e.target.closest&&e.target.closest('button.sn[data-sec]')){ setTimeout(sync,30); setTimeout(sync,250); } },true);
   window.__hjmIngresoDoc=abrir;
   /* 13.10 · «Cargar ingreso» desde el acceso rápido de Hospitalizados / Archivo clínico: abre esta misma ventana para el paciente de la lista, sin abrir su hoja de datos ni cambiar de pantalla */
-  window.__hjmIngresoDocPara=function(id){
-    if(!can()){ say('Tu usuario no tiene el permiso «Cargar Notas e Indicaciones».','warn'); return; }
+  window.__hjmIngresoDocPara=function(id,op){
+    const est=!!(op&&op.est); if(!est&&!can()){ say('Tu usuario no tiene el permiso «Cargar Notas e Indicaciones».','warn'); return; }
     const f=(DRIVE_FILES||[]).find(x=>x&&x.id===id); if(!f){ say('No encontré al paciente en la lista. Actualiza la lista y vuelve a intentarlo.','warn'); return; }
     const m=f.meta||{}; let exp=''; try{ exp=String(expOf(f)||m.exp||'').trim(); }catch(_){ exp=String(m.exp||'').trim(); } if(!exp){ say('Este paciente no tiene expediente; ábrelo y completa su ficha.','warn'); return; }
-    const d=dlg(); S.r=null; S.quick=id; S.pend=null; S.exp=exp; S.nombre=String(m.nombre||'').trim();
+    const d=dlg(); S.r=null; S.quick=id; S.pend=null; S.est=est; S.exp=exp; S.nombre=String(m.nombre||'').trim();
     $('idPac').textContent=(S.nombre||'Paciente')+' · Exp. '+exp; $('idS2').hidden=true; $('idS2').innerHTML=''; err(''); $('idGuardar').disabled=true; resetLinks();
     if(!d.open) d.showModal(); setTimeout(()=>$('idLink').focus(),50);
   };
@@ -26047,7 +26069,7 @@ try{(function(){
   window.__hjmIngresoDocNuevo=function(exp,nombre,prom){
     if(!can()){ say('Tu usuario no tiene el permiso «Cargar Notas e Indicaciones».','warn'); return; }
     const p={exp:String(exp||'').trim(),nombre:String(nombre||'').trim()}; Q.pend.set(p.exp,p); try{ Q.crea.add(prom); const fc=()=>{ Q.crea.delete(prom); qPintar(); }; Promise.resolve(prom).then(fc,fc); }catch(_){} qPintar();
-    const d=dlg(); S.r=null; S.quick=''; S.pend=prom; S.exp=p.exp; S.nombre=p.nombre;
+    const d=dlg(); S.r=null; S.quick=''; S.pend=prom; S.est=false; S.exp=p.exp; S.nombre=p.nombre;
     $('idPac').textContent=(S.nombre||'Paciente')+' · Exp. '+p.exp; $('idS2').hidden=true; $('idS2').innerHTML=''; err(''); $('idGuardar').disabled=true; resetLinks();
     if(!d.open) d.showModal(); setTimeout(()=>{ try{ $('idLink').focus(); }catch(_){} },50);
     Promise.resolve(prom).then(f=>{ Q.pend.delete(p.exp); qPintar();
@@ -27642,6 +27664,24 @@ html[data-theme="dark"] .ac-dlg .ac-row{border-color:var(--dk-line,#535962)}
 html[data-theme="dark"] .ac-dlg .ac-b:not(.ac-dl){background:var(--dk-field,#3A3A3A);border-color:var(--dk-line,#535962);color:var(--dk-ink,#CED6E0)}
 html[data-theme="dark"] .ac-dlg .ac-b:not(.ac-dl):hover:not(:disabled){background:#454545}
 html[data-theme="dark"] .ac-dlg .ac-pbody{background:#262626}
+/* 14.64 · Academia: selector «Solo con expediente / Mostrar todo» */
+.ac-dlg .ac-seg{display:flex;gap:4px;margin:0 14px 10px;padding:4px;border-radius:12px;background:#eef1f6;border:1px solid #e3e8f0;flex:none}
+.ac-dlg .ac-sg{flex:1;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:7px;font:inherit;font-size:13.5px;font-weight:650;padding:8px 10px;border:0;border-radius:9px;background:transparent;color:#5a6473;cursor:pointer;transition:background .18s,color .18s,box-shadow .18s;white-space:nowrap}
+.ac-dlg .ac-sg svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ac-dlg .ac-sg span{overflow:hidden;text-overflow:ellipsis}
+.ac-dlg .ac-sg i{font-style:normal;font-size:11.5px;font-weight:700;min-width:20px;padding:1px 7px;border-radius:999px;background:rgba(90,100,115,.12);color:inherit}
+.ac-dlg .ac-sg:hover:not([aria-checked="true"]){color:#1d2733;background:rgba(255,255,255,.55)}
+.ac-dlg .ac-sg[aria-checked="true"]{background:#fff;color:#1f4e8c;box-shadow:0 1px 3px rgba(15,30,60,.14),0 0 0 1px rgba(31,78,140,.10)}
+.ac-dlg .ac-sg[aria-checked="true"] i{background:#e3ecf8;color:#1f4e8c}
+.ac-dlg .ac-sg:focus-visible{outline:2px solid #1f4e8c;outline-offset:1px}
+@media (prefers-reduced-motion:reduce){.ac-dlg .ac-sg{transition:none}}
+@media (max-width:480px){.ac-dlg .ac-sg i{display:none}}@media (max-width:360px){.ac-dlg .ac-sg{font-size:12.5px;gap:5px;padding:8px 6px}}
+html[data-theme="dark"] .ac-dlg .ac-seg{background:var(--dk-field,#262626);border-color:var(--dk-line,#535962)}
+html[data-theme="dark"] .ac-dlg .ac-sg{color:var(--dk-muted,#A2ABB8)}
+html[data-theme="dark"] .ac-dlg .ac-sg:hover:not([aria-checked="true"]){color:var(--dk-ink,#CED6E0);background:rgba(255,255,255,.05)}
+html[data-theme="dark"] .ac-dlg .ac-sg i{background:rgba(255,255,255,.08)}
+html[data-theme="dark"] .ac-dlg .ac-sg[aria-checked="true"]{background:#3F4650;color:#A3C7F0;box-shadow:0 1px 3px rgba(0,0,0,.35),0 0 0 1px rgba(163,199,240,.18)}
+html[data-theme="dark"] .ac-dlg .ac-sg[aria-checked="true"] i{background:rgba(163,199,240,.16);color:#A3C7F0}
 </style>
 <script id="hjm1341-academia-js">
 /* 13.41 · Academia: botón de birrete junto a Configuración (permiso «academia», por grupo o por persona).
@@ -27674,23 +27714,33 @@ try{(function(){
     let r; if(q.length) r=all.filter(f=>{ const t=nrm([f.meta.nombre,f.meta.exp,f.meta.dx,f.meta.adscrito].join(' ')); return q.every(w=>t.includes(w)); });
     else r=all.filter(f=>String(f.meta.cama||'').trim()&&!/^(CE|RIP|ALTA|-+)$/i.test(String(f.meta.cama).trim()));
     /* 14.59 · regla de Jaime: los que no tienen expediente electrónico (sin Nota de Ingreso ni Primera Vez) siempre van al final, al entrar y al buscar */
-    r.sort((a,b)=>(sinExpE(a)-sinExpE(b))||nrm(a.meta.nombre).localeCompare(nrm(b.meta.nombre),'es')); return {r:r.slice(0,40),n:r.length,q:q.length}; }
+    r.sort((a,b)=>(sinExpE(a)-sinExpE(b))||nrm(a.meta.nombre).localeCompare(nrm(b.meta.nombre),'es'));
+    /* 14.64 · regla de Jaime: selector «Solo con expediente» (por defecto, solo Nota de Ingreso o Primera Vez) / «Mostrar todo» (también los que no tienen, con «Cargar ingreso») */
+    const tot=r.length, conE=r.filter(f=>!sinExpE(f)).length; if(MODO==='exp') r=r.filter(f=>!sinExpE(f));
+    return {r:r.slice(0,40),n:r.length,q:q.length,tot,conE}; }
+  let MODO='exp';
+  const IC_EXP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/><path d="m9 14.5 2 2 4-4.5"/></svg>';
+  const IC_ALL='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20"/><circle cx="10" cy="8" r="3.5"/><path d="M20 20v-1.5a3.5 3.5 0 0 0-2.5-3.35M15.5 4.6a3.5 3.5 0 0 1 0 6.8"/></svg>';
+  function seg(tot,conE){ const s=$i('acSeg'); if(!s) return; s.querySelectorAll('[data-acm]').forEach(b=>{ const on=b.dataset.acm===MODO; b.setAttribute('aria-checked',on?'true':'false'); b.tabIndex=on?0:-1; const i=b.querySelector('i'); if(i) i.textContent=String(b.dataset.acm==='exp'?conE:tot); }); }
   /* 14.25 · regla de Jaime: el nombre abre la Hoja de datos encima (data-onc-dat, como en Diagnósticos por revisar); al cerrarla Academia sigue igual */
-  function pinta(){ const box=$i('acList'); if(!box) return; const {r,n,q}=lista(), res=can('ver_resumen');
-    const hd=q?(n?n+(n===1?' paciente':' pacientes')+(n>40?' · se muestran 40, escribe más para afinar':''):'Ningún paciente coincide.'):(n?'Hospitalizados ahora · escribe para buscar en todo el archivo':'Escribe el nombre, el expediente o el diagnóstico.');
+  function pinta(){ const box=$i('acList'); if(!box) return; const {r,n,q,tot,conE}=lista(), res=can('ver_resumen'); seg(tot,conE);
+    const oc=MODO==='exp'&&tot>conE?' · '+(tot-conE)+(tot-conE===1?' sin expediente oculto':' sin expediente ocultos'):'';
+    const hd=q?(n?n+(n===1?' paciente':' pacientes')+(n>40?' · se muestran 40, escribe más para afinar':'')+oc:(tot?'Ningún paciente con expediente coincide'+oc+'.':'Ningún paciente coincide.')):(n?'Hospitalizados ahora · escribe para buscar en todo el archivo'+oc:(tot?'Ningún hospitalizado con expediente'+oc+'.':'Escribe el nombre, el expediente o el diagnóstico.'));
     box.innerHTML='<p class="ac-hd">'+H(hd)+'</p>'+r.map(f=>{ const m=f.meta; const lim=sinExpE(f); return '<div class="ac-row'+(lim?' ac-lim':'')+'" data-id="'+H(f.id)+'"><div class="ac-nm"><b><button type="button" class="ac-nmb" data-onc-dat="'+H(f.id)+'" title="Abrir la hoja de datos">'+H(m.nombre||'Sin nombre')+'</button></b><small>Exp. '+H(m.exp||'—')+(m.dx?' · '+H(String(m.dx).slice(0,140)):'')+'</small>'+(lim?'<em class="ac-sinexp">'+(sinMarca(f)?'Notas sin verificar':'Sin expediente electrónico')+'</em>':'')+'</div><div class="ac-act">'+(lim?'<button type="button" class="ac-b ac-ing" data-ac="ing" title="Pega el link del Google Doc y carga la nota de ingreso e indicaciones de este paciente">'+gm()+'<span>Cargar ingreso</span></button></div></div>':(res?'<button type="button" class="ac-b ac-res" data-ac="res" title="Resumen del paciente">'+gm()+'<span>Resumen</span></button>':'')+'<button type="button" class="ac-b ac-pp" data-ac="ppt" title="Presentación del caso clínico (.pptx)">'+IC_PPT+'<span>Presentación</span></button><button type="button" class="ac-b ac-pk" data-ac="pk" title="Puntos clave del caso y temas sugeridos para estudiar">'+gm()+'<span>Puntos Clave</span></button></div></div>'); }).join(''); }
   function dlg(){ let d=$i('dlgAcad'); if(d) return d; d=document.createElement('dialog'); d.id='dlgAcad'; d.className='ac-dlg';
-    d.innerHTML='<div class="ac-head"><span class="ac-ti">'+IC_CAP+'<b>Academia</b></span><button type="button" class="ac-x" data-ac="x" aria-label="Cerrar">×</button></div><div class="ac-bar"><input type="search" id="acQ" placeholder="Buscar paciente por nombre, expediente o diagnóstico…" autocomplete="off" aria-label="Buscar paciente"></div><div class="ac-list" id="acList"></div>';
+    d.innerHTML='<div class="ac-head"><span class="ac-ti">'+IC_CAP+'<b>Academia</b></span><button type="button" class="ac-x" data-ac="x" aria-label="Cerrar">×</button></div><div class="ac-bar"><input type="search" id="acQ" placeholder="Buscar paciente por nombre, expediente o diagnóstico…" autocomplete="off" aria-label="Buscar paciente"></div><div class="ac-seg" id="acSeg" role="radiogroup" aria-label="Qué pacientes mostrar"><button type="button" class="ac-sg" role="radio" data-acm="exp" title="Solo pacientes con Nota de Ingreso o Nota de Primera Vez">'+IC_EXP+'<span>Solo con expediente</span><i></i></button><button type="button" class="ac-sg" role="radio" data-acm="all" title="Todos los pacientes; los que no tienen nota llevan «Cargar ingreso»">'+IC_ALL+'<span>Mostrar todo</span><i></i></button></div><div class="ac-list" id="acList"></div>';
     document.body.appendChild(d);
     d.querySelector('#acQ').addEventListener('input',e=>{ Q=e.target.value; pinta(); });
+    const sg=d.querySelector('#acSeg'); sg.addEventListener('click',e=>{ const b=e.target.closest('[data-acm]'); if(!b||b.dataset.acm===MODO) return; MODO=b.dataset.acm; pinta(); const l=$i('acList'); if(l) l.scrollTop=0; });
+    sg.addEventListener('keydown',e=>{ if(!/^Arrow(Left|Right|Up|Down)$/.test(e.key)) return; e.preventDefault(); MODO=MODO==='exp'?'all':'exp'; pinta(); const b=sg.querySelector('[data-acm="'+MODO+'"]'); if(b) b.focus(); });
     d.addEventListener('click',e=>{ if(e.target===d){ d.close(); return; } const b=e.target.closest('[data-ac]'); if(!b) return; const a=b.dataset.ac; if(a==='x'){ d.close(); return; }
       const row=b.closest('.ac-row'), id=row&&row.dataset.id; if(!id) return;
-      if(a==='ing'){ if(typeof window.__hjmIngresoDocPara==='function') window.__hjmIngresoDocPara(id); else say('Cargar ingreso no está disponible.','warn'); return; }
+      if(a==='ing'){ if(typeof window.__hjmIngresoDocPara==='function') window.__hjmIngresoDocPara(id,{est:true}); else say('Cargar ingreso no está disponible.','warn'); return; }
       if(row.classList.contains('ac-lim')) return;
       if(a==='res'){ if(typeof window.__hjmResOpen==='function') window.__hjmResOpen(id); else say('El resumen no está disponible.','warn'); }
       else if(a==='ppt') presenta(id); else if(a==='pk') puntos(id); });
     return d; }
-  function abrir(){ if(!can('academia')){ say('Tu usuario no tiene el permiso «Academia».','warn'); return; } const d=dlg(); pinta(); if(!d.open) d.showModal(); const q=$i('acQ'); if(q&&matchMedia('(pointer:fine)').matches) setTimeout(()=>{ try{ q.focus({preventScroll:true}); }catch(_){} },60); }
+  function abrir(){ if(!can('academia')){ say('Tu usuario no tiene el permiso «Academia».','warn'); return; } const d=dlg(); if(!d.open) MODO='exp'; pinta(); if(!d.open) d.showModal(); const q=$i('acQ'); if(q&&matchMedia('(pointer:fine)').matches) setTimeout(()=>{ try{ q.focus({preventScroll:true}); }catch(_){} },60); }
   /* ---------- diapositiva: una sola lista de piezas (pulgadas, 13.333 × 7.5) para la vista previa y el .pptx ---------- */
   const NAVY='1B2A4A',BLUE='1F4E8C',GRAY='5A6473',LIGHT='EAF0F8',BORDER='D5DEEC',RED='C0392B',WHITE='FFFFFF';
   const ICO={FaSearch:'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 5 5',FaXRay:'M5 3h14v18H5zM12 6v12M8.5 9h7M8 12h8M8.5 15h7',FaMicroscope:'M9 3l4 7M7.5 5.5l3-1.7M11 8l2.6-1.5M6 21h12M9 21v-3M8 18h6a5 5 0 0 0 2-9.6',FaSyringe:'M17 3l4 4M19 5l-2.5 2.5M14.5 5.5l4 4L9 19H5v-4L14.5 5.5ZM5 19l-2 2M9.5 10.5l2 2M12 8l2 2',FaCut:'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8.1 7.9 20 20M8.1 16.1 20 4',FaProcedures:'M3 18V8m0 6h18v4M7 11h4a3 3 0 0 1 3 3H3m14-3h2a2 2 0 0 1 2 2v1',FaCapsules:'M4.5 12.5l8-8a4.95 4.95 0 0 1 7 7l-8 8a4.95 4.95 0 0 1-7-7ZM8.5 8.5l7 7',FaRadiation:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM12 3v7M4.2 16.5l6.1-3.5M19.8 16.5l-6.1-3.5',FaVial:'M9 3h6M10 3v13a2 2 0 0 0 4 0V3M10 11h4',FaChartLine:'M4 4v16h16M7 15l4-4 3 3 5-6',FaLungs:'M12 4v8M12 12c-1.5 0-3-1-3-3V8c-3 0-5 5-5 10 0 1.5 1 2 2.5 2S9 19 9 17.5M12 12c1.5 0 3-1 3-3V8c3 0 5 5 5 10 0 1.5-1 2-2.5 2S15 19 15 17.5',FaHeartbeat:'M12 20s-8-5-8-10.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15 12 20 12 20ZM6.5 12h3l1.5-2.5 2 5 1.5-2.5h3',FaDna:'M8 3c0 5 8 7 8 9s-8 4-8 9M16 3c0 5-8 7-8 9s8 4 8 9M9.5 6.5h5M9.5 17.5h5',FaTint:'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z',FaUsers:'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-6 8c.5-3 2.7-4.5 6-4.5s5.5 1.5 6 4.5M16 5.5a3 3 0 0 1 0 5.5M18 14.8c1.7.6 2.7 2 3 4.2',FaNotesMedical:'M6 4h12v17H6zM9 4V2.5h6V4M12 9v6M9 12h6',FaExclamationCircle:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7.5v6M12 16.5v.5',FaExclamationTriangle:'M12 3 2.5 20h19L12 3ZM12 9.5v5M12 17v.5'};
