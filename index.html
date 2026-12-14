@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.70">
+<meta name="application-version" content="14.72">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3122,7 +3122,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.70 · Fecha de publicación: 14.12.26</div>
+  <div class="app-footer-version">Versión 14.72 · Fecha de publicación: 14.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="162">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -4698,6 +4698,8 @@ html[data-theme="dark"] .pp-nj-rvm{color:#F2C37A}
 #popHost .pop-stack .pm{align-self:center;overflow-wrap:anywhere}
 #popHost .pop-stack .px{grid-area:1/3;align-self:start}
 #popHost .pop-stack .pop-actions{grid-row:2;grid-column:2/-1;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+/* 14.72 · la tabla móvil (≤ 767 px) usa display:grid !important en las filas: una fila oculta a propósito sigue oculta */
+.mobile-record-table tbody tr[style*="display: none"],.mobile-record-table tbody tr[hidden]{display:none!important}
 /* Agenda (Quirófano y Comité): mismos colores de acción */
 html body .qx-c-act .qx-btn.bad{color:#B42318;border-color:#F4C7C2;background:#FEF3F2}html:where([data-theme="dark"]) body .qx-c-act .qx-btn.bad:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){color:#E28E88;border-color:#7B423C;background:#4C221E}
 html body .qx-c-act .qx-btn.bad:hover{background:#FDE4E1}html:where([data-theme="dark"]) body .qx-c-act .qx-btn.bad:hover:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){background:#522520}
@@ -13934,12 +13936,17 @@ async function pendingAdmissionToggle(panel){
     const stOf=id=>{try{if(SIG)return SIG.state(id);}catch(_){}return {sin:false,por:"",desc:legacy.includes(id)};};
     const repaint=()=>{try{window.__hjmPendAdmPaint();}catch(_){}};
     if(!out.firstChild)out.innerHTML='<p role="status"></p><table class="pp-nj-t pp-nj-ta"><colgroup><col class="c-nm"><col class="c-ex"><col class="c-ac"></colgroup><thead><tr><th>Paciente</th><th>Expediente</th><th></th></tr></thead><tbody></tbody></table><details hidden><summary></summary><table><tbody></tbody></table></details>';
-    const [active]=out.querySelectorAll("tbody"),fold=out.querySelector("details"),ids=new Set(pending.map(f=>f.id));
+    /* 14.72 · regla de Jaime: de 10 en 10 con «Ver más». Solo se crean las filas que se ven (antes se creaban todas y se ocultaban; en pantallas < 768 px una regla de la tabla móvil las volvía a mostrar y la página se trababa) */
+    const [active]=out.querySelectorAll("tbody"),fold=out.querySelector("details");
+    const cats=pending.map(f=>{const st=stOf(f.id);return {f,st,sin:!!st.sin,hide:!!(st.sin||st.desc)};});
+    const ord=[...cats.filter(c=>!c.hide),...cats.filter(c=>c.hide&&!c.sin),...cats.filter(c=>c.sin)];
+    const nPend=cats.filter(c=>!c.hide).length,nSin=cats.filter(c=>c.sin).length,nDesc=cats.length-nPend-nSin;
+    const lim=Math.max(10,window.__admLim||10),show=ord.slice(0,lim),ids=new Set(show.map(c=>c.f.id));
     const existing=new Map(Array.from(out.querySelectorAll("tr[data-file]"),r=>[r.dataset.file,r]));
     for(const [id,r] of existing)if(!ids.has(id))r.remove();
-    let nDesc=0,nSin=0;const pendRows=[],descRows=[],sinRows=[];
-    for(const f of pending){
-      let r=existing.get(f.id);const st=stOf(f.id),sin=st.sin,hide=sin||st.desc,exp=String(expOf(f));
+    const want=[];
+    for(const {f,st,sin,hide} of show){
+      let r=existing.get(f.id);const exp=String(expOf(f));
       if(!r){r=document.createElement("tr");r.dataset.file=f.id;r.innerHTML='<td><span class="pp-nj-nmw"><span class="pp-nj-nm"></span><span class="pp-nj-tag" hidden></span></span></td><td><span class="pp-nj-ex">'+(typeof ppCpyHTML==="function"?ppCpyHTML():"")+'<span data-sel class="pp-nj-exv"></span></span></td><td class="pp-nj-act"><div class="pp-nj-btns"><button type="button" class="pp-nj-ing" hidden></button><button type="button" class="pp-nj-b pp-nj-si" hidden>Sin ingreso</button><button type="button" class="pp-nj-b pp-nj-dc"></button></div></td>';}
       const btn=r.querySelector(".pp-nj-dc"),sb=r.querySelector(".pp-nj-si"),tag=r.querySelector(".pp-nj-tag"),nm=r.querySelector(".pp-nj-nm");
       /* 13.17 · «Cargar ingreso» (Gemini) junto a Descartar: abre la ventana de cargar notas e indicaciones de este paciente */
@@ -13961,17 +13968,15 @@ async function pendingAdmissionToggle(panel){
         if(hide){const was={sin,desc:st.desc};if(SIG){if(was.sin)SIG.set("sin",f.id,false);if(was.desc)SIG.set("desc",f.id,false);}else legacySet(false);repaint();return;}
         if(SIG)SIG.set("desc",f.id,true);else legacySet(true);repaint();
         try{notify("Exp. "+exp+" descartado: pasó al final de la lista.","ok",{actions:[{label:"Deshacer",fn:()=>{if(SIG)SIG.set("desc",f.id,false);else legacySet(false);repaint();}}]});}catch(_){}};
-      (sin?sinRows:hide?descRows:pendRows).push(r);if(sin)nSin++;else if(hide)nDesc++;
+      want.push(r);
     }
-    {const want=[...pendRows,...descRows,...sinRows],cur=Array.from(active.rows);if(want.length!==cur.length||want.some((r,i)=>cur[i]!==r))want.forEach(r=>active.appendChild(r));
-     /* 13.21 · de 10 en 10 con «Ver más» */
-     const lim=Math.max(10,window.__admLim||10);want.forEach((r,i)=>{const d=i>=lim?"none":"";if(r.style.display!==d)r.style.display=d;});
+    {const cur=Array.from(active.rows);if(want.length!==cur.length||want.some((r,i)=>cur[i]!==r))want.forEach(r=>active.appendChild(r));
      let mb=out.querySelector(":scope > .pp-nj-more");if(!mb){mb=document.createElement("div");mb.className="pp-nj-more";out.querySelector("table").after(mb);}
-     const resta=want.length-Math.min(lim,want.length),html=resta>0?'<button type="button" class="pp-nj-b" data-admmore>Ver '+Math.min(10,resta)+' más</button><small>Mostrando '+lim+' de '+want.length+'</small>':(want.length>10?'<small>Mostrando los '+want.length+'</small><button type="button" class="pp-nj-b" data-admmenos>Ver menos</button>':'');
+     const tot=ord.length,resta=tot-show.length,html=resta>0?'<button type="button" class="pp-nj-b" data-admmore>Ver '+Math.min(10,resta)+' más</button><small>Mostrando '+show.length+' de '+tot+'</small>':(tot>10?'<small>Mostrando los '+tot+'</small><button type="button" class="pp-nj-b" data-admmenos>Ver menos</button>':'');
      if(mb._h!==html){mb._h=html;mb.innerHTML=html;mb.hidden=!html;const a=mb.querySelector("button");if(a)a.onclick=()=>{window.__admLim=a.hasAttribute("data-admmore")?lim+10:10;repaint();};}}
     if(!fold.hidden)fold.hidden=true;
     try{window.__hjmAdmMarcar&&window.__hjmAdmMarcar();}catch(_){}
-    const status=verified+" de "+files.length+" expedientes verificados · "+pendRows.length+" pendientes"+(nDesc?" · "+nDesc+" descartados":"")+(nSin?" · "+nSin+" sin ingreso":"")+(failed?" · "+failed+" sin verificar":"")+(!finished&&verified+failed<files.length?" · Revisando…":"");
+    const status=verified+" de "+files.length+" expedientes verificados · "+nPend+" pendientes"+(nDesc?" · "+nDesc+" descartados":"")+(nSin?" · "+nSin+" sin ingreso":"")+(failed?" · "+failed+" sin verificar":"")+(!finished&&verified+failed<files.length?" · Revisando…":"");
     if(out.firstChild.textContent!==status)out.firstChild.textContent=status;
   };
   job.paint();
@@ -26020,7 +26025,8 @@ try{(function(){
     const noEntr=omitidas.length?' No se cargó: '+omitidas.join('; ')+'.':'';
     if(!partes.length){ say((omitidas.length?'No se cargó nada de '+quien+'.':'Nada nuevo para '+quien+': todo lo marcado ya estaba en el expediente.')+noEntr,omitidas.length?'warn':'ok',{ms:omitidas.length?15000:8000}); return; }
     const extra=(r.duplicadas&&r.duplicadas.length?' '+r.duplicadas.length+' ya estaban en el expediente.':'')+((r.fallidos||[]).length?' No se pudieron subir '+r.fallidos.length+'; vuelve a cargar para reintentar.':'');
-    say('Se cargaron '+partes.join(' y ')+' a '+(r.paciente||quien)+'.'+extra+noEntr,((r.fallidos||[]).length||omitidas.length)?'warn':'ok',{ms:omitidas.length?15000:12000});
+    const ll=r.llenado||null, llTxt=ll&&ll.n>0?' Se llenaron '+ll.n+' campo(s) vacío(s) de la ficha con lo que dicen las notas; revísalos.':ll&&ll.error?' No se pudo hacer el llenado automático de la ficha ('+String(ll.error).replace(/\.$/,'')+'); puedes usar «Llenado automático» después.':'';   /* 14.71 · llenado de la ficha en la misma conexión (Codigo.gs 168) */
+    say('Se cargaron '+partes.join(' y ')+' a '+(r.paciente||quien)+'.'+extra+llTxt+noEntr,((r.fallidos||[]).length||omitidas.length)?'warn':'ok',{ms:omitidas.length?15000:12000});
     try{ if(window.__hjmIngMark) window.__hjmIngMark(r.id||j.quick,r.notas&&j.ingOk?true:null); }catch(_){}
     try{ if(r.notas&&window.__hjmAuNotas) window.__hjmAuNotas(r.id||j.quick,j.envios); }catch(_){}   /* 14.56 · sin adscrito: el que firma las notas cargadas */
     /* solo se vuelve a abrir si ese mismo paciente sigue a la vista y sin cambios por guardar; nunca se cambia de pantalla ni de paciente */
