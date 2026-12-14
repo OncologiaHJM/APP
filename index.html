@@ -372,7 +372,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.33">
+<meta name="application-version" content="14.34">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3048,7 +3048,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.33 · Fecha de publicación: 13.12.26</div>
+  <div class="app-footer-version">Versión 14.34 · Fecha de publicación: 13.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="145">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -16348,17 +16348,29 @@ function cenFuenteCorte(list,now=Date.now()){
     if(matches.length===1&&!files.some(e=>cenCut(cenFromName(e.name))>cenCut(cenFromName(name)))) return matches[0]; }
   return null;
 }
+/* 14.34 · labs y cirugías del censo: se suman las líneas de fechas que la app aún no tiene, sin repetir ni borrar */
+function cenSumaLineas(cur,nv,arriba){
+  const fk=t=>{ t=String(t); let m=t.match(/(?:^|[^\d.])(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4}|\d{2})(?![\d])/)||t.match(/^\W*(\d{1,2})[.\/-](\d{1,2})(?![\d])/); return m?("0"+(+m[1])).slice(-2)+"."+("0"+(+m[2])).slice(-2):""; };
+  const tk=t=>String(t).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9]+/g,"");
+  const ls=x=>String(x||"").split(/\n+/).map(y=>y.trim()).filter(Boolean);
+  const c=ls(cur), fe=new Set(c.map(fk).filter(Boolean)), tx=new Set(c.map(tk));
+  const nuevos=ls(nv).filter(l=>{ const f=fk(l); return f?!fe.has(f):!tx.has(tk(l)); });
+  if(!nuevos.length) return String(cur||"").trim();
+  return (arriba?nuevos.concat(c):c.concat(nuevos)).join("\n");
+}
 async function cenIntegrarActual(opt){
   opt=opt||{}; const say=typeof opt.say==="function"?opt.say:()=>{};
-  const list=await cenList(true), e=cenFuenteCorte(list), name=e?.name||"";
+  /* 14.34 · opt.obj: censo cargado antes de su corte (no está en Censos); se integra igual, respetando lo editado en la app */
+  const pre=opt.obj&&Array.isArray(opt.obj.pac)?opt.obj:null;
+  const list=pre?[]:await cenList(true), e=pre?{name:"",modified:""}:cenFuenteCorte(list), name=e?.name||"";
   if(!e){CEN.hojaSinArchivo=null;return {estado:"sin",name};}
-  const r=await cenReadEntry(e), o=r&&r.obj;
+  const r=pre?{obj:pre}:await cenReadEntry(e), o=r&&r.obj;
   if(!o||!Array.isArray(o.pac)) return {estado:"sin",name};
-  if(!cenEsImportado(o)||cenDot(cenFromName(name))!==o.fecha){CEN.hojaSinArchivo=null;return {estado:"propio",name,fecha:o.fecha};}
+  if(!pre&&!cenEsImportado(o)||!pre&&cenDot(cenFromName(name))!==o.fecha){CEN.hojaSinArchivo=null;return {estado:"propio",name,fecha:o.fecha};}
   const marca="v1236|"+name+"|"+(e.modified||"");
 
   if(!(typeof canPerm!=="function"||canPerm("editar_pacientes"))) return {estado:"permiso",name,fecha:o.fecha};
-  const T=Math.min(cenCut(cenFromName(name)),Date.parse(e.modified||"")||Infinity);
+  const T=pre?0:Math.min(cenCut(cenFromName(name)),Date.parse(e.modified||"")||Infinity);
   const byExp=new Map(); uniqueFiles(DRIVE_FILES).forEach(f=>{ const x=expOf(f); if(x&&!byExp.has(x)) byExp.set(x,f); });
   /* 12.27 · fila sin expediente (o con uno que no existe en la app): se busca al paciente por nombre (sin acentos, en cualquier orden) si hay uno solo */
   const nnI=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z ]+/g," ").split(" ").filter(Boolean).sort().join(" ");
@@ -16368,16 +16380,16 @@ async function cenIntegrarActual(opt){
   const LG=cenLigaHoja(rows,uniqueFiles(DRIVE_FILES)), usadas=new Set();
   uniqueFiles(DRIVE_FILES).forEach(f=>{ const p=LG.fila.get(f.id); if(p&&!usadas.has(p)){ usadas.add(p); match.push([p,f]); } });
   const fuera=LG.libres.filter(p=>p.sec==="H"||p.sec==="P"); void byExp; void byNom;
-  CEN.hojaSinArchivo={name,rows:fuera};
+  if(!pre) CEN.hojaSinArchivo={name,rows:fuera};
   const firma=marca+"|"+match.map(x=>x[1].id).sort().join(",");
-  if(!opt.forzar&&localStorage.getItem("cenIntegrado")===firma)return {estado:"hecho",name,fecha:o.fecha};
+  if(!pre&&!opt.forzar&&localStorage.getItem("cenIntegrado")===firma)return {estado:"hecho",name,fecha:o.fecha};
   say("Integrando el censo "+o.fecha+" al Censo actual: leyendo "+match.length+" expediente(s)…");
   if(await cenLoadDatos(match.map(x=>x[1])))throw new Error("Faltan expedientes por leer para integrar el censo.");
   const F={cir:"censoCirugias",qt:"censoQT",mt:"censoMT",labs:"censoLabs",pend:"censoPendientes",est:"censoEstatus"}, VAC={dx:"diagnostico",ing:"fIngreso",adsRaw:"medico",clin:"clinica",fnac:"fnac"};
   let pacs=0, campos=0, n=0;
   for(const [p,f] of match){
     n++; const d=cenDat(f), mod=Date.parse(f.meta?.modEn||d.modEn||"")||fileTime(f)||0, viejo=!mod||mod<=T, ch={};
-    Object.entries(F).forEach(([k,dk])=>{ const v=String(p[k]||"").trim(), cur=String(d[dk]||"").trim(); if(p[k]==null||v===cur)return; if(!cur||viejo)ch[dk]=v; });
+    Object.entries(F).forEach(([k,dk])=>{ const v=String(p[k]||"").trim(), cur=String(d[dk]||"").trim(); if(p[k]==null||v===cur)return; if(!cur||viejo)ch[dk]=v; else if(v&&(k==="labs"||k==="cir")){ const z=cenSumaLineas(cur,v,k==="labs"); if(z!==cur) ch[dk]=z; } });
     /* 12.27 · ficha (dx, ingreso, adscrito, clínica, nacimiento): la hoja solo LLENA lo vacío; nunca cambia «DR. NOMBRE COMPLETO» por «DR. APELLIDO» ni «TUMORES MIXTOS» por «TM». Fechas solo si son válidas. */
     Object.entries(VAC).forEach(([k,dk])=>{ let v=String(p[k]||(k==="adsRaw"?p.ads:"")||"").trim(); const cur=String(d[dk]||"").trim(); if(!v) return;
       if(k==="ing"||k==="fnac"){ v=v.replace(/([.\/-])[.\/ -]+/g,"$1"); if(!Number.isFinite(cenIngDay(v))) return; }
@@ -16392,7 +16404,7 @@ async function cenIntegrarActual(opt){
     if(Object.keys(ch).length){ pacs++; campos+=Object.keys(ch).length; say("Integrando el censo "+o.fecha+" al Censo actual: paciente "+n+" de "+match.length+"…");
       await new Promise((resolve,reject)=>ppApply(f,ch,{quiet:true,auto:true,save:true,done:err=>err?reject(err):resolve()})); }
   }
-  try{ localStorage.setItem("cenIntegrado",firma); }catch(_){}
+  if(!pre) try{ localStorage.setItem("cenIntegrado",firma); }catch(_){}
   try{ cenRender(); }catch(_){}
   return {estado:"ok",name,fecha:o.fecha,total:rows.length,encontrados:match.length,pacs,campos,fuera:fuera.map(p=>((p.cama?p.cama+" · ":"")+(p.nombre||p.exp||"")).trim())};
 }
@@ -23094,7 +23106,7 @@ try{(function(){
       if(cambios.length||notas.length){ try{ if(cambios.length) notify("Censo "+o.fecha+" integrado: "+cambios.length+" paciente(s) puestos al día (defunciones, altas, camas y duplicados). El detalle está arriba del Censo actual.","info",{ms:8000}); }catch(_){} setTimeout(()=>{ try{ renderPP(); cenRender(); }catch(_){} },400); }
       return cambios.length;
   }
-  window.__hjmCenAplicar=o=>aplicar(o,Date.now(),o.fecha,"");
+  window.__hjmCenAplicar=async o=>{ const n=await aplicar(o,Date.now(),o.fecha,""); try{ if(window.cenIntegrarActual) await window.cenIntegrarActual({obj:o}); }catch(_){} return n; };   /* 14.34 · también labs, cirugías, QT/RT, MT, pendientes y estatus */
   /* cuándo corre: al ver Censo u Hospitalizados, cada vez que cambia la carpeta de Censos y al volver a la app */
   setInterval(()=>{ try{ if(window.__hjmScrolling&&window.__hjmScrolling()) return; if(!document.hidden&&document.body.classList.contains("pp-browse")&&(PP_VIEW==="censoActual"||PP_VIEW==="cama"||PP_VIEW==="hospitalizados")) cenHojaSync(); }catch(_){} },15000);
   document.addEventListener("visibilitychange",()=>{ if(!document.hidden) setTimeout(()=>{ try{ cenHojaSync(); }catch(_){} },1500); });
