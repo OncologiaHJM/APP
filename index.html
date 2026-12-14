@@ -372,7 +372,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.30">
+<meta name="application-version" content="14.31">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3048,7 +3048,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.30 · Fecha de publicación: 13.12.26</div>
+  <div class="app-footer-version">Versión 14.31 · Fecha de publicación: 13.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="145">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -27143,7 +27143,9 @@ try{(function(){
   function files(){ try{ return (typeof DRIVE_FILES!=='undefined'&&DRIVE_FILES||[]).filter(f=>f&&f.id&&f.meta&&(f.meta.nombre||f.meta.exp)); }catch(_){ return []; } }
   /* 14.22 · regla de Jaime: los que no tienen Nota de Ingreso, Primera Vez, Resumen Clínico ni Comité también salen, con «Sin expediente electrónico» y solo «Cargar ingreso» */
   /* 14.26 · regla de Jaime: los 3 botones SOLO con Nota de Ingreso o Nota de Primera Vez (i/h; Historia Clínica vieja cuenta como Primera Vez); Resumen Clínico y Comité ya no cuentan */
-  const sinExpE=f=>typeof f.meta.nk==='string'&&!/[ih]/.test(f.meta.nk);
+  /* 14.31 · regla estricta: los 3 botones SOLO con marca positiva i/h en meta.nk; sin marca (archivo aún sin revisar) tampoco se habilitan */
+  const sinMarca=f=>typeof f.meta.nk!=='string';
+  const sinExpE=f=>sinMarca(f)||!/[ih]/.test(f.meta.nk);
   function lista(){ const q=nrm(Q).split(/\s+/).filter(Boolean), all=files();
     let r; if(q.length) r=all.filter(f=>{ const t=nrm([f.meta.nombre,f.meta.exp,f.meta.dx,f.meta.adscrito].join(' ')); return q.every(w=>t.includes(w)); });
     else r=all.filter(f=>String(f.meta.cama||'').trim()&&!/^(CE|RIP|ALTA|-+)$/i.test(String(f.meta.cama).trim()));
@@ -27151,7 +27153,7 @@ try{(function(){
   /* 14.25 · regla de Jaime: el nombre abre la Hoja de datos encima (data-onc-dat, como en Diagnósticos por revisar); al cerrarla Academia sigue igual */
   function pinta(){ const box=$i('acList'); if(!box) return; const {r,n,q}=lista(), res=can('ver_resumen');
     const hd=q?(n?n+(n===1?' paciente':' pacientes')+(n>40?' · se muestran 40, escribe más para afinar':''):'Ningún paciente coincide.'):(n?'Hospitalizados ahora · escribe para buscar en todo el archivo':'Escribe el nombre, el expediente o el diagnóstico.');
-    box.innerHTML='<p class="ac-hd">'+H(hd)+'</p>'+r.map(f=>{ const m=f.meta; const lim=sinExpE(f); return '<div class="ac-row'+(lim?' ac-lim':'')+'" data-id="'+H(f.id)+'"><div class="ac-nm"><b><button type="button" class="ac-nmb" data-onc-dat="'+H(f.id)+'" title="Abrir la hoja de datos">'+H(m.nombre||'Sin nombre')+'</button></b><small>Exp. '+H(m.exp||'—')+(m.dx?' · '+H(String(m.dx).slice(0,140)):'')+'</small>'+(lim?'<em class="ac-sinexp">Sin expediente electrónico</em>':'')+'</div><div class="ac-act">'+(lim?'<button type="button" class="ac-b ac-ing" data-ac="ing" title="Pega el link del Google Doc y carga la nota de ingreso e indicaciones de este paciente">'+gm()+'<span>Cargar ingreso</span></button></div></div>':(res?'<button type="button" class="ac-b ac-res" data-ac="res" title="Resumen del paciente">'+gm()+'<span>Resumen</span></button>':'')+'<button type="button" class="ac-b ac-pp" data-ac="ppt" title="Presentación del caso clínico (.pptx)">'+IC_PPT+'<span>Presentación</span></button><button type="button" class="ac-b ac-pk" data-ac="pk" title="Puntos clave del caso y temas sugeridos para estudiar">'+gm()+'<span>Puntos Clave</span></button></div></div>'); }).join(''); }
+    box.innerHTML='<p class="ac-hd">'+H(hd)+'</p>'+r.map(f=>{ const m=f.meta; const lim=sinExpE(f); return '<div class="ac-row'+(lim?' ac-lim':'')+'" data-id="'+H(f.id)+'"><div class="ac-nm"><b><button type="button" class="ac-nmb" data-onc-dat="'+H(f.id)+'" title="Abrir la hoja de datos">'+H(m.nombre||'Sin nombre')+'</button></b><small>Exp. '+H(m.exp||'—')+(m.dx?' · '+H(String(m.dx).slice(0,140)):'')+'</small>'+(lim?'<em class="ac-sinexp">'+(sinMarca(f)?'Notas sin verificar':'Sin expediente electrónico')+'</em>':'')+'</div><div class="ac-act">'+(lim?'<button type="button" class="ac-b ac-ing" data-ac="ing" title="Pega el link del Google Doc y carga la nota de ingreso e indicaciones de este paciente">'+gm()+'<span>Cargar ingreso</span></button></div></div>':(res?'<button type="button" class="ac-b ac-res" data-ac="res" title="Resumen del paciente">'+gm()+'<span>Resumen</span></button>':'')+'<button type="button" class="ac-b ac-pp" data-ac="ppt" title="Presentación del caso clínico (.pptx)">'+IC_PPT+'<span>Presentación</span></button><button type="button" class="ac-b ac-pk" data-ac="pk" title="Puntos clave del caso y temas sugeridos para estudiar">'+gm()+'<span>Puntos Clave</span></button></div></div>'); }).join(''); }
   function dlg(){ let d=$i('dlgAcad'); if(d) return d; d=document.createElement('dialog'); d.id='dlgAcad'; d.className='ac-dlg';
     d.innerHTML='<div class="ac-head"><span class="ac-ti">'+IC_CAP+'<b>Academia</b></span><button type="button" class="ac-x" data-ac="x" aria-label="Cerrar">×</button></div><div class="ac-bar"><input type="search" id="acQ" placeholder="Buscar paciente por nombre, expediente o diagnóstico…" autocomplete="off" aria-label="Buscar paciente"></div><div class="ac-list" id="acList"></div>';
     document.body.appendChild(d);
