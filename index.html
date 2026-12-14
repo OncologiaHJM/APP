@@ -372,7 +372,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.42">
+<meta name="application-version" content="14.43">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3048,7 +3048,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.42 · Fecha de publicación: 13.12.26</div>
+  <div class="app-footer-version">Versión 14.43 · Fecha de publicación: 13.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="147">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -13987,7 +13987,7 @@ function njSexo(nombres,dx){ const sa=t=>String(t||"").normalize("NFD").replace(
   const d=sa(dx), org=/PROSTAT|TESTIC|\bPENE\b|SEMINOMA/.test(d)?"MASCULINO":/OVARI|CERVI|\bCACU\b|\bCU\b|ENDOMETR|UTER|VULV|VAGIN|TROFOBLAST|\bMOLA\b/.test(d)?"FEMENINO":"";
   if(nm&&org&&nm!==org) return fuerte?"":org; return nm||org||(/MAMA\b|MAMARI/.test(d)?"FEMENINO":""); }
 function njModa(arr,kf){ const m=new Map(); arr.forEach((v,i)=>{ if(v==null||String(v).trim()==="") return; const k=kf?kf(v):String(v).replace(/\s+/g," ").trim().toUpperCase(); if(!k) return; const o=m.get(k)||{k,v,n:0,i:0}; o.n++; o.v=v; o.i=i; m.set(k,o); }); return [...m.values()].sort((a,b)=>b.n-a.n||b.i-a.i); }
-async function njConsenso(exp){
+async function njConsenso(exp,opt){
   const ek=njKey(exp), T=v=>String(v==null?"":v).replace(/\s+/g," ").trim(), vac=t=>{ const v=T(t); return !v||v.length<4||/^(NINGUN[AO]S?|NADA|N\/?A|NO|PENDIENTE|POR DEFINIR|SIN\b.*|-+|\.+|\?+|X)$/i.test(v); };
   let C={}; try{ C=(window.__hjmStatsCensos&&window.__hjmStatsCensos())||{}; }catch(_){}
   const ks=Object.keys(C).filter(k=>C[k]&&Array.isArray(C[k].hx)).sort(), H=[];
@@ -14002,10 +14002,17 @@ async function njConsenso(exp){
   const noms=njModa(H.map(h=>h.nom).concat(R.map(r=>T(r.nombre))),v=>cenNomK(v)), top=noms[0];
   if(!top||!njNomOk(top.v)) dudas.push("el censo no tiene un nombre válido");
   else { const dis=noms.slice(1).filter(o=>!cenNomSim(top.v,o.v)), nd=dis.reduce((a,o)=>a+o.n,0); if(nd&&top.n<2*nd) dudas.push("el nombre cambia entre censos ("+[top.v,...dis.map(o=>o.v)].slice(0,3).join(" / ")+")"); }
-  if(top){ const tk=cenNomK(top.v), otros=new Set();
-    ks.forEach(k=>C[k].hx.forEach(h=>{ const e2=njKey(h[0]); if(e2&&e2!==ek&&/\d{3,}/.test(e2)&&cenNomK(h[2])===tk) otros.add(T(h[0])); }));
-    uniqueFiles(DRIVE_FILES||[]).forEach(f=>{ const e2=String(expOf(f)||""); if(njKey(e2)&&njKey(e2)!==ek&&cenNomK((f.meta||{}).nombre)===tk) otros.add(e2+" con archivo"); });
-    if(otros.size) dudas.push("el mismo nombre aparece con otro expediente ("+[...otros].slice(0,2).join(", ")+")"); }
+  /* 14.43 · regla de Jaime: el mismo nombre con otro expediente no es duda. Si el otro expediente ya tiene archivo, es el mismo paciente: no se crea otro (se descarta este renglón). Si ninguno tiene archivo, se queda el expediente que aparece en más censos; solo un empate es duda */
+  let unir=null;
+  if(top&&!(opt&&opt.sinOtros)){ const tk=cenNomK(top.v), O=new Map();
+    ks.forEach(k=>C[k].hx.forEach(h=>{ const e2=njKey(h[0]); if(e2&&e2!==ek&&/\d{3,}/.test(e2)&&cenNomK(h[2])===tk){ const o=O.get(e2)||{e:T(h[0]),ks:new Set(),f:null}; o.ks.add(k); O.set(e2,o); } }));
+    uniqueFiles(DRIVE_FILES||[]).forEach(f=>{ const e2=String(expOf(f)||""), k2=njKey(e2); if(k2&&k2!==ek&&cenNomK((f.meta||{}).nombre)===tk){ const o=O.get(k2)||{e:e2,ks:new Set(),f:null}; o.f=f; O.set(k2,o); } });
+    if(O.size){ const L2=[...O.values()], conF=L2.filter(o=>o.f);
+      if(conF.length===1) unir={tipo:"archivo",e:conF[0].e};
+      else if(conF.length>1) dudas.push("el mismo nombre ya tiene "+conF.length+" archivos con distinto expediente ("+conF.slice(0,3).map(o=>o.e).join(", ")+")");
+      else { const todos=[{e:T(exp),n:kk.length,yo:true},...L2.map(o=>({e:o.e,n:o.ks.size}))].sort((a,b)=>b.n-a.n);
+        if(todos[0].n===todos[1].n) dudas.push("el mismo nombre aparece con otro expediente las mismas veces ("+todos.slice(0,3).map(o=>o.e+": "+o.n+" censos").join(", ")+")");
+        else if(!todos[0].yo) unir={tipo:"censo",e:todos[0].e,n:todos[0].n,yo:kk.length}; } } }
   const Fd=window.__cenFecha||(v=>T(v)), fn=njModa(R.map(r=>Fd(r.fnac)).filter(v=>{ const m=/^(\d{2})\.(\d{2})\.(\d{2})$/.exec(v); return m&&+m[1]>=1&&+m[1]<=31&&+m[2]>=1&&+m[2]<=12; }));
   if(fn.length>1){ const nd=fn.slice(1).reduce((a,o)=>a+o.n,0); if(fn[0].n<2*nd) dudas.push("la fecha de nacimiento no coincide entre censos ("+fn.slice(0,3).map(o=>o.v).join(" / ")+")"); }
   const dx=njModa(H.map(h=>h.dx).concat(R.map(r=>T(r.dx))).filter(v=>!vac(v)));
@@ -14014,7 +14021,7 @@ async function njConsenso(exp){
   if(cl[0]) p.cf=[cl[0].v];
   let ingp=""; try{ const A=ingAdmissions(exp,{}); ingp=A.slice(0,-1).map(a=>a.f).join(", "); if(!p.ing&&A.length) p.ing=A[A.length-1].f; }catch(_){} if(ingp) p.ingp=ingp;
   let sexo=""; try{ const n=window.__cenPartir?window.__cenPartir(p.nombre):{n:""}; sexo=njSexo(n.n,p.dx); if(!dudas.length&&!T(n.p)) dudas.push("no se pudo separar el apellido del nombre"); }catch(_){}
-  return {p,sexo,dudas,n:kk.length,lastK:ks[ks.length-1]||""};
+  return {p,sexo,dudas,unir,n:kk.length,lastK:ks[ks.length-1]||""};
 }
 function njCrearBtn(bk,txt){ const CQ=window.__njCola; if(txt) CQ.st[bk]=txt; else delete CQ.st[bk];
   document.querySelectorAll("[data-njcrear]").forEach(x=>{ if(njKey(x.dataset.njcrear)!==bk) return; x.disabled=!!txt; x.classList.toggle("nj-busy",!!txt); x.setAttribute("aria-busy",txt?"true":"false"); x.textContent=txt||"Crear"; }); }
@@ -14027,10 +14034,16 @@ function njCrearAuto(b){
   const prom=CQ.p.catch(()=>{}).then(async()=>{ njCrearBtn(bk,"Creando…"); try{ if(h&&h.inicia) h.inicia(); }catch(_){}
     if(uniqueFiles(DRIVE_FILES||[]).some(f=>njKey(expOf(f))===bk)) return {ya:true};
     const r=await njConsenso(exp); if(r.dudas.length) return {rev:r};
+    const desc=async mot=>{ try{ NJ_DESC=await gcall("hjmNjDescartar",exp,mot,false)||{}; }catch(_){} };
+    if(r.unir&&r.unir.tipo==="archivo"){ await desc("Mismo paciente que el Exp. "+r.unir.e+" (ya tiene archivo)"); return {unido:r.unir}; }
+    if(r.unir&&r.unir.tipo==="censo"){ const ku=njKey(r.unir.e); let f=uniqueFiles(DRIVE_FILES||[]).find(x=>njKey(expOf(x))===ku);
+      if(!f){ const r2=await njConsenso(r.unir.e,{sinOtros:true}); if(r2.dudas.length) return {rev:r2}; f=await njIngAuto(r2.p,r.unir.e,{genero:r2.sexo}); if(!f) throw new Error("faltan datos en el censo del Exp. "+r.unir.e); }
+      await desc("Mismo paciente que el Exp. "+r.unir.e+" ("+r.unir.n+" censos contra "+r.unir.yo+")"); return {f,unido:r.unir}; }
     const f=await njIngAuto(r.p,exp,{genero:r.sexo}); if(!f) throw new Error("faltan datos en el censo"); return {f}; });
   CQ.p=prom.catch(()=>{});
   try{ if(typeof window.__hjmColaCrear==="function") h=window.__hjmColaCrear(exp,nom,prom); }catch(_){}
   prom.then(res=>{ njCrearBtn(bk,null);
+    if(res&&res.unido){ try{ notify(res.unido.tipo==="archivo"?"Exp. "+exp+" es el mismo paciente que el Exp. "+res.unido.e+", que ya tiene archivo: no se creó otro y pasó al final de la lista.":"Exp. "+exp+" es el mismo paciente que el Exp. "+res.unido.e+" (aparece en más censos): se creó con el "+res.unido.e+" y este pasó al final de la lista.","ok",{ms:9000}); }catch(_){} }
     if(res&&res.rev){ const r=res.rev, mot=r.dudas.join("; "), abrir=async()=>{ try{
         /* 14.42 · regla de Jaime: «Revisar» deja la lista donde estaba (no cambia a Hospitalizados ni mueve el fondo); el motivo va solo en el mini aviso inferior */
         window.__njVolver={y:window.scrollY,ts:Date.now()};
