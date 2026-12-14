@@ -372,7 +372,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.48">
+<meta name="application-version" content="14.49">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -401,6 +401,29 @@ html body .pp-nj .pp-nj-ing.nj-busy::after{content:"";position:absolute;inset:0;
 @keyframes njSpin{to{transform:rotate(360deg)}}
 @keyframes njShine{to{transform:translateX(100%)}}
 @media (prefers-reduced-motion:reduce){html body .pp-nj .pp-nj-ing.nj-busy>svg.gm-ico,html body .pp-nj .pp-nj-ing.nj-busy::after{animation:none}}
+/* 14.49 · Pacientes creados sin nota de ingreso: la fila que se está cargando (o espera en la fila) se marca y no deja volver a trabajarla */
+html body #ppPendingPanels .pp-nj tr.nj-cg>td{animation:njRowPulse 1.8s ease-in-out infinite;background-color:rgba(49,134,255,.07)}
+html body #ppPendingPanels .pp-nj tr.nj-fila>td{background-color:rgba(226,192,40,.10)}
+html body #ppPendingPanels .pp-nj tr.nj-cg>td:first-child{box-shadow:inset 4px 0 0 #3186FF}
+html body #ppPendingPanels .pp-nj tr.nj-fila>td:first-child{box-shadow:inset 4px 0 0 #E2C028}
+html body #ppPendingPanels .pp-nj tr.nj-ok>td:first-child{box-shadow:inset 4px 0 0 #33B76C}
+html body #ppPendingPanels .pp-nj tr.nj-cg .pp-nj-nm,html body #ppPendingPanels .pp-nj tr.nj-fila .pp-nj-nm,html body #ppPendingPanels .pp-nj tr.nj-cg .pp-nj-exv,html body #ppPendingPanels .pp-nj tr.nj-fila .pp-nj-exv{opacity:.6}
+html body #ppPendingPanels .pp-nj tr.nj-cg .pp-nj-btns>button:disabled,html body #ppPendingPanels .pp-nj tr.nj-fila .pp-nj-btns>button:disabled{cursor:not-allowed;pointer-events:none}
+html body #ppPendingPanels .pp-nj tr.nj-cg .pp-nj-btns>button:disabled:not(.pp-nj-ing),html body #ppPendingPanels .pp-nj tr.nj-fila .pp-nj-btns>button:disabled{opacity:.45!important}
+html body #ppPendingPanels .pp-nj .pp-nj-cst{flex:none;display:inline-flex;align-items:center;gap:5px;margin-left:8px;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;line-height:1.6;white-space:nowrap;background:#E8F0FE;border:1px solid #AECBFA;color:#1A56C4}
+html body #ppPendingPanels .pp-nj .pp-nj-cst::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+html body #ppPendingPanels .pp-nj tr.nj-cg .pp-nj-cst::before{animation:njDot 1s ease-in-out infinite}
+html body #ppPendingPanels .pp-nj tr.nj-fila .pp-nj-cst{background:#FFF6D6;border-color:#EBD27A;color:#7A5B00}
+html body #ppPendingPanels .pp-nj tr.nj-ok .pp-nj-cst{background:#E6F6EC;border-color:#9FD8B4;color:#1E7A44}
+html[data-theme="dark"] body #ppPendingPanels .pp-nj tr.nj-cg>td{background-color:rgba(49,134,255,.13);animation-name:njRowPulseD}
+html[data-theme="dark"] body #ppPendingPanels .pp-nj tr.nj-fila>td{background-color:rgba(226,192,40,.10)}
+html[data-theme="dark"] body #ppPendingPanels .pp-nj tr.nj-cg .pp-nj-cst{background:#1F3354;border-color:#3D5F96;color:#A8C7FA}
+html[data-theme="dark"] body #ppPendingPanels .pp-nj tr.nj-fila .pp-nj-cst{background:#3D3417;border-color:#7A6524;color:#F2D97A}
+html[data-theme="dark"] body #ppPendingPanels .pp-nj tr.nj-ok .pp-nj-cst{background:#173A26;border-color:#2F7048;color:#8FDCAB}
+@keyframes njRowPulse{50%{background-color:rgba(49,134,255,.16)}}
+@keyframes njRowPulseD{50%{background-color:rgba(49,134,255,.24)}}
+@keyframes njDot{50%{opacity:.25;transform:scale(.7)}}
+@media (prefers-reduced-motion:reduce){html body #ppPendingPanels .pp-nj tr.nj-cg>td,html body #ppPendingPanels .pp-nj tr.nj-cg .pp-nj-cst::before{animation:none}}
 /* 13.20 · Selector de Sexo también fuera de la hoja de datos (ventana «Crear paciente desde el censo»): iconos de su tamaño y texto alineado */
 html:root body .sxsw#sexoSw{width:100%!important;max-width:240px;height:40px;border-radius:12px;padding:3px}
 html:root body .sxsw#sexoSw button{display:inline-flex;align-items:center;justify-content:center;gap:6px;font:700 13.5px/1 inherit;border-radius:9px;min-width:0;padding:0 6px;position:relative;z-index:2;overflow:hidden;white-space:nowrap}
@@ -13862,7 +13885,8 @@ async function pendingAdmissionToggle(panel){
       /* 13.17 · «Cargar ingreso» (Gemini) junto a Descartar: abre la ventana de cargar notas e indicaciones de este paciente */
       { const ib=r.querySelector(".pp-nj-ing"); if(ib){ let ok=false; try{ ok=!hide&&typeof window.__hjmIngresoDocPara==="function"&&canPerm("cargar_ingreso"); }catch(_){}
         if(ib.hidden===ok) ib.hidden=!ok; if(ok&&!ib.dataset.on){ ib.dataset.on="1"; let ic=""; try{ ic=window.__gmIco?window.__gmIco():""; }catch(_){} ib.innerHTML=ic+"<span>Cargar ingreso</span>"; ib.title="Pega el link del Google Doc y carga la nota de ingreso e indicaciones de este paciente"; }
-        ib.onclick=()=>{ try{ window.__hjmIngresoDocPara(f.id); }catch(e){ try{ console.error(e); }catch(_){} } }; } }
+        ib.onclick=()=>{ if(r.classList.contains("nj-cg")||r.classList.contains("nj-fila")) return; try{ window.__hjmIngresoDocPara(f.id); }catch(e){ try{ console.error(e); }catch(_){} } }; } }
+      if(r.dataset.ek!==exp)r.dataset.ek=exp;
       const nmv=f.meta?.nombre||"—";if(nm.textContent!==nmv){nm.textContent=nmv;nm.title=nmv;}{const ev=r.querySelector(".pp-nj-exv");if(ev&&ev.textContent!==exp)ev.textContent=exp;}
       if(tag.hidden===hide)tag.hidden=!hide;const tl=sin?"Sin ingreso":"Descartado",tk=tl+(sin&&SIG?"|x":"");if(tag.dataset.tk!==tk){tag.dataset.tk=tk;tag.textContent=tl;if(sin&&SIG)tag.insertAdjacentHTML("beforeend",'<button type="button" class="pp-nj-tx" data-njtx aria-label="Quitar la etiqueta «Sin ingreso»" title="Quitar «Sin ingreso»: vuelve a la lista de pendientes">×</button>');}const tt=sin?"No tiene nota de ingreso en el Drive; no necesita cargarse"+(st.por?" · marcado por "+st.por:""):hide?"Descartado por ti; sigue en la lista, al final":"";if(tag.title!==tt)tag.title=tt;
       r.classList.toggle("pp-nj-sin",sin);r.classList.toggle("pp-nj-dsc",hide&&!sin);r.classList.toggle("dsc",hide);
@@ -13886,6 +13910,7 @@ async function pendingAdmissionToggle(panel){
      const resta=want.length-Math.min(lim,want.length),html=resta>0?'<button type="button" class="pp-nj-b" data-admmore>Ver '+Math.min(10,resta)+' más</button><small>Mostrando '+lim+' de '+want.length+'</small>':(want.length>10?'<small>Mostrando los '+want.length+'</small><button type="button" class="pp-nj-b" data-admmenos>Ver menos</button>':'');
      if(mb._h!==html){mb._h=html;mb.innerHTML=html;mb.hidden=!html;const a=mb.querySelector("button");if(a)a.onclick=()=>{window.__admLim=a.hasAttribute("data-admmore")?lim+10:10;repaint();};}}
     if(!fold.hidden)fold.hidden=true;
+    try{window.__hjmAdmMarcar&&window.__hjmAdmMarcar();}catch(_){}
     const status=verified+" de "+files.length+" expedientes verificados · "+pendRows.length+" pendientes"+(nDesc?" · "+nDesc+" descartados":"")+(nSin?" · "+nSin+" sin ingreso":"")+(failed?" · "+failed+" sin verificar":"")+(!finished&&verified+failed<files.length?" · Revisando…":"");
     if(out.firstChild.textContent!==status)out.firstChild.textContent=status;
   };
@@ -25720,7 +25745,7 @@ try{(function(){
   /* 14.48 · «Crear todos» cede el paso: espera mientras haya una carga de notas tuya en curso o en fila; su avance sale en este mismo mini aviso */
   window.__hjmColaOcupada=()=>!!(Q.cur||Q.jobs.length); window.__hjmColaPintar=()=>qPintar();
   window.__hjmColaRevisar=function(exp,nombre,motivo,fn,desc){ const k=String(exp||'').trim(); Q.rev.set(k,{exp:k,nombre:String(nombre||'').trim(),motivo:String(motivo||''),fn,desc}); qPintar(); };
-  function qPintar(){ try{
+  function qPintar(){ try{ if(window.__hjmAdmMarcar) window.__hjmAdmMarcar(); }catch(_){} try{
     const el=qEl(), c=Q.cur, cola=Q.jobs, pend=[...Q.pend.values()];
     const BK=window.__njCola&&window.__njCola.bulk&&window.__njCola.bulk.run?window.__njCola.bulk:null;
     if(!c&&!cola.length&&!pend.length&&!Q.rev.size&&!BK){ el.classList.remove('on'); try{ if(el.matches(':popover-open')) el.hidePopover(); }catch(_){} return; }
@@ -25740,7 +25765,7 @@ try{(function(){
   async function qCorrer(){
     if(Q.run) return; Q.run=true;
     try{ while(Q.jobs.length){ const j=Q.jobs.shift(); Q.cur=j; j.paso=1; j.tot=j.envios.length; qPintar();
-      try{ await qEsperaCrear(); await qUno(j); }catch(e){ say('No se pudieron cargar las notas de '+(j.nombre||('Exp. '+j.exp))+': '+String(e&&e.message||e),'warn',{ms:15000}); }
+      try{ await qEsperaCrear(); await qUno(j); try{ Q.ok.set(expKey(String(j.exp||'').trim()),Date.now()); }catch(_){} }catch(e){ say('No se pudieron cargar las notas de '+(j.nombre||('Exp. '+j.exp))+': '+String(e&&e.message||e),'warn',{ms:15000}); }
       try{ Q.fin.set(expKey(String(j.exp||'').trim()),Date.now()); }catch(_){}
       Q.cur=null; qPintar(); } }
     finally{ Q.run=false; Q.cur=null; qPintar();
@@ -25770,6 +25795,26 @@ try{(function(){
     if(mismo) recargar(r.id||j.quick); else Q.refrescar=true;
   }
   window.__hjmIngCola=Q; Q.correr=qCorrer; Q.crear=qCrea;
+  /* 14.49 · regla de Jaime: en «Pacientes creados sin nota de ingreso» la fila del paciente que se está cargando o que espera en la fila se marca («Cargando notas» / «En fila para cargar», con pulso) y sus botones no responden, para no trabajarlo dos veces. Al terminar sale de la lista como siempre; si se queda (sin nota de ingreso en el Doc) lleva «Notas cargadas» 3 min. Solo pinta: sin llamadas. */
+  Q.ok=new Map();
+  window.__hjmAdmMarcar=function(){ try{
+    const box=document.querySelector('#ppAdmissions [data-admissions]'); if(!box) return;
+    const st=new Map(), put=(j,v)=>{ if(!j) return; let k=''; try{ k=expKey(String(j.exp||'').trim()); }catch(_){} if(k&&!st.has(k)) st.set(k,v); if(j.quick&&!st.has('#'+j.quick)) st.set('#'+j.quick,v); };
+    put(Q.cur,'cur'); Q.jobs.forEach(j=>put(j,'fila')); Q.pend.forEach(p=>put(p,p.espera?'fila':'cur'));
+    const now=Date.now(); Q.ok.forEach((t,k)=>{ if(now-t>180000) Q.ok.delete(k); else if(!st.has(k)) st.set(k,'ok'); });
+    box.querySelectorAll('tr[data-file]').forEach(r=>{
+      let v=st.get('#'+r.dataset.file)||''; if(!v){ try{ v=st.get(expKey(r.dataset.ek||''))||''; }catch(_){} }
+      if((r.dataset.cst||'')===v) return; r.dataset.cst=v;
+      r.classList.toggle('nj-cg',v==='cur'); r.classList.toggle('nj-fila',v==='fila'); r.classList.toggle('nj-ok',v==='ok');
+      const busy=v==='cur'||v==='fila'; r.setAttribute('aria-busy',busy?'true':'false');
+      r.querySelectorAll('.pp-nj-btns>button').forEach(b=>{ b.disabled=busy; });
+      const ib=r.querySelector('.pp-nj-ing'); if(ib){ ib.classList.toggle('nj-busy',v==='cur'); ib.setAttribute('aria-busy',v==='cur'?'true':'false'); const sp=ib.querySelector('span'); if(sp) sp.textContent=v==='cur'?'Cargando…':v==='fila'?'En fila':'Cargar ingreso'; }
+      let bd=r.querySelector('.pp-nj-cst');
+      if(v){ if(!bd){ bd=document.createElement('span'); bd.className='pp-nj-cst'; const w=r.querySelector('.pp-nj-nmw'); if(w) w.appendChild(bd); } if(bd){ bd.textContent=v==='cur'?'Cargando notas':v==='fila'?'En fila para cargar':'Notas cargadas'; bd.title=v==='ok'?'Ya se cargaron sus notas; si sigue aquí es porque no se encontró la nota de ingreso':'Ya está en la cola de «Cargar ingreso»; no lo vuelvas a cargar'; } }
+      else if(bd) bd.remove();
+    });
+  }catch(_){} };
+  (function tick(){ try{ if(Q.ok.size) window.__hjmAdmMarcar(); }catch(_){} try{ setTimeout(tick,30000); }catch(_){} })();
   /* 14.36 · regla de Jaime: mientras «Cargar Notas e Indicaciones» sube notas de un expediente (cada link deja sus notas en PendientesJCF), la integración automática no toca ese expediente; así ya no sale el aviso falso «pendiente(s) por revisar en el Panel». Se integra en el siguiente sondeo, ya con todo subido. Sin llamadas extra. */
   Q.fin=new Map();
   window.__hjmIngEnCurso=function(exp){ try{ const k=expKey(String(exp||'').trim()); if(!k) return false; const es=j=>j&&expKey(String(j.exp||'').trim())===k;
