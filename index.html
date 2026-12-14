@@ -372,7 +372,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.36">
+<meta name="application-version" content="14.37">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3048,7 +3048,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.36 · Fecha de publicación: 13.12.26</div>
+  <div class="app-footer-version">Versión 14.37 · Fecha de publicación: 13.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="147">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -18437,17 +18437,29 @@ function oncCenDx(){ const M=new Map(); try{ const C=(window.__hjmStatsCensos&&w
 const ONC_NONSPEC=new Set(["bnEst","cup","met","sinSitio","carcinomatosis","unk","sd"]);
 const ONC_FAM=[["colon","recto"],["vesicula","viaBiliar"]];
 function oncCompat(a,b){ if(!a||!b) return true; if(a.t===b.t||ONC_NONSPEC.has(a.t)||ONC_NONSPEC.has(b.t)) return true; if(ONC_FAM.some(f=>f.includes(a.t)&&f.includes(b.t))) return true; return (a.alts||[]).some(x=>x.t===b.t)||(b.alts||[]).some(x=>x.t===a.t); }
+/* 14.37 · reglas de Jaime para que «Diagnósticos por revisar» se corrija solo (sin IA ni conexiones):
+   1) un censo aislado distinto a los demás ya no cuenta y ya no se lista; 2) si el expediente o el censo solo tiene una sospecha («en estudio», «pb», «vs», «lesión», «tumor» sin CA ni histología) y el otro un cáncer confirmado, manda el confirmado;
+   3) misma histología poco común en ambos (p. ej. células acinares) = el mismo tumor; 4) un paciente que solo está en censos no tiene expediente que comparar;
+   5) queda en revisión solo cuando ambos dicen cáncer confirmado de órganos distintos (posible segundo primario) o el texto del expediente es el de otro paciente (posible expediente mal ligado). */
+const ONC_DEF_RE=/(?:^| )(?:ca|cacu|cancer|neoplasia maligna|tumor maligno|tumor germinal|tumor neuroendocrino|gist|tne)(?= |$)|carcin|carcirn|sarcoma|linfoma|melanoma|leucemia|mieloma|mesotelioma|seminoma|blastoma|glioma/;
+const ONC_SOSP_RE=/en estudio|estudio ?pb|descartar|probable|sospecha|protocolo de estudio|(?:^| )(?:pb|vs|probab)(?= |$)/;
+function oncSeguro(dx){ const t=ONC.nz(dx||""); const m=ONC_DEF_RE.exec(t); if(!m) return false; if(ONC_SOSP_RE.test(t.slice(0,m.index+1))) return false; return !/(?:^| )vs(?= |$)/.test(t.slice(m.index).split(" ").slice(0,10).join(" ")); }
+const ONC_RARA=["celulas acinares","acinar","granulosa","mucoepidermoide","adenoide quistico","phyllodes","gist","estromal gastrointestinal","seminoma","mesotelioma","liposarcoma","leiomiosarcoma","rabdomiosarcoma","osteosarcoma","condrosarcoma","merkel","colangiocarcinoma","hepatocarcinoma","hepatocelular","feocromocitoma","paraganglioma","dermatofibrosarcoma","pseudomixoma"];
+function oncMismaHist(a,b){ const x=ONC.nz(a||""), y=ONC.nz(b||""); return ONC_RARA.some(w=>x.includes(w)&&y.includes(w)); }
 function oncHist(r,CD){ const e=ingEk(r.exp), D=864e5; let adm=[]; try{ adm=ingAdmissions(r.exp,{prev:r._ingp||"",cur:r._ing||""}); }catch(_){}
   r.rds=[...new Set(adm.map(a=>oncDay(a.ms)).filter(Boolean))].sort(); r.eps=[]; r.sus=[];
   const cd=CD.get(e)||[], eps=(ingCensusEpisodes().get(e)||[]);
   eps.forEach(ep=>{ const xs=cd.filter(x=>x.k>=ep.k&&x.k<=ep.last).map(x=>Object.assign({c:oncClass(x.dx)},x)).filter(x=>x.c.g!=="sc"); if(!xs.length) return;
     const cnt={}; xs.forEach(x=>cnt[x.c.t]=(cnt[x.c.t]||0)+1); const tm=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||(xs[xs.length-1].c.t===a?-1:1))[0], best0=[...xs].reverse().find(x=>x.c.t===tm), stg=best0.c.stage?null:[...xs].reverse().find(x=>x.c.t===tm&&x.c.stage), best=stg?Object.assign({},best0,{c:Object.assign({},best0.c,{stage:stg.c.stage,stageFull:stg.c.stageFull,stageSrc:"otro censo de la misma hospitalización",tnm:best0.c.tnm||stg.c.tnm})}):best0;
-    xs.forEach(x=>{ if(x.c.t!==tm&&cnt[x.c.t]===1&&xs.length>=3&&!oncCompat(x.c,best.c)&&!oncCompat(x.c,r.cls)) r.sus.push({k:x.k,dx:x.dx,t:x.c.t,why:"un solo censo distinto a los demás: se toma como error del censo"}); });
+    /* 14.37 · el censo aislado distinto a los demás ya no se lista: no cuenta (gana el que más se repite) y no hay nada que corregir */
     r.eps.push({a:oncDay(Math.min(ingKeyMs(ep.k),ep.ing||Infinity)-45*D),s:ep.k,z:ep.last,cls:best.c,dx:best.dx,n:cnt[tm]}); });
   const cur=r.cls, lastEp=r.eps[r.eps.length-1];
   /* El censo manda: el diagnóstico de la última hospitalización (el que más se repite en sus censos) es el que cuenta; el expediente solo se usa sin censos o cuando el censo no dice qué tumor es */
   const censoUsable=lastEp&&!(ONC_NONSPEC.has(lastEp.cls.t)&&cur.g!=="sc"&&!ONC_NONSPEC.has(cur.t));
-  if(censoUsable){ if(lastEp.cls.t!==cur.t&&ONC.group[lastEp.cls.g]&&ONC.group[lastEp.cls.g].cancer&&ONC.group[cur.g]&&ONC.group[cur.g].cancer&&!oncCompat(cur,lastEp.cls)) r.sus.push({k:lastEp.z,dx:r.dx,t:cur.t,src:"exp",why:"el expediente no coincide con sus censos (se usa el censo)"}); r.cls=(!lastEp.cls.stage&&cur.stage&&cur.t===lastEp.cls.t)?Object.assign({},lastEp.cls,{stage:cur.stage,stageFull:cur.stageFull,stageSrc:"expediente",tnm:lastEp.cls.tnm||cur.tnm}):lastEp.cls; r.dx=lastEp.dx; r.dxSrc="censo"; }
+  const choca=censoUsable&&!r.cen&&lastEp.cls.t!==cur.t&&ONC.group[lastEp.cls.g]&&ONC.group[lastEp.cls.g].cancer&&ONC.group[cur.g]&&ONC.group[cur.g].cancer&&!ONC_NONSPEC.has(cur.t)&&!oncCompat(cur,lastEp.cls)&&!oncMismaHist(r.dx,lastEp.dx);
+  const expSeg=choca&&oncSeguro(r.dx), cenSeg=choca&&oncSeguro(lastEp.dx);
+  if(choca&&expSeg&&!cenSeg){ r.dxSrc="expediente (el censo solo tenía una sospecha)"; }   /* regla 2: el censo dice «en estudio / pb / vs» y el expediente un cáncer confirmado → manda el expediente */
+  else if(censoUsable){ if(choca&&expSeg&&cenSeg){ const otro=(ONC_DXOTRO.get(ONC.nz(r.dx))||[]).find(x=>x!==ingEk(r.exp)); r.sus.push({k:lastEp.z,dx:r.dx,t:cur.t,src:"exp",why:otro?"el diagnóstico del expediente es el que aparece en los censos de otro paciente (exp. "+otro+"): posible expediente mal ligado (se usa el censo)":"expediente y censo dicen cáncer confirmado de órganos distintos: revisar si es un segundo primario o un expediente mal ligado (se usa el censo)"}); } r.cls=(!lastEp.cls.stage&&cur.stage&&cur.t===lastEp.cls.t)?Object.assign({},lastEp.cls,{stage:cur.stage,stageFull:cur.stageFull,stageSrc:"expediente",tnm:lastEp.cls.tnm||cur.tnm}):lastEp.cls; r.dx=lastEp.dx; r.dxSrc="censo"; }
   const have=new Set([r.cls.t,...r.cls.alts.map(a=>a.t)]), extra=[]; r.prev=[];
   r.eps.forEach(ep=>{ const c=ep.cls; if(!ONC.group[c.g].cancer||have.has(c.t)||ep.n<2) return; have.add(c.t); extra.push({g:c.g,t:c.t,hist:true}); r.prev.push({k:ep.s,dx:ep.dx,t:c.t}); });
   if(extra.length){ r.cls=Object.assign({},r.cls,{alts:r.cls.alts.concat(extra)}); r.hay+=" "+ONC.nz(r.prev.map(x=>x.dx).join(" ")); }
@@ -18459,7 +18471,7 @@ function oncAt(r,b){ if(period===0||OF.ref!=="ing"||!r.rds) return r; const d=r.
 function oncSus(){ return oncRows().filter(r=>r.sus&&r.sus.length); }
 function oncSusOpen(){ let d=document.getElementById("dlgOncSus"); if(!d){ d=document.createElement("dialog"); d.id="dlgOncSus"; d.style.cssText="max-width:min(980px,96vw);width:100%;border:0;border-radius:16px;padding:0;box-shadow:0 20px 60px rgba(0,0,0,.3)"; document.body.appendChild(d); }
   const rs=oncSus(), f=k=>String(k||"").split("-").reverse().map((x,i)=>i===2?x.slice(2):x).join(".");
-  d.innerHTML=`<div style="padding:16px 18px;border-bottom:1px solid #E3E8EF;display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><div><b style="font-size:16px">Diagnósticos por revisar</b><div style="font-size:12.5px;color:#5B6675;margin-top:3px">${rs.length} paciente${rs.length===1?"":"s"} con un diagnóstico distinto entre censos o entre el expediente y el censo. Todos se cuentan en el perfil oncológico con el «Diagnóstico que se usa», que sale de sus censos (manda el censo; el expediente solo se usa si no hay censo). Un censo aislado distinto a los demás se toma como error de ese censo y no cuenta. Los pacientes que ya tienen Diagnóstico IA no aparecen aquí: se usa ese diagnóstico.</div></div><button type="button" data-x style="border:0;background:none;font-size:22px;cursor:pointer" aria-label="Cerrar">×</button></div><div style="max-height:70vh;overflow:auto;padding:8px 18px 18px"><table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr style="text-align:left;color:#5B6675"><th style="padding:6px">Exp.</th><th style="padding:6px">Paciente</th><th style="padding:6px">Diagnóstico que se usa</th><th style="padding:6px">Diagnóstico discordante</th></tr></thead><tbody>${rs.map(r=>r.sus.map(x=>`<tr style="border-top:1px solid #EEF1F5;vertical-align:top"><td style="padding:6px;white-space:nowrap">${arB(r.exp,r.id)} ${esc(r.exp)}</td><td style="padding:6px">${datB(r)}</td><td style="padding:6px">${esc(r.dx||"—")}<br><small style="color:#5B6675">${esc(leafName(r.cls.t))}</small></td><td style="padding:6px">${esc(x.dx)}<br><small style="color:#8A5A0B">${esc(leafName(x.t))} · ${x.src==="exp"?"expediente":"censo "+esc(f(x.k))} · ${esc(x.why)}</small></td></tr>`).join("")).join("")||'<tr><td colspan="4" style="padding:20px;text-align:center;color:#5B6675">Sin diagnósticos discordantes.</td></tr>'}</tbody></table></div>`;
+  d.innerHTML=`<div style="padding:16px 18px;border-bottom:1px solid #E3E8EF;display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><div><b style="font-size:16px">Diagnósticos por revisar</b><div style="font-size:12.5px;color:#5B6675;margin-top:3px">${rs.length} paciente${rs.length===1?"":"s"} con un diagnóstico distinto entre el expediente y el censo. Se corrigen solos y ya no aparecen: un censo aislado distinto a los demás (no cuenta), una sospecha («en estudio», «pb», «vs», «lesión») frente a un cáncer confirmado (manda el confirmado), la misma histología poco común escrita distinto, y los pacientes con Diagnóstico IA (manda ese). Aquí solo quedan expediente y censo con cáncer confirmado de órganos distintos; se cuentan con el «Diagnóstico que se usa» (el del censo) hasta que se revisen o se genere su Diagnóstico IA.</div></div><button type="button" data-x style="border:0;background:none;font-size:22px;cursor:pointer" aria-label="Cerrar">×</button></div><div style="max-height:70vh;overflow:auto;padding:8px 18px 18px"><table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr style="text-align:left;color:#5B6675"><th style="padding:6px">Exp.</th><th style="padding:6px">Paciente</th><th style="padding:6px">Diagnóstico que se usa</th><th style="padding:6px">Diagnóstico discordante</th></tr></thead><tbody>${rs.map(r=>r.sus.map(x=>`<tr style="border-top:1px solid #EEF1F5;vertical-align:top"><td style="padding:6px;white-space:nowrap">${arB(r.exp,r.id)} ${esc(r.exp)}</td><td style="padding:6px">${datB(r)}</td><td style="padding:6px">${esc(r.dx||"—")}<br><small style="color:#5B6675">${esc(leafName(r.cls.t))}</small></td><td style="padding:6px">${esc(x.dx)}<br><small style="color:#8A5A0B">${esc(leafName(x.t))} · ${x.src==="exp"?"expediente":"censo "+esc(f(x.k))} · ${esc(x.why)}</small></td></tr>`).join("")).join("")||'<tr><td colspan="4" style="padding:20px;text-align:center;color:#5B6675">Sin diagnósticos discordantes.</td></tr>'}</tbody></table></div>`;
   d.querySelector("[data-x]").onclick=()=>d.close(); if(!d.open) d.showModal(); }
 /* 13.94 · Diagnósticos por revisar: el nombre abre la Hoja de datos encima; al cerrarla se vuelve a esta misma ventana, en el mismo lugar */
 function datB(r){ const id=r.id||(typeof oncFileId==="function"?oncFileId(r.exp):""); return id?`<button type="button" class="on-nm" data-onc-dat="${esc(id)}" title="Abrir la hoja de datos">${esc(r.nom)}</button>`:esc(r.nom); }
@@ -18470,7 +18482,8 @@ document.addEventListener("click",e=>{ const b=e.target&&e.target.closest&&e.tar
 /* 13.95 · regla de Jaime: si el paciente ya tiene Diagnóstico IA (leyó todas sus notas), ese manda: se usa en el perfil oncológico y el paciente sale de «Diagnósticos por revisar» */
 function oncIA(r){ const t=String(r.dxo||"").trim(); if(!t) return; const k=oncClass(t); if(!ONC.group[k.g]||k.g==="sc"||ONC_NONSPEC.has(k.t)) return; const same=r.cls&&r.cls.t===k.t;
   r.cls=Object.assign({},k,same&&r.cls.stage&&!k.stage?{stage:r.cls.stage,stageFull:r.cls.stageFull,stageSrc:r.cls.stageSrc,tnm:r.cls.tnm}:{}); r.dx=t; r.dxSrc="Diagnóstico IA"; r.dxIA=true; r.sus=[]; r.hay=ONC.nz(r.exp+" "+r.nom+" "+t); }
-function oncRows0(){ const CD=oncCenDx(), rows=oncRows00(); rows.forEach(r=>{ try{ oncHist(r,CD); }catch(_){ r.rds=r.rd?[r.rd]:[]; r.eps=[]; r.sus=[]; r.prev=[]; } try{ oncIA(r); }catch(_){} if(OF.ref==="ing"&&r.rds.length){ r.rd=r.rds[r.rds.length-1]; } else if(OF.ref!=="ing") r.rds=null; }); return rows; }
+let ONC_DXOTRO=new Map();
+function oncRows0(){ const CD=oncCenDx(), rows=oncRows00(); ONC_DXOTRO=new Map(); CD.forEach((xs,e)=>xs.forEach(x=>{ const k=ONC.nz(x.dx); if(k.length<20) return; const a=ONC_DXOTRO.get(k)||ONC_DXOTRO.set(k,[]).get(k); if(!a.includes(e)) a.push(e); })); rows.forEach(r=>{ try{ oncHist(r,CD); }catch(_){ r.rds=r.rd?[r.rd]:[]; r.eps=[]; r.sus=[]; r.prev=[]; } try{ oncIA(r); }catch(_){} if(OF.ref==="ing"&&r.rds.length){ r.rd=r.rds[r.rds.length-1]; } else if(OF.ref!=="ing") r.rds=null; }); return rows; }
 function oncRows00(){
   /* v8.29 · conteo afinado: un paciente por expediente (0123 = 123), diagnósticos de relleno no cuentan como diagnóstico, edades imposibles se descartan */
   const crt=oncCrt(), out=[], ek=v=>String(v||"").toUpperCase().replace(/[^0-9A-Z]/g,"").replace(/^0+(?=\d)/,""), best=new Map();
@@ -25546,14 +25559,22 @@ try{(function(){
     qPintar(); qCorrer();
   }
   /* 14.33 · cola de cargas en segundo plano */
-  const Q={jobs:[],cur:null,run:false,pend:new Map(),refrescar:false};
+  const Q={jobs:[],cur:null,run:false,pend:new Map(),refrescar:false,crea:new Set(),pausa:false};
+  /* 14.37 · regla de Jaime: crear un paciente se adelanta en la fila. Mientras se crea uno (desde «Cargar ingreso» del censo o con «Agregar Paciente»), la cola de cargas no manda el siguiente link: espera a que la creación termine y luego sigue en el mismo orden. Sin llamadas nuevas; solo cambia el orden. */
+  function qCrea(prom,exp,nombre){ if(!prom||typeof prom.then!=='function') return; const k=String(exp||'').trim(); Q.crea.add(prom); if(k&&!Q.pend.has(k)) Q.pend.set(k,{exp:k,nombre:String(nombre||'').trim(),_m:1});
+    const fin=()=>{ Q.crea.delete(prom); const p=k&&Q.pend.get(k); if(p&&p._m) Q.pend.delete(k); qPintar(); }; prom.then(fin,fin); qPintar(); }
+  async function qEsperaCrear(){ let n=0; while(Q.crea.size&&n++<20){ Q.pausa=true; qPintar(); await Promise.race([Promise.allSettled([...Q.crea]),new Promise(r=>setTimeout(r,90000))]); } Q.pausa=false; }
+  try{ const g0=window.gcall; if(typeof g0==='function'&&!g0.__qCrea){ const g1=function(fn,...a){ const pr=g0.apply(this,[fn,...a]);
+      try{ if(fn==='hjmSave'&&/^JCF/i.test(String(a[1]||''))&&!/\.nota-/i.test(String(a[1]||''))){ const m=JSON.parse(a[3]||'{}'), ex=String(m.exp||'').trim(), k=ex&&expKey(ex);
+        if(k&&!(DRIVE_FILES||[]).some(f=>{ try{ return expKey(expOf(f))===k; }catch(_){ return false; } })) qCrea(pr,ex,m.nombre); } }catch(_){}
+      return pr; }; g1.__qCrea=true; window.gcall=g1; } }catch(_){}
   function qEl(){ let el=$('idCola'); if(!el){ el=document.createElement('div'); el.id='idCola'; el.setAttribute('role','status'); el.setAttribute('aria-live','polite'); el.setAttribute('popover','manual'); document.body.appendChild(el); } return el; }
   function qPintar(){ try{
     const el=qEl(), c=Q.cur, cola=Q.jobs, pend=[...Q.pend.values()];
     if(!c&&!cola.length&&!pend.length){ el.classList.remove('on'); try{ if(el.matches(':popover-open')) el.hidePopover(); }catch(_){} return; }
     const nm=j=>E(j.nombre||('Exp. '+j.exp));
     let h='';
-    if(c) h+=`<div class="ic-l"><span class="ic-g">${ico()}</span><span class="ic-t"><b>${c.creando?'Creando paciente':'Cargando notas'}</b> · ${nm(c)}${c.tot>1?` <em>${c.paso}/${c.tot} links</em>`:''}${c.reint?' <em>reintentando…</em>':''}</span><span class="ic-sp" aria-hidden="true"></span></div>`;
+    if(c) h+=`<div class="ic-l"><span class="ic-g">${ico()}</span><span class="ic-t"><b>${c.creando?'Creando paciente':Q.pausa?'En pausa, primero se crea el paciente nuevo':'Cargando notas'}</b> · ${nm(c)}${c.tot>1?` <em>${c.paso}/${c.tot} links</em>`:''}${c.reint?' <em>reintentando…</em>':''}</span><span class="ic-sp" aria-hidden="true"></span></div>`;
     pend.filter(p=>!c||p.exp!==c.exp).forEach(p=>{ h+=`<div class="ic-l"><span class="ic-g">${ico()}</span><span class="ic-t"><b>Creando paciente</b> · ${nm(p)}</span><span class="ic-sp" aria-hidden="true"></span></div>`; });
     if(cola.length) h+=`<div class="ic-q">En espera (${cola.length}): ${cola.map(nm).join(', ')}</div>`;
     if(el.innerHTML!==h) el.innerHTML=h; el.classList.add('on');
@@ -25562,7 +25583,7 @@ try{(function(){
   async function qCorrer(){
     if(Q.run) return; Q.run=true;
     try{ while(Q.jobs.length){ const j=Q.jobs.shift(); Q.cur=j; j.paso=1; j.tot=j.envios.length; qPintar();
-      try{ await qUno(j); }catch(e){ say('No se pudieron cargar las notas de '+(j.nombre||('Exp. '+j.exp))+': '+String(e&&e.message||e),'warn',{ms:15000}); }
+      try{ await qEsperaCrear(); await qUno(j); }catch(e){ say('No se pudieron cargar las notas de '+(j.nombre||('Exp. '+j.exp))+': '+String(e&&e.message||e),'warn',{ms:15000}); }
       try{ Q.fin.set(expKey(String(j.exp||'').trim()),Date.now()); }catch(_){}
       Q.cur=null; qPintar(); } }
     finally{ Q.run=false; Q.cur=null; qPintar();
@@ -25573,7 +25594,7 @@ try{(function(){
     if(j.pend){ j.creando=true; qPintar(); let f=null; try{ f=await j.pend; }catch(e){ throw new Error('no se pudo crear al paciente ('+String(e&&e.message||e)+')'); } j.creando=false; if(!f) throw new Error('no se pudo crear al paciente.'); j.quick=f.id; if(!j.nombre) j.nombre=String((f.meta&&f.meta.nombre)||'').trim(); qPintar(); }
     let r=null; const tot={notas:0,indicaciones:0,duplicadas:[],fallidos:[]}, omitidas=j.omitidas, envios=j.envios; let hubo=false;
     for(let k=0;k<envios.length;k++){ const o=envios[k], ult=k===envios.length-1; if(!ult) o.sinDx=true; else if(hubo) o.huboNotas=true;
-      j.paso=k+1; j.reint=false; qPintar();
+      if(k>0){ await qEsperaCrear(); } j.paso=k+1; j.reint=false; qPintar();
       let rj; try{ rj=await window.hjmLongCall('hjmIngresoDocGuardar',o,{step:()=>{ j.reint=true; qPintar(); }}); }
       catch(e){ const msg=String(e&&e.message||e), dm=msg.match(/Todo lo marcado ya está en el expediente \((.*)\)/);
         if(dm){ tot.duplicadas=tot.duplicadas.concat(dm[1].split(', ')); continue; }
@@ -25591,7 +25612,7 @@ try{(function(){
     let mismo=false; try{ const dt=$('datos'); let dirty=false; try{ dirty=!!DIRTY; }catch(_){} mismo=!!(dt&&dt.offsetParent!==null&&!dirty&&expKey(val('expediente'))===expKey(j.exp)); }catch(_){}
     if(mismo) recargar(r.id||j.quick); else Q.refrescar=true;
   }
-  window.__hjmIngCola=Q;
+  window.__hjmIngCola=Q; Q.correr=qCorrer; Q.crear=qCrea;
   /* 14.36 · regla de Jaime: mientras «Cargar Notas e Indicaciones» sube notas de un expediente (cada link deja sus notas en PendientesJCF), la integración automática no toca ese expediente; así ya no sale el aviso falso «pendiente(s) por revisar en el Panel». Se integra en el siguiente sondeo, ya con todo subido. Sin llamadas extra. */
   Q.fin=new Map();
   window.__hjmIngEnCurso=function(exp){ try{ const k=expKey(String(exp||'').trim()); if(!k) return false; const es=j=>j&&expKey(String(j.exp||'').trim())===k;
@@ -25627,7 +25648,7 @@ try{(function(){
   /* 14.33 · «Cargar ingreso» desde «censos sin archivo»: la ventana se abre al instante y el paciente se crea en segundo plano (mini aviso inferior); «Leer» espera a que exista */
   window.__hjmIngresoDocNuevo=function(exp,nombre,prom){
     if(!can()){ say('Tu usuario no tiene el permiso «Cargar Notas e Indicaciones».','warn'); return; }
-    const p={exp:String(exp||'').trim(),nombre:String(nombre||'').trim()}; Q.pend.set(p.exp,p); qPintar();
+    const p={exp:String(exp||'').trim(),nombre:String(nombre||'').trim()}; Q.pend.set(p.exp,p); try{ Q.crea.add(prom); const fc=()=>{ Q.crea.delete(prom); qPintar(); }; Promise.resolve(prom).then(fc,fc); }catch(_){} qPintar();
     const d=dlg(); S.r=null; S.quick=''; S.pend=prom; S.exp=p.exp; S.nombre=p.nombre;
     $('idPac').textContent=(S.nombre||'Paciente')+' · Exp. '+p.exp; $('idS2').hidden=true; $('idS2').innerHTML=''; err(''); $('idGuardar').disabled=true; resetLinks();
     if(!d.open) d.showModal(); setTimeout(()=>{ try{ $('idLink').focus(); }catch(_){} },50);
