@@ -372,7 +372,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.35">
+<meta name="application-version" content="14.36">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3048,7 +3048,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.35 · Fecha de publicación: 13.12.26</div>
+  <div class="app-footer-version">Versión 14.36 · Fecha de publicación: 13.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="147">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -19803,7 +19803,7 @@ function renderPend(body){
 }
 let PEND_AUTO=false, badFiles=null;
 /* v2.154 · Indicador rojo en la pestaña Pendientes cuando hay expedientes con pendientes por integrar */
-function pendBadge(){ const n=pendData&&pendData.out?pendData.out.length:0; return n?` <span class="st-cnt st-bad" title="${n} expediente(s) con pendientes por integrar">${n}</span>`:""; }
+function pendBadge(){ const n=pendData&&pendData.out?pendData.out.filter(p=>!(window.__hjmIngEnCurso&&window.__hjmIngEnCurso(p.exp))).length:0; return n?` <span class="st-cnt st-bad" title="${n} expediente(s) con pendientes por integrar">${n}</span>`:""; }
 function updPendBadge(){ try{ const b=document.querySelector('#dlgStats [data-tab="pend"]'); if(b) b.innerHTML="Administrar"+pendBadge(); }catch(_){} }
 function startPend(force){ if(!canPerm("administrar_sistema")){taskDone("pend");return;}if(PEND_RUN&&!force) return; PEND_RUN=true;
   scanPend(sink("pend","pendientes")).then(d=>{ pendData=d; }).catch(e=>{ pendData={out:[],fail:1,unsupported:false,total:0}; }).finally(()=>{ PEND_RUN=false; taskDone("pend"); updPendBadge(); if(tab==="pend"&&$s("stTab")) render(); }); }
@@ -20695,7 +20695,7 @@ async function autoIntegrarPend(){
     const data=await window.__hjmTO(scanPend(sink,{ligero:true}),180000,"La revisión de pendientes"); if(!$("dlgStats").open) pendData=data;   /* 13.28 · para integrar basta la lista de nombres: ya no se lee antes el contenido de cada expediente (con 200 pendientes eran 200 llamadas lentas de más) */
     if(data.unsupported){ mini(""); return; }
     const quieto=!hasSelectedPatient()&&!document.querySelector("dialog[open]")&&(document.hidden||Date.now()-(window.__hjmLastInput||0)>120000);
-    const todo=data.out.filter(p=>!/^\(sin/.test(p.exp)&&!p.items.some(it=>{ const i=pendInfo(it); return i.bad||(i.hasAltas&&!quieto&&typeof window.__ppAltaBg!=="function"); }));
+    const todo=data.out.filter(p=>!/^\(sin/.test(p.exp)&&!(window.__hjmIngEnCurso&&window.__hjmIngEnCurso(p.exp))&&!p.items.some(it=>{ const i=pendInfo(it); return i.bad||(i.hasAltas&&!quieto&&typeof window.__ppAltaBg!=="function"); }));
     if(!todo.length){ mini(""); autoPendUser=u; return; }
     let i=0, ok=0, skip=0;
     /* 13.27 · tres expedientes a la vez (antes uno por uno: 164 pendientes tardaban más de media hora) */
@@ -20745,7 +20745,8 @@ async function pendRapido(motivo){
     const all=await pendLista(); if(!Array.isArray(all)) return;
     const live=new Set(all.map(x=>x.id)); [...PIR.seen.keys()].forEach(id=>{ if(!live.has(id)){ PIR.seen.delete(id); PIR.tries.delete(id); } });
     const grupos=new Map();
-    all.forEach(x=>{ if(PIR.seen.get(x.id)===x.modified) return; const e=pendExpOf(x.name); if(!e) return; if(!grupos.has(e)) grupos.set(e,[]); grupos.get(e).push(x); });
+    const enCurso=e=>{ try{ return !!(window.__hjmIngEnCurso&&window.__hjmIngEnCurso(e)); }catch(_){ return false; } };   /* 14.36 · Cargar Notas aún sube a este expediente: se deja para el siguiente sondeo, sin marcarlo visto */
+    all.forEach(x=>{ if(PIR.seen.get(x.id)===x.modified) return; const e=pendExpOf(x.name); if(!e||enCurso(e)) return; if(!grupos.has(e)) grupos.set(e,[]); grupos.get(e).push(x); });
     if(!grupos.size) return;
     autoPendBusy=true; window.__autoPendT0=Date.now();
     let i=0, ok=0, revisar=0, ultimo="";
@@ -25562,6 +25563,7 @@ try{(function(){
     if(Q.run) return; Q.run=true;
     try{ while(Q.jobs.length){ const j=Q.jobs.shift(); Q.cur=j; j.paso=1; j.tot=j.envios.length; qPintar();
       try{ await qUno(j); }catch(e){ say('No se pudieron cargar las notas de '+(j.nombre||('Exp. '+j.exp))+': '+String(e&&e.message||e),'warn',{ms:15000}); }
+      try{ Q.fin.set(expKey(String(j.exp||'').trim()),Date.now()); }catch(_){}
       Q.cur=null; qPintar(); } }
     finally{ Q.run=false; Q.cur=null; qPintar();
       if(Q.refrescar){ Q.refrescar=false; try{ if(typeof loadPatients==='function') setTimeout(()=>{ try{ loadPatients(); }catch(_){} },1500); }catch(_){} } }
@@ -25590,6 +25592,11 @@ try{(function(){
     if(mismo) recargar(r.id||j.quick); else Q.refrescar=true;
   }
   window.__hjmIngCola=Q;
+  /* 14.36 · regla de Jaime: mientras «Cargar Notas e Indicaciones» sube notas de un expediente (cada link deja sus notas en PendientesJCF), la integración automática no toca ese expediente; así ya no sale el aviso falso «pendiente(s) por revisar en el Panel». Se integra en el siguiente sondeo, ya con todo subido. Sin llamadas extra. */
+  Q.fin=new Map();
+  window.__hjmIngEnCurso=function(exp){ try{ const k=expKey(String(exp||'').trim()); if(!k) return false; const es=j=>j&&expKey(String(j.exp||'').trim())===k;
+    if(es(Q.cur)||Q.jobs.some(es)||[...Q.pend.values()].some(es)) return true;
+    const t=Q.fin.get(k); return !!(t&&Date.now()-t<8000); }catch(_){ return false; } };
   async function recargar(id){ try{ if(!id||typeof openDriveFile!=='function') return; await openDriveFile(id); }catch(_){} }
   /* Botón en la Hoja de datos, en la misma fila que «Llenado automático» */
   /* 12.18 · solo en Ficha de identificación, Historia clínica y Censo; nunca en la ventana de Archivo clínico */
