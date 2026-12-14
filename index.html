@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.55">
+<meta name="application-version" content="14.56">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3095,7 +3095,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.55 · Fecha de publicación: 13.12.26</div>
+  <div class="app-footer-version">Versión 14.56 · Fecha de publicación: 13.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="156">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -16492,7 +16492,7 @@ function cenStatRec(cen,fname,ctx){
   const ing={},egr={},nt={}; CEN_SRV.forEach(s=>{ ing[s]=n("ing."+s); egr[s]=n("egr."+s); nt[s]=V("nt."+s); });
   const o=cenFromName(fname)||cenFromDot(cen.fecha), key=o?o.y+"-"+String(o.m+1).padStart(2,"0")+"-"+String(o.d).padStart(2,"0"):"";
   const est={}, estc={}; (cen.pac||[]).filter(r=>!r.exc&&(r.sec||"H")==="H").forEach(r=>{ const sc=cenSrvOf(r.clin)||"OTRO"; String(r.est||"").split(/\s*[\/,;]\s*/).map(x=>x.toLocaleUpperCase("es-MX").replace(/\s+/g," ").trim()).filter(Boolean).forEach(t=>{ const k=CEN_EST.includes(t)?t:"OTROS"; est[k]=(est[k]||0)+1; const ec=estc[sc]=estc[sc]||{}; ec[k]=(ec[k]||0)+1; }); });
-  const ps={}, il=[], el=[]; (cen.pac||[]).forEach(r=>{ const s=cenSrvOf(r.clin)||"OTRO"; if(r.sec==="H"&&!r.exc&&(String(r.exp||"").trim()||!cenVacio(r.nombre))) ps[s]=(ps[s]||0)+1; if(r.nu) il.push({c:r.cama||"",n:r.nombre||"",s,e:r.exp||"",x:r.est||""}); if((r.sec==="E"||r.sec==="D")&&(String(r.exp||"").trim()||!cenVacio(r.nombre))) el.push({c:r.cama||"",n:r.nombre||"",s,e:r.exp||"",t:r.sec,x:r.est||""}); });
+  const ps={}, il=[], el=[]; (cen.pac||[]).forEach(r=>{ const s=cenSrvOf(r.clin)||"OTRO"; if(r.sec==="H"&&!r.exc&&(String(r.exp||"").trim()||!cenVacio(r.nombre))&&(!String(r.exp||"").trim()||cenFilaOk(r.exp,r.nombre))) ps[s]=(ps[s]||0)+1; if(r.nu) il.push({c:r.cama||"",n:r.nombre||"",s,e:r.exp||"",x:r.est||""}); if((r.sec==="E"||r.sec==="D")&&(String(r.exp||"").trim()||!cenVacio(r.nombre))) el.push({c:r.cama||"",n:r.nombre||"",s,e:r.exp||"",t:r.sec,x:r.est||""}); });
   const H0=(cen.pac||[]).filter(r=>!r.exc), nz=t=>String(t||"").toLocaleUpperCase("es-MX").normalize("NFD").replace(/[\u0300-\u036f]/g,""), ekl=v=>String(v||"").replace(/\D/g,"").replace(/^0+/,"");
   /* v10.38 · ligado: expediente (con o sin separadores), cama (3 cifras, UCI/URG n) y dos apellidos; primero en el mismo censo y luego en el del día anterior y el siguiente */
   const pick=(t,P)=>{ let p=null; const ex=(t.replace(/(\d)[\s.\-](?=\d)/g,"$1").match(/\d{5,9}/g)||[]).map(ekl); p=P.find(r=>ekl(r.exp)&&ex.includes(ekl(r.exp)))||null;
@@ -16507,7 +16507,7 @@ function cenStatRec(cen,fname,ctx){
     if(!p){ const F=filesPool(); const ex=(t.replace(/(\d)[\s.\-](?=\d)/g,"$1").match(/\d{5,9}/g)||[]).map(ekl); p=F.find(r=>ex.includes(ekl(r.exp)))||null;
       if(!p){ const ws=new Set(t.split(/[^A-ZÑ]+/).filter(w=>w.length>=4)); const c=F.filter(r=>{ const a=nz(r.nombre).split(/\s+/).filter(w=>w.length>=4); return a.length>=2&&ws.has(a[0])&&ws.has(a[1]); }); if(c.length===1) p=c[0]; } }
     return p?Object.assign({},x,{x:String(p.exp||""),s:cenSrvOf(p.clin)||"OTRO",n:p.nombre||"",d:String(p.dx||"").slice(0,160),c:String(p.cama||"")}):x; };
-  const hx=(cen.pac||[]).filter(r=>!r.exc&&(r.sec||"H")==="H"&&String(r.exp||"").trim()).map(r=>[String(r.exp).trim(),cenSrvOf(r.clin)||"OTRO",String(r.nombre||"").slice(0,80),String(r.cama||""),String(r.ing||"").trim().slice(0,10),String(r.dx||"").trim().slice(0,300)]);   /* v8.46 · + fecha de ingreso escrita en el censo (historial de ingresos) */
+  const hx=(cen.pac||[]).filter(r=>!r.exc&&(r.sec||"H")==="H"&&String(r.exp||"").trim()&&cenFilaOk(r.exp,r.nombre)).map(r=>[String(r.exp).trim(),cenSrvOf(r.clin)||"OTRO",String(r.nombre||"").slice(0,80),String(r.cama||""),String(r.ing||"").trim().slice(0,10),String(r.dx||"").trim().slice(0,300)]);   /* v8.46 · + fecha de ingreso escrita en el censo (historial de ingresos) */
   return {v:9,hx,ps,il,el,k:key,f:cen.fecha,est,estc,g:cen.guardia||"",res:cen.res||"",por:cen.por||"",ts:Date.now(),ing,egr,nt,nttot:V("nt.TOT"),
     cr:lst("cr",5,1).map(liga),cp:lst("cp",5,1).map(liga),cs:lst("cs",2,1).map(liga),cpe:lst("cpe",3),pr:lst("pr",2),tr:lst("tr",5),gr:lst("gr",5),
     ic:{ce:n("ic.ce"),ho:n("ic.ho"),ur:n("ic.ur"),te:n("ic.te"),qx:n("ic.qx")},iso:V("iso"),dfn:V("dfn"),ev:V("ev"),tot:n("tot")||((cen.pac||[]).filter(r=>!r.exc).length),pac:(cen.pac||[]).length};
@@ -18445,9 +18445,19 @@ window.__statSync=x=>syncRemote(x); window.__hjmStatsCensos=()=>(remoteCache&&re
    - Si alguien falta un día y reaparece al siguiente, no se cuenta como egreso ni como ingreso (se marca «falta en el censo»).
    - Sin censo del día anterior, se usa lo escrito en el reverso. La cifra del reverso se conserva (ingRev/egrRev) para compararla. */
 const cenVacio=t=>{ const v=String(t||"").replace(/\s+/g," ").trim(); return !v||/^(NINGUN[AO]S?|NADA|N\/?A|NO|NO HAY|NO APLICA|SIN\b.*|0|-+|\.+|X)$/i.test(v); };   /* v8.26 · copia local: el bloque de censos no es visible desde aquí */
+/* 14.56 · regla de Jaime: un renglón del censo solo cuenta como paciente si el expediente es un número (sin fechas, labs ni esquemas) y el nombre no trae cifras, labs ni esquemas de QT. Los renglones de continuación (QT y labs escritos debajo del paciente) no entran a las estadísticas, al perfil oncológico ni a «censos sin archivo» */
+function cenFilaOk(e,n){ e=String(e==null?"":e).replace(/\s+/g," ").trim(); n=String(n==null?"":n).replace(/\(\s*R\s*\)/gi," ").trim();
+  if(!e||e.split(" ").length>2||/\n/.test(n)) return false;
+  if(/^\d{1,2}[.\/-]\d{1,2}[.\/-]\d{2,4}$/.test(e)) return false;
+  if((n.match(/\d/g)||[]).length>2||/[A-ZÁÉÍÓÚÑ]{2,}\s*\/\s*[A-ZÁÉÍÓÚÑ]{2,}/i.test(n)) return false;
+  if(/\d/.test(e)) return /^[A-Z]{0,2}\d{3,10}[A-Z]{0,2}$/i.test(e.replace(/[\s.\-\/()|]/g,""));
+  return /[A-ZÁÉÍÓÚÑ]{3,}\s+[A-ZÁÉÍÓÚÑ]{3,}/i.test(n); }
+window.__cenFilaOk=cenFilaOk;
 function cenChainFix(o){
   try{ const C0=(o&&o.censos)||{}; Object.values(C0).forEach(r=>{ if(!r) return; ["cr","cp","cs"].forEach(k=>{ if(Array.isArray(r[k])) r[k]=r[k].filter(x=>x&&/[A-ZÁÉÍÓÚÑ]{3,}/i.test(String(x.t||"").replace(/^\s*\d{1,3}\s*[-.:)]*\s*/,""))); }); ["cpe","pr","tr","gr"].forEach(k=>{ if(Array.isArray(r[k])) r[k]=r[k].filter(x=>!cenVacio(x)); });
     /* v8.25 · renglones vacíos o de relleno («0», «NINGUNO», en blanco) en ALTAS/DEFUNCIONES/INGRESOS no son pacientes */
+    if(Array.isArray(r.hx)){ const bad=r.hx.filter(x=>!cenFilaOk(x&&x[0],x&&x[2])); if(bad.length){ r.hx=r.hx.filter(x=>cenFilaOk(x&&x[0],x&&x[2])); if(r.ps&&typeof r.ps==="object"){ const ps=Object.assign({},r.ps); bad.forEach(x=>{ const sv=(x&&x[1])||"OTRO"; if(+ps[sv]>0) ps[sv]=+ps[sv]-1; }); r.ps=ps; }
+      const L=window.__cenFilasMalas=window.__cenFilasMalas||new Map(); bad.forEach(x=>L.set(r.k+"|"+String(x&&x[0]), {k:r.k,e:String((x&&x[0])||""),n:String((x&&x[2])||"")})); } }   /* 14.56 · renglones de continuación del censo (labs, QT) fuera de las estadísticas */
     if(Array.isArray(r.hx)&&r.ps&&typeof r.ps==="object"){ const ot=r.hx.filter(x=>x[1]==="OTRO").length; if((+r.ps.OTRO||0)>ot) r.ps=Object.assign({},r.ps,{OTRO:ot}); }
     ["el","il"].forEach(k=>{ if(Array.isArray(r[k])) r[k]=r[k].filter(x=>x&&(String(x.e||"").trim()||!cenVacio(x.n))); }); }); }catch(_){}
   try{ const C=(o&&o.censos)||{}, ks=Object.keys(C).filter(k=>C[k]&&/^\d{4}-\d\d-\d\d$/.test(k)).sort(), dk=(k,n)=>{ const d=new Date(k+"T12:00:00Z"); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); };
@@ -18717,7 +18727,7 @@ function oncRows00(){
   /* v8.47 · Pacientes que solo existen en los censos (aún sin archivo en la app): entran al perfil con el diagnóstico y la clínica del censo, para no perderlos */
   try{ const C=(window.__hjmStatsCensos&&window.__hjmStatsCensos())||{}, ks=Object.keys(C).filter(k=>C[k]&&Array.isArray(C[k].hx)).sort(), lastK=ks[ks.length-1]||"", M=new Map();
     const CN={TM:"TUMORES MIXTOS",GINE:"TUMORES GINECOLÓGICOS",OM:"ONCOLOGÍA MÉDICA",CYC:"CABEZA Y CUELLO",MAMA:"MAMA"};
-    ks.forEach(k=>C[k].hx.forEach(h=>{ const e=ek(h[0]); if(!e||best.has(e)) return; let x=M.get(e); if(!x){ x={e:String(h[0]).trim(),first:k}; M.set(e,x); } x.last=k; if(h[2]) x.nom=h[2]; if(h[1]&&h[1]!=="OTRO") x.srv=h[1]; if(h[5]&&!cenVacio(h[5])) x.dx=h[5]; }));
+    ks.forEach(k=>C[k].hx.forEach(h=>{ const e=ek(h[0]); if(!e||best.has(e)||!/\d{3,}/.test(e)||!cenFilaOk(h[0],h[2])) return; let x=M.get(e); if(!x){ x={e:String(h[0]).trim(),first:k}; M.set(e,x); } x.last=k; if(h[2]) x.nom=h[2]; if(h[1]&&h[1]!=="OTRO") x.srv=h[1]; if(h[5]&&!cenVacio(h[5])) x.dx=h[5]; }));
     M.forEach(x=>{ let dx=String(x.dx||"").trim(); if(/^(PENDIENTE|POR DEFINIR|SIN DX|\?+)$/i.test(dx)) dx=""; const cls=oncClass(dx); let rd="";
       if(OF.ref==="ing"){ try{ const A=ingAdmissions(x.e,{}); rd=A.length?(d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"))(new Date(A[0].ms)):x.first; }catch(_){ rd=x.first; } } else rd=x.last;
       out.push({id:"",exp:x.e,nom:String(x.nom||"").toUpperCase(),ed:"",edn:NaN,sex:"",dx,full:false,cen:true,cls,clin:CN[x.srv]||"",ads:"",rd,sit:x.last===lastK?"hosp":"fuera",hay:ONC.nz(x.e+" "+(x.nom||"")+" "+dx)}); }); }catch(_){}
@@ -18851,7 +18861,7 @@ function oncWinPaint(){
     body+=`<div class="st-grid2"><div class="st-card"><h3>Tipos de cáncer <small>· toca uno para ver los pacientes</small></h3>${barsHTML(it,base.length)}${none.length?`<details class="on-none"><summary>Tipos sin pacientes con estos filtros (${none.length})</summary><ul>${none.map(x=>`<li>${esc(x.n)}</li>`).join("")}</ul></details>`:""}</div>
       <div class="st-card"><h3>Distribución</h3><div class="on-dn">${donutSVG(it.map(i=>Object.assign({},i)),{title:"Tipos de "+G.n,center:"pacientes"})}</div></div></div>`;
     if(G.cancer) body+=`<div class="st-grid2"><div class="st-card"><h3>Estadio</h3>${barsHTML(stageItems(A,false),base.length)}</div><div class="st-card"><h3>Edad y sexo</h3>${ageChart(A)}</div></div>`;
-    if(OW.g==="sc") body+=`<div class="st-msg">Estos diagnósticos no coincidieron con ningún término del diccionario. Si alguno debería clasificarse, avísame con el texto y lo agrego.</div>`;
+    if(OW.g==="sc") body+=`<div class="st-msg">Estos diagnósticos no coincidieron con ningún término del diccionario. Si alguno debería clasificarse, avísame con el texto y lo agrego.${(()=>{ const n=(window.__cenFilasMalas&&window.__cenFilasMalas.size)||0; return n?` Se ocultaron ${n} ${n===1?"renglón de censo que no es paciente":"renglones de censo que no son pacientes"} (labs o esquemas de QT escritos debajo de un paciente).`:""; })()}</div>`;
   } else {
     const hs=Object.entries(A.hist).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,v],i)=>({n:k,v,c:CH_COL[i%CH_COL.length]}));
     body+=`<div class="st-kpis on-k2"><div class="st-kpi"><b>${base.length}</b><span>Pacientes</span></div><div class="st-kpi"><b>${A.stage.IV||0}</b><span>Estadio IV</span></div><div class="st-kpi"><b>${base.filter(r=>r.cls.met).length}</b><span>Mencionan metástasis</span></div><div class="st-kpi"><b>${base.filter(r=>r.cls.rec).length}</b><span>Recurrencia / progresión</span></div><div class="st-kpi"><b>${base.filter(r=>r.sit==="hosp").length}</b><span>Hospitalizados ahora</span></div></div>
