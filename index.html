@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.69">
+<meta name="application-version" content="14.70">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3122,7 +3122,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.69 · Fecha de publicación: 14.12.26</div>
+  <div class="app-footer-version">Versión 14.70 · Fecha de publicación: 14.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="162">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -4694,6 +4694,10 @@ html[data-theme="dark"] .pp-nj-rvm{color:#F2C37A}
 @media (max-width:520px){#idCola{max-width:calc(100vw - 150px)}}
 /* 14.62 · «Cargar ingreso» en la lista «Sin nota» de Estadísticas */
 #dlgStList .st-ing{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}#dlgStList .st-ing svg{width:16px;height:16px;flex:none}
+#popHost .pop.pop-stack{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:start;gap:10px 12px;box-sizing:border-box;max-width:100%}
+#popHost .pop-stack .pm{align-self:center;overflow-wrap:anywhere}
+#popHost .pop-stack .px{grid-area:1/3;align-self:start}
+#popHost .pop-stack .pop-actions{grid-row:2;grid-column:2/-1;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 /* Agenda (Quirófano y Comité): mismos colores de acción */
 html body .qx-c-act .qx-btn.bad{color:#B42318;border-color:#F4C7C2;background:#FEF3F2}html:where([data-theme="dark"]) body .qx-c-act .qx-btn.bad:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){color:#E28E88;border-color:#7B423C;background:#4C221E}
 html body .qx-c-act .qx-btn.bad:hover{background:#FDE4E1}html:where([data-theme="dark"]) body .qx-c-act .qx-btn.bad:hover:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){background:#522520}
@@ -11908,8 +11912,8 @@ function notify(msg,kind="info",opt={}){
   if(opt.messageParts){const pm=d.querySelector(".pm");pm.replaceChildren();opt.messageParts.forEach(part=>{if(part.break){pm.appendChild(document.createElement("br"));return;}if(part.bold){const strong=document.createElement("strong");strong.textContent=part.text;pm.appendChild(strong);}else pm.appendChild(document.createTextNode(part.text));});}
   const actions=[].concat(opt.actions||[],opt.action||[]);
   let actionHost=d;
-  if(kind==="warn"&&actions.length>1){
-    d.classList.add("pop-confirm");
+  if((kind==="warn"||opt.stack)&&actions.length>1){
+    d.classList.add(kind==="warn"?"pop-confirm":"pop-stack");
     actionHost=document.createElement("div"); actionHost.className="pop-actions"; d.appendChild(actionHost);
   }
   actions.forEach(ac=>{ const b=document.createElement("button"); b.type="button"; b.className=ac.danger?"pa pa-danger":"pa"; b.textContent=ac.label; b.onclick=()=>{ close(); ac.fn(); }; actionHost.appendChild(b); });
@@ -26537,14 +26541,14 @@ try{(function(){
     const fechas=t=>(String(t).match(/\d{2}\.\d{2}\.\d{2}/g)||[]);
     const nf=new Set(fechas(nuevos.join(' '))), faltan=fechas(nuevos.join(' ')).filter(x=>nv.indexOf(x)<0);
     const perdidas=fechas(act).filter(x=>nv.indexOf(x)<0&&!nf.has(x));
-    /* 13.21 · Labs y estudios: si la verificación cuadra (no falta ninguna fecha nueva ni se perdieron entradas), se guarda directo en el censo, sin ventana; el aviso trae «Deshacer» y «Editar».
+    /* 13.21 · Labs y estudios: si la verificación cuadra (no falta ninguna fecha nueva ni se perdieron entradas), se guarda directo en el censo, sin ventana; el aviso trae «Deshacer» y «Ver» (14.70: «Ver» abre el Resumen del paciente; botones en renglón propio bajo el texto).
        Solo si la IA dejó fuera una fecha o quitó entradas se pide revisar (cambio delicado). */
     const edita=async(val)=>{ const v=await ppAsk({title:'Actualizar LABS del censo',text:'Antes: '+(act||'(vacío)')+(faltan.length?' · Ojo: falta la fecha '+faltan.join(', ')+'.':'')+(perdidas.length>1?' · Ojo: se quitaron entradas del '+perdidas.join(', ')+'; revisa.':'')+' Revisa o corrige y guarda.',input:true,multi:true,max:1500,value:val,ok:'Guardar en el censo'});
       if(v==null) return null; const x=String(v).trim().toUpperCase(); return x&&x!==act?x:null; };
-    const guarda=(val,msg)=>{ try{ cenLiveApply(f,{censoLabs:val}); notify(msg||'LABS del censo actualizado.','ok',{ms:9000,actions:[{label:'Deshacer',fn:()=>{ try{ cenLiveApply(f,{censoLabs:act}); notify('Se regresó LABS del censo a como estaba.','ok'); }catch(_){} }},{label:'Editar',fn:async()=>{ const x=await edita(val); if(x&&x!==val) guarda(x); }}]}); }catch(e){ try{ notify('No se pudo guardar LABS del censo: '+String(e&&e.message||e),'warn'); }catch(_){} } };
+    const guarda=(val,msg)=>{ try{ cenLiveApply(f,{censoLabs:val}); notify(msg||'LABS del censo actualizado.','ok',{ms:9000,actions:[{label:'Deshacer',fn:()=>{ try{ cenLiveApply(f,{censoLabs:act}); notify('Se regresó LABS del censo a como estaba.','ok'); }catch(_){} }},{label:'Ver',fn:()=>{ try{ if(typeof window.__hjmResOpen==='function') window.__hjmResOpen(rid); else notify('El resumen no está disponible.','warn'); }catch(_){} }}],stack:1}); }catch(e){ try{ notify('No se pudo guardar LABS del censo: '+String(e&&e.message||e),'warn'); }catch(_){} } };
     nv=nv.toUpperCase(); if(nv===act) return;
     if(faltan.length||perdidas.length>1){ const x=await edita(nv); if(x) guarda(x); return; }
-    guarda(nv,'LABS del censo actualizado con lo que agregaste.');
+    { const nm=String((f.meta&&f.meta.nombre)||'').trim(); guarda(nv,'LABS del censo'+(nm?' de '+nm:'')+' actualizados con lo que agregaste.'); }
   }
   /* 13.23 · «+» del acceso rápido: abre AL INSTANTE la misma ventana «Agregar», sin abrir ni esperar el resumen.
      El expediente se lee mientras se eligen los archivos; al pulsar «Integrar al resumen» la ventana se cierra y Gemini trabaja en segundo plano.
