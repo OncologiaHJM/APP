@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.58">
+<meta name="application-version" content="14.59">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3122,7 +3122,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.58 · Fecha de publicación: 13.12.26</div>
+  <div class="app-footer-version">Versión 14.59 · Fecha de publicación: 13.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="156">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -19884,31 +19884,31 @@ function auGen(au,dx){ if(!au) return ""; let tx="";
   if(tx) return nm&&nm!==tx?"":tx;
   if(au.gp) return nm==="MASCULINO"?"":"FEMENINO";
   return nm; }
-/* 14.57 · regla de Jaime: la auditoría corre sola en el equipo de cualquier usuario con permiso de editar pacientes, con un tope de 100 conexiones al día por equipo (cada lectura o guardado de un expediente ≈ 2). Cada día avanza un poco, en orden al azar para que los equipos no repitan los mismos expedientes, y nunca vuelve a leer uno ya revisado mientras no cambie. */
-const AU_LS="hjm.auditAuto", AU_TOPE=100, AU_ON=true; let AU_RUN=false;
+/* 14.59 · regla de Jaime: la auditoría corre sola en el equipo de cualquier usuario con permiso de editar pacientes, pero el tope es GLOBAL: 100 turnos al día entre todos los usuarios (cada turno = leer o guardar un expediente ≈ 2 conexiones, o sea ≈ 200 conexiones al día), aunque se conecten 1 o 20 equipos. El servidor (hjmAuditCupo, Codigo.gs 158) lleva la cuenta del día; sin ese servidor no corre. Orden al azar para que los equipos no repitan expedientes; nunca vuelve a leer uno ya revisado mientras no cambie. */
+const AU_LS="hjm.auditAuto", AU_ON=true; let AU_RUN=false;
 function auEst(){ try{ return JSON.parse(localStorage.getItem(AU_LS)||"{}")||{}; }catch(_){ return {}; } }
 async function hjmAuditoria(force){
   if(AU_RUN||!AU_ON||ANA_RUN) return; try{ if(!sessionUserName()||!canPerm("editar_pacientes")||!HJM_STAFF.adscritos.length||!FOLDER||!FOLDER.id||!(DRIVE_FILES||[]).length) return; }catch(_){ return; }
-  const st=auEst(), dia=new Date().toISOString().slice(0,10); if(st.d!==dia){ st.d=dia; st.n=0; } if((st.n||0)+2>AU_TOPE) return; if(!force&&Date.now()-(st.t||0)<20*60000) return;
+  const st=auEst(), dia=new Date().toISOString().slice(0,10); if(st.d!==dia){ st.d=dia; st.n=0; } if(st.sin&&Date.now()-st.sin<3*3600e3) return; if(!force&&Date.now()-(st.t||0)<20*60000) return;
   AU_RUN=true; st.t=Date.now(); const guarda=()=>{ try{ localStorage.setItem(AU_LS,JSON.stringify(st)); }catch(_){} }; guarda();
-  const hay=()=>(st.n||0)+2<=AU_TOPE, gasta=k=>{ st.n=(st.n||0)+k; guarda(); };
+  let pool=0, fin=false; const turno=async()=>{ if(fin) return false; if(pool<=0){ let r=null; try{ r=await gcall("hjmAuditCupo",5); }catch(_){ r=null; } pool=(r&&r.dados)||0; if(pool<=0){ fin=true; st.sin=Date.now(); guarda(); return false; } } pool--; st.n=(st.n||0)+1; guarda(); return true; };
   let nA=0, nG=0;
   const cambios=(f,c)=>{ const m=f.meta||{}, ch={}, q=[];
     if(!String(c.med||"").trim()&&!String(m.adscrito||"").trim()){ const a=auAds(c.au); if(a){ ch.medico=a.n; q.push("adscrito"); if(!String(c.clinica||m.clinica||"").trim()&&a.c){ ch.clinica=a.c; q.push("clínica"); } } }
     if(!String(c.gen||"").trim()){ const g=auGen(c.au,c.patientDx); if(g){ ch.genero=g; q.push("género"); } }
     if(!q.length) return null; ch.autoAsig=q.join(", ")+" · auditoría automática · "+todayStr(); return ch; };
-  const aplica=async(f,c)=>{ const ch=cambios(f,c); if(!ch||!hay()) return; try{ if(hasSelectedPatient()&&expKey(String(($("expediente")||{}).value||""))===expKey(ppExp(f))) return; }catch(_){}
-    gasta(2); const err=await new Promise(res=>{ try{ ppApply(f,ch,{auto:true,quiet:true,done:res}); }catch(e){ res(e); } }); if(err) return;
+  const aplica=async(f,c)=>{ const ch=cambios(f,c); if(!ch) return; try{ if(hasSelectedPatient()&&expKey(String(($("expediente")||{}).value||""))===expKey(ppExp(f))) return; }catch(_){}
+    if(!(await turno())) return; const err=await new Promise(res=>{ try{ ppApply(f,ch,{auto:true,quiet:true,done:res}); }catch(e){ res(e); } }); if(err) return;
     const g2=(DRIVE_FILES||[]).find(x=>x&&x.id===f.id); if(g2&&g2.modified) c.m=String(g2.modified);
     if(ch.medico){ c.med=ch.medico; nA++; } if(ch.clinica) c.clinica=ch.clinica; if(ch.genero){ c.gen=ch.genero; nG++; } pcSave(); };
   try{ const files=uniqueFiles(DRIVE_FILES||[]), byId=new Map(files.map(f=>[f.id,f])), need=[], seen=new Set(), push=id=>{ if(!seen.has(id)&&byId.has(id)){ seen.add(id); need.push(byId.get(id)); } };
-    for(const f of files){ if(!hay()) break; const c=PCACHE[f.id]; if(c&&c.ok&&!c.bad&&c.au&&fresh(f)) await aplica(f,c); }
+    for(const f of files){ if(fin) break; const c=PCACHE[f.id]; if(c&&c.ok&&!c.bad&&c.au&&fresh(f)) await aplica(f,c); }
     files.forEach(f=>{ const c=PCACHE[f.id], m=f.meta||{}; if(c&&fresh(f)&&c.au!==undefined) return; if(c&&fresh(f)&&(!c.ok||c.bad)) return;
       if(!String(m.adscrito||"").trim()||(c&&fresh(f)&&!String(c.gen||"").trim())) push(f.id); });
     try{ const C=(window.__hjmStatsCensos&&window.__hjmStatsCensos())||{}; if(Object.keys(C).length) oncRows().forEach(r=>{ const c=r.id&&PCACHE[r.id]; if(!c||!c.ok||c.au!==undefined||!byId.has(r.id)) return; if(r.dxo||(ONC.group[r.cls.g]&&ONC.group[r.cls.g].cancer&&!ONC_NONSPEC.has(r.cls.t)&&!r.cls.stage)) push(r.id); }); }catch(_){}
     for(let i=need.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [need[i],need[j]]=[need[j],need[i]]; }
-    for(const f of need){ if(!hay()) break; const c0=PCACHE[f.id]; if(c0&&fresh(f)&&c0.au!==undefined) continue;
-      gasta(2); try{ if(c0) c0.m=""; await getEntry(f); }catch(_){ continue; }
+    for(const f of need){ if(fin) break; const c0=PCACHE[f.id]; if(c0&&fresh(f)&&c0.au!==undefined) continue;
+      if(!(await turno())) break; try{ if(c0) c0.m=""; await getEntry(f); }catch(_){ continue; }
       const c=PCACHE[f.id]; if(c&&c.ok&&!c.bad&&c.au) await aplica(f,c); }
     pcSave();
   }catch(_){} finally{ AU_RUN=false; st.t=Date.now(); guarda(); try{ _oncMemo={k:"",v:null}; }catch(_){} try{ if($s("stPacStats")) drawPacStats(); }catch(_){} try{ if(typeof oncRepaint==="function") oncRepaint(); }catch(_){}
