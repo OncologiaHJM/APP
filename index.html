@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.72">
+<meta name="application-version" content="14.74">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -860,6 +860,7 @@ dialog.pop-modal .px{min-width:30px;min-height:30px}
 @media print{dialog.pop-modal{display:none!important}}
 .pop{pointer-events:auto;display:flex;align-items:flex-start;gap:10px;background:#fff;color:#232426;border:1px solid var(--line);border-left:5px solid #3E3E3F;border-radius:10px;padding:11px 10px 11px 12px;box-shadow:0 12px 32px rgba(25,26,29,.30);font-size:14px;font-weight:600;animation:popin .18s ease-out}:where(html[data-theme="dark"]) .pop:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){background:#323232;color:#D8D9DA;border-left:5px solid #848485}
 .pop .pi{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:14px;font-weight:800;line-height:1}
+html body .pop .pi.pi-gm{background:transparent!important;border:0!important;animation:none!important}.pop .pi.pi-gm .gm-ico{width:20px;height:20px;display:block}
 .pop.info .pi{background:none;border:3px solid #D5D7DA;box-sizing:border-box;animation:spin .8s linear infinite}:where(html[data-theme="dark"]) .pop.info .pi:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){border:3px solid #5B5D5F}
 .pop .pm{line-height:1.35;padding-top:1px}
 .pop{flex-wrap:wrap}.pop .pm{flex:1 1 200px}.pop .pa{flex:none;border:1px solid var(--line);font-weight:700;font-size:13px;cursor:pointer}
@@ -3122,8 +3123,8 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.72 · Fecha de publicación: 14.12.26</div>
-  <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="162">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
+  <div class="app-footer-version">Versión 14.74 · Fecha de publicación: 14.12.26</div>
+  <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
 <details id="privacidad" style="max-width:720px;margin:14px auto 0;padding:0 16px;font-size:13.5px;line-height:1.5">
@@ -11911,6 +11912,7 @@ function notify(msg,kind="info",opt={}){
   const ic={ok:"✓",warn:"!",err:"×",info:""}[kind]||"";
   const d=document.createElement("div"); d.className="pop "+kind+(opt.loading?" loading":""); if(opt.loading)d.setAttribute("aria-busy","true"); d.setAttribute("role",kind==="info"?"status":"alert");
   d.innerHTML=`<span class="pi">${ic}</span><span class="pm">${esc(msg)}</span>`;
+  if(opt.gm){ try{ const pi=d.querySelector(".pi"); pi.innerHTML=window.__gmIco?window.__gmIco():""; pi.classList.add("pi-gm"); }catch(_){} }   /* 14.73 · aviso de Gemini con su logo */
   if(opt.messageParts){const pm=d.querySelector(".pm");pm.replaceChildren();opt.messageParts.forEach(part=>{if(part.break){pm.appendChild(document.createElement("br"));return;}if(part.bold){const strong=document.createElement("strong");strong.textContent=part.text;pm.appendChild(strong);}else pm.appendChild(document.createTextNode(part.text));});}
   const actions=[].concat(opt.actions||[],opt.action||[]);
   let actionHost=d;
@@ -16560,6 +16562,7 @@ function cenRenderHist(w){
 /* ===== v3.42 · Estadísticas del censo: cada censo final (y sus ediciones) se registra en el archivo de estadísticas ===== */
 const CEN_VACIO=/^(NINGUN[AO]S?|NADA|N\/?A|NO|NO HAY|NO APLICA|SIN\b.*|0|-+|\.+|X)$/i, cenVacio=t=>{ const v=String(t||"").replace(/\s+/g," ").trim(); return !v||CEN_VACIO.test(v); };
 function cenStatRec(cen,fname,ctx){
+  const cenFilaOk=window.__cenFilaOk||(()=>true);   /* 14.74 · cenFilaOk vive en el bloque de estadísticas (no visible aquí): desde 14.56 «Importar censos ya guardados» fallaba con «cenFilaOk is not defined» */
   const A=cenRevAuto(cen), V=k=>String(cenRevVal(cen,k,A)||"").trim(), n=k=>cenNum(V(k));
   const lst=(key,cnt,two)=>[...Array(cenRevCnt(cen,key,cnt,A))].map((_,i)=>two?{t:V(key+"."+i+".t"),e:V(key+"."+i+".e")}:V(key+"."+i)).filter(x=>two?/[A-ZÁÉÍÓÚÑ]{3,}/i.test(String(x.t||"").replace(/^\s*\d{1,3}\s*[-.:)]*\s*/,"")):!cenVacio(x));
   const ing={},egr={},nt={}; CEN_SRV.forEach(s=>{ ing[s]=n("ing."+s); egr[s]=n("egr."+s); nt[s]=V("nt."+s); });
@@ -17222,7 +17225,8 @@ function pendViewOn(){ return !document.hidden&&document.body.classList.contains
 async function pendPoll(){
   if(PEND_BUSY) return; PEND_BUSY=true;
   try{
-    const all=await pendLista(); if(!Array.isArray(all)) return;
+    return;   /* 14.74 · pendLista vive en otro bloque: desde 13.08 este sondeo fallaba en silencio («pendLista is not defined») y nunca corrió; su trabajo lo hace pendRapido (13.08). Se deja apagado a propósito para no sumar llamadas. */
+    const all=null; if(!Array.isArray(all)) return;
     const live=new Set(all.map(x=>x.id)); Array.from(PEND_SEEN.keys()).forEach(id=>{ if(!live.has(id)) PEND_SEEN.delete(id); });
     const exps=new Set(); all.forEach(x=>{ if(PEND_SEEN.get(x.id)!==x.modified){ const e=pendExpOf(x.name); if(e) exps.add(e); } });
     let changed=false;
@@ -24023,7 +24027,7 @@ try{(function(){
         const txt=await r.text(); let j=null; try{ j=JSON.parse(txt); }catch(_){ last="respuesta no válida del servidor (HTTP "+r.status+"): "+txt.replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim().slice(0,220); throw 0; }
         if(!j.ok){ const er=new Error(j.error||"error"); er.code=j.code; throw er; }
         /* 14.68 · si respondió un modelo de respaldo de Gemini (servidor 163), aviso discreto con el modelo */
-        if(j.ia&&j.ia.respaldo){ try{ (typeof H.toast==="function"?H.toast:toast)("Respondió el modelo de respaldo "+j.ia.respaldo,"El principal no respondió ("+String((j.ia.fallas||[]).join(" · ")).slice(0,160)+")",5000); }catch(_){} }
+        /* 14.73 · regla de Jaime: si responde un modelo de respaldo no se avisa nada; solo se avisa cuando ningún modelo responde */
         return j.data;
       }catch(e){ if(e!==0) throw e; if(i<N-1){ if(job) job.step("Se cortó la conexión con el servidor; reintentando ("+(i+2)+" de 3)…"); await new Promise(r=>setTimeout(r,2500*(i+1))); } }
       finally{ clearTimeout(to); }
@@ -26008,6 +26012,19 @@ try{(function(){
     finally{ Q.run=false; Q.cur=null; qPintar();
       if(Q.refrescar){ Q.refrescar=false; try{ if(typeof loadPatients==='function') setTimeout(()=>{ try{ loadPatients(); }catch(_){} },1500); }catch(_){} } }
   }
+  /* 14.73 · regla de Jaime: si el llenado de la ficha (o el dx IA) falló porque Gemini no respondió, se reintenta UNA sola vez a los 2 min en segundo plano (hjmIaTrasCarga, servidor 169).
+     Aviso corto con el logo de Gemini solo con el resultado: campos llenados, o «No se logró el llenado automático». Sin lista de modelos ni códigos. */
+  function qLlenadoLuego(j,quien,dxTambien){
+    const ex=String(j.exp||'').trim(); if(!ex) return;
+    const est=(j.envios||[]).some(o=>o&&o.est);
+    setTimeout(async()=>{
+      let rr=null; try{ rr=await window.hjmLongCall('hjmIaTrasCarga',Object.assign({exp:ex},dxTambien?{}:{dx:false},est?{est:true}:{})); }catch(_){ rr=null; }
+      try{ if(rr&&rr.dxia&&window.__hjmDxiaRecibe) window.__hjmDxiaRecibe(rr.dxia); }catch(_){}
+      const l=rr&&rr.llenado;
+      if(l&&l.n>0) say('Se llenaron '+l.n+' campo(s) vacío(s) de la ficha de '+quien+'; revísalos.','ok',{gm:true,ms:9000});
+      else if(!l||l.error) say('No se logró el llenado automático de '+quien+'.','warn',{gm:true,ms:7000});
+    },120000);
+  }
   async function qUno(j){
     const quien=j.nombre||('Exp. '+j.exp);
     if(j.pend){ j.creando=true; qPintar(); let f=null; try{ f=await j.pend; }catch(e){ throw new Error('no se pudo crear al paciente ('+String(e&&e.message||e)+')'); } j.creando=false; if(!f) throw new Error('no se pudo crear al paciente.'); j.quick=f.id; if(!j.nombre) j.nombre=String((f.meta&&f.meta.nombre)||'').trim(); qPintar(); }
@@ -26025,7 +26042,8 @@ try{(function(){
     const noEntr=omitidas.length?' No se cargó: '+omitidas.join('; ')+'.':'';
     if(!partes.length){ say((omitidas.length?'No se cargó nada de '+quien+'.':'Nada nuevo para '+quien+': todo lo marcado ya estaba en el expediente.')+noEntr,omitidas.length?'warn':'ok',{ms:omitidas.length?15000:8000}); return; }
     const extra=(r.duplicadas&&r.duplicadas.length?' '+r.duplicadas.length+' ya estaban en el expediente.':'')+((r.fallidos||[]).length?' No se pudieron subir '+r.fallidos.length+'; vuelve a cargar para reintentar.':'');
-    const ll=r.llenado||null, llTxt=ll&&ll.n>0?' Se llenaron '+ll.n+' campo(s) vacío(s) de la ficha con lo que dicen las notas; revísalos.':ll&&ll.error?' No se pudo hacer el llenado automático de la ficha ('+String(ll.error).replace(/\.$/,'')+'); puedes usar «Llenado automático» después.':'';   /* 14.71 · llenado de la ficha en la misma conexión (Codigo.gs 168) */
+    const ll=r.llenado||null, llTxt=ll&&ll.n>0?' Se llenaron '+ll.n+' campo(s) vacío(s) de la ficha con lo que dicen las notas; revísalos.':'';
+    if(ll&&ll.error&&!(ll.n>0)) qLlenadoLuego(j,quien,!!r.dxFallo);   /* 14.73 · Gemini no respondió: se reintenta solo una vez en 2 min, sin aviso largo */   /* 14.71 · llenado de la ficha en la misma conexión (Codigo.gs 168) */
     say('Se cargaron '+partes.join(' y ')+' a '+(r.paciente||quien)+'.'+extra+llTxt+noEntr,((r.fallidos||[]).length||omitidas.length)?'warn':'ok',{ms:omitidas.length?15000:12000});
     try{ if(window.__hjmIngMark) window.__hjmIngMark(r.id||j.quick,r.notas&&j.ingOk?true:null); }catch(_){}
     try{ if(r.notas&&window.__hjmAuNotas) window.__hjmAuNotas(r.id||j.quick,j.envios); }catch(_){}   /* 14.56 · sin adscrito: el que firma las notas cargadas */
