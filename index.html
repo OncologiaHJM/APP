@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.51">
+<meta name="application-version" content="14.52">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3095,7 +3095,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.51 · Fecha de publicación: 13.12.26</div>
+  <div class="app-footer-version">Versión 14.52 · Fecha de publicación: 13.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="155">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -9041,7 +9041,7 @@ const ACCESS_BASE_GROUPS=[
  ['Hospitalizados','',[['ver_hospitalizados','Pestaña Hospitalizados','Lista de pacientes hospitalizados.'],['editar_pendientes','Editar pendientes','Escribir y tachar los pendientes de Hospitalizados.']]],
  ['Pacientes','',[['ver_expedientes','Pestaña Archivo','Buscar entre todos los expedientes.'],['ver_datos','Abrir la hoja de datos','Entrar al paciente y ver su hoja de datos.'],['crear_pacientes','Crear pacientes','Botón «Nuevo Paciente».'],['editar_pacientes','Editar la hoja de datos','Guardar cambios de un paciente.']]],
  ['Censo','',[['ver_censo','Ver censo actual','La pestaña Censo abre el censo en curso.'],['editar_censo','Editar el Censo actual y el reverso',''],['agregar_censo','Agregar pacientes al censo',''],['guardar_censo','Guardar el Censo final',''],['imprimir_censo','Imprimir el censo','']]],
- ['Censos anteriores','',[['ver_censos_archivados','Ver censos anteriores','Ventana de censos guardados. Sin «Ver censo actual», la pestaña Censo abre directo esta ventana.'],['editar_censos_archivados','Editar censos anteriores','']]],
+ ['Censos anteriores','',[['ver_censos_archivados','Ver censos anteriores','Ventana de censos guardados. Sin «Ver censo actual», la pestaña Censo muestra el último censo guardado como si fuera el actual (imprimible); la ventana se abre con el botón «Archivo Censos».'],['editar_censos_archivados','Editar censos anteriores','']]],
  ['Archivo clínico','',[['ver_archivo','Ver el Archivo clínico','Documentos guardados.'],['editar_documentos','Editar documentos guardados',''],['cancelar_documentos','Cancelar documentos','']]],
  ['Documentos clínicos','',[['crear_formatos','Crear solicitudes y formatos oficiales',''],['crear_notas','Crear notas, indicaciones, reportes y altas','']]],
  ['Impresión','',[['imprimir_documentos','Imprimir documentos',''],['imprimir_listas','Imprimir listas','']]],
@@ -9096,7 +9096,7 @@ let CANPERM_MEMO=null;
 function canPerm(key){const sk=(typeof sessionUserName==='function'?sessionUserName():'')+'|'+key;if(CANPERM_MEMO&&CANPERM_MEMO.has(sk))return CANPERM_MEMO.get(sk);if(!CANPERM_MEMO){CANPERM_MEMO=new Map();setTimeout(()=>{CANPERM_MEMO=null;},0);}const r=canPermRaw(key);CANPERM_MEMO.set(sk,r);return r;}
 function canPermRaw(key){try{if(window.__hjmChildFormat)return parent!==window&&parent.sessionUserName()===sessionUserName()&&parent.canPerm(key);const u=userRecord(sessionUserName());if(!u)return false;if(u.tborr==="0"&&isTechAdminRecord(u)&&/borrar|eliminar/.test(key)){const b=u.tipo==='administrativo'?'administrativo':(u.tipo==='adscrito'?'adscrito':'residente');return accessEffective(u,u.admin===true?b+'_admin':b)[key]===true;}return accessEffective(u)[key]===true;}catch(_){return false;}}
 function accessRequire(key){if(canPerm(key))return true;try{notify('Tu usuario no tiene permiso para esta acción.','warn');}catch(_){}return false;}
-function accessViewAllowed(view){return canPerm(({censoActual:'ver_censo',censos:'ver_censos_archivados',cama:'ver_hospitalizados',recientes:'ver_expedientes'})[view]||'ver_datos');}
+function accessViewAllowed(view){if(view==='censoActual'&&canPerm('ver_censos_archivados'))return true;return canPerm(({censoActual:'ver_censo',censos:'ver_censos_archivados',cama:'ver_hospitalizados',recientes:'ver_expedientes'})[view]||'ver_datos');}
 function accessFirstView(){return ['censoActual','cama','recientes','censos'].find(accessViewAllowed)||'';}
 function accessCensusWrite(){return canPerm(CEN.mode==='hist'?'editar_censos_archivados':'editar_censo');}
 function accessPanelTab(tab){if(tab==="err"){const u0=userRecord(sessionUserName());if(u0&&u0.tipo==="administrativo")return false;}if(tab==="ownFiles")return canPerm("crear_notas")||canPerm("crear_formatos");if(tab==="ownStats"){const u=userRecord(sessionUserName());return !!u&&["adscrito","residente"].includes(u.tipo);}return canPerm(({stats:'ver_estadisticas',pac:'ver_estadisticas',err:'ver_errores',idx:'ver_descargas',cmt:'responder_comentarios',usr:'gestionar_usuarios',pend:'administrar_sistema',cfg:'editar_perfil'})[tab]||'administrar_sistema');}
@@ -14340,7 +14340,7 @@ function ppSrvFix(f,changes){ try{ if(!changes||changes.cama===undefined||change
   return String(cur==null?"":cur).trim()?changes:Object.assign({},changes,{servicio:"ONCOLOGÍA"}); }catch(_){ return changes; } }
 try{ document.addEventListener("click",()=>setTimeout(()=>{ try{ ppBandSync(); }catch(_){} },0),true); }catch(_){}
 try{ (function(){ const b=$("bandNew"); if(!b||typeof MutationObserver!=="function") return; let busy=false; new MutationObserver(()=>{ if(busy) return; busy=true; try{ ppBandSync(); }catch(_){} busy=false; }).observe(b,{childList:true,characterData:true,subtree:true}); new MutationObserver(()=>{ try{ ppBandSync(); }catch(_){} }).observe(document.body,{attributes:true,attributeFilter:["class"]}); setInterval(()=>{ try{ ppBandSync(); }catch(_){} },1500); })(); }catch(_){}
-function ppBandSync(){ try{ const b=$("bandNew"); if(!b) return; const on=document.body.classList.contains("qx-on")||PP_VIEW==="cama"||PP_VIEW==="censoActual", lbl=on?"Agregar Paciente":"Nuevo Paciente", t=[...b.childNodes].reverse().find(n=>n.nodeType===3); if(t&&t.textContent!==lbl) t.textContent=lbl; b.title=lbl; }catch(_){} }
+function ppBandSync(){ try{ const b=$("bandNew"); if(!b) return; const on=document.body.classList.contains("qx-on")||PP_VIEW==="cama"||(PP_VIEW==="censoActual"&&canPerm("ver_censo")), lbl=on?"Agregar Paciente":"Nuevo Paciente", t=[...b.childNodes].reverse().find(n=>n.nodeType===3); if(t&&t.textContent!==lbl) t.textContent=lbl; b.title=lbl; }catch(_){} }
 try{ document.addEventListener("change",e=>{ const t=e.target; if(!t||(t.id!=="cama"&&t.id!=="hospOncoChk")) return; setTimeout(()=>{ try{ const c=$("cama"),sv=$("servicio"); if(!c||!sv||String(sv.value||"").trim()) return; if(camaHosp(c.value,($("hospOnco")||{}).value)){ sv.value="ONCOLOGÍA"; sv.dispatchEvent(new Event("input",{bubbles:true})); sv.dispatchEvent(new Event("change",{bubbles:true})); } }catch(_){} },0); },true); }catch(_){}
 function cenFreezeRow(f,sec,ts,camaPrev){
   (async()=>{ try{
@@ -16287,8 +16287,8 @@ try{document.addEventListener("focusout",e=>{ const t=e.target; if(t&&t._ucom){ 
 }catch(e){try{console.error(e);}catch(_){}}
 try{document.addEventListener("keydown",e=>{ if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&(e.key==="z"||e.key==="Z")){ const w=$("cenWrap"); if(!w||w.hidden) return; const ae=document.activeElement; if(ae&&ae.matches&&ae.matches("textarea,input,select,[contenteditable]")) return; if(!cenUndoCount()) return; e.preventDefault(); cenUndo(); } });
 }catch(e){try{console.error(e);}catch(_){}}
-function cenNavSync(){ const p=$("cenPrint"); if(!p) return; let nb=$("cenNavBtn"); if(!nb){ nb=document.createElement("button"); nb.type="button"; nb.id="cenNavBtn"; nb.className="pp-census cen-nav"; p.before(nb); const sb=document.createElement("button"); sb.type="button"; sb.id="cenSendBtn"; sb.className="pp-census cen-send-btn"; sb.hidden=true; nb.before(sb); sb.addEventListener("click",()=>cenSendOpen()); const sv=document.createElement("small"); sv.id="cenSave"; sv.className="cen-savei"; sv.setAttribute("aria-live","polite"); (cenResBar()?cenResBar().parentNode:nb.parentNode).appendChild(sv); nb.addEventListener("click",()=>{ if(CEN.mode==="hist"&&CEN.hist){ CEN.hist=null; CEN.histName=""; CEN.list=null; cenRender(); } else cenListOpen(); }); }
-  const h=CEN.mode==="hist"; nb.innerHTML=h?CEN_ICO_BACK+"Censo actual":CEN_ICO_LST+'<span class="nb2"><b>Archivo</b><b>Censos</b></span>'; nb.title=h?"Volver al censo actual":"Archivo Censos: ver o editar los censos finales ya guardados"; nb.hidden=false;nb.setAttribute("aria-label",h?"Censo actual":"Archivo Censos");
+function cenNavSync(){ const p=$("cenPrint"); if(!p) return; let nb=$("cenNavBtn"); if(!nb){ nb=document.createElement("button"); nb.type="button"; nb.id="cenNavBtn"; nb.className="pp-census cen-nav"; p.before(nb); const sb=document.createElement("button"); sb.type="button"; sb.id="cenSendBtn"; sb.className="pp-census cen-send-btn"; sb.hidden=true; nb.before(sb); sb.addEventListener("click",()=>cenSendOpen()); const sv=document.createElement("small"); sv.id="cenSave"; sv.className="cen-savei"; sv.setAttribute("aria-live","polite"); (cenResBar()?cenResBar().parentNode:nb.parentNode).appendChild(sv); nb.addEventListener("click",()=>{ if(CEN.mode==="hist"&&CEN.hist&&canPerm("ver_censo")){ CEN.hist=null; CEN.histName=""; CEN.list=null; cenRender(); } else cenListOpen(); }); }
+  const h=CEN.mode==="hist", hb=h&&canPerm("ver_censo"); nb.innerHTML=hb?CEN_ICO_BACK+"Censo actual":CEN_ICO_LST+'<span class="nb2"><b>Archivo</b><b>Censos</b></span>'; nb.title=hb?"Volver al censo actual":"Archivo Censos: ver o editar los censos finales ya guardados"; nb.hidden=false;nb.setAttribute("aria-label",hb?"Censo actual":"Archivo Censos");
   const sb2=$("cenSendBtn"); if(sb2){ sb2.innerHTML=CEN_ICO_SAVE+'<span class="cen-action-label">Guardar Censo Final</span>';sb2.setAttribute("aria-label","Guardar Censo Final"); sb2.title="Enviar y guardar el censo final de la guardia"; sb2.hidden=!(CEN.mode==="live"&&cenPeriod().pending)||!canPerm("guardar_censo"); }
   let eb=$("cenEditBtn"); if(!eb){ eb=document.createElement("button"); eb.type="button"; eb.id="cenEditBtn"; eb.className="pp-census cen-edit"; p.before(eb);
     eb.addEventListener("click",async()=>{ if(!CEN.hist) return; if(!CEN.edit){ CEN.edit=true; cenNavSync(); return; } eb.disabled=true; try{ clearTimeout(CEN.hist.t); await CEN.hist.flush(); }catch(_){} eb.disabled=false; CEN.edit=false; cenNavSync(); try{ notify(CEN.hist.err?"No se pudo guardar el censo.":"Cambios guardados en el censo.",CEN.hist.err?"warn":"ok"); }catch(_){} }); }
@@ -16310,7 +16310,7 @@ function cenChipsSync(cen){ const bar=$("cenResBar"); if(!bar) return; const wra
   let lg=$("cenLegend"); if(!lg){ lg=document.createElement("div"); lg.id="cenLegend"; bar.before(lg); } lg.hidden=!live;
   lg.textContent="Para ver o editar un censo anterior, presiona «Archivo Censos».";
   const sv=$("cenSave"); if(sv&&sv.parentNode!==wrap) wrap.appendChild(sv); }
-function cenSetTitle(t,cen){ try{ const h=document.querySelector("#pPanel .pp-head h2"); if(h) h.textContent=t; const pc=$("ppCount"); if(pc) pc.textContent=""; const bar=cenResBar(); if(bar){ bar.hidden=CEN.mode!=="hist"; const i=$("cenRes"); const v=String((cen&&cen.res)||""); if(i&&document.activeElement!==i&&i.value!==v) i.value=v; } cenChipsSync(cen); cenBandSync(true); cenNavSync(); }catch(_){} }
+function cenSetTitle(t,cen){ try{ const h=document.querySelector("#pPanel .pp-head h2"); if(h) h.textContent=t; const pc=$("ppCount"); if(pc) pc.textContent=""; const bar=cenResBar(); if(bar){ bar.hidden=CEN.mode!=="hist"; const i=$("cenRes"); const v=String((cen&&cen.res)||""); if(i&&document.activeElement!==i&&i.value!==v) i.value=v; } cenChipsSync(cen); cenBandSync(canPerm("ver_censo")); cenNavSync(); }catch(_){} }
 const cenResSub=cen=>{ const r=String((cen&&cen.res)||"").trim(); return r?"Residentes de guardia: "+r.split("/").join(" · "):"Residentes de guardia: sin asignar"; };
 function cenResHTML(cen){ return ""; }
 
@@ -16400,9 +16400,23 @@ function cenRender(){
   const w=$("cenWrap"); if(!w) return;
   if(!document.body.classList.contains("pp-browse")||(PP_VIEW!=="censoActual"&&PP_VIEW!=="censos")){ cenShow(false); return; }
   cenShow(true);
-  if(PP_VIEW==="censoActual"&&!CEN.hist) return cenRenderActual(w);
+  if(PP_VIEW==="censoActual"&&!CEN.hist) return canPerm("ver_censo")?cenRenderActual(w):cenRenderUltimo(w);
   if(CEN.hist) return cenRenderHist(w);
   return cenRenderList(w);
+}
+/* 14.52 · regla de Jaime: sin «Ver censo actual», la pestaña Censo muestra el último censo guardado del Archivo de Censos en la misma vista del censo actual (Imprimir Censo igual). «Editar Censo» sale solo con «Editar censos anteriores» y guarda en ESE archivo guardado (CenFile del censo abierto), nunca en el censo en curso. La ventana del archivo solo se abre con el botón «Archivo Censos». Reusa hjmCensoList/hjmCensoRead (sin llamadas nuevas). */
+function cenRenderUltimo(w){
+  CEN.mode="ultimo"; try{ const h=document.querySelector("#pPanel .pp-head h2"); if(h) h.textContent="Censo"; const pc=$("ppCount"); if(pc) pc.textContent=""; cenBandSync(false); cenNavSync(); }catch(_){}
+  const msg=t=>{ if(w._ultMsg!==t||!w.querySelector(".cen-empty")){ w.innerHTML='<div class="cen-empty">'+t+'</div>'; w._ultMsg=t; } w._liveMarkup=null; };
+  if(!canPerm("ver_censos_archivados")){ msg("Tu usuario no tiene permiso para ver censos."); return; }
+  if(CEN._ultBusy){ msg("Cargando el último censo guardado…"); return; }
+  if(CEN._ultErr&&Date.now()-CEN._ultErr.at<30000){ msg(esc(CEN._ultErr.t)); return; }
+  CEN._ultBusy=true; msg("Cargando el último censo guardado…");
+  (async()=>{ try{ const list=await cenList(), fin=(list||[]).filter(x=>/^JCF\d{6}\.json$/i.test(x.name)).map(x=>({x,t:cenFromName(x.name)})).filter(z=>z.t).sort((a,b)=>cenCut(b.t)-cenCut(a.t));
+      if(!fin.length){ CEN._ultErr={at:Date.now(),t:"Aún no hay censos guardados en el Archivo de Censos."}; return; }
+      CEN._ultErr=null; if(PP_VIEW==="censoActual"&&!CEN.hist){ await cenOpenHist(fin[0].x.name); if(!CEN.hist) CEN._ultErr={at:Date.now(),t:"No se pudo abrir el último censo guardado. Se reintentará en unos segundos."}; }
+    }catch(e){ CEN._ultErr={at:Date.now(),t:"No se pudo leer el Archivo de Censos: "+friendly(e)}; }
+    finally{ CEN._ultBusy=false; if(PP_VIEW==="censoActual"&&!CEN.hist) try{ cenRender(); }catch(_){} } })();
 }
 window.hjmLiveInpatients=function(){
  const day=cenPeriod().next, files=cenFiles(day,Date.now());
@@ -16833,7 +16847,7 @@ function cenSetBusy(on){ const b=$("cenPrint"); if(!b) return; b.disabled=!!on; 
 async function cenPrintCurrent(){
   const b=$("cenPrint"); if(!b||b.disabled) return; cenSetBusy(true);
   try{
-    if(PP_VIEW==="censoActual"&&!(CEN.mode==="hist"&&CEN.hist)){ const per=cenPeriod(), Td=per.next, pv=await cenPrevSet(cenDay(Td.y,Td.m,Td.d,-1)); try{ await cenActualEnsure(per); }catch(_){}
+    if(PP_VIEW==="censoActual"&&!(CEN.mode==="hist"&&CEN.hist)&&canPerm("ver_censo")){ const per=cenPeriod(), Td=per.next, pv=await cenPrevSet(cenDay(Td.y,Td.m,Td.d,-1)); try{ await cenActualEnsure(per); }catch(_){}
       let c=cenBuild(Td,Date.now(),{prevSet:pv}), fallos=await cenLoadDatos(c._files.H.concat(c._files.E,c._files.D)); c=cenBuild(Td,Date.now(),{prevSet:pv});
       const act=CEN.act&&CEN.act.obj&&CEN.act.obj.fecha===c.fecha?CEN.act.obj:null; if(act){ c.res=act.res||""; c.rev={f:Object.assign({},(act.rev&&act.rev.f)||{})}; }
       if(fallos) notify("No se pudieron leer "+fallos+" paciente(s): sus datos salen en blanco.","warn");
@@ -17198,7 +17212,7 @@ async function cenRealtime(){
     const ae=document.activeElement; if(ae&&$("ppList")&&$("ppList").contains(ae)&&ae.matches("input,textarea,[contenteditable]")) return;
     CEN_RT_BUSY=true; try{ await listPoll(true); if((++CEN_RT_N)%2===0) await pendPoll(); }catch(_){} finally{ CEN_RT_BUSY=false; } return; }
   if(PP_VIEW==="censos"&&!(CEN.mode==="hist"&&CEN.hist)){ CEN_RT_BUSY=true; try{ await cenSentPoll(); }catch(_){} finally{ CEN_RT_BUSY=false; } return; }
-  if(PP_VIEW!=="censoActual") return;
+  if(PP_VIEW!=="censoActual"||!canPerm("ver_censo")) return;
   CEN_RT_BUSY=true;
   try{
     const dirty=cenDirtyFocus($("cenWrap"));
@@ -17516,7 +17530,7 @@ function cenListDraw(d){
 
 /* Encabezado: en la página Censo, «Nuevo Paciente» pasa a «Agregar Paciente» y abre la ventana de identificación */
 function cenBandSync(on){ const b=$("bandNew"); if(!b) return; const t=[...b.childNodes].reverse().find(n=>n.nodeType===3); const lbl=on?"Agregar Paciente":"Nuevo Paciente"; if(t) t.textContent=lbl; b.title=lbl; b.dataset.cen=on?"1":""; }
-window.addEventListener("click",e=>{ try{ const b=e.target.closest&&e.target.closest("#bandNew"); if(!b) return; if(document.body.classList.contains("qx-on")){ const a=document.querySelector('#qxView [data-qa="add"]'); if(a){ e.stopImmediatePropagation(); e.preventDefault(); a.click(); } return; } if(document.body.classList.contains("pp-browse")&&typeof PP_VIEW!=="undefined"&&PP_VIEW==="censoActual"){ e.stopImmediatePropagation(); e.preventDefault(); cenAddOpen(); } else if(document.body.classList.contains("pp-browse")&&typeof PP_VIEW!=="undefined"&&PP_VIEW==="cama"){ e.stopImmediatePropagation(); e.preventDefault(); hospAddOpen(); } }catch(_){} },true);
+window.addEventListener("click",e=>{ try{ const b=e.target.closest&&e.target.closest("#bandNew"); if(!b) return; if(document.body.classList.contains("qx-on")){ const a=document.querySelector('#qxView [data-qa="add"]'); if(a){ e.stopImmediatePropagation(); e.preventDefault(); a.click(); } return; } if(document.body.classList.contains("pp-browse")&&typeof PP_VIEW!=="undefined"&&PP_VIEW==="censoActual"&&canPerm("ver_censo")){ e.stopImmediatePropagation(); e.preventDefault(); cenAddOpen(); } else if(document.body.classList.contains("pp-browse")&&typeof PP_VIEW!=="undefined"&&PP_VIEW==="cama"){ e.stopImmediatePropagation(); e.preventDefault(); hospAddOpen(); } }catch(_){} },true);
 try{$("bandNew").addEventListener("click",e=>{ if(!document.body.classList.contains("qx-on")&&document.body.classList.contains("pp-browse")&&PP_VIEW==="censoActual"&&$("bandNew").dataset.cen==="1"){ e.stopImmediatePropagation(); e.preventDefault(); cenAddOpen(); } },true);
 }catch(e){try{console.error(e);}catch(_){}}
 
@@ -22934,7 +22948,7 @@ function accessMark(el,allowed){if(el&&el.classList.contains('access-hidden')===
 function accessApply(){
  if(!sessionUserName())return;const mark=(selector,key)=>document.querySelectorAll(selector).forEach(e=>accessMark(e,typeof key==='boolean'?key:canPerm(key)));
  document.querySelectorAll('[data-pff-key]').forEach(e=>accessMark(e,accessCanOpenFormat(e.dataset.pffKey)));for(const [v,key]of Object.entries({censoActual:'ver_censo',censos:'ver_censos_archivados',cama:'ver_hospitalizados',recientes:'ver_expedientes'}))mark('[data-pp-view="'+v+'"]',v==='censoActual'?(canPerm('ver_censo')||canPerm('ver_censos_archivados')):key);
- mark('#datos,#secNav','ver_datos');mark('#bandNew,#btnClear,[data-pp-new]','crear_pacientes');mark('#archiveOpen,[data-pqa="file"],[data-cenfile]','ver_archivo');mark('[data-pqa="resumen"]','ver_resumen');mark('[data-pp-formats]',canPerm('crear_formatos')||canPerm('crear_notas'));mark('[data-cenkb]',accessCensusWrite()||canPerm('ver_datos'));mark('#cenNavBtn','ver_censos_archivados');mark('#cenSendBtn','guardar_censo');mark('#cenEditBtn','editar_censos_archivados');mark('#cenPrint','imprimir_censo');mark('#ppCensus','imprimir_listas');mark('#hjmFab,#hjmChat','ver_comentarios');mark('#cfgStats',canPerm('ver_estadisticas')||accessPanelTab('ownStats'));mark('[data-tab="stats"],[data-tab="pac"]','ver_estadisticas');mark('[data-tab="usr"]','gestionar_usuarios');mark('[data-tab="pend"]','administrar_sistema');mark('[data-tab="idx"]','ver_descargas');mark('[data-tab="err"]','ver_errores');mark('[data-tab="cmt"]','responder_comentarios');
+ mark('#datos,#secNav','ver_datos');mark('#bandNew,#btnClear,[data-pp-new]','crear_pacientes');mark('#archiveOpen,[data-pqa="file"],[data-cenfile]','ver_archivo');mark('[data-pqa="resumen"]','ver_resumen');mark('[data-pp-formats]',canPerm('crear_formatos')||canPerm('crear_notas'));mark('[data-cenkb]',accessCensusWrite()||canPerm('ver_datos'));mark('#cenNavBtn','ver_censos_archivados');mark('#cenSendBtn','guardar_censo');mark('#cenEditBtn','editar_censos_archivados');mark('#cenPrint',canPerm('imprimir_censo')||(CEN.mode==='hist'&&!!CEN.hist&&canPerm('ver_censos_archivados')));mark('#ppCensus','imprimir_listas');mark('#hjmFab,#hjmChat','ver_comentarios');mark('#cfgStats',canPerm('ver_estadisticas')||accessPanelTab('ownStats'));mark('[data-tab="stats"],[data-tab="pac"]','ver_estadisticas');mark('[data-tab="usr"]','gestionar_usuarios');mark('[data-tab="pend"]','administrar_sistema');mark('[data-tab="idx"]','ver_descargas');mark('[data-tab="err"]','ver_errores');mark('[data-tab="cmt"]','responder_comentarios');
  document.querySelectorAll('[data-fmt]').forEach(e=>accessMark(e,accessCanOpenFormat(e.dataset.fmt)));document.querySelectorAll('[data-clinical]').forEach(e=>accessMark(e,canPerm('crear_notas')||canPerm('editar_documentos')));
  mark('#clinicalSaveTop','crear_notas');mark('#clinicalEditTop',canPerm(clinicalEditing[currentClinical]?'editar_documentos':'crear_notas'));mark('#clinicalPrintTop,#clinicalBlankTop,#btnPrint,#btnPrintBlank','imprimir_documentos');if(current)mark('#btnSaveFmt',accessFormatCreateCap(current));mark('#btnEditFmt',canPerm(loadedFormatRecord()?'editar_documentos':accessFormatCreateCap(current)));mark('#clinicalRecentList,#recPanel','ver_archivo');mark('#postopReportCard [data-postop="create"]','crear_notas');mark('#postopReportCard [data-postop="edit"],#postopReportCard [data-postop="update"]','editar_documentos');
  const ro=!canPerm(typeof LOADED_EXP!=='undefined'&&LOADED_EXP?'editar_pacientes':'crear_pacientes');document.querySelectorAll('#datos>fieldset').forEach(e=>{if(e.disabled!==ro)e.disabled=ro;});document.querySelectorAll('#ppList .pp-pt').forEach(e=>{e.readOnly=!canPerm('editar_pendientes');});document.querySelectorAll('#ppList .pp-pc,#ppList .pp-px').forEach(e=>{e.disabled=!canPerm('editar_pendientes');});
@@ -22948,7 +22962,8 @@ try{(()=>{
  let slowT=0;new MutationObserver(ms=>{if(ms.every(m=>quiet(m.target))){clearTimeout(slowT);slowT=setTimeout(schedule,900);return;}schedule();}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
  document.addEventListener('click',e=>{const t=e.target.closest?.('button,[data-pp-view],[data-ar],[data-section-go]');if(!t)return;let cap=null;
   const id=t.id;cap=({bandNew:'crear_pacientes',btnClear:'crear_pacientes',cenSendBtn:'guardar_censo',cenNavBtn:'ver_censos_archivados',cenPrint:'imprimir_censo',ppCensus:'imprimir_listas',btnPrint:'imprimir_documentos',btnPrintBlank:'imprimir_documentos',clinicalPrintTop:'imprimir_documentos',clinicalBlankTop:'imprimir_documentos'})[id];
-  if(t.dataset.ppView==='censoActual'&&!canPerm('ver_censo')&&canPerm('ver_censos_archivados')){e.preventDefault();e.stopImmediatePropagation();try{cenListOpen();}catch(_){}return;}
+  if(t.dataset.ppView==='censoActual'&&!canPerm('ver_censo')&&canPerm('ver_censos_archivados')){try{if(PP_VIEW!=='censoActual'&&CEN.hist&&!CEN.edit&&!CEN.hist.pending()){CEN.hist=null;CEN.histName='';}}catch(_){}return;}
+  if(id==='cenPrint'&&CEN.mode==='hist'&&CEN.hist&&canPerm('ver_censos_archivados'))cap=null;
   if(t.dataset.ppView&&!accessViewAllowed(t.dataset.ppView)){e.preventDefault();e.stopImmediatePropagation();return;}if(t.matches('[data-new]')&&t.closest('#dlgCenAdd'))cap='crear_pacientes';if(t.dataset.ar)cap=({view:'editar_documentos',ver:'ver_archivo',print:'imprimir_documentos',del:'borrar_documentos',cancel:'cancelar_documentos',restore:'restaurar_documentos'})[t.dataset.ar];if(t.dataset.fmt&&!accessCanOpenFormat(t.dataset.fmt))cap=accessFormatCreateCap(t.dataset.fmt);if(t.dataset.sectionGo&&!accessCanOpenFormat(t.dataset.sectionGo))cap=accessFormatCreateCap(t.dataset.sectionGo);
   if(cap&&!accessRequire(cap)){e.preventDefault();e.stopImmediatePropagation();}
  },true);schedule();
@@ -23257,7 +23272,7 @@ try{(function(){
   const norm=c=>String(c==null?"":c).trim().toUpperCase().replace(/\s+/g," "), ek=v=>cenEk(v);
   let busy=false, lastT=0;
   window.cenHojaSync=async function(force){
-    if(busy||(!force&&Date.now()-lastT<45000)) return; if(typeof accessCensusWrite!=="function"||!accessCensusWrite()) return;
+    if(busy||(!force&&Date.now()-lastT<45000)) return; if(typeof accessCensusWrite!=="function"||!accessCensusWrite()||!canPerm("editar_censo")) return;
     if(!Array.isArray(DRIVE_FILES)||!DRIVE_FILES.length) return;
     busy=true; lastT=Date.now();
     try{
@@ -26028,7 +26043,7 @@ try{(function(){
   }
   function ponerAlDia(){ try{ if(window.CEN) CEN.listAt=0; }catch(_){} setTimeout(()=>{ try{ window.cenHojaSync&&window.cenHojaSync(true); }catch(_){} },1500); }
   const pref=()=>{ try{ return localStorage.getItem('hjmPrefCargarCenso')!=='0'; }catch(_){ return true; } };
-  function sync(){ const sg=$('cenSeg'), tb=sg&&sg.parentNode; let b=$('btnCarCenso'); const ver=tec()&&pref()&&!!sg&&!sg.hidden;
+  function sync(){ const sg=$('cenSeg'), tb=sg&&sg.parentNode; let b=$('btnCarCenso'); const ver=tec()&&pref()&&!!sg&&!sg.hidden&&(typeof canPerm!=='function'||canPerm('ver_censo'));
     if(!b){ if(!tb) return; b=document.createElement('button'); b.type='button'; b.id='btnCarCenso'; b.className='gm-fill cc-open'; b.title='Carga un censo desde su hoja de Google Sheets: se copia verificado, se revisa que cuadre y se pone al día a los pacientes'; b.innerHTML=ico()+'<span>Cargar censo</span>'; b.addEventListener('click',e=>{ e.preventDefault(); abrir(); }); }
     if(tb&&b.parentNode!==tb) tb.insertBefore(b,sg);
     if(b.hidden!==!ver) b.hidden=!ver; }
