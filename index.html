@@ -372,7 +372,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.49">
+<meta name="application-version" content="14.50">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3071,7 +3071,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.48 · Fecha de publicación: 13.12.26</div>
+  <div class="app-footer-version">Versión 14.50 · Fecha de publicación: 13.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="147">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -19776,6 +19776,11 @@ function drawPacStats(){
   let totalBytes=0,totalNotes=0,totalOrders=0;
   for(const f of files){
     add("all",f);
+    /* 14.50 · regla de Jaime: registrados / con Nota de Ingreso o Primera Vez / con cualquier nota. Usa la marca meta.nk de la lista (igual que Academia y «Pacientes creados sin nota de ingreso»: i = ingreso, h = Primera Vez, Historia Clínica vieja o Resumen Sesión) y, para «cualquier nota», también las notas ya leídas del expediente. Sin llamadas nuevas */
+    {const nk=f.meta&&f.meta.nk, cc=fresh(f)&&PCACHE[f.id], hasNk=typeof nk==="string";
+     if(hasNk&&/[ih]/.test(nk))add("admNote",f);
+     if((hasNk&&nk)||(cc&&cc.ok&&cc.nn>0))add("anyNote",f);
+     if(!hasNk)add("noMark",f);}
     const elapsed=now-fileTime(f), bed=String(f.meta?.cama||"").trim();
     if(bed&&!isCE(bed))add("bed",f);
     if(elapsed<=864e5)add("day",f);
@@ -19822,8 +19827,13 @@ function drawPacStats(){
     const max=Math.max(1,...entries.map(([,key])=>count(key)));
     return '<section><h3>'+title+'</h3>'+ (entries.map(([label,key])=>`<button type="button" class="frow pac-bar" ${attr(key,title+" · "+label)}><span>${esc(label)}</span><span class="bar"><i style="width:${100*count(key)/max}%"></i></span><b>${count(key)}</b></button>`).join("")||'<div class="st-msg">Sin datos.</div>')+'</section>';
   }
-  host.innerHTML='<h3>Pacientes en Drive</h3><div class="st-kpis">'+
-    tile("all","Pacientes (archivos)")+tile("bed","Con cama asignada")+tile("day","Editados en 24 h")+tile("week","Editados en 7 días")+tile("old","Sin editar +30 días")+tile("withDocs","Con notas en Drive (ingreso, evolución, comité, indicaciones u otro documento)")+tile("noDocs","Sin ninguna nota ni documento")+(count("unread")?tile("unread",ANA_RUN?"Expedientes leyéndose… (las cifras se completan al terminar)":"Expedientes sin leer"):"")+
+  const pct=k=>files.length?Math.round(100*count(k)/files.length)+"% del total":"";
+  host.innerHTML='<h3>Pacientes en Drive</h3><div class="st-kpis pac-3k">'+
+    kpi(count("all"),"Pacientes registrados (con archivo)","",attr("all","Pacientes registrados (con archivo)"))+
+    kpi(count("admNote"),"Con Nota de Ingreso o Nota de Primera Vez",pct("admNote"),attr("admNote","Con Nota de Ingreso o Nota de Primera Vez"))+
+    kpi(count("anyNote"),"Con cualquier nota (ingreso, primera vez, evolución, sesión, comité…)",pct("anyNote"),attr("anyNote","Con cualquier nota"))+
+    '</div>'+(count("noMark")?`<p class="st-msg">${count("noMark")} archivo(s) aún sin marca de notas del servidor: no cuentan como «con Nota de Ingreso o Primera Vez» (en «cualquier nota» cuentan si ya se leyeron con notas).</p>`:"")+'<div class="st-kpis">'+
+    tile("bed","Con cama asignada")+tile("day","Editados en 24 h")+tile("week","Editados en 7 días")+tile("old","Sin editar +30 días")+tile("withDocs","Con notas en Drive (ingreso, evolución, comité, indicaciones u otro documento)")+tile("noDocs","Sin ninguna nota ni documento")+(count("unread")?tile("unread",ANA_RUN?"Expedientes leyéndose… (las cifras se completan al terminar)":"Expedientes sin leer"):"")+
     tile("size","Tamaño promedio por archivo · total "+kb(totalBytes),count("size")?kb(totalBytes/count("size")):"—")+'</div><div class="st-grid2">'+
     chart("staff","Pacientes por adscrito")+chart("clinic","Pacientes por clínica")+chart("age","Por grupo etario")+chart("resident","Residentes con más pacientes (top 6)",6)+chart("gender","Por género")+chart("admission","Ingresos por mes (últimos 6)")+'</div><div class="st-kpis">'+
     tile("noStaff","Sin médico asignado")+tile("notes","Notas guardadas",totalNotes)+tile("orders","Indicaciones guardadas",totalOrders)+tile("month","Editados en 30 días")+'</div>'+
