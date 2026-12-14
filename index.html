@@ -372,7 +372,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.41">
+<meta name="application-version" content="14.42">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3048,7 +3048,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.41 · Fecha de publicación: 13.12.26</div>
+  <div class="app-footer-version">Versión 14.42 · Fecha de publicación: 13.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="147">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -14032,16 +14032,16 @@ function njCrearAuto(b){
   try{ if(typeof window.__hjmColaCrear==="function") h=window.__hjmColaCrear(exp,nom,prom); }catch(_){}
   prom.then(res=>{ njCrearBtn(bk,null);
     if(res&&res.rev){ const r=res.rev, mot=r.dudas.join("; "), abrir=async()=>{ try{
-        /* 14.41 · regla de Jaime: «Revisar» deja la lista donde estaba (no cambia a Hospitalizados ni mueve el fondo) y arriba de la ventana dice por qué no se creó solo */
+        /* 14.42 · regla de Jaime: «Revisar» deja la lista donde estaba (no cambia a Hospitalizados ni mueve el fondo); el motivo va solo en el mini aviso inferior */
         window.__njVolver={y:window.scrollY,ts:Date.now()};
-        const p=Object.assign({},r.p,{_auto:true}), t0=Date.now();
-        const pon=()=>{ const d=document.getElementById("dlgCenAdd"), hd=d&&d.open&&d.querySelector(".ca-head"); if(!hd){ if(Date.now()-t0<8000) setTimeout(pon,120); return; } d.querySelectorAll(".ca-njwhy").forEach(x=>x.remove()); const w=document.createElement("div"); w.className="ca-njwhy"; w.setAttribute("role","note"); w.innerHTML="<b>No se creó en automático</b><span>"+esc(mot.charAt(0).toUpperCase()+mot.slice(1))+". Revisa los datos antes de crearlo.</span>"; hd.after(w); };
-        setTimeout(pon,60);
+        const p=Object.assign({},r.p,{_auto:true});
         if(r.p._k===r.lastK&&typeof window.cenCrearDesdeCenso==="function") await window.cenCrearDesdeCenso(p); else if(typeof window.cenCrearHist==="function") await window.cenCrearHist(p);
         if(r.sexo){ const g=document.getElementById("genero"); if(g&&!g.value){ g.value=r.sexo; g.dispatchEvent(new Event("input",{bubbles:true})); g.dispatchEvent(new Event("change",{bubbles:true})); } }
       }catch(e){ try{ console.error(e); }catch(_){} } };
-      if(typeof window.__hjmColaRevisar==="function") window.__hjmColaRevisar(exp,nom||r.p.nombre,mot.charAt(0).toUpperCase()+mot.slice(1),abrir);
-      else try{ notify("Exp. "+exp+": debe revisarse para crearse ("+mot+").","warn",{persist:true,actions:[{label:"Omitir",fn:()=>{}},{label:"Revisar",fn:abrir}]}); }catch(_){} return; }
+      /* 14.42 · «Descartar» (antes Omitir): igual que el botón Descartar del renglón, lo manda al final de la lista */
+      const desc=async()=>{ try{ NJ_DESC=await gcall("hjmNjDescartar",exp,"",false)||{}; try{ renderPP(); }catch(_){} try{ notify("Expediente "+exp+" descartado: pasó al final de la lista.","ok",{actions:[{label:"Deshacer",fn:async()=>{ try{ NJ_DESC=await gcall("hjmNjDescartar",exp,"",true)||{}; renderPP(); }catch(_){} }}]}); }catch(_){} }catch(err){ try{ notify("No se pudo descartar: "+(err&&err.message||err),"error"); }catch(_){} } };
+      if(typeof window.__hjmColaRevisar==="function") window.__hjmColaRevisar(exp,nom||r.p.nombre,"No se creó solo: "+mot,abrir,desc);
+      else try{ notify("Exp. "+exp+": no se creó solo ("+mot+").","warn",{persist:true,actions:[{label:"Descartar",fn:desc},{label:"Revisar",fn:abrir}]}); }catch(_){} return; }
     const y0=window.scrollY; try{ renderPP(); }catch(_){} requestAnimationFrame(()=>{ try{ if(Math.abs(window.scrollY-y0)>2) window.scrollTo(0,y0); }catch(_){} }); },
     err=>{ njCrearBtn(bk,null); try{ notify("No se pudo crear al paciente "+exp+": "+(err&&err.message||err),"error",{ms:12000}); }catch(_){} });
 }
@@ -25654,12 +25654,12 @@ try{(function(){
         if(k&&!(DRIVE_FILES||[]).some(f=>{ try{ return expKey(expOf(f))===k; }catch(_){ return false; } })) qCrea(pr,ex,m.nombre); } }catch(_){}
       return pr; }; g1.__qCrea=true; window.gcall=g1; } }catch(_){}
   function qEl(){ let el=$('idCola'); if(!el){ el=document.createElement('div'); el.id='idCola'; el.setAttribute('role','status'); el.setAttribute('aria-live','polite'); el.setAttribute('popover','manual'); document.body.appendChild(el); }
-    if(!el.__rv){ el.__rv=1; el.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-icrv]'); if(!b) return; e.preventDefault(); e.stopPropagation(); const r=Q.rev.get(b.dataset.exp); Q.rev.delete(b.dataset.exp); qPintar(); if(r&&b.dataset.icrv==='r') setTimeout(()=>{ try{ r.fn(); }catch(_){} },30); }); }
+    if(!el.__rv){ el.__rv=1; el.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-icrv]'); if(!b) return; e.preventDefault(); e.stopPropagation(); const r=Q.rev.get(b.dataset.exp); Q.rev.delete(b.dataset.exp); qPintar(); if(r&&b.dataset.icrv==='r') setTimeout(()=>{ try{ r.fn(); }catch(_){} },30); if(r&&b.dataset.icrv==='o'&&r.desc) setTimeout(()=>{ try{ r.desc(); }catch(_){} },30); }); }
     return el; }
   /* 14.39 · «Crear» de censos sin archivo: los que esperan su turno salen «En fila para crear»; los que tienen una duda salen «Debe revisarse para crearse» con Omitir / Revisar */
   window.__hjmColaCrear=function(exp,nombre,prom){ const k=String(exp||'').trim(), p={exp:k,nombre:String(nombre||'').trim(),espera:true}; Q.pend.set(k,p); Q.crea.add(prom);
     const fin=()=>{ Q.crea.delete(prom); if(Q.pend.get(k)===p) Q.pend.delete(k); qPintar(); }; Promise.resolve(prom).then(fin,fin); qPintar(); return {inicia(){ p.espera=false; qPintar(); }}; };
-  window.__hjmColaRevisar=function(exp,nombre,motivo,fn){ const k=String(exp||'').trim(); Q.rev.set(k,{exp:k,nombre:String(nombre||'').trim(),motivo:String(motivo||''),fn}); qPintar(); };
+  window.__hjmColaRevisar=function(exp,nombre,motivo,fn,desc){ const k=String(exp||'').trim(); Q.rev.set(k,{exp:k,nombre:String(nombre||'').trim(),motivo:String(motivo||''),fn,desc}); qPintar(); };
   function qPintar(){ try{
     const el=qEl(), c=Q.cur, cola=Q.jobs, pend=[...Q.pend.values()];
     if(!c&&!cola.length&&!pend.length&&!Q.rev.size){ el.classList.remove('on'); try{ if(el.matches(':popover-open')) el.hidePopover(); }catch(_){} return; }
@@ -25670,7 +25670,7 @@ try{(function(){
     pv.filter(p=>!p.espera).forEach(p=>{ h+=`<div class="ic-l"><span class="ic-g">${ico()}</span><span class="ic-t"><b>Creando paciente</b> · ${nm(p)}</span><span class="ic-sp" aria-hidden="true"></span></div>`; });
     if(pe.length) h+=`<div class="ic-q">En fila para crear (${pe.length}): ${pe.map(nm).join(', ')}</div>`;
     if(cola.length) h+=`<div class="ic-q">En espera (${cola.length}): ${cola.map(nm).join(', ')}</div>`;
-    Q.rev.forEach(r=>{ h+=`<div class="ic-l ic-rv"><span class="ic-g">${ico()}</span><span class="ic-t"><b>Debe revisarse para crearse</b> · ${nm(r)}<small title="${E(r.motivo)}">${E(r.motivo)}</small></span><span class="ic-bt"><button type="button" data-icrv="o" data-exp="${E(r.exp)}">Omitir</button><button type="button" class="ic-ok" data-icrv="r" data-exp="${E(r.exp)}">Revisar</button></span></div>`; });
+    Q.rev.forEach(r=>{ h+=`<div class="ic-l ic-rv"><span class="ic-g">${ico()}</span><span class="ic-t"><b>Debe revisarse para crearse</b> · ${nm(r)}<small title="${E(r.motivo)}">${E(r.motivo)}</small></span><span class="ic-bt"><button type="button" data-icrv="o" data-exp="${E(r.exp)}" title="Pasa al final de la lista de pendientes">Descartar</button><button type="button" class="ic-ok" data-icrv="r" data-exp="${E(r.exp)}">Revisar</button></span></div>`; });
     if(el.innerHTML!==h) el.innerHTML=h; el.classList.add('on');
     try{ if(!el.matches(':popover-open')) el.showPopover(); if(window.__hjmAvisosArriba) window.__hjmAvisosArriba(); }catch(_){}
   }catch(_){} }
