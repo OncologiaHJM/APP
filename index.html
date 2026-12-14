@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.67">
+<meta name="application-version" content="14.69">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3122,7 +3122,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.67 · Fecha de publicación: 14.12.26</div>
+  <div class="app-footer-version">Versión 14.69 · Fecha de publicación: 14.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="162">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -3885,6 +3885,7 @@ dialog.res-dlg::backdrop,dialog.res-add::backdrop{background:rgba(15,25,40,.45)}
 .res-dlg .res-ed ul{margin:2px 0 6px;padding-left:22px}
 .res-dlg .res-ed li{margin:2px 0}
 .res-dlg .res-ed strong{font-weight:750}
+.res-dlg .res-ed .res-ef{margin-top:6px}
 .res-dlg .res-sep{display:flex;align-items:center;gap:10px;margin:18px 0 8px;font:800 12px system-ui,sans-serif;letter-spacing:.06em;color:#5b6b80;user-select:none;-webkit-user-select:none}:where(html[data-theme="dark"]) .res-dlg .res-sep:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){color:#A6AFBB}
 .res-dlg .res-sep::before,.res-dlg .res-sep::after{content:'';flex:1;height:1px;background:#d9e1eb}:where(html[data-theme="dark"]) .res-dlg .res-sep:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *))::before,:where(html[data-theme="dark"]) .res-dlg .res-sep:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *))::after{background:#393E45}
 .res-dlg .res-ed.res-lab{min-height:3em}
@@ -24012,6 +24013,8 @@ try{(function(){
         catch(e){ last=ctl.signal.aborted?(ia?"el servidor tardó más de 5 minutos":"el servidor tardó más de 3 minutos"):"no hubo respuesta del servidor ("+String(e&&e.message||e)+")"; throw 0; }
         const txt=await r.text(); let j=null; try{ j=JSON.parse(txt); }catch(_){ last="respuesta no válida del servidor (HTTP "+r.status+"): "+txt.replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim().slice(0,220); throw 0; }
         if(!j.ok){ const er=new Error(j.error||"error"); er.code=j.code; throw er; }
+        /* 14.68 · si respondió un modelo de respaldo de Gemini (servidor 163), aviso discreto con el modelo */
+        if(j.ia&&j.ia.respaldo){ try{ (typeof H.toast==="function"?H.toast:toast)("Respondió el modelo de respaldo "+j.ia.respaldo,"El principal no respondió ("+String((j.ia.fallas||[]).join(" · ")).slice(0,160)+")",5000); }catch(_){} }
         return j.data;
       }catch(e){ if(e!==0) throw e; if(i<N-1){ if(job) job.step("Se cortó la conexión con el servidor; reintentando ("+(i+2)+" de 3)…"); await new Promise(r=>setTimeout(r,2500*(i+1))); } }
       finally{ clearTimeout(to); }
@@ -26253,7 +26256,7 @@ try{(function(){
   const S={open:false,busy:false,exp:'',prev:null,dirty:false,t:0,files:[]};
   /* texto ⇄ HTML: **negritas**, viñetas «- » y renglones */
   const inl=t=>E(t).replace(/==(am|az|mo|na|ve|gr|ro|ca):(.+?)==/g,'<mark class="rm-$1">$2</mark>').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/==/g,'').replace(/(^|[\s(>])(am|az|mo|na|ve|gr|ro|ca):([^\s<,;.()][^<,;.()\n]{0,70}?)(?=[,;.()]|<|$)/g,'$1<mark class="rm-$2">$3</mark>').replace(/(^|[\s(>])(?:am|az|mo|na|ve|gr|ro|ca):(?=[^\s<])/g,'$1');
-  function toHTML(md){ const out=[]; let ul=null; String(md||'').replace(/\r/g,'').split('\n').forEach(l=>{ const m=/^\s*[-•*]\s+(.*)$/.exec(l); if(m&&!/^\s*\*\*/.test(l)){ (ul=ul||[]).push('<li>'+inl(m[1])+'</li>'); return; } if(ul){ out.push('<ul>'+ul.join('')+'</ul>'); ul=null; } out.push('<div>'+(l.trim()?inl(l):'<br>')+'</div>'); }); if(ul) out.push('<ul>'+ul.join('')+'</ul>'); return out.join(''); }
+  function toHTML(md){ const out=[]; let ul=null; String(md||'').replace(/\r/g,'').split('\n').forEach(l=>{ const m=/^\s*[-•*]\s+(.*)$/.exec(l); if(m&&!/^\s*\*\*/.test(l)){ (ul=ul||[]).push('<li>'+inl(m[1])+'</li>'); return; } if(ul){ out.push('<ul>'+ul.join('')+'</ul>'); ul=null; } out.push('<div'+(/^\s*\*\*EF (inicial|actual)\b/i.test(l)?' class="res-ef" style="margin-top:6px"':'')+'>'+(l.trim()?inl(l):'<br>')+'</div>'); }); if(ul) out.push('<ul>'+ul.join('')+'</ul>'); return out.join(''); }
   function nodeMd(n){ if(n.nodeType===3) return n.nodeValue.replace(/ /g,' '); if(n.nodeType!==1) return ''; if(n.classList&&n.classList.contains('dxia-q')) return ''; const tg=n.tagName, kids=()=>[...n.childNodes].map(nodeMd).join('');
     if(tg==='BR') return '\n';
     if(tg==='MARK'){ const c=(/rm-(am|az|mo|na|ve|gr|ro|ca)/.exec(n.className)||[])[1]||'am', t=kids().replace(/==/g,''); return t.split('\n').map(x=>x.trim()?'=='+c+':'+x+'==':x).join('\n'); }
