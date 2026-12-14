@@ -372,7 +372,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.47">
+<meta name="application-version" content="14.48">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3048,7 +3048,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.47 · Fecha de publicación: 13.12.26</div>
+  <div class="app-footer-version">Versión 14.48 · Fecha de publicación: 13.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="147">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -14028,6 +14028,9 @@ async function njConsenso(exp,opt){
   const Fd=window.__cenFecha||(v=>T(v)), fn=njModa(R.map(r=>Fd(r.fnac)).filter(v=>{ const m=/^(\d{2})\.(\d{2})\.(\d{2})$/.exec(v); return m&&+m[1]>=1&&+m[1]<=31&&+m[2]>=1&&+m[2]<=12; }));
   if(fn.length>1){ const nd=fn.slice(1).reduce((a,o)=>a+o.n,0); if(fn[0].n<2*nd) dudas.push("la fecha de nacimiento no coincide entre censos ("+fn.slice(0,3).map(o=>o.v).join(" / ")+")"); }
   const dx=njModa(H.map(h=>h.dx).concat(R.map(r=>T(r.dx))).filter(v=>!vac(v)));
+  /* 14.48 · regla de Jaime: que el diagnóstico no quede sin clasificar en el perfil oncológico. Entre los diagnósticos de sus censos (del más repetido al menos) se usa el primero que el clasificador reconoce como un tumor concreto; si ninguno, el más repetido */
+  { const OC=window.HJM_ONCO, NS=new Set(["bnEst","cup","met","sinSitio","carcinomatosis","unk","sd"]), ok=v=>{ try{ const c=OC.classify(v); return !!(OC.group[c.g]&&OC.group[c.g].cancer&&!NS.has(c.t)); }catch(_){ return false; } };
+    if(OC&&dx.length&&!ok(dx[0].v)){ const i=dx.findIndex(o=>ok(o.v)); if(i>0) dx.unshift(dx.splice(i,1)[0]); } }
   const ads=njModa(R.map(r=>T(r.adsRaw||r.ads))), cl=njModa(R.map(r=>T((Array.isArray(r.cf)&&r.cf[0])||r.clin)));
   const p=Object.assign({},ult,{exp:T(ult.exp)||exp,nombre:top?T(top.v):T(ult.nombre),fnac:fn[0]?fn[0].v:"",dx:dx[0]?T(dx[0].v):T(ult.dx),adsRaw:ads[0]?ads[0].v:T(ult.adsRaw||ult.ads),clin:cl[0]?cl[0].v:T(ult.clin)});
   if(cl[0]) p.cf=[cl[0].v];
@@ -14044,6 +14047,7 @@ function njEncolar(exp,nom,bulk){
   const bk=njKey(exp), CQ=window.__njCola; if(!bk||CQ.st[bk]||(window.__njBusy&&window.__njBusy.has(bk))) return null;
   if(uniqueFiles(DRIVE_FILES||[]).some(f=>njKey(expOf(f))===bk)){ if(!bulk){ try{ notify("El expediente "+exp+" ya tiene archivo en la app.","info",{ms:4000}); }catch(_){} try{ renderPP(); }catch(_){} } return null; }
   njCrearBtn(bk,"En fila…"); let h=null;
+  if(bulk){ window.__njNoPausa=window.__njNoPausa||new Set(); window.__njNoPausa.add(bk.toUpperCase()); }
   const prom=CQ.p.catch(()=>{}).then(async()=>{ if(bulk&&CQ.stop) return {cancel:true}; njCrearBtn(bk,"Creando…"); try{ if(h&&h.inicia) h.inicia(); }catch(_){}
     if(uniqueFiles(DRIVE_FILES||[]).some(f=>njKey(expOf(f))===bk)) return {ya:true};
     const r=await njConsenso(exp); if(r.dudas.length) return {rev:r};
@@ -14054,7 +14058,7 @@ function njEncolar(exp,nom,bulk){
       await desc("Mismo paciente que el Exp. "+r.unir.e+" ("+r.unir.n+" censos contra "+r.unir.yo+")"); return {f,unido:r.unir}; }
     const f=await njIngAuto(r.p,exp,{genero:r.sexo}); if(!f) throw new Error("faltan datos en el censo"); return {f}; });
   CQ.p=prom.catch(()=>{});
-  try{ if(typeof window.__hjmColaCrear==="function") h=window.__hjmColaCrear(exp,nom,prom); }catch(_){}
+  try{ if(typeof window.__hjmColaCrear==="function") h=window.__hjmColaCrear(exp,nom,prom,bulk); }catch(_){}
   prom.then(res=>{ njCrearBtn(bk,null); if(res&&res.cancel) return;
     if(res&&res.unido&&!bulk){ try{ notify(res.unido.tipo==="archivo"?"Exp. "+exp+" es el mismo paciente que el Exp. "+res.unido.e+", que ya tiene archivo: no se creó otro y pasó al final de la lista.":"Exp. "+exp+" es el mismo paciente que el Exp. "+res.unido.e+" (aparece en más censos): se creó con el "+res.unido.e+" y este pasó al final de la lista.","ok",{ms:9000}); }catch(_){} }
     if(res&&res.rev){ njRevSet(exp,res.rev.dudas.join("; ")); if(bulk) return; }   /* 14.47 · la discordancia queda en el renglón del paciente (Descartar / Revisar), ya no en el mini aviso */
@@ -14082,14 +14086,16 @@ async function njRevDesc(exp,b){ if(b) b.disabled=true;
 document.addEventListener("click",e=>{ const t=e.target.closest&&e.target.closest("[data-njrvd],[data-njrvr]"); if(!t) return; e.preventDefault(); e.stopPropagation(); if(t.disabled) return;
   if(t.dataset.njrvr) njRevAbrir(t.dataset.njrvr,t); else njRevDesc(t.dataset.njrvd,t); },true);
 /* 14.44 · regla de Jaime: «Crear todos» crea en automático a todos los pendientes de la lista, uno por uno, con las mismas reglas que «Crear» (consenso de censos, unificación de expedientes). Los que tienen una duda real se quedan en el mini aviso inferior (Descartar / Revisar). De 50 en 50 con 20 s de pausa entre tandas; «Detener» lo para y al volver a presionar sigue con los que faltan (no duplica: antes de cada uno revisa si ya tiene archivo y el servidor rechaza un expediente repetido). Cada censo se lee una sola vez y se reutiliza para todos. Sin Gemini. */
-function njTodosBtn(){ const B=window.__njCola.bulk; document.querySelectorAll("[data-njtodos]").forEach(x=>{ const t=B&&B.run?(window.__njCola.stop?"Deteniendo…":"Detener · "+B.hecho+" de "+B.tot):"Crear todos"; if(x.textContent!==t) x.textContent=t; x.disabled=!!(B&&B.run&&window.__njCola.stop); }); }
+function njTodosBtn(){ const B=window.__njCola.bulk; document.querySelectorAll("[data-njtodos]").forEach(x=>{ const t=B&&B.run?(window.__njCola.stop?"Deteniendo…":"Detener · "+B.hecho+" de "+B.tot):"Crear todos"; if(x.textContent!==t) x.textContent=t; x.disabled=!!(B&&B.run&&window.__njCola.stop); }); try{ window.__hjmColaPintar&&window.__hjmColaPintar(); }catch(_){} }
 async function njCrearTodos(){ const CQ=window.__njCola;
   if(CQ.bulk&&CQ.bulk.run){ CQ.stop=true; njTodosBtn(); return; }
   if(typeof accessRequire==="function"&&!accessRequire("crear_pacientes")) return;
   let L=[]; try{ const RV=njRevAll(); L=ppNoJsonList().rows.filter(x=>!CQ.st[njKey(x.e)]&&!RV[njKey(x.e)]); }catch(_){}
   if(!L.length){ try{ notify("No hay pacientes pendientes por crear.","info",{ms:4000}); }catch(_){} return; }
   CQ.stop=false; const B=CQ.bulk={run:true,tot:L.length,hecho:0,cre:0,uni:0,rev:0,err:0}; njTodosBtn();
-  try{ for(let i=0;i<L.length;i++){ if(CQ.stop) break; const x=L[i], p=njEncolar(x.e,x.nom||"",true);
+  try{ for(let i=0;i<L.length;i++){ if(CQ.stop) break;
+      while(!CQ.stop&&window.__hjmColaOcupada&&window.__hjmColaOcupada()){ if(!B.espera){ B.espera=true; njTodosBtn(); } await new Promise(r=>setTimeout(r,1500)); } if(B.espera){ B.espera=false; njTodosBtn(); }
+      const x=L[i], p=njEncolar(x.e,x.nom||"",true);
       if(p){ try{ const r=await p; if(r&&r.rev) B.rev++; else if(r&&r.unido) B.uni++; else if(r&&r.f) B.cre++; }catch(_){ B.err++; } }
       B.hecho++; njTodosBtn();
       if(B.hecho%50===0&&i+1<L.length&&!CQ.stop){ const t0=Date.now(); while(Date.now()-t0<20000&&!CQ.stop) await new Promise(r=>setTimeout(r,500)); } } }
@@ -25702,20 +25708,25 @@ try{(function(){
   async function qEsperaCrear(){ let n=0; while(Q.crea.size&&n++<20){ Q.pausa=true; qPintar(); await Promise.race([Promise.allSettled([...Q.crea]),new Promise(r=>setTimeout(r,90000))]); } Q.pausa=false; }
   try{ const g0=window.gcall; if(typeof g0==='function'&&!g0.__qCrea){ const g1=function(fn,...a){ const pr=g0.apply(this,[fn,...a]);
       try{ if(fn==='hjmSave'&&/^JCF/i.test(String(a[1]||''))&&!/\.nota-/i.test(String(a[1]||''))){ const m=JSON.parse(a[3]||'{}'), ex=String(m.exp||'').trim(), k=ex&&expKey(ex);
+        if(window.__njNoPausa&&window.__njNoPausa.has(String(ex).replace(/[^0-9A-Za-z]/g,'').replace(/^0+/,'').toUpperCase())) return pr;   /* 14.48 · «Crear todos» no pausa las cargas de notas */
         if(k&&!(DRIVE_FILES||[]).some(f=>{ try{ return expKey(expOf(f))===k; }catch(_){ return false; } })) qCrea(pr,ex,m.nombre); } }catch(_){}
       return pr; }; g1.__qCrea=true; window.gcall=g1; } }catch(_){}
   function qEl(){ let el=$('idCola'); if(!el){ el=document.createElement('div'); el.id='idCola'; el.setAttribute('role','status'); el.setAttribute('aria-live','polite'); el.setAttribute('popover','manual'); document.body.appendChild(el); }
     if(!el.__rv){ el.__rv=1; el.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-icrv]'); if(!b) return; e.preventDefault(); e.stopPropagation(); const r=Q.rev.get(b.dataset.exp); Q.rev.delete(b.dataset.exp); qPintar(); if(r&&b.dataset.icrv==='r') setTimeout(()=>{ try{ r.fn(); }catch(_){} },30); if(r&&b.dataset.icrv==='o'&&r.desc) setTimeout(()=>{ try{ r.desc(); }catch(_){} },30); }); }
     return el; }
   /* 14.39 · «Crear» de censos sin archivo: los que esperan su turno salen «En fila para crear»; los que tienen una duda salen «Debe revisarse para crearse» con Omitir / Revisar */
-  window.__hjmColaCrear=function(exp,nombre,prom){ const k=String(exp||'').trim(), p={exp:k,nombre:String(nombre||'').trim(),espera:true}; Q.pend.set(k,p); Q.crea.add(prom);
+  window.__hjmColaCrear=function(exp,nombre,prom,sinPausa){ const k=String(exp||'').trim(), p={exp:k,nombre:String(nombre||'').trim(),espera:true}; Q.pend.set(k,p); if(!sinPausa) Q.crea.add(prom);
     const fin=()=>{ Q.crea.delete(prom); if(Q.pend.get(k)===p) Q.pend.delete(k); qPintar(); }; Promise.resolve(prom).then(fin,fin); qPintar(); return {inicia(){ p.espera=false; qPintar(); }}; };
+  /* 14.48 · «Crear todos» cede el paso: espera mientras haya una carga de notas tuya en curso o en fila; su avance sale en este mismo mini aviso */
+  window.__hjmColaOcupada=()=>!!(Q.cur||Q.jobs.length); window.__hjmColaPintar=()=>qPintar();
   window.__hjmColaRevisar=function(exp,nombre,motivo,fn,desc){ const k=String(exp||'').trim(); Q.rev.set(k,{exp:k,nombre:String(nombre||'').trim(),motivo:String(motivo||''),fn,desc}); qPintar(); };
   function qPintar(){ try{
     const el=qEl(), c=Q.cur, cola=Q.jobs, pend=[...Q.pend.values()];
-    if(!c&&!cola.length&&!pend.length&&!Q.rev.size){ el.classList.remove('on'); try{ if(el.matches(':popover-open')) el.hidePopover(); }catch(_){} return; }
+    const BK=window.__njCola&&window.__njCola.bulk&&window.__njCola.bulk.run?window.__njCola.bulk:null;
+    if(!c&&!cola.length&&!pend.length&&!Q.rev.size&&!BK){ el.classList.remove('on'); try{ if(el.matches(':popover-open')) el.hidePopover(); }catch(_){} return; }
     const nm=j=>E(j.nombre||('Exp. '+j.exp));
     let h='';
+    if(BK) h+=`<div class="ic-l"><span class="ic-g">${ico()}</span><span class="ic-t"><b>${window.__njCola.stop?'Deteniendo «Crear todos»':BK.espera?'Crear todos en pausa, primero tus notas':'Creando todos'}</b> · ${BK.hecho} de ${BK.tot}${BK.cre?` <em>${BK.cre} creados</em>`:''}</span>${(c||pend.length)?'':'<span class="ic-sp" aria-hidden="true"></span>'}</div>`;
     if(c) h+=`<div class="ic-l"><span class="ic-g">${ico()}</span><span class="ic-t"><b>${c.creando?'Creando paciente':Q.pausa?'En pausa, primero se crea el paciente nuevo':'Cargando notas'}</b> · ${nm(c)}${c.tot>1?` <em>${c.paso}/${c.tot} links</em>`:''}${c.reint?' <em>reintentando…</em>':''}</span><span class="ic-sp" aria-hidden="true"></span></div>`;
     const pv=pend.filter(p=>!c||p.exp!==c.exp), pe=pv.filter(p=>p.espera);
     pv.filter(p=>!p.espera).forEach(p=>{ h+=`<div class="ic-l"><span class="ic-g">${ico()}</span><span class="ic-t"><b>Creando paciente</b> · ${nm(p)}</span><span class="ic-sp" aria-hidden="true"></span></div>`; });
