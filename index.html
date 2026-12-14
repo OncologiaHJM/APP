@@ -372,7 +372,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.46">
+<meta name="application-version" content="14.47">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3048,7 +3048,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.46 · Fecha de publicación: 13.12.26</div>
+  <div class="app-footer-version">Versión 14.47 · Fecha de publicación: 13.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="147">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -4609,6 +4609,10 @@ dialog#dlgCenAdd .ca-njwhy{display:flex;flex-direction:column;gap:2px;margin:8px
 dialog#dlgCenAdd .ca-njwhy b{font-weight:800}
 html[data-theme="dark"] dialog#dlgCenAdd .ca-njwhy{border-color:#6B5426;background:#3A3020;color:#F2D49B}
 .pp-nj>summary>.pp-nj-todos-b{float:right;margin:0 0 4px 12px}
+.pp-nj-rvm{display:block;margin-top:3px;font-size:11.5px;line-height:1.3;color:#8A5300;white-space:normal}
+.pp-nj-rvm b{font-weight:700}
+tr.pp-nj-rv>td{background:rgba(242,177,52,.10)}
+html[data-theme="dark"] .pp-nj-rvm{color:#F2C37A}
 @media print{#idCola{display:none!important}}
 @media (max-width:520px){#idCola{max-width:calc(100vw - 150px)}}
 /* Agenda (Quirófano y Comité): mismos colores de acción */
@@ -13922,22 +13926,25 @@ function ppNoJsonList(){ let C={}; try{ C=(window.__hjmStatsCensos&&window.__hjm
   const all0=[...M.values()], D=NJ_DESC||{}; all0.forEach(x=>{ x.tier=njTier(x.dx); x.prio=!!(lim6&&x.last>=lim6&&x.n>3); });
   const all=all0.filter(njValido).sort((a,b)=>(b.prio-a.prio)||(a.prio&&b.prio?(a.tier-b.tier):0)||b.last.localeCompare(a.last)||String(a.nom).localeCompare(String(b.nom))); PP_NJ_BAD=all0.length-all.length;
   const SIG=window.__hjmSinIng, sinOf=x=>{ try{ return !!(SIG&&SIG.state("e_"+njKey(x.e)).sin); }catch(_){ return false; } };   /* 13.18 · «Sin ingreso»: del paciente, para todos (_SIN_INGRESO_HJM.json, clave e_<expediente>) */
-  return {rows:all.filter(x=>!D[njKey(x.e)]&&!sinOf(x)),desc:all.filter(x=>D[njKey(x.e)]&&!sinOf(x)),sin:all.filter(sinOf),lastK}; }
+  const RV=njRevAll(); all.forEach(x=>{ const r=RV[njKey(x.e)]; x.rev=r?r.m:""; });
+  return {rows:all.filter(x=>!D[njKey(x.e)]&&!sinOf(x)).sort((a,b)=>(!!b.rev)-(!!a.rev)),desc:all.filter(x=>D[njKey(x.e)]&&!sinOf(x)),sin:all.filter(sinOf),lastK}; }
 function ppNoJsonHTML(){ njDescLoad(); const {rows,desc,sin,lastK}=ppNoJsonList();
   const kf=k=>k?k.slice(8)+"."+k.slice(5,7)+"."+k.slice(2,4):"", SIG=!!window.__hjmSinIng;
   let ING=false, ic=""; try{ ING=typeof window.__hjmIngresoDocPara==="function"&&canPerm("cargar_ingreso"); if(ING&&window.__gmIco) ic=window.__gmIco(); }catch(_){}
   /* 13.18 · Nadie sale de la lista: pendientes arriba; descartados y «Sin ingreso» al final, atenuados, con su etiqueta y «Volver a mostrar» */
   const row=(x,kind)=>{ const d=kind==="d"?((NJ_DESC||{})[njKey(x.e)]||{}):null, tag=kind==="s"?'<span class="pp-nj-tag" title="No tiene nota de ingreso en el Drive; no necesita cargarse">Sin ingreso'+(SIG?`<button type="button" class="pp-nj-tx" data-njsinx="${esc(x.e)}" aria-label="Quitar la etiqueta «Sin ingreso»" title="Quitar «Sin ingreso»: vuelve a la lista de pendientes">×</button>`:"")+'</span>':kind==="d"?`<span class="pp-nj-tag" title="Descartado${d&&d.por?" por "+esc(d.por):""}">Descartado</span>`:"";
     const cq=(window.__njCola&&window.__njCola.st[njKey(x.e)])||"";   /* 14.39 · «Crear» en fila o creando */
-    const acc=kind==="p"?`<button type="button" class="pp-nj-b${cq?" nj-busy":""}" data-njcrear="${esc(x.e)}" data-njk="${x.last}"${cq?' disabled aria-busy="true"':""}>${cq||"Crear"}</button>${ING?(()=>{ const bz=!!(window.__njBusy&&window.__njBusy.has(njKey(x.e))); return `<button type="button" class="pp-nj-ing${bz?" nj-busy":""}" data-njing="${esc(x.e)}" data-njk="${x.last}"${bz?' disabled aria-busy="true"':""} title="Crea al paciente con los datos del censo (sin hospitalizar) y abre la ventana para pegar el link de su nota de ingreso">${ic}<span>${bz?"Creando…":"Cargar ingreso"}</span></button>`; })():""}${SIG?`<button type="button" class="pp-nj-x" data-njsin="${esc(x.e)}" title="Marcar que no tiene nota de ingreso en el Drive: pasa al final con la etiqueta «Sin ingreso»">Sin ingreso</button>`:""}<button type="button" class="pp-nj-x" data-njdesc="${esc(x.e)}" title="Descartar: pasa al final de la lista (sin nombre, sin nota de ingreso, expediente mal escrito o duplicado)">Descartar</button>`
+    const rv=kind==="p"&&x.rev?`<small class="pp-nj-rvm" title="${esc(x.rev)}"><b>No se creó solo:</b> ${esc(x.rev)}</small>`:"";
+    const acc=kind==="p"&&x.rev?`<button type="button" class="pp-nj-x" data-njrvd="${esc(x.e)}" title="Quita el aviso y lo manda al final de la lista">Descartar</button><button type="button" class="pp-nj-b pp-nj-rvr" data-njrvr="${esc(x.e)}" title="Abre la ventana para crearlo a mano, ya llenada con los datos de los censos">Revisar</button>`:kind==="p"?`<button type="button" class="pp-nj-b${cq?" nj-busy":""}" data-njcrear="${esc(x.e)}" data-njk="${x.last}"${cq?' disabled aria-busy="true"':""}>${cq||"Crear"}</button>${ING?(()=>{ const bz=!!(window.__njBusy&&window.__njBusy.has(njKey(x.e))); return `<button type="button" class="pp-nj-ing${bz?" nj-busy":""}" data-njing="${esc(x.e)}" data-njk="${x.last}"${bz?' disabled aria-busy="true"':""} title="Crea al paciente con los datos del censo (sin hospitalizar) y abre la ventana para pegar el link de su nota de ingreso">${ic}<span>${bz?"Creando…":"Cargar ingreso"}</span></button>`; })():""}${SIG?`<button type="button" class="pp-nj-x" data-njsin="${esc(x.e)}" title="Marcar que no tiene nota de ingreso en el Drive: pasa al final con la etiqueta «Sin ingreso»">Sin ingreso</button>`:""}<button type="button" class="pp-nj-x" data-njdesc="${esc(x.e)}" title="Descartar: pasa al final de la lista (sin nombre, sin nota de ingreso, expediente mal escrito o duplicado)">Descartar</button>`
       :kind==="s"?`<button type="button" class="pp-nj-b pp-nj-vm" data-njsinx="${esc(x.e)}">Volver a mostrar</button>`:`<button type="button" class="pp-nj-b pp-nj-vm" data-njundo="${esc(x.e)}">Volver a mostrar</button>`;
-    return `<tr class="${kind==="p"?(x.last===lastK?"on":""):"dsc"}"><td>${kf(x.last)}${kind==="p"&&x.last===lastK?" <em>actual</em>":""}</td><td>${kf(x.first)}</td><td title="${esc(x.nom||"")}"><span class="pp-nj-nmw"><span class="pp-nj-nm">${esc(x.nom||"—")}</span>${tag}</span></td><td><span class="pp-nj-ex">${typeof ppCpyHTML==="function"?ppCpyHTML():""}<span data-sel>${esc(x.e)}</span></span></td><td title="${esc(x.cama||"")}">${esc(x.cama||"")}</td><td>${esc(x.srv&&x.srv!=="OTRO"?x.srv:"—")}</td><td>${x.n}</td><td class="pp-nj-acc"><div class="pp-nj-btns">${acc}</div></td></tr>`; };
-  const extra=[desc.length?desc.length+" descartados":"",sin.length?sin.length+" sin ingreso":""].filter(Boolean).join(" · ");
+    return `<tr class="${kind==="p"?(x.last===lastK?"on":"")+(x.rev?" pp-nj-rv":""):"dsc"}"><td>${kf(x.last)}${kind==="p"&&x.last===lastK?" <em>actual</em>":""}</td><td>${kf(x.first)}</td><td title="${esc(x.nom||"")}"><span class="pp-nj-nmw"><span class="pp-nj-nm">${esc(x.nom||"—")}</span>${tag}</span>${rv}</td><td><span class="pp-nj-ex">${typeof ppCpyHTML==="function"?ppCpyHTML():""}<span data-sel>${esc(x.e)}</span></span></td><td title="${esc(x.cama||"")}">${esc(x.cama||"")}</td><td>${esc(x.srv&&x.srv!=="OTRO"?x.srv:"—")}</td><td>${x.n}</td><td class="pp-nj-acc"><div class="pp-nj-btns">${acc}</div></td></tr>`; };
+  const nRv=rows.filter(x=>x.rev).length;
+  const extra=[nRv?nRv+" por revisar arriba":"",desc.length?desc.length+" descartados":"",sin.length?sin.length+" sin ingreso":""].filter(Boolean).join(" · ");
   /* 13.21 · de 10 en 10: con más de mil renglones la página se alentaba; el orden (pendientes, descartados, sin ingreso) no cambia */
   const todo=[...rows.map(x=>[x,"p"]),...desc.map(x=>[x,"d"]),...sin.map(x=>[x,"s"])], lim=Math.max(10,PP_NJ_LIM), vis=todo.slice(0,lim), resta=todo.length-vis.length;
   const mas=resta>0?`<div class="pp-nj-more"><button type="button" class="pp-nj-b" data-njmore>Ver ${Math.min(10,resta)} más</button><small>Mostrando ${vis.length} de ${todo.length}</small></div>`:(todo.length>10?`<div class="pp-nj-more"><small>Mostrando los ${todo.length}</small><button type="button" class="pp-nj-b" data-njmenos>Ver menos</button></div>`:"");
   const malos=PP_NJ_BAD?` · ${PP_NJ_BAD} ${PP_NJ_BAD===1?"renglón del censo que no es paciente se ocultó":"renglones del censo que no son pacientes se ocultaron"}`:"";
-  return `<details class="pp-nj" ${PP_NJ_OPEN?"open":""} ontoggle="PP_NJ_OPEN=this.open"><summary>${rows.length?(()=>{ const BK=window.__njCola&&window.__njCola.bulk, on=!!(BK&&BK.run); return `<button type="button" class="pp-nj-b pp-nj-todos-b" data-njtodos title="Crea solos a los ${rows.length} pendientes con los datos de los censos, de 50 en 50. Los que tengan una duda quedan en el aviso de abajo para revisar.">${on?"Detener · "+BK.hecho+" de "+BK.tot:"Crear todos"}</button>`; })():""}<b>${rows.length}</b> pacientes en censos sin archivo en la app <small>· solo administrador técnico · primero estancias de más de 3 días en los últimos 6 meses por prioridad de diagnóstico, luego del más reciente al más antiguo${extra?" · "+extra+" al final":""}${malos}</small></summary><div class="pp-nj-s"><table class="pp-nj-t pp-nj-tc"><colgroup><col class="c-u"><col class="c-p"><col class="c-nm"><col class="c-ex"><col class="c-cm"><col class="c-cl"><col class="c-n"><col class="c-ac"></colgroup><thead><tr><th>Último censo</th><th>Primer censo</th><th>Paciente</th><th>Expediente</th><th>Cama</th><th>Clínica</th><th>Censos</th><th></th></tr></thead><tbody>${vis.map(([x,k])=>row(x,k)).join("")}</tbody></table>${mas}</div></details>`; }
+  return `<details class="pp-nj" ${PP_NJ_OPEN?"open":""} ontoggle="PP_NJ_OPEN=this.open"><summary>${rows.length?(()=>{ const BK=window.__njCola&&window.__njCola.bulk, on=!!(BK&&BK.run); return `<button type="button" class="pp-nj-b pp-nj-todos-b" data-njtodos title="Crea solos a los ${rows.length} pendientes con los datos de los censos, de 50 en 50. Los que tengan una duda quedan en el aviso de abajo para revisar.">${on?"Detener · "+BK.hecho+" de "+BK.tot:"Crear todos"}</button>`; })():""}<b>${rows.length}</b> pacientes en censos sin archivo en la app <small>· solo administrador técnico · primero estancias de más de 3 días en los últimos 6 meses por prioridad de diagnóstico, luego del más reciente al más antiguo${extra?" · "+extra.replace(/^(\d+ por revisar arriba)( · )?/,(m,a,b)=>a+(b?" · ":"")):""}${[desc.length,sin.length].some(Boolean)?" al final":""}${malos}</small></summary><div class="pp-nj-s"><table class="pp-nj-t pp-nj-tc"><colgroup><col class="c-u"><col class="c-p"><col class="c-nm"><col class="c-ex"><col class="c-cm"><col class="c-cl"><col class="c-n"><col class="c-ac"></colgroup><thead><tr><th>Último censo</th><th>Primer censo</th><th>Paciente</th><th>Expediente</th><th>Cama</th><th>Clínica</th><th>Censos</th><th></th></tr></thead><tbody>${vis.map(([x,k])=>row(x,k)).join("")}</tbody></table>${mas}</div></details>`; }
 document.addEventListener("click",e=>{ const t=e.target.closest&&e.target.closest("[data-njmore],[data-njmenos]"); if(!t) return; e.preventDefault(); e.stopPropagation();
   PP_NJ_LIM=t.hasAttribute("data-njmore")?Math.max(10,PP_NJ_LIM)+10:10; try{ renderPendingPanels(); }catch(_){ try{ renderPP(); }catch(__){} } },true);
 document.addEventListener("click",e=>{ const t=e.target.closest&&e.target.closest("[data-njsin],[data-njsinx]"); if(!t) return; e.preventDefault(); e.stopPropagation();
@@ -14050,28 +14057,36 @@ function njEncolar(exp,nom,bulk){
   try{ if(typeof window.__hjmColaCrear==="function") h=window.__hjmColaCrear(exp,nom,prom); }catch(_){}
   prom.then(res=>{ njCrearBtn(bk,null); if(res&&res.cancel) return;
     if(res&&res.unido&&!bulk){ try{ notify(res.unido.tipo==="archivo"?"Exp. "+exp+" es el mismo paciente que el Exp. "+res.unido.e+", que ya tiene archivo: no se creó otro y pasó al final de la lista.":"Exp. "+exp+" es el mismo paciente que el Exp. "+res.unido.e+" (aparece en más censos): se creó con el "+res.unido.e+" y este pasó al final de la lista.","ok",{ms:9000}); }catch(_){} }
-    if(res&&res.rev){ const r=res.rev, mot=r.dudas.join("; "), abrir=async()=>{ try{
-        /* 14.42 · regla de Jaime: «Revisar» deja la lista donde estaba (no cambia a Hospitalizados ni mueve el fondo); el motivo va solo en el mini aviso inferior */
-        window.__njVolver={y:window.scrollY,ts:Date.now()};
-        const p=Object.assign({},r.p,{_auto:true});
-        if(r.p._k===r.lastK&&typeof window.cenCrearDesdeCenso==="function") await window.cenCrearDesdeCenso(p); else if(typeof window.cenCrearHist==="function") await window.cenCrearHist(p);
-        if(r.sexo){ const g=document.getElementById("genero"); if(g&&!g.value){ g.value=r.sexo; g.dispatchEvent(new Event("input",{bubbles:true})); g.dispatchEvent(new Event("change",{bubbles:true})); } }
-      }catch(e){ try{ console.error(e); }catch(_){} } };
-      /* 14.42 · «Descartar» (antes Omitir): igual que el botón Descartar del renglón, lo manda al final de la lista */
-      const desc=async()=>{ try{ NJ_DESC=await gcall("hjmNjDescartar",exp,"",false)||{}; try{ renderPP(); }catch(_){} try{ notify("Expediente "+exp+" descartado: pasó al final de la lista.","ok",{actions:[{label:"Deshacer",fn:async()=>{ try{ NJ_DESC=await gcall("hjmNjDescartar",exp,"",true)||{}; renderPP(); }catch(_){} }}]}); }catch(_){} }catch(err){ try{ notify("No se pudo descartar: "+(err&&err.message||err),"error"); }catch(_){} } };
-      if(typeof window.__hjmColaRevisar==="function") window.__hjmColaRevisar(exp,nom||r.p.nombre,"No se creó solo: "+mot,abrir,desc);
-      else try{ notify("Exp. "+exp+": no se creó solo ("+mot+").","warn",{persist:true,actions:[{label:"Descartar",fn:desc},{label:"Revisar",fn:abrir}]}); }catch(_){} return; }
+    if(res&&res.rev){ njRevSet(exp,res.rev.dudas.join("; ")); if(bulk) return; }   /* 14.47 · la discordancia queda en el renglón del paciente (Descartar / Revisar), ya no en el mini aviso */
+    else if(res&&(res.f||res.unido||res.ya)) njRevSet(exp,null);
     if(bulk&&CQ.bulk&&CQ.bulk.hecho%10) return;
     const y0=window.scrollY; try{ renderPP(); }catch(_){} requestAnimationFrame(()=>{ try{ if(Math.abs(window.scrollY-y0)>2) window.scrollTo(0,y0); }catch(_){} }); },
     err=>{ njCrearBtn(bk,null); if(!bulk) try{ notify("No se pudo crear al paciente "+exp+": "+(err&&err.message||err),"error",{ms:12000}); }catch(_){} });
   return prom;
 }
+/* 14.47 · regla de Jaime: los pacientes con discordancia se quedan en la lista «censos sin archivo», arriba, con el motivo y «Descartar» / «Revisar». Se recuerdan en este equipo (localStorage) hasta que se crean o se descartan. Revisar abre la ventana de crear paciente ya llenada; Descartar quita el aviso y lo manda al final */
+const NJ_REV_K="hjm.njRev";
+function njRevAll(){ try{ return JSON.parse(localStorage.getItem(NJ_REV_K)||"{}")||{}; }catch(_){ return {}; } }
+function njRevSet(exp,mot){ const R=njRevAll(), k=njKey(exp); if(!k) return; if(mot) R[k]={m:String(mot).slice(0,400),ts:Date.now()}; else if(R[k]) delete R[k]; else return; try{ localStorage.setItem(NJ_REV_K,JSON.stringify(R)); }catch(_){} }
+async function njRevAbrir(exp,b){ if(b){ b.disabled=true; b.textContent="Abriendo…"; }
+  try{ const r=await njConsenso(exp); window.__njVolver={y:window.scrollY,ts:Date.now()};
+    const p=Object.assign({},r.p,{_auto:true});
+    if(r.p._k===r.lastK&&typeof window.cenCrearDesdeCenso==="function") await window.cenCrearDesdeCenso(p); else if(typeof window.cenCrearHist==="function") await window.cenCrearHist(p);
+    if(r.sexo){ const g=document.getElementById("genero"); if(g&&!g.value){ g.value=r.sexo; g.dispatchEvent(new Event("input",{bubbles:true})); g.dispatchEvent(new Event("change",{bubbles:true})); } }
+  }catch(e){ try{ notify("No se pudo abrir: "+(e&&e.message||e),"error"); }catch(_){} }
+  finally{ if(b&&b.isConnected){ b.disabled=false; b.textContent="Revisar"; } } }
+async function njRevDesc(exp,b){ if(b) b.disabled=true;
+  try{ NJ_DESC=await gcall("hjmNjDescartar",exp,"",false)||{}; njRevSet(exp,null); try{ renderPP(); }catch(_){}
+    try{ notify("Expediente "+exp+" descartado: pasó al final de la lista.","ok",{actions:[{label:"Deshacer",fn:async()=>{ try{ NJ_DESC=await gcall("hjmNjDescartar",exp,"",true)||{}; renderPP(); }catch(_){} }}]}); }catch(_){} }
+  catch(err){ if(b) b.disabled=false; try{ notify("No se pudo descartar: "+(err&&err.message||err),"error"); }catch(_){} } }
+document.addEventListener("click",e=>{ const t=e.target.closest&&e.target.closest("[data-njrvd],[data-njrvr]"); if(!t) return; e.preventDefault(); e.stopPropagation(); if(t.disabled) return;
+  if(t.dataset.njrvr) njRevAbrir(t.dataset.njrvr,t); else njRevDesc(t.dataset.njrvd,t); },true);
 /* 14.44 · regla de Jaime: «Crear todos» crea en automático a todos los pendientes de la lista, uno por uno, con las mismas reglas que «Crear» (consenso de censos, unificación de expedientes). Los que tienen una duda real se quedan en el mini aviso inferior (Descartar / Revisar). De 50 en 50 con 20 s de pausa entre tandas; «Detener» lo para y al volver a presionar sigue con los que faltan (no duplica: antes de cada uno revisa si ya tiene archivo y el servidor rechaza un expediente repetido). Cada censo se lee una sola vez y se reutiliza para todos. Sin Gemini. */
 function njTodosBtn(){ const B=window.__njCola.bulk; document.querySelectorAll("[data-njtodos]").forEach(x=>{ const t=B&&B.run?(window.__njCola.stop?"Deteniendo…":"Detener · "+B.hecho+" de "+B.tot):"Crear todos"; if(x.textContent!==t) x.textContent=t; x.disabled=!!(B&&B.run&&window.__njCola.stop); }); }
 async function njCrearTodos(){ const CQ=window.__njCola;
   if(CQ.bulk&&CQ.bulk.run){ CQ.stop=true; njTodosBtn(); return; }
   if(typeof accessRequire==="function"&&!accessRequire("crear_pacientes")) return;
-  let L=[]; try{ L=ppNoJsonList().rows.filter(x=>!CQ.st[njKey(x.e)]); }catch(_){}
+  let L=[]; try{ const RV=njRevAll(); L=ppNoJsonList().rows.filter(x=>!CQ.st[njKey(x.e)]&&!RV[njKey(x.e)]); }catch(_){}
   if(!L.length){ try{ notify("No hay pacientes pendientes por crear.","info",{ms:4000}); }catch(_){} return; }
   CQ.stop=false; const B=CQ.bulk={run:true,tot:L.length,hecho:0,cre:0,uni:0,rev:0,err:0}; njTodosBtn();
   try{ for(let i=0;i<L.length;i++){ if(CQ.stop) break; const x=L[i], p=njEncolar(x.e,x.nom||"",true);
@@ -14079,7 +14094,7 @@ async function njCrearTodos(){ const CQ=window.__njCola;
       B.hecho++; njTodosBtn();
       if(B.hecho%50===0&&i+1<L.length&&!CQ.stop){ const t0=Date.now(); while(Date.now()-t0<20000&&!CQ.stop) await new Promise(r=>setTimeout(r,500)); } } }
   finally{ B.run=false; const par=CQ.stop; CQ.stop=false; njTodosBtn(); try{ renderPP(); }catch(_){}
-    try{ notify((par?"Se detuvo «Crear todos»: ":"«Crear todos» terminó: ")+B.cre+" creados"+(B.uni?", "+B.uni+" unificados con otro expediente":"")+(B.rev?", "+B.rev+" por revisar abajo":"")+(B.err?", "+B.err+" con error (se pueden volver a intentar)":"")+(par?". Presiona «Crear todos» para seguir con los que faltan.":"."),B.err?"warn":"ok",{ms:15000}); }catch(_){} } }
+    try{ notify((par?"Se detuvo «Crear todos»: ":"«Crear todos» terminó: ")+B.cre+" creados"+(B.uni?", "+B.uni+" unificados con otro expediente":"")+(B.rev?", "+B.rev+" por revisar (arriba de la lista)":"")+(B.err?", "+B.err+" con error (se pueden volver a intentar)":"")+(par?". Presiona «Crear todos» para seguir con los que faltan.":"."),B.err?"warn":"ok",{ms:15000}); }catch(_){} } }
 document.addEventListener("click",e=>{ const t=e.target.closest&&e.target.closest("[data-njtodos]"); if(!t) return; e.preventDefault(); e.stopPropagation(); njCrearTodos(); },true);
 document.addEventListener("click",async e=>{ const b=e.target.closest&&e.target.closest("[data-njcrear],[data-njing]"); if(!b) return; e.preventDefault(); e.stopPropagation(); if(b.disabled) return;
   const ingB=!!b.dataset.njing, B=window.__njBusy, bk=njKey(b.dataset.njcrear||b.dataset.njing);
