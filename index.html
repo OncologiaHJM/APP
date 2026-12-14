@@ -372,7 +372,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.38">
+<meta name="application-version" content="14.39">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3048,7 +3048,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.38 · Fecha de publicación: 13.12.26</div>
+  <div class="app-footer-version">Versión 14.39 · Fecha de publicación: 13.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="147">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -4597,6 +4597,14 @@ dialog#dlgIngDoc:has(#idS2:not([hidden])) #idS2>.id-sec>.id-list{flex:0 1 auto;m
 html[data-theme="dark"] #idCola{color:#DCE6FA;background:linear-gradient(#363B41,#363B41) padding-box,linear-gradient(110deg,#33B76C,#E2C028,#F0464A,#3186FF) border-box;box-shadow:0 8px 24px rgba(0,0,0,.45)}
 @media (prefers-color-scheme:dark){html:not([data-theme="light"]) #idCola{color:#DCE6FA;background:linear-gradient(#363B41,#363B41) padding-box,linear-gradient(110deg,#33B76C,#E2C028,#F0464A,#3186FF) border-box}}
 @media (prefers-reduced-motion:reduce){#idCola .ic-sp{animation:none}}
+#idCola .ic-rv{pointer-events:auto;flex-wrap:wrap;row-gap:6px}
+#idCola .ic-rv .ic-t{flex:1 1 170px}
+#idCola .ic-rv .ic-t small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-weight:500;font-size:11.5px;opacity:.75;overflow:hidden}
+#idCola .ic-bt{display:flex;gap:6px;flex:none;margin-left:auto}
+#idCola .ic-bt button{font-family:inherit;font-size:11.5px;font-weight:700;line-height:1;padding:6px 10px;border-radius:999px;border:1px solid #D5DAE1;background:#F4F6F8;color:#3B4048;cursor:pointer}
+#idCola .ic-bt button.ic-ok{border-color:#C3D8F1;background:#EEF5FD;color:#1F5FAD}
+html[data-theme="dark"] #idCola .ic-bt button{border-color:#4B5058;background:#2C3036;color:#DCE6FA}
+html[data-theme="dark"] #idCola .ic-bt button.ic-ok{border-color:#4B5A6D;background:#283444;color:#8CB1DE}
 @media print{#idCola{display:none!important}}
 @media (max-width:520px){#idCola{max-width:calc(100vw - 150px)}}
 /* Agenda (Quirófano y Comité): mismos colores de acción */
@@ -13912,7 +13920,8 @@ function ppNoJsonHTML(){ njDescLoad(); const {rows,desc,sin,lastK}=ppNoJsonList(
   let ING=false, ic=""; try{ ING=typeof window.__hjmIngresoDocPara==="function"&&canPerm("cargar_ingreso"); if(ING&&window.__gmIco) ic=window.__gmIco(); }catch(_){}
   /* 13.18 · Nadie sale de la lista: pendientes arriba; descartados y «Sin ingreso» al final, atenuados, con su etiqueta y «Volver a mostrar» */
   const row=(x,kind)=>{ const d=kind==="d"?((NJ_DESC||{})[njKey(x.e)]||{}):null, tag=kind==="s"?'<span class="pp-nj-tag" title="No tiene nota de ingreso en el Drive; no necesita cargarse">Sin ingreso'+(SIG?`<button type="button" class="pp-nj-tx" data-njsinx="${esc(x.e)}" aria-label="Quitar la etiqueta «Sin ingreso»" title="Quitar «Sin ingreso»: vuelve a la lista de pendientes">×</button>`:"")+'</span>':kind==="d"?`<span class="pp-nj-tag" title="Descartado${d&&d.por?" por "+esc(d.por):""}">Descartado</span>`:"";
-    const acc=kind==="p"?`<button type="button" class="pp-nj-b" data-njcrear="${esc(x.e)}" data-njk="${x.last}">Crear</button>${ING?(()=>{ const bz=!!(window.__njBusy&&window.__njBusy.has(njKey(x.e))); return `<button type="button" class="pp-nj-ing${bz?" nj-busy":""}" data-njing="${esc(x.e)}" data-njk="${x.last}"${bz?' disabled aria-busy="true"':""} title="Crea al paciente con los datos del censo (sin hospitalizar) y abre la ventana para pegar el link de su nota de ingreso">${ic}<span>${bz?"Creando…":"Cargar ingreso"}</span></button>`; })():""}${SIG?`<button type="button" class="pp-nj-x" data-njsin="${esc(x.e)}" title="Marcar que no tiene nota de ingreso en el Drive: pasa al final con la etiqueta «Sin ingreso»">Sin ingreso</button>`:""}<button type="button" class="pp-nj-x" data-njdesc="${esc(x.e)}" title="Descartar: pasa al final de la lista (sin nombre, sin nota de ingreso, expediente mal escrito o duplicado)">Descartar</button>`
+    const cq=(window.__njCola&&window.__njCola.st[njKey(x.e)])||"";   /* 14.39 · «Crear» en fila o creando */
+    const acc=kind==="p"?`<button type="button" class="pp-nj-b${cq?" nj-busy":""}" data-njcrear="${esc(x.e)}" data-njk="${x.last}"${cq?' disabled aria-busy="true"':""}>${cq||"Crear"}</button>${ING?(()=>{ const bz=!!(window.__njBusy&&window.__njBusy.has(njKey(x.e))); return `<button type="button" class="pp-nj-ing${bz?" nj-busy":""}" data-njing="${esc(x.e)}" data-njk="${x.last}"${bz?' disabled aria-busy="true"':""} title="Crea al paciente con los datos del censo (sin hospitalizar) y abre la ventana para pegar el link de su nota de ingreso">${ic}<span>${bz?"Creando…":"Cargar ingreso"}</span></button>`; })():""}${SIG?`<button type="button" class="pp-nj-x" data-njsin="${esc(x.e)}" title="Marcar que no tiene nota de ingreso en el Drive: pasa al final con la etiqueta «Sin ingreso»">Sin ingreso</button>`:""}<button type="button" class="pp-nj-x" data-njdesc="${esc(x.e)}" title="Descartar: pasa al final de la lista (sin nombre, sin nota de ingreso, expediente mal escrito o duplicado)">Descartar</button>`
       :kind==="s"?`<button type="button" class="pp-nj-b pp-nj-vm" data-njsinx="${esc(x.e)}">Volver a mostrar</button>`:`<button type="button" class="pp-nj-b pp-nj-vm" data-njundo="${esc(x.e)}">Volver a mostrar</button>`;
     return `<tr class="${kind==="p"?(x.last===lastK?"on":""):"dsc"}"><td>${kf(x.last)}${kind==="p"&&x.last===lastK?" <em>actual</em>":""}</td><td>${kf(x.first)}</td><td title="${esc(x.nom||"")}"><span class="pp-nj-nmw"><span class="pp-nj-nm">${esc(x.nom||"—")}</span>${tag}</span></td><td><span class="pp-nj-ex">${typeof ppCpyHTML==="function"?ppCpyHTML():""}<span data-sel>${esc(x.e)}</span></span></td><td title="${esc(x.cama||"")}">${esc(x.cama||"")}</td><td>${esc(x.srv&&x.srv!=="OTRO"?x.srv:"—")}</td><td>${x.n}</td><td class="pp-nj-acc"><div class="pp-nj-btns">${acc}</div></td></tr>`; };
   const extra=[desc.length?desc.length+" descartados":"",sin.length?sin.length+" sin ingreso":""].filter(Boolean).join(" · ");
@@ -13943,7 +13952,7 @@ function njIngTras(exp){ const k=njKey(exp); if(!k) return; const tok={k}; windo
   setTimeout(tick,900); }
 /* 13.20 · «Cargar ingreso» en un solo toque: si el paciente no existe se crea directo en Drive (ficha de identificación del censo, cama CE, sin hospitalizar ni agregar al censo) SIN abrir la hoja de datos, la ventana de crear ni cambiar de pestaña; el botón dice «Creando…» mientras tanto. Al terminar abre solo «Cargar notas e indicaciones» y la lista queda en el mismo lugar. Un segundo toque mientras se crea no hace nada (no se duplica el expediente). Si falta un dato obligatorio se avisa ahí mismo y se ofrece completar los datos */
 window.__njBusy=window.__njBusy||new Set();
-async function njIngAuto(p,exp){
+async function njIngAuto(p,exp,opt){
   const k=njKey(exp), P=window.__cenPartir, Fd=window.__cenFecha||(v=>String(v||"").trim()), T=v=>String(v==null?"":v).replace(/\s+/g," ").trim(), U=v=>T(v).toLocaleUpperCase("es-MX");
   const n=P?P(p.nombre):{p:"",m:"",n:""}, ex=T(p.exp||exp);
   const falta=[]; if(!ex) falta.push("el expediente"); if(!T(n.p)) falta.push("el nombre (apellido paterno)");
@@ -13953,6 +13962,7 @@ async function njIngAuto(p,exp){
   if(!f){
     let med=T(p.adsRaw||p.ads); try{ const a=adsStrict(med); med=a.ok?a.v:""; }catch(_){}
     const datos={fecha:todayStr(),expediente:U(ex),apPaterno:U(n.p),apMaterno:U(n.m),nombres:U(n.n),fnac:Fd(p.fnac)||"",cama:"CE",hospOnco:"",medico:med,clinica:T((Array.isArray(p.cf)&&p.cf[0])||p.clin),diagnostico:T(p.dx),ingresosPrev:T(p.ingp),servicio:"ONCOLOGIA"};
+    if(opt&&opt.genero) datos.genero=opt.genero;
     try{ datos.modPor=U(sessionUserName()); datos.modEn=new Date().toISOString(); }catch(_){}
     const obj={app:"solicitudes-hjm",v:1,guardado:new Date().toISOString(),datos,fmt:{},historial:{},borrados:{}};
     const nombre=[datos.apPaterno,datos.apMaterno,datos.nombres].filter(Boolean).join(" ");
@@ -13965,9 +13975,69 @@ async function njIngAuto(p,exp){
   }
   return f;
 }
+/* 14.39 · regla de Jaime: «Crear» en «censos sin archivo» crea al paciente solo, en segundo plano, sin abrir ventanas. Toma los datos de TODOS los censos donde aparece y se queda con lo que más se repite (consenso): nombre, expediente, diagnóstico, fecha de nacimiento (la edad sale de ella), adscrito y clínica; el sexo se deduce del nombre y del diagnóstico. Si hay una duda real (el nombre cambia entre censos, el mismo nombre con otro expediente, fechas de nacimiento distintas) no se crea: el mini aviso inferior dice «Debe revisarse para crearse» con Omitir y Revisar (Revisar abre la ventana de siempre ya llenada con el consenso). Se puede presionar «Crear» en varios: se forman y se crean uno a uno, con el mismo mini aviso de Gemini de «Cargar ingreso». Sin Gemini; lectura de censos: la lista (compartida) y hasta 3 censos del paciente, que quedan en memoria. */
+window.__njCola=window.__njCola||{p:Promise.resolve(),st:{}};
+const NJ_F=new Set("MARIA MA LUCERO GUADALUPE ROSA ANA JUANA MARGARITA VERONICA PATRICIA LETICIA CARMEN RAQUEL ISABEL MARIBEL RUTH ESTHER ESTER BEATRIZ LUZ PILAR MERCEDES DOLORES ROCIO CONSUELO ROSARIO SOCORRO AMPARO CIELO INES LOURDES ARACELI NOEMI ABIGAIL MIRIAM MIRIAN NAYELI ITZEL MONSERRAT MONTSERRAT YARELI ANAHI SARAI LIZBETH ELIZABETH JAZMIN YAZMIN BELEN CONCEPCION ASUNCION ENCARNACION REFUGIO TRINIDAD SOLEDAD PIEDAD NIEVES MARISOL GRISEL GRICEL ARELI ANEL ABRIL EDITH IRIS JUDITH RAQUEL KAREN SHARON KARLA CARLA ALONDRA MERCED INGRID MARILU IVETTE IVET YANET JANET JANETH YANETH LIZETH MABEL DULCE AZUCENA".split(" "));
+const NJ_M=new Set("JOSE JUAN LUIS MIGUEL ANGEL JESUS MANUEL RAUL DANIEL DAVID VICTOR OSCAR HECTOR CESAR RAFAEL JAVIER ANDRES ABEL ADAN ISRAEL SAMUEL JOEL NOE FELIPE JORGE ENRIQUE VICENTE FELIX AGUSTIN MARTIN JULIAN CRISTIAN CHRISTIAN IVAN ADRIAN FERMIN RUBEN ISAAC URIEL GAEL ABRAHAM ESTEBAN NICOLAS TOMAS ELIAS MATIAS ISMAEL GABRIEL EMMANUEL EMANUEL JONATHAN JOSHUA KEVIN BRIAN BRAYAN EDGAR OMAR ALAN SAUL JOAQUIN BENJAMIN JOSUE MOISES ISAIAS JEREMIAS EZEQUIEL DANIEL RAMON SALVADOR GERARDO ARTURO ALBERTO ALFREDO FERNANDO EDUARDO GILBERTO HUMBERTO ROBERTO RIGOBERTO NORBERTO HERIBERTO DAMIAN SEBASTIAN FABIAN ELEAZAR LAZARO BALTAZAR BAUTISTA LUCA PASCUAL LEONEL LIONEL MAXIMILIANO EFRAIN EFREN GUSTAVO RODRIGO MAURICIO SERGIO MARIO ROGELIO MARCOS MARCO PEDRO PABLO HUGO DIEGO".split(" "));
+function njSexo(nombres,dx){ const sa=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();
+  let nm="", fuerte=false; for(const w of sa(nombres).replace(/[^A-Z ]/g," ").split(/\s+/).filter(x=>x.length>1)){ if(NJ_M.has(w)){ nm="MASCULINO"; fuerte=true; break; } if(NJ_F.has(w)){ nm="FEMENINO"; fuerte=true; break; } if(/[^A]A$/.test(w)&&w.length>3){ nm="FEMENINO"; break; } if(/O$/.test(w)&&w.length>3){ nm="MASCULINO"; break; } }
+  const d=sa(dx), org=/PROSTAT|TESTIC|\bPENE\b|SEMINOMA/.test(d)?"MASCULINO":/OVARI|CERVI|\bCACU\b|\bCU\b|ENDOMETR|UTER|VULV|VAGIN|TROFOBLAST|\bMOLA\b/.test(d)?"FEMENINO":"";
+  if(nm&&org&&nm!==org) return fuerte?"":org; return nm||org||(/MAMA\b|MAMARI/.test(d)?"FEMENINO":""); }
+function njModa(arr,kf){ const m=new Map(); arr.forEach((v,i)=>{ if(v==null||String(v).trim()==="") return; const k=kf?kf(v):String(v).replace(/\s+/g," ").trim().toUpperCase(); if(!k) return; const o=m.get(k)||{k,v,n:0,i:0}; o.n++; o.v=v; o.i=i; m.set(k,o); }); return [...m.values()].sort((a,b)=>b.n-a.n||b.i-a.i); }
+async function njConsenso(exp){
+  const ek=njKey(exp), T=v=>String(v==null?"":v).replace(/\s+/g," ").trim(), vac=t=>{ const v=T(t); return !v||v.length<4||/^(NINGUN[AO]S?|NADA|N\/?A|NO|PENDIENTE|POR DEFINIR|SIN\b.*|-+|\.+|\?+|X)$/i.test(v); };
+  let C={}; try{ C=(window.__hjmStatsCensos&&window.__hjmStatsCensos())||{}; }catch(_){}
+  const ks=Object.keys(C).filter(k=>C[k]&&Array.isArray(C[k].hx)).sort(), H=[];
+  ks.forEach(k=>C[k].hx.forEach(h=>{ if(njKey(h[0])===ek) H.push({k,e:T(h[0]),nom:T(h[2]),dx:T(h[5]),cama:T(h[3])}); }));
+  const kk=[...new Set(H.map(h=>h.k))]; if(!kk.length) throw new Error("ya no aparece en los censos");
+  const pick=[kk[kk.length-1]]; if(kk.length>1) pick.push(kk[0]); if(kk.length>2) pick.push(kk[Math.floor((kk.length-1)/2)]);
+  const L=await cenList(false), R=[];
+  for(const k of pick){ const nm="JCF"+k.slice(8)+k.slice(5,7)+k.slice(2,4)+".json", x=L.find(z=>z.name===nm); if(!x) continue;
+    try{ const r=await cenReadEntry(x), o=r&&r.obj, row=((o&&o.pac)||[]).find(p=>njKey(p&&p.exp)===ek); if(row) R.push(Object.assign({},row,{_k:k,_f:(o&&o.fecha)||k})); }catch(_){} }
+  if(!R.length) throw new Error("no se pudo leer su censo");
+  R.sort((a,b)=>a._k.localeCompare(b._k)); const ult=R[R.length-1], dudas=[];
+  const noms=njModa(H.map(h=>h.nom).concat(R.map(r=>T(r.nombre))),v=>cenNomK(v)), top=noms[0];
+  if(!top||!njNomOk(top.v)) dudas.push("el censo no tiene un nombre válido");
+  else { const dis=noms.slice(1).filter(o=>!cenNomSim(top.v,o.v)), nd=dis.reduce((a,o)=>a+o.n,0); if(nd&&top.n<2*nd) dudas.push("el nombre cambia entre censos ("+[top.v,...dis.map(o=>o.v)].slice(0,3).join(" / ")+")"); }
+  if(top){ const tk=cenNomK(top.v), otros=new Set();
+    ks.forEach(k=>C[k].hx.forEach(h=>{ const e2=njKey(h[0]); if(e2&&e2!==ek&&/\d{3,}/.test(e2)&&cenNomK(h[2])===tk) otros.add(T(h[0])); }));
+    uniqueFiles(DRIVE_FILES||[]).forEach(f=>{ const e2=String(expOf(f)||""); if(njKey(e2)&&njKey(e2)!==ek&&cenNomK((f.meta||{}).nombre)===tk) otros.add(e2+" con archivo"); });
+    if(otros.size) dudas.push("el mismo nombre aparece con otro expediente ("+[...otros].slice(0,2).join(", ")+")"); }
+  const Fd=window.__cenFecha||(v=>T(v)), fn=njModa(R.map(r=>Fd(r.fnac)).filter(v=>{ const m=/^(\d{2})\.(\d{2})\.(\d{2})$/.exec(v); return m&&+m[1]>=1&&+m[1]<=31&&+m[2]>=1&&+m[2]<=12; }));
+  if(fn.length>1){ const nd=fn.slice(1).reduce((a,o)=>a+o.n,0); if(fn[0].n<2*nd) dudas.push("la fecha de nacimiento no coincide entre censos ("+fn.slice(0,3).map(o=>o.v).join(" / ")+")"); }
+  const dx=njModa(H.map(h=>h.dx).concat(R.map(r=>T(r.dx))).filter(v=>!vac(v)));
+  const ads=njModa(R.map(r=>T(r.adsRaw||r.ads))), cl=njModa(R.map(r=>T((Array.isArray(r.cf)&&r.cf[0])||r.clin)));
+  const p=Object.assign({},ult,{exp:T(ult.exp)||exp,nombre:top?T(top.v):T(ult.nombre),fnac:fn[0]?fn[0].v:"",dx:dx[0]?T(dx[0].v):T(ult.dx),adsRaw:ads[0]?ads[0].v:T(ult.adsRaw||ult.ads),clin:cl[0]?cl[0].v:T(ult.clin)});
+  if(cl[0]) p.cf=[cl[0].v];
+  let ingp=""; try{ const A=ingAdmissions(exp,{}); ingp=A.slice(0,-1).map(a=>a.f).join(", "); if(!p.ing&&A.length) p.ing=A[A.length-1].f; }catch(_){} if(ingp) p.ingp=ingp;
+  let sexo=""; try{ const n=window.__cenPartir?window.__cenPartir(p.nombre):{n:""}; sexo=njSexo(n.n,p.dx); if(!dudas.length&&!T(n.p)) dudas.push("no se pudo separar el apellido del nombre"); }catch(_){}
+  return {p,sexo,dudas,n:kk.length,lastK:ks[ks.length-1]||""};
+}
+function njCrearBtn(bk,txt){ const CQ=window.__njCola; if(txt) CQ.st[bk]=txt; else delete CQ.st[bk];
+  document.querySelectorAll("[data-njcrear]").forEach(x=>{ if(njKey(x.dataset.njcrear)!==bk) return; x.disabled=!!txt; x.classList.toggle("nj-busy",!!txt); x.setAttribute("aria-busy",txt?"true":"false"); x.textContent=txt||"Crear"; }); }
+function njCrearAuto(b){
+  const exp=b.dataset.njcrear, bk=njKey(exp), CQ=window.__njCola; if(!bk||CQ.st[bk]||(window.__njBusy&&window.__njBusy.has(bk))) return;
+  if(typeof accessRequire==="function"&&!accessRequire("crear_pacientes")) return;
+  if(uniqueFiles(DRIVE_FILES||[]).some(f=>njKey(expOf(f))===bk)){ try{ notify("El expediente "+exp+" ya tiene archivo en la app.","info",{ms:4000}); }catch(_){} try{ renderPP(); }catch(_){} return; }
+  let nom=""; try{ nom=String((b.closest("tr")||document).querySelector(".pp-nj-nm").textContent||"").trim(); if(/^[—–-]$/.test(nom)) nom=""; }catch(_){}
+  njCrearBtn(bk,"En fila…"); let h=null;
+  const prom=CQ.p.catch(()=>{}).then(async()=>{ njCrearBtn(bk,"Creando…"); try{ if(h&&h.inicia) h.inicia(); }catch(_){}
+    if(uniqueFiles(DRIVE_FILES||[]).some(f=>njKey(expOf(f))===bk)) return {ya:true};
+    const r=await njConsenso(exp); if(r.dudas.length) return {rev:r};
+    const f=await njIngAuto(r.p,exp,{genero:r.sexo}); if(!f) throw new Error("faltan datos en el censo"); return {f}; });
+  CQ.p=prom.catch(()=>{});
+  try{ if(typeof window.__hjmColaCrear==="function") h=window.__hjmColaCrear(exp,nom,prom); }catch(_){}
+  prom.then(res=>{ njCrearBtn(bk,null);
+    if(res&&res.rev){ const r=res.rev, abrir=()=>{ try{ const p=Object.assign({},r.p,{_auto:false}); if(r.p._k===r.lastK&&typeof window.cenCrearDesdeCenso==="function") window.cenCrearDesdeCenso(p); else if(typeof window.cenCrearHist==="function") window.cenCrearHist(p); }catch(e){ try{ console.error(e); }catch(_){} } };
+      const mot=r.dudas.join("; "); if(typeof window.__hjmColaRevisar==="function") window.__hjmColaRevisar(exp,nom||r.p.nombre,mot.charAt(0).toUpperCase()+mot.slice(1),abrir);
+      else try{ notify("Exp. "+exp+": debe revisarse para crearse ("+mot+").","warn",{persist:true,actions:[{label:"Omitir",fn:()=>{}},{label:"Revisar",fn:abrir}]}); }catch(_){} return; }
+    const y0=window.scrollY; try{ renderPP(); }catch(_){} requestAnimationFrame(()=>{ try{ if(Math.abs(window.scrollY-y0)>2) window.scrollTo(0,y0); }catch(_){} }); },
+    err=>{ njCrearBtn(bk,null); try{ notify("No se pudo crear al paciente "+exp+": "+(err&&err.message||err),"error",{ms:12000}); }catch(_){} });
+}
 document.addEventListener("click",async e=>{ const b=e.target.closest&&e.target.closest("[data-njcrear],[data-njing]"); if(!b) return; e.preventDefault(); e.stopPropagation(); if(b.disabled) return;
   const ingB=!!b.dataset.njing, B=window.__njBusy, bk=njKey(b.dataset.njcrear||b.dataset.njing);
   if(!njExpOk(b.dataset.njcrear||b.dataset.njing)){ try{ notify("Ese renglón del censo no es un paciente (el expediente no es un número): no se creó nada.","warn",{ms:9000}); }catch(_){} return; }
+  if(!ingB){ njCrearAuto(b); return; }   /* 14.39 · «Crear» en automático y en fila */
   if(ingB){ if(B.has(bk)) return; const ya=uniqueFiles(DRIVE_FILES||[]).find(f=>njKey(expOf(f))===bk); if(ya){ try{ window.__hjmIngresoDocPara(ya.id); }catch(_){} return; } }
   const setB=on=>{ document.querySelectorAll('[data-njing]').forEach(x=>{ if(njKey(x.dataset.njing)!==bk) return; x.disabled=on; x.classList.toggle("nj-busy",on); x.setAttribute("aria-busy",on?"true":"false"); const sp=x.querySelector("span"); if(sp) sp.textContent=on?"Creando…":"Cargar ingreso"; }); };
   const oldT=b.textContent; if(ingB){ B.add(bk); setB(true); } else { b.disabled=true; b.textContent="Leyendo…"; }
@@ -25561,7 +25631,7 @@ try{(function(){
     qPintar(); qCorrer();
   }
   /* 14.33 · cola de cargas en segundo plano */
-  const Q={jobs:[],cur:null,run:false,pend:new Map(),refrescar:false,crea:new Set(),pausa:false};
+  const Q={jobs:[],cur:null,run:false,pend:new Map(),refrescar:false,crea:new Set(),pausa:false,rev:new Map()};
   /* 14.37 · regla de Jaime: crear un paciente se adelanta en la fila. Mientras se crea uno (desde «Cargar ingreso» del censo o con «Agregar Paciente»), la cola de cargas no manda el siguiente link: espera a que la creación termine y luego sigue en el mismo orden. Sin llamadas nuevas; solo cambia el orden. */
   function qCrea(prom,exp,nombre){ if(!prom||typeof prom.then!=='function') return; const k=String(exp||'').trim(); Q.crea.add(prom); if(k&&!Q.pend.has(k)) Q.pend.set(k,{exp:k,nombre:String(nombre||'').trim(),_m:1});
     const fin=()=>{ Q.crea.delete(prom); const p=k&&Q.pend.get(k); if(p&&p._m) Q.pend.delete(k); qPintar(); }; prom.then(fin,fin); qPintar(); }
@@ -25570,15 +25640,24 @@ try{(function(){
       try{ if(fn==='hjmSave'&&/^JCF/i.test(String(a[1]||''))&&!/\.nota-/i.test(String(a[1]||''))){ const m=JSON.parse(a[3]||'{}'), ex=String(m.exp||'').trim(), k=ex&&expKey(ex);
         if(k&&!(DRIVE_FILES||[]).some(f=>{ try{ return expKey(expOf(f))===k; }catch(_){ return false; } })) qCrea(pr,ex,m.nombre); } }catch(_){}
       return pr; }; g1.__qCrea=true; window.gcall=g1; } }catch(_){}
-  function qEl(){ let el=$('idCola'); if(!el){ el=document.createElement('div'); el.id='idCola'; el.setAttribute('role','status'); el.setAttribute('aria-live','polite'); el.setAttribute('popover','manual'); document.body.appendChild(el); } return el; }
+  function qEl(){ let el=$('idCola'); if(!el){ el=document.createElement('div'); el.id='idCola'; el.setAttribute('role','status'); el.setAttribute('aria-live','polite'); el.setAttribute('popover','manual'); document.body.appendChild(el); }
+    if(!el.__rv){ el.__rv=1; el.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-icrv]'); if(!b) return; e.preventDefault(); e.stopPropagation(); const r=Q.rev.get(b.dataset.exp); Q.rev.delete(b.dataset.exp); qPintar(); if(r&&b.dataset.icrv==='r') setTimeout(()=>{ try{ r.fn(); }catch(_){} },30); }); }
+    return el; }
+  /* 14.39 · «Crear» de censos sin archivo: los que esperan su turno salen «En fila para crear»; los que tienen una duda salen «Debe revisarse para crearse» con Omitir / Revisar */
+  window.__hjmColaCrear=function(exp,nombre,prom){ const k=String(exp||'').trim(), p={exp:k,nombre:String(nombre||'').trim(),espera:true}; Q.pend.set(k,p); Q.crea.add(prom);
+    const fin=()=>{ Q.crea.delete(prom); if(Q.pend.get(k)===p) Q.pend.delete(k); qPintar(); }; Promise.resolve(prom).then(fin,fin); qPintar(); return {inicia(){ p.espera=false; qPintar(); }}; };
+  window.__hjmColaRevisar=function(exp,nombre,motivo,fn){ const k=String(exp||'').trim(); Q.rev.set(k,{exp:k,nombre:String(nombre||'').trim(),motivo:String(motivo||''),fn}); qPintar(); };
   function qPintar(){ try{
     const el=qEl(), c=Q.cur, cola=Q.jobs, pend=[...Q.pend.values()];
-    if(!c&&!cola.length&&!pend.length){ el.classList.remove('on'); try{ if(el.matches(':popover-open')) el.hidePopover(); }catch(_){} return; }
+    if(!c&&!cola.length&&!pend.length&&!Q.rev.size){ el.classList.remove('on'); try{ if(el.matches(':popover-open')) el.hidePopover(); }catch(_){} return; }
     const nm=j=>E(j.nombre||('Exp. '+j.exp));
     let h='';
     if(c) h+=`<div class="ic-l"><span class="ic-g">${ico()}</span><span class="ic-t"><b>${c.creando?'Creando paciente':Q.pausa?'En pausa, primero se crea el paciente nuevo':'Cargando notas'}</b> · ${nm(c)}${c.tot>1?` <em>${c.paso}/${c.tot} links</em>`:''}${c.reint?' <em>reintentando…</em>':''}</span><span class="ic-sp" aria-hidden="true"></span></div>`;
-    pend.filter(p=>!c||p.exp!==c.exp).forEach(p=>{ h+=`<div class="ic-l"><span class="ic-g">${ico()}</span><span class="ic-t"><b>Creando paciente</b> · ${nm(p)}</span><span class="ic-sp" aria-hidden="true"></span></div>`; });
+    const pv=pend.filter(p=>!c||p.exp!==c.exp), pe=pv.filter(p=>p.espera);
+    pv.filter(p=>!p.espera).forEach(p=>{ h+=`<div class="ic-l"><span class="ic-g">${ico()}</span><span class="ic-t"><b>Creando paciente</b> · ${nm(p)}</span><span class="ic-sp" aria-hidden="true"></span></div>`; });
+    if(pe.length) h+=`<div class="ic-q">En fila para crear (${pe.length}): ${pe.map(nm).join(', ')}</div>`;
     if(cola.length) h+=`<div class="ic-q">En espera (${cola.length}): ${cola.map(nm).join(', ')}</div>`;
+    Q.rev.forEach(r=>{ h+=`<div class="ic-l ic-rv"><span class="ic-g">${ico()}</span><span class="ic-t"><b>Debe revisarse para crearse</b> · ${nm(r)}<small title="${E(r.motivo)}">${E(r.motivo)}</small></span><span class="ic-bt"><button type="button" data-icrv="o" data-exp="${E(r.exp)}">Omitir</button><button type="button" class="ic-ok" data-icrv="r" data-exp="${E(r.exp)}">Revisar</button></span></div>`; });
     if(el.innerHTML!==h) el.innerHTML=h; el.classList.add('on');
     try{ if(!el.matches(':popover-open')) el.showPopover(); if(window.__hjmAvisosArriba) window.__hjmAvisosArriba(); }catch(_){}
   }catch(_){} }
