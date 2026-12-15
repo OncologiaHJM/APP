@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.88">
+<meta name="application-version" content="14.89">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3133,7 +3133,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.88 · Fecha de publicación: 15.12.26</div>
+  <div class="app-footer-version">Versión 14.89 · Fecha de publicación: 15.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -18162,7 +18162,7 @@ try{(function(){
   function pv(){ const d=dlg(), b=d.querySelector("#adjPv"), z=d.querySelector("#adjDrop"); limpiaUrl(); d.querySelector("#adjLk").hidden=!!S.blob||!!S.edit; if(!S.blob) auto("");
     if(!S.blob){ b.hidden=true; b.innerHTML=""; z.hidden=false; return; }
     z.hidden=true; b.hidden=false; const img=/^image\/(jpeg|png|webp)$/.test(S.mime); if(img) S.url=URL.createObjectURL(S.blob);
-    b.innerHTML=(img?'<img src="'+S.url+'" alt="Vista previa">':'<span class="adj-pvi">'+(/pdf/.test(S.mime)?IC_PDF:IC_IMG)+'</span>')+'<div><b>'+E(S.file.name||"Archivo")+'</b><small>'+E((EXT[S.mime]||"").toUpperCase())+' · '+kb(S.blob.size)+(S.scan?' · escaneada':'')+(S.blob!==S.file?' · optimizada (antes '+kb(S.file.size)+')':'')+'</small></div><button type="button" class="adj-btn sm" data-adj-quita>Cambiar</button>'; }
+    b.innerHTML=(img?'<img src="'+S.url+'" alt="Vista previa">':'<span class="adj-pvi">'+(/pdf/.test(S.mime)?IC_PDF:IC_IMG)+'</span>')+'<div><b>'+E(S.file.name||"Archivo")+'</b><small>'+E((EXT[S.mime]||"").toUpperCase())+' · '+kb(S.blob.size)+(S.heic?' · convertida de HEIC':'')+(S.scan?' · escaneada':'')+(S.blob!==S.file?' · optimizada (antes '+kb(S.file.size)+')':'')+'</small></div><button type="button" class="adj-btn sm" data-adj-quita>Cambiar</button>'; }
   async function comprime(f){ if(!/^image\/(jpeg|png|webp)$/i.test(f.type)) return f;
     try{ const bm=await createImageBitmap(f); const M=2200, k=Math.min(1,M/Math.max(bm.width,bm.height)); if(k===1&&f.size<=1.2*1048576){ bm.close&&bm.close(); return f; }
       const c=document.createElement("canvas"); c.width=Math.round(bm.width*k); c.height=Math.round(bm.height*k); const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(bm,0,0,c.width,c.height); bm.close&&bm.close();
@@ -18171,20 +18171,21 @@ try{(function(){
     if(t==="image/jpg") t="image/jpeg";
     if(!OK.test(t)){ msg("Solo PDF o imágenes (JPG, PNG, HEIC). «"+f.name+"» no se agregó."); return; }
     /* 14.88 · foto → escáner (vista previa, recorte conservador, fondo blanco); el PDF va tal cual */
-    const tk=++S.tk; let g=f, sc=false;
-    if(/^image\//.test(t)&&window.__hjmScan){ try{ const r=await window.__hjmScan.revisar(f); if(r&&r.scan&&r.file){ g=r.file; sc=true; } }catch(_){} }
+    const tk=++S.tk; let g=f, sc=false, hErr=""; S.heic=false;
+    if(/^image\/hei[cf]$/.test(t)&&window.__hjmScan&&window.__hjmScan.aJpeg){ auto("Convirtiendo la foto HEIC a JPG (en el teléfono, sin IA)…","run"); try{ const j=await window.__hjmScan.aJpeg(f); if(tk!==S.tk) return; if(j&&j!==f){ f=g=j; t="image/jpeg"; S.heic=true; } }catch(e){ if(tk!==S.tk) return; hErr=String(e&&e.message||e||"error desconocido"); } auto(""); } /* 14.89 · HEIC → JPG antes del escáner y del OCR */
+    if(/^image\//.test(t)&&!/hei[cf]/.test(t)&&window.__hjmScan){ try{ const r=await window.__hjmScan.revisar(f); if(r&&r.scan&&r.file){ g=r.file; sc=true; } }catch(_){} }
     if(tk!==S.tk) return;
     S.file=f; S.scan=sc; const b=await comprime(g); if(tk!==S.tk) return; S.blob=b; S.mime=b===f?t:(String(b.type||"").toLowerCase().replace("image/jpg","image/jpeg")||"image/jpeg");
     if(S.blob.size>MAX){ msg("«"+f.name+"» pesa "+kb(S.blob.size)+": el máximo es 15 MB."); S.file=S.blob=null; S.mime=""; S.scan=false; }
-    pv(); listo(); if(S.blob) autoLee(); }
+    pv(); listo(); if(S.blob&&hErr){ auto("No se pudo leer el documento: "+hErr+". Se subirá la foto HEIC tal cual; elige la etiqueta y revisa la fecha (o vuelve a tomarla en JPG).","warn"); marcaFecha(); return; } if(S.blob) autoLee(); }
   /* 14.88 · regla de Jaime: con el OCR propio (sin IA) se sugieren etiqueta, fecha y número BJ/CJ; no se guarda nada hasta «Subir al expediente». Ante la duda no se llena y se marca para revisar. */
   function auto(t,k){ const a=document.getElementById("adjAuto"); if(!a) return; a.hidden=!t; a.className="adj-auto"+(k?" "+k:""); a.textContent=t||""; }
   function marcaFecha(){ const fe=dlg().querySelector("#adjFecha"); if(!S.tq.fecha){ fe.classList.add("rev"); fe.classList.remove("sug"); } }
   async function autoLee(){ const tk=S.tk, b=S.blob; if(!b||S.edit) return; let O=null; try{ if(window.parent&&window.parent!==window&&window.parent.__hjmOcr) O=window.parent.__hjmOcr; }catch(_){} /* el Expediente corre en un iframe srcdoc donde el lector no resuelve sus rutas */ O=O||window.__hjmOcr; const SC=window.__hjmScan; if(!O||!SC||!SC.detectaDoc) return;
     auto("Leyendo el documento para sugerir etiqueta y fecha (sin IA)…","run");
-    let r=null; try{ r=await O.leer(b,{aviso:m=>{ if(tk===S.tk) auto(m+" · para sugerir etiqueta y fecha (sin IA)","run"); }}); }catch(_){ r=null; }
+    let r=null, er=""; try{ r=await O.leer(b,{aviso:m=>{ if(tk===S.tk) auto(m+" · para sugerir etiqueta y fecha (sin IA)","run"); }}); }catch(e){ r=null; er=String(e&&e.message||e||""); }
     if(tk!==S.tk||S.blob!==b||S.edit) return;
-    if(!r||!String(r.texto||"").trim()){ auto("No se pudo leer texto del documento: elige la etiqueta y revisa la fecha.","warn"); marcaFecha(); return; }
+    if(!r||!String(r.texto||"").trim()){ auto((er?"No se pudo leer el documento: "+er.replace(/\.$/,""):"No se encontró texto en el documento (¿foto borrosa, oscura o sin letra?)")+". Elige la etiqueta y revisa la fecha.","warn"); marcaFecha(); return; } /* 14.89 · el aviso dice la causa real */
     const g=SC.detectaDoc(r.texto,{conf:r.conf,fuente:r.fuente}), d=dlg(), hecho=[], falta=[];
     if(g.cod&&TAG[g.cod]){ if(!S.tq.tag){ S.cod=g.cod; d.querySelectorAll("[data-adj-tag]").forEach(x=>{ const on=x.dataset.adjTag===g.cod; x.setAttribute("aria-pressed",String(on)); x.classList.toggle("sug",on); }); otroUI(); } hecho.push("etiqueta "+TAG[g.cod].n); }
     else falta.push(g.pista||"la etiqueta (no se reconoció el tipo de estudio)");
@@ -18318,6 +18319,7 @@ try{(function(){
     return {texto:String(texto||"").replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim(),conf:Math.round(fuente==="pdf"?100:conf),forma:Math.round(forma*100),baja:Math.round(baja*100),fechas,fuente,ok:!motivos.length,motivos};
   }
   async function leerImagen(blob,av){
+    const SC=window.__hjmScan; if(SC&&SC.esHeic&&SC.esHeic(blob)){ av&&av("Convirtiendo la foto HEIC…"); blob=await SC.aJpeg(blob); } /* 14.89 */
     let bm=null; try{ bm=await createImageBitmap(blob); }catch(_){ throw new Error("Ese formato de foto no se puede abrir aquí; usa JPG o PNG."); }
     av&&av("Leyendo la foto…"); const c=lienzo(bm,bm.width,bm.height); bm.close&&bm.close();
     const r=await ocrLienzo(c); return revisa(r.texto,r.ws,r.conf,"ocr");
@@ -18343,7 +18345,7 @@ try{(function(){
     const t=String(blob&&blob.type||"").toLowerCase(), n=String(blob&&blob.name||"");
     try{ av&&av("Preparando el lector…");
       if(t==="application/pdf"||(!t&&/\.pdf$/i.test(n))) return await leerPdf(blob,av);
-      if(/^image\//.test(t)||/\.(jpe?g|png|webp|gif|bmp)$/i.test(n)) return await leerImagen(blob,av);
+      if(/^image\//.test(t)||/\.(jpe?g|png|webp|gif|bmp|hei[cf])$/i.test(n)) return await leerImagen(blob,av);
       throw new Error("Solo PDF o fotos.");
     } finally { suelta(); } }
   window.__hjmOcr={leer,revisa,precarga:()=>worker().then(()=>{ suelta(); return true; },()=>false)};
@@ -18368,6 +18370,20 @@ try{(function(){
    +'.sc-busy{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 12px var(--ui,inherit);background:rgba(255,255,255,.65);color:#303132;border-radius:10px}';
   const FULL=[0,0,1,0,1,1,0,1];
   const esImg=f=>{ const t=String(f&&f.type||'').toLowerCase(); return /^image\/(jpe?g|png|webp|hei[cf])$/.test(t)||(!t&&/\.(jpe?g|png|webp|hei[cf])$/i.test(String(f&&f.name||''))); };
+  /* 14.89 · regla de Jaime: las fotos HEIC/HEIF (Samsung, iPhone) se convierten a JPG en el navegador antes del escáner y del OCR. Primero el decodificador del propio navegador (Safari); si no puede (Chrome/Android), el convertidor local ocr/heic.min.js (libheif, ~3 MB, se descarga solo la primera vez y queda guardado). Sin IA ni servidor. */
+  const esHeic=f=>/^image\/hei[cf]/i.test(String(f&&f.type||''))||/\.hei[cf]$/i.test(String(f&&f.name||''));
+  let hP=null;
+  const heicLib=()=>hP||(hP=new Promise((ok,ko)=>{ if(window.HeicTo) return ok(window.HeicTo); let u=''; try{ u=new URL('ocr/heic.min.js',document.baseURI).href; }catch(_){ ko(new Error('no se encontró el convertidor de fotos HEIC')); return; }
+    const s=document.createElement('script'); s.src=u; s.async=true; s.onload=()=>window.HeicTo?ok(window.HeicTo):ko(new Error('no cargó el convertidor de fotos HEIC')); s.onerror=()=>{ s.remove(); ko(new Error('no se pudo descargar el convertidor de fotos HEIC (revisa la conexión; solo se descarga la primera vez)')); }; document.head.appendChild(s); }).catch(e=>{ hP=null; throw e; }));
+  async function aJpeg(f){ if(!f||!esHeic(f)) return f;
+    let P=null; try{ P=window.parent&&window.parent!==window?window.parent.__hjmScan:null; }catch(_){ P=null; } if(P&&P.aJpeg&&P.aJpeg!==aJpeg) return await P.aJpeg(f); /* el Expediente corre en un iframe srcdoc: convierte la ventana principal */
+    const nom=String(f.name||'foto').replace(/\.[a-z0-9]{2,5}$/i,'')+'.jpg', mk=b=>{ try{ return new File([b],nom,{type:'image/jpeg',lastModified:Date.now()}); }catch(_){ b.name=nom; return b; } };
+    let bm=null; try{ bm=await createImageBitmap(f,{imageOrientation:'from-image'}); }catch(_){ bm=null; }
+    if(bm&&bm.width){ try{ const c=document.createElement('canvas'); c.width=bm.width; c.height=bm.height; const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(bm,0,0); const b=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.9)); if(b&&b.size) return mk(b); }catch(_){} finally{ try{ bm.close&&bm.close(); }catch(_){} } }
+    const H=await heicLib(); let b=null;
+    try{ b=await H({blob:f,type:'image/jpeg',quality:.9}); }catch(e){ const m=String(e&&e.message||e||''); throw new Error('la foto HEIC no se pudo convertir en este dispositivo'+(m&&m.length<160?' ('+m+')':'')); }
+    if(!b||!b.size) throw new Error('la foto HEIC no se pudo convertir en este dispositivo');
+    return mk(b); }
   const tick=()=>new Promise(r=>setTimeout(r,16));
   async function decode(f){
     try{ return await createImageBitmap(f,{imageOrientation:'from-image'}); }catch(_){}
@@ -18512,7 +18528,7 @@ try{(function(){
     m.className='sc-msg'+(osc?' warn':''); m.textContent=osc?'La foto es muy oscura (¿placa, pantalla o imagen clínica?): se sugiere usar la original.':st.ok?'Se recortó la hoja dejando un margen de seguridad. Si algo quedó fuera, arrastra las esquinas o toca «Sin recorte».':'No se distinguieron con seguridad los bordes de la hoja, así que no se recortó. Puedes arrastrar las esquinas para recortar.';
     const o=D.querySelector('.sc-f [data-sc="orig"]'), k=D.querySelector('[data-sc="ok"]'); o.classList.toggle('pri',osc); k.classList.toggle('pri',!osc); }
   function fin(k){ if(!CUR) return; const c=CUR; CUR=null; clearTimeout(tD); const all=!D.querySelector('#scAllL').hidden&&D.querySelector('#scAll').checked; try{ D.close(); }catch(_){} c.res({acc:k,all}); }
-  async function revisar(f,o){ o=o||{}; if(!esImg(f)) return {file:f};
+  async function revisar(f,o){ o=o||{}; if(esHeic(f)){ try{ f=await aJpeg(f); }catch(_){ return {file:f}; } } if(!esImg(f)) return {file:f};
     let st=null; try{ st=await prepara(f); }catch(_){ st=null; } if(!st) return {file:f};
     if(o.auto){ if(o.auto.acc==='orig') return {file:f}; st.modo=o.auto.modo||'color'; try{ return {file:await aArchivo(st,f),scan:true}; }catch(_){ return {file:f}; } }
     const d=dlg(); d.querySelector('#scSub').textContent=(o.n>1?'Foto '+o.i+' de '+o.n+' · ':'')+String(f.name||'');
@@ -18584,7 +18600,7 @@ try{(function(){
     else if(dist.length>1) res.dudaFecha=true;
     if(o.fuente==='ocr'&&o.conf!=null&&o.conf<55){ res.fecha=''; res.dudaFecha=dist.length>0; }
     return res; }
-  window.__hjmScan={revisar,lote,esImg,detectaDoc,_t:{detecta,warp,realza,prepara,aArchivo}};
+  window.__hjmScan={revisar,lote,esImg,esHeic,aJpeg,detectaDoc,_t:{detecta,warp,realza,prepara,aArchivo}};
 })();
 /* v3.42 · Vista «Todos» / «Expedientes»: sin botón de tres puntos; el administrativo abre el archivo clínico en ventana */
 try{(function(){
@@ -24904,8 +24920,8 @@ window.HJM_EXT=Object.assign(window.HJM_EXT||{},{
     } }catch(_){}
   return p; },
   notaMissing(tp,p,out){ try{ if(tp==='notas'&&p&&isComite(p.tipo)&&p.resumen!==undefined){ const has=v=>{ try{ return clinicalRichHasText(v); }catch(_){ return !!plain(v); } }; const o=out.filter(k=>k!=='contenido'); if(!has(p.resumen)) o.push('resumen'); if(!has(p.dictamen)) o.push('dictamen'); if(!String(p.participantes||'').trim()&&!String(p.otrosServ||'').trim()) o.push('participantes'); return o; } }catch(_){} return out; },
-  notaTitle(t){ try{ if(isComite(t)) return 'NOTA DE COMITÉ MULTIDISCIPLINARIO'; if(isResumen(t)) return 'RESUMEN CLÍNICO'; if(isRSes(t)) return 'HISTORIA CLÍNICA'; }catch(_){} return null; },
-  notaPrint(tp,p,d){ try{ if(tp==='notas'&&p&&isComite(p.tipo)&&(p.resumen!=null||p.dictamen!=null)) return comitePrintHTML(p,d); if(tp==='notas'&&p&&isResumen(p.tipo)) return resumenPrintHTML(p,d); if(tp==='notas'&&p&&isRSes(p.tipo)) return resumenPrintHTML(p,d,'HISTORIA CLÍNICA'); }catch(e){ try{ console.error(e); }catch(_){} } return null; },
+  notaTitle(t){ try{ if(isComite(t)) return 'NOTA DE COMITÉ MULTIDISCIPLINARIO'; if(isResumen(t)) return 'RESUMEN CLÍNICO'; if(isRSes(t)) return 'NOTA DE PRIMERA VEZ'; }catch(_){} return null; }, /* 14.89 · regla de Jaime: la Nota de Primera Vez ya no se titula «Historia Clínica» en lista, vista ni impresión */
+  notaPrint(tp,p,d){ try{ if(tp==='notas'&&p&&isComite(p.tipo)&&(p.resumen!=null||p.dictamen!=null)) return comitePrintHTML(p,d); if(tp==='notas'&&p&&isResumen(p.tipo)) return resumenPrintHTML(p,d); if(tp==='notas'&&p&&isRSes(p.tipo)) return resumenPrintHTML(p,d,'NOTA DE PRIMERA VEZ'); }catch(e){ try{ console.error(e); }catch(_){} } return null; },
   notaSaved(tp,t0){ try{ if(tp==='notas') setTimeout(()=>{ try{ const id=clinicalEditing.notas, rec=(HIST.notas||[]).find(x=>x.id===id); if(rec&&rec.p&&isComite(rec.p.tipo)&&(rec.ts||0)>=t0-5){ const d=data(); const sinDic=window.hjmComiteSinDictamen(rec.p); const info={exp:String((rec.p.enc&&rec.p.enc.expediente)||d.expediente||'').trim(),id:rec.id,autor:savedBy(rec),fecha:rec.p.fecha,hora:rec.p.hora,parcial:sinDic,dic:sinDic?'':plain(rec.p.dictamen||rec.p.contenido).slice(0,240),nombre:(rec.p.enc&&rec.p.enc.nombreCompleto)||d.nombreCompleto||''}; const h=hostQX(); if(h&&h.noteSaved) h.noteSaved(info); } else if(rec&&rec.p&&isRSes(rec.p.tipo)&&(rec.ts||0)>=t0-5){ const d=data(); const h=hostQX(); if(h&&h.rsSaved) h.rsSaved({exp:String((rec.p.enc&&rec.p.enc.expediente)||d.expediente||'').trim(),id:rec.id,autor:savedBy(rec),fecha:rec.p.fecha}); } }catch(_){} },60); }catch(_){} },
   notaDeleted(id){ try{ const h=hostQX(); if(h&&h.noteGone) h.noteGone(id); }catch(_){} },
   recentBefore(){ let was='',top0=null; try{ was=current; top0=(HIST.solCx||[])[0]; }catch(_){} return {was,top0}; },
