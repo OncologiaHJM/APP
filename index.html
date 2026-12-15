@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.81">
+<meta name="application-version" content="14.82">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3133,7 +3133,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.81 · Fecha de publicación: 14.12.26</div>
+  <div class="app-footer-version">Versión 14.82 · Fecha de publicación: 14.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -26776,7 +26776,9 @@ try{(function(){
   /* Se guardan solo resumenHJM y labsHJM directo en el JSON del paciente (el servidor no toca nada más); uno tras otro */
   let CH=Promise.resolve();
   function guardar(){ clearTimeout(S.t); if(!S.dirty||!S.id) return; if(!canEdit()){ estado(''); return; } S.dirty=false; const id=S.id, md=S.md, lb=S.lb, open0=S.open;
-    CH=CH.then(()=>window.hjmLongCall('hjmResumenGuardar',{id,resumen:md,labs:lb})).then(rr=>{ if(open0&&S.id===id&&!S.dirty) estado('Guardado'); if(S.id===id&&!(rr&&rr.igual)){ const h=new Date(), z=n=>String(n).padStart(2,'0'); upd((rr&&rr.act)||z(h.getDate())+'.'+z(h.getMonth()+1)+'.'+String(h.getFullYear()).slice(2)+' '+z(h.getHours())+':'+z(h.getMinutes())); } syncMain(id,md,lb); try{ for(const c of RC.values()) if(c.rid===id){ c.o.datos.resumenHJM=md; c.o.datos.labsHJM=lb; c.t=Date.now(); } }catch(_){} },e=>{ if(S.id===id){ S.dirty=true; estado('Sin guardar'); } say('No se guardó el resumen: '+String(e&&e.message||e),'warn'); }); return CH; }
+    /* 14.82 · huellas de las notas que ya entraron al resumen con Gemini (servidor 173): la próxima actualización manda solo lo nuevo */
+    const vs=S.vistos!=null&&S.vistosId===id?S.vistos:null; S.vistos=null;
+    CH=CH.then(()=>window.hjmLongCall('hjmResumenGuardar',Object.assign({id,resumen:md,labs:lb},vs!=null?{vistos:vs}:{}))).then(rr=>{ if(vs!=null){ try{ if(S.obj&&S.obj.datos&&S.id===id) S.obj.datos.resumenNotas=vs; for(const c of RC.values()) if(c.rid===id) c.o.datos.resumenNotas=vs; }catch(_){} } if(open0&&S.id===id&&!S.dirty) estado('Guardado'); if(S.id===id&&!(rr&&rr.igual)){ const h=new Date(), z=n=>String(n).padStart(2,'0'); upd((rr&&rr.act)||z(h.getDate())+'.'+z(h.getMonth()+1)+'.'+String(h.getFullYear()).slice(2)+' '+z(h.getHours())+':'+z(h.getMinutes())); } syncMain(id,md,lb); try{ for(const c of RC.values()) if(c.rid===id){ c.o.datos.resumenHJM=md; c.o.datos.labsHJM=lb; c.t=Date.now(); } }catch(_){} },e=>{ if(S.id===id){ S.dirty=true; estado('Sin guardar'); if(vs!=null&&S.vistos==null){ S.vistos=vs; S.vistosId=id; } } say('No se guardó el resumen: '+String(e&&e.message||e),'warn'); }); return CH; }
   /* si ese mismo paciente está abierto en la app, su copia en pantalla recibe el resumen nuevo */
   function syncMain(id,md,lb,ex){ try{ const ta=$i('resumenHJM'), tb=$i('labsHJM'); if(!ta||!tb) return; ex=ex||S.exp; if(ex&&String((($i('expediente')||{}).value)||'').trim()&&expKey($i('expediente').value)===expKey(ex)){ ta.value=md; tb.value=lb; if(typeof LOADED_BASE!=='undefined'&&LOADED_BASE&&LOADED_BASE.datos&&LOADED_BASE.k===expKey(ex)){ LOADED_BASE.datos.resumenHJM=md; LOADED_BASE.datos.labsHJM=lb; } } }catch(_){} }
   function upd(t){ const e=$i('resUpd'); if(!e) return; t=String(t||'').trim(); e.textContent=t?'Últ. act. '+t:''; e.hidden=!t; if(S.obj&&S.obj.datos&&t) S.obj.datos.resumenAct=t; }
@@ -26892,7 +26894,7 @@ try{(function(){
       try{ av('Leyendo '+et+' '+(r.p.fecha||'')+'…'); const bl=await A.blob(r); const rv=O?await O.leer(bl,{aviso:m=>av(et+': '+m)}):null; if(rv&&rv.ok) tx=rv.texto.slice(0,15000); }catch(_){ tx=''; }
       out.push(Object.assign({k:r.p.fid,etiqueta:et,fecha:r.p.fecha||''},tx?{texto:tx}:{fid:r.p.fid})); }
     return out; }
-  function deshacer(){ if(S.prev==null) return; pintar(S.prev[0],S.prev[1]); S.prev=null; $i('resUndo').hidden=true; say('Se recuperó el resumen anterior.'); }
+  function deshacer(){ if(S.prev==null) return; if(S.vAnt!=null&&S.id){ S.vistos=S.vAnt; S.vistosId=S.id; S.vAnt=null; } pintar(S.prev[0],S.prev[1]); if(S.vistos!=null){ S.dirty=true; clearTimeout(S.t); S.t=setTimeout(guardar,2500); } S.prev=null; $i('resUndo').hidden=true; say('Se recuperó el resumen anterior.'); }
   async function actualizar(){
     const b=$i('resGen'); if(b.classList.contains('busy')) return;
     if(!canGem()){ say('Tu usuario no tiene el permiso «Generar nota con Gemini».','warn'); return; }
@@ -26907,8 +26909,10 @@ try{(function(){
       let nAdj=0; try{ const okk=(r&&r.adjOk)||[]; nAdj=okk.length; if(nAdj) adjMarca(okk); }catch(_){}
       try{ if(r&&r.dxia&&window.__hjmDxiaRecibe) window.__hjmDxiaRecibe(r.dxia); }catch(_){}   /* 13.86 · dx IA de aventón */
       if(!mismo(id0)){ say('El resumen generado se descartó porque cerraste la ventana.','warn'); return; }
+      if(r&&r.alDia){ say('El resumen ya está al día: no hay notas nuevas desde la última actualización con Gemini (no se gastaron tokens).'); return; }   /* 14.82 · servidor 173 */
       const t=String(r&&r.texto||'').trim(); if(!t){ say('Gemini no devolvió el resumen.','warn'); return; }
-      const sp2=partir(t); let pr={md:sp2.md,lb:sp2.lb,r:0}; try{ pr=protege(S.md,S.lb,sp2.md,sp2.lb); }catch(_){} const uu=unifica(ponDx(ordenProt(pr.md),dxPref(),etPref()),pr.lb==null?S.lb:pr.lb); guardaPrev(); pintar(colorProt(uu.md),uu.lb); say('Resumen actualizado con Gemini'+(nAdj?' · se integraron '+nAdj+' estudio'+(nAdj>1?'s':'')+' del Archivo clínico':'')+(pr.r?' · se conservaron '+pr.r+' hallazgos que la IA había recortado':'')+(uu.c?' · se unificaron '+uu.c+' entradas repetidas':'')+'. Revísalo; puedes deshacerlo mientras la ventana siga abierta.');
+      if(r&&typeof r.vistos==='string'){ S.vAnt=String((S.obj&&S.obj.datos&&S.obj.datos.resumenNotas)||''); S.vistos=r.vistos; S.vistosId=id0; }
+      const sp2=partir(t); let pr={md:sp2.md,lb:sp2.lb,r:0}; try{ pr=protege(S.md,S.lb,sp2.md,sp2.lb); }catch(_){} const uu=unifica(ponDx(ordenProt(pr.md),dxPref(),etPref()),pr.lb==null?S.lb:pr.lb); guardaPrev(); pintar(colorProt(uu.md),uu.lb); if(S.vistos!=null){ S.dirty=true; clearTimeout(S.t); S.t=setTimeout(guardar,2500); } say('Resumen actualizado con Gemini'+(nAdj?' · se integraron '+nAdj+' estudio'+(nAdj>1?'s':'')+' del Archivo clínico':'')+(pr.r?' · se conservaron '+pr.r+' hallazgos que la IA había recortado':'')+(uu.c?' · se unificaron '+uu.c+' entradas repetidas':'')+'. Revísalo; puedes deshacerlo mientras la ventana siga abierta.');
       try{ window.__hjmStatsBump&&window.__hjmStatsBump('ia'); }catch(_){}
     }catch(e){ say('No se pudo actualizar el resumen: '+String(e&&e.message||e),'warn'); }
     finally{ b.classList.remove('busy'); b.disabled=false; sp.textContent='Actualizar resumen'; }
