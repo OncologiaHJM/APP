@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.80">
+<meta name="application-version" content="14.81">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3133,7 +3133,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.80 · Fecha de publicación: 14.12.26</div>
+  <div class="app-footer-version">Versión 14.81 · Fecha de publicación: 14.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -4786,6 +4786,16 @@ html[data-theme="dark"] .adj-tag[aria-pressed="true"]{background:var(--c);color:
 html[data-theme="dark"] .adj-n{background:#e3eaf3;color:#2B2E32}
 html[data-theme="dark"] .adj-vb{background:#1F2225}
 html[data-theme="dark"] .adj-h small,html[data-theme="dark"] .adj-drop small,html[data-theme="dark"] .adj-tg>span{color:#A9B1BA}
+/* 14.81 · Estadísticas: tarjetas sin empalmarse (separación entre cuadrículas seguidas, columnas parejas, texto que salta de línea) */
+#dlgStats .st-kpis+.st-kpis,#dlgStats .st-kpis+.st-msg+.st-kpis{margin-top:10px}
+#dlgStats .st-kpis+.st-msg{margin-top:10px}
+#dlgStats .st-kpi{min-width:0;display:flex;flex-direction:column;justify-content:flex-start}
+#dlgStats .st-kpi span{display:block;overflow-wrap:anywhere;hyphens:auto;line-height:1.3;margin-top:2px}
+#dlgStats .st-kpi .st-sub{display:block;margin-top:3px;line-height:1.3}
+#dlgStats #stPacStats .st-kpis{grid-auto-rows:1fr}
+@media (min-width:1101px){#dlgStats #stPacStats .st-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+#ppPendingPanels [data-census-pending]:empty{display:none}
+@media (max-width:600px){#dlgStats .st-kpis+.st-kpis,#dlgStats .st-kpis+.st-msg+.st-kpis,#dlgStats .st-kpis+.st-msg{margin-top:8px}}
 /* Agenda (Quirófano y Comité): mismos colores de acción */
 html body .qx-c-act .qx-btn.bad{color:#B42318;border-color:#F4C7C2;background:#FEF3F2}html:where([data-theme="dark"]) body .qx-c-act .qx-btn.bad:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){color:#E28E88;border-color:#7B423C;background:#4C221E}
 html body .qx-c-act .qx-btn.bad:hover{background:#FDE4E1}html:where([data-theme="dark"]) body .qx-c-act .qx-btn.bad:hover:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){background:#522520}
@@ -14123,6 +14133,8 @@ function ppNoJsonHTML(){ njDescLoad(); const {rows,desc,sin,lastK}=ppNoJsonList(
   const todo=[...rows.map(x=>[x,"p"]),...desc.map(x=>[x,"d"]),...sin.map(x=>[x,"s"])], lim=Math.max(10,PP_NJ_LIM), vis=todo.slice(0,lim), resta=todo.length-vis.length;
   const mas=resta>0?`<div class="pp-nj-more"><button type="button" class="pp-nj-b" data-njmore>Ver ${Math.min(10,resta)} más</button><small>Mostrando ${vis.length} de ${todo.length}</small></div>`:(todo.length>10?`<div class="pp-nj-more"><small>Mostrando los ${todo.length}</small><button type="button" class="pp-nj-b" data-njmenos>Ver menos</button></div>`:"");
   const malos=PP_NJ_BAD?` · ${PP_NJ_BAD} ${PP_NJ_BAD===1?"renglón del censo que no es paciente se ocultó":"renglones del censo que no son pacientes se ocultaron"}`:"";
+  /* 14.81 · regla de Jaime: con 0 pendientes el bloque se oculta completo (aunque el rubro esté activado); vuelve a salir en cuanto haya 1 o más */
+  if(!rows.length) return "";
   return `<details class="pp-nj" ${PP_NJ_OPEN?"open":""} ontoggle="PP_NJ_OPEN=this.open"><summary>${rows.length?(()=>{ const BK=window.__njCola&&window.__njCola.bulk, on=!!(BK&&BK.run); return `<button type="button" class="pp-nj-b pp-nj-todos-b" data-njtodos title="Crea solos a los ${rows.length} pendientes con los datos de los censos, de 50 en 50. Los que tengan una duda quedan en el aviso de abajo para revisar.">${on?"Detener · "+BK.hecho+" de "+BK.tot:"Crear todos"}</button>`; })():""}<b>${rows.length}</b> pacientes en censos sin archivo en la app <small>· solo administrador técnico · primero estancias de más de 3 días en los últimos 6 meses por prioridad de diagnóstico, luego del más reciente al más antiguo${extra?" · "+extra.replace(/^(\d+ por revisar arriba)( · )?/,(m,a,b)=>a+(b?" · ":"")):""}${[desc.length,sin.length].some(Boolean)?" al final":""}${malos}</small></summary><div class="pp-nj-s"><table class="pp-nj-t pp-nj-tc"><colgroup><col class="c-u"><col class="c-p"><col class="c-nm"><col class="c-ex"><col class="c-cm"><col class="c-cl"><col class="c-n"><col class="c-ac"></colgroup><thead><tr><th>Último censo</th><th>Primer censo</th><th>Paciente</th><th>Expediente</th><th>Cama</th><th>Clínica</th><th>Censos</th><th></th></tr></thead><tbody>${vis.map(([x,k])=>row(x,k)).join("")}</tbody></table>${mas}</div></details>`; }
 document.addEventListener("click",e=>{ const t=e.target.closest&&e.target.closest("[data-njmore],[data-njmenos]"); if(!t) return; e.preventDefault(); e.stopPropagation();
   PP_NJ_LIM=t.hasAttribute("data-njmore")?Math.max(10,PP_NJ_LIM)+10:10; try{ renderPendingPanels(); }catch(_){ try{ renderPP(); }catch(__){} } },true);
@@ -20319,7 +20331,7 @@ function drawPacStats(){
   const count=k=>groups.get(k)?.length||0;
   const titles=new Map();
   function attr(key,title){titles.set(key,title);return 'data-patient-group="'+esc(key)+'"';}
-  function tile(key,title,value=count(key)){return kpi(value,title,"",attr(key,title));}
+  function tile(key,title,value=count(key),sub="",full=title){return kpi(value,title,sub,attr(key,full));}
   function chart(section,title,limit){
     let entries=Array.from(chartGroups.get(section)||[]);
     if(section==="age")entries.sort((a,b)=>parseInt(a[0])-parseInt(b[0]));
@@ -20336,8 +20348,8 @@ function drawPacStats(){
     kpi(count("anyNote"),"Con cualquier nota",pct("anyNote"),attr("anyNote","Con cualquier nota"))+
     kpi(count("noNote"),"Sin nota",pct("noNote"),attr("noNote","Sin nota"))+
     '</div>'+(count("noMark")?`<p class="st-msg">${count("noMark")} archivo(s) aún sin marca de notas del servidor: no cuentan como «con Nota de Ingreso o Primera Vez» (en «cualquier nota» cuentan si ya se leyeron con notas).</p>`:"")+'<div class="st-kpis">'+
-    tile("bed","Con cama asignada")+tile("day","Editados en 24 h")+tile("week","Editados en 7 días")+tile("old","Sin editar +30 días")+tile("withDocs","Con notas en Drive (ingreso, evolución, comité, indicaciones u otro documento)")+tile("noDocs","Sin ninguna nota ni documento")+(count("unread")?tile("unread",ANA_RUN?"Expedientes leyéndose… (las cifras se completan al terminar)":"Expedientes sin leer"):"")+
-    tile("size","Tamaño promedio por archivo · total "+kb(totalBytes),count("size")?kb(totalBytes/count("size")):"—")+'</div><div class="st-grid2">'+
+    tile("bed","Con cama asignada")+tile("day","Editados en 24 h")+tile("week","Editados en 7 días")+tile("old","Sin editar +30 días")+tile("withDocs","Con notas en Drive",count("withDocs"),"Ingreso, evolución, comité, indicaciones u otro documento","Con notas en Drive (ingreso, evolución, comité, indicaciones u otro documento)")+tile("noDocs","Sin ninguna nota ni documento")+(count("unread")?tile("unread",ANA_RUN?"Expedientes leyéndose…":"Expedientes sin leer",count("unread"),ANA_RUN?"Las cifras se completan al terminar":"",ANA_RUN?"Expedientes leyéndose… (las cifras se completan al terminar)":"Expedientes sin leer"):"")+
+    tile("size","Tamaño promedio por archivo",count("size")?kb(totalBytes/count("size")):"—","Total "+kb(totalBytes),"Tamaño promedio por archivo · total "+kb(totalBytes))+'</div><div class="st-grid2">'+
     chart("staff","Pacientes por adscrito")+chart("clinic","Pacientes por clínica")+chart("age","Por grupo etario")+chart("resident","Residentes con más pacientes (top 6)",6)+chart("gender","Por género")+chart("admission","Ingresos por mes (últimos 6)")+'</div><div class="st-kpis">'+
     tile("noStaff","Sin médico asignado")+tile("notes","Notas guardadas",totalNotes)+tile("orders","Indicaciones guardadas",totalOrders)+tile("month","Editados en 30 días")+'</div>'+
     (count("size")<files.length?`<p class="st-msg">Datos de contenido disponibles para ${count("size")} de ${files.length} expedientes.</p>`:"");
