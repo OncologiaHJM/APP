@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.78">
+<meta name="application-version" content="14.79">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3123,7 +3123,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.78 · Fecha de publicación: 14.12.26</div>
+  <div class="app-footer-version">Versión 14.79 · Fecha de publicación: 14.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -14888,7 +14888,7 @@ function clinicalNoteUsesTable(tipo){return !["Nota de Ingreso","Nota de Interco
 const NOTE_TYPE_GROUPS=[["Consulta externa",["Nota de Primera Vez","Nota Subsecuente"]],["Hospitalización",["Nota de Ingreso","Nota de Evolución","Nota Agregada","Nota de Gravedad","Reingreso a piso","Nota de Defunción"]],["Cirugía",["Nota Preoperatoria","Nota Postoperatoria","Nota de Diferimiento"]],["Valoración",["Nota de Interconsulta","Comité Multidisciplinario","Resumen Clínico"]]];
 /* El servidor (Codigo.gs, Prompts.gs) sigue llamando «Consulta Externa» a la Subsecuente: se traduce solo al enviarle */
 window.__hjmTipoSrv=t=>{ try{ return normalizedNoteType(t)==="Nota Subsecuente"?"Consulta Externa":t; }catch(_){ return t; } };
-try{ window.__hjmNoteTypes=()=>NOTE_TYPE_GROUPS.flatMap(g=>g[1]); window.__hjmNormTipo=t=>normalizedNoteType(t); }catch(_){}
+try{ window.__hjmNoteGroups=()=>NOTE_TYPE_GROUPS.map(g=>[g[0],g[1].slice()]); window.__hjmNoteTypes=()=>NOTE_TYPE_GROUPS.flatMap(g=>g[1]); window.__hjmNormTipo=t=>normalizedNoteType(t); }catch(_){}
 const NOTE_FREE_TYPES_TXT="Ingreso, Interconsulta, Primera Vez, Comité Multidisciplinario, Resumen Clínico Oficial, Defunción, Preoperatoria y Postoperatoria";
 function noteTablePref(){ let n=""; try{ n=String(sessionUserName()||""); }catch(_){}
   try{ const r=userRecord(n); if(r&&r.ntab==="0") return false; }catch(_){}
@@ -26110,6 +26110,8 @@ try{(function(){
   const ico=()=>{ try{ return window.__gmIco?window.__gmIco():''; }catch(_){ return ''; } };
   const TIPOS0=['Nota de Ingreso','Nota de Evolución','Nota Agregada','Nota de Gravedad','Reingreso a piso','Nota de Defunción','Nota Preoperatoria','Nota Postoperatoria','Nota de Diferimiento','Nota de Primera Vez','Nota Subsecuente','Nota de Interconsulta','Comité Multidisciplinario','Resumen Clínico'];
   const TIPOS=()=>{ try{ const l=window.__hjmNoteTypes&&window.__hjmNoteTypes(); if(l&&l.length) return l; }catch(_){} return TIPOS0; };
+  /* 14.79 · mismos apartados y orden que «Tipo de nota» de Notas médicas */
+  const GRUPOS=()=>{ try{ const g=window.__hjmNoteGroups&&window.__hjmNoteGroups(); if(g&&g.length) return g; }catch(_){} return [['Tipos de nota',TIPOS0]]; };
   const tNormal=t=>{ let x=String(t||'').trim(); if(!x) return ''; try{ if(window.__hjmNormTipo) x=window.__hjmNormTipo(x)||x; }catch(_){} return x; };
   const S={r:null,busy:false,exp:'',nombre:'',link:'',quick:''};
   const val=id=>String(($(id)||{}).value||'').trim();
@@ -26200,7 +26202,7 @@ try{(function(){
   function fila(k,n,d){
     d=d||0; const R=(S.docs&&S.docs[d]&&S.docs[d].r)||S.r||{};
     const ind=k==='i', fecha=n.fecha||(ind?'':(n.tipo==='Nota de Ingreso'?R.fIngreso:/^(?:Nota Subsecuente|Nota de Primera Vez)$/.test(tNormal(n.tipo))?R.f1vez:''))||'';
-    const tipoSel=ind?'<span class="id-tipo">Indicaciones médicas</span>':`<select data-f="tipo" aria-label="Tipo de nota"><option value="">¿Tipo?</option>${TIPOS().map(t=>`<option value="${t}"${t===tNormal(n.tipo)?' selected':''}>${t==='Resumen Clínico'?'Resumen Clínico Oficial':t}</option>`).join('')}</select>`;
+    const tipoSel=ind?'<span class="id-tipo">Indicaciones médicas</span>':`<select data-f="tipo" aria-label="Tipo de nota"><option value="">¿Tipo?</option>${GRUPOS().map(([g,xs])=>`<optgroup label="${E(g)}">${xs.map(t=>`<option value="${t}"${t===tNormal(n.tipo)?' selected':''}>${t==='Resumen Clínico'?'Resumen Clínico Oficial':t}</option>`).join('')}</optgroup>`).join('')}</select>`;
     const pre=ind?`${n.renglones} renglón(es)`:E(n.inicio)+(n.largo>160?'…':'');
     /* 14.06 · firma leída del Doc: el adscrito solo si está registrado (adsClean); si no, se usa el del paciente */
     let adsR=''; try{ adsR=n.adscrito&&typeof adsClean==='function'?adsClean(n.adscrito):''; }catch(_){ adsR=''; }
@@ -26223,7 +26225,7 @@ try{(function(){
   }
   function contar(){ const n=document.querySelectorAll('#idS2 .id-it [data-sel]:checked').length; const b=$('idGuardar'); b.disabled=!n||S.busy; b.textContent=n?'Cargar '+n:'Cargar'; }
   /* 13.89 · Tipo de nota que no llegó del servidor (título «NOTA INGRESO - …», mayúsculas, acentos, abreviaturas): se busca en el tipo recibido y en los primeros renglones de la nota */
-  const TIPO_RX=[[/INTERCONSULTA|\bNOTA\s+DE\s+VALORACION\b/,'Nota de Interconsulta'],[/\bCOMITE\b|SESION\s+(?:MULTIDISCIPLINARI|FUNCIONAL)|UNIDAD\s+FUNCIONAL/,'Comité Multidisciplinario'],[/PRIMERA\s*VEZ|\b1\s*(?:RA|ERA|A)?\.?\s*VEZ\b|PRIMERA\s+CONSULTA/,'Nota de Primera Vez'],[/\bRE[\s.-]*INGRESO|\bREING\b/,'Reingreso a piso'],[/INGRESO|\bNOTA\s+(?:DE\s+)?ING\b/,'Nota de Ingreso'],[/EVOLUCI|\bNOTA\s+(?:DE\s+)?EVOL\b/,'Nota de Evolución'],[/\bPRE[\s.-]*(?:QUIR|OPERAT|QX\b)/,'Nota Prequirúrgica'],[/\bPOST?[\s.-]*(?:QUIR|OPERAT|QX\b)/,'Nota Postoperatoria'],[/DEFUNCI/,'Nota de Defunción'],[/GRAVEDAD/,'Nota de Gravedad'],[/AGREGADA|PROCEDIMIENTO/,'Nota Agregada'],[/DIFERIMIENTO|\bDIFERID/,'Nota de Diferimiento'],[/HISTORIA\s+CLINICA/,'Nota de Primera Vez'],[/RESUMEN\s+CLINICO/,'Resumen Clínico'],[/CONSULTA\s+EXTERNA|\bNOTA\s+DE\s+CONSULTA\b|SUBSECUENTE/,'Nota Subsecuente']];
+  const TIPO_RX=[[/INTERCONSULTA|\bNOTA\s+DE\s+VALORACION\b|^\W*VALORACION\s+(?:POR|DE)\s+(?:EL\s+SERVICIO\s+DE\s+)?(?:ONCO|CIRUG|TUMORES|GINECO)/,'Nota de Interconsulta'],[/\bCOMITE\b|SESION\s+(?:MULTIDISCIPLINARI|FUNCIONAL)|UNIDAD\s+FUNCIONAL/,'Comité Multidisciplinario'],[/PRIMERA\s*VEZ|\b1\s*(?:RA|ERA|A)?\.?\s*VEZ\b|PRIMERA\s+CONSULTA/,'Nota de Primera Vez'],[/\bRE[\s.-]*INGRESO|\bREING\b/,'Reingreso a piso'],[/INGRESO|\bNOTA\s+(?:DE\s+)?ING\b/,'Nota de Ingreso'],[/EVOLUCI|\bNOTA\s+(?:DE\s+)?EVOL\b/,'Nota de Evolución'],[/\bPRE[\s.-]*(?:QUIR|OPERAT|QX\b)/,'Nota Prequirúrgica'],[/\bPOST?[\s.-]*(?:QUIR|OPERAT|QX\b)/,'Nota Postoperatoria'],[/DEFUNCI/,'Nota de Defunción'],[/GRAVEDAD/,'Nota de Gravedad'],[/AGREGADA|PROCEDIMIENTO/,'Nota Agregada'],[/DIFERIMIENTO|\bDIFERID/,'Nota de Diferimiento'],[/HISTORIA\s+CLINICA/,'Nota de Primera Vez'],[/RESUMEN\s+CLINICO/,'Resumen Clínico'],[/CONSULTA\s+EXTERNA|\bNOTA\s+DE\s+CONSULTA\b|SUBSECUENTE/,'Nota Subsecuente']];
   const tNorm=s=>String(s||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[*\[\]]/g,' ').replace(/\s+/g,' ');
   const tipoDe=s=>{ const t=tNorm(s); for(const [rx,v] of TIPO_RX) if(rx.test(t)) return v; return ''; };
   const tipoEnTexto=tx=>{ for(const l of String(tx||'').replace(/<[^>]+>/g,'\n').replace(/[*_#]/g,'').split('\n').map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean).slice(0,3)){ const n=tNorm(l); if(/^\W*(?:NOTA\b(?!\s*:)|SESION\b|UNIDAD\s+FUNCIONAL\b|RESUMEN\s+(?:MEDICO\s+)?(?:DE\s+(?:LA\s+)?)?(?:UNIDAD\s+FUNCIONAL|COMITE|SESION)\b|COMITE\b|INTERCONSULTA\b)/.test(n)){ const t0=tipoDe(l.slice(0,45).replace(/\bFECHA\b[\s\S]*$/i,'')); if(t0) return t0; continue; } if(l.length>90) continue; const le=l.replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ]/g,''); const t=le.length>=4&&le===le.toUpperCase()?tipoDe(l.slice(0,30)):''; if(t) return t; } /* 14.11 · «NOTA DE INGRESO» a media línea tras el encabezado (nombre, exp., servicio): se busca el título en mayúsculas en los primeros 600 caracteres */ const pl=String(tx||'').replace(/<[^>]+>/g,' ').replace(/[*_#]/g,'').replace(/\s+/g,' ').slice(0,600); const m=/\bNOTA\s+(?:DE\s+)?(?:INGRESO|EVOLUCI[OÓ]N|INTERCONSULTA|VALORACI[OÓ]N|PRIMERA\s+VEZ|DEFUNCI[OÓ]N|GRAVEDAD|DIFERIMIENTO|REINGRESO|AGREGADA|PRE[\s-]*(?:QUIR[UÚ]RGICA|OPERATORIA)|POST?[\s-]*(?:QUIR[UÚ]RGICA|OPERATORIA))\b/.exec(pl); return m?tipoDe(m[0]):''; };
