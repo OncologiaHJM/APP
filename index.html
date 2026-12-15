@@ -396,7 +396,17 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.79">
+<meta name="application-version" content="14.80">
+<style id="hjm1480-guardar">
+/* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
+#dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
+html body #dlgPatientFormat #ppEditorActions .dw-sv{min-height:40px;padding:0 16px 0 12px;gap:9px;box-shadow:none}
+html body #dlgPatientFormat #ppEditorActions .dw-sv b{font:700 13px/1.15 var(--rd-sans,system-ui)}
+html body #dlgPatientFormat #ppEditorActions .dw-sv.act{cursor:pointer}
+html body #dlgPatientFormat #ppEditorActions .dw-sv.dirty,html body #dlgPatientFormat #ppEditorActions .dw-sv.err{box-shadow:0 4px 12px -6px rgba(138,90,11,.45)}
+@media (max-width:560px){html body #dlgPatientFormat #ppEditorActions .dw-sv{padding:0 12px 0 9px}html body #dlgPatientFormat #ppEditorActions .dw-sv small{font-size:10.5px}}
+html body #btnClear{display:none!important}
+</style>
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3123,7 +3133,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.79 · Fecha de publicación: 14.12.26</div>
+  <div class="app-footer-version">Versión 14.80 · Fecha de publicación: 14.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -23020,10 +23030,36 @@ function dwSt(w){ const d=$('dlgPatientFormat'); if(!d) return; let chip=$('pfwS
   else if(st==='conn') tx='Sin conexión';
   else if(DW.saved){ tx='Guardado · '+hm(DW.saved); k='ok saved'+(now-DW.saved<1600?' flash':''); }
   else tx='Al día en Drive';
-  const cls='sync-st pfw-sync '+k; if(chip.className!==cls) chip.className=cls; if(chip.textContent!==tx) chip.textContent=tx; chip.title=src.title||tx; }
+  const cls='sync-st pfw-sync '+k; if(chip.className!==cls) chip.className=cls; if(chip.textContent!==tx) chip.textContent=tx; chip.title=src.title||tx; try{ dwBtn(w); }catch(_){} }
+const DWIC={ok:'<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',busy:'<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/></svg>',dirty:'<svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg>',warn:'<svg viewBox="0 0 24 24"><path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><path d="M12 12v9m-3-3 3 3 3-3"/></svg>',err:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg>',conn:'<svg viewBox="0 0 24 24"><path d="m2 2 20 20M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.7M19 12.9a10 10 0 0 0-2-1.5M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 10.7 5M12 20h.01"/></svg>'};
+function dwBtn(w){ const b=document.querySelector('#ppEditorActions [data-dw-sv]'); if(!b||!w||!w.document) return;
+  if(!w.__dwIn){ w.__dwIn=true; try{ w.document.addEventListener('input',e=>{ try{ if(e.isTrusted&&e.target&&e.target.type!=='search') DW.inAt=Date.now(); }catch(_){} },true); }catch(_){} }
+  const src=w.document.querySelector('.sync-st'), now=Date.now(); let st=src?(['busy','dirty','warn','conn','ok'].find(c=>src.classList.contains(c))||'ok'):'ok';
+  try{ if(st==='ok'&&(SAVING||DSN_N>0)) st='busy'; }catch(_){}
+  let k=''; try{ k=String((w.document.getElementById('expediente')||{}).value||'').trim(); }catch(_){}
+  if(k!==DW.bk){ DW.bk=k; DW.bw=false; DW.err=false; }
+  if(st==='busy'){ if(!DW.bw) DW.bAt=now; DW.bw=true; DW.err=false; } else if(DW.bw){ DW.bw=false; if(st==='dirty'&&(DW.inAt||0)<(DW.bAt||0)) DW.err=true; }
+  if(st==='dirty'&&(DW.inAt||0)>(DW.bAt||0)) DW.err=false; if(st!=='dirty') DW.err=false;
+  let can=true; try{ const sv=w.document.getElementById('btnSave'); can=!!sv&&!sv.disabled; }catch(_){}
+  const P=can?'Presiona para guardar':'';
+  const hm=t=>new Date(t).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit',hour12:false});
+  let s=st, t, sub='';
+  if(st==='busy'){ t='Guardando…'; sub='Puedes seguir capturando'; }
+  else if(st==='dirty'&&DW.err){ s='err'; t='No se guardó'; sub=can?'Presiona para reintentar':''; }
+  else if(st==='dirty'){ t='Cambios sin guardar'; sub=P; }
+  else if(st==='warn'){ t='Pendiente de subir'; sub='Guardado en este equipo'; }
+  else if(st==='conn'){ t='Sin conexión'; sub='Presiona para conectar'; }
+  else if(!k){ s='dirty'; t='Paciente nuevo'; sub=P; }
+  else if(DW.saved){ t='Guardado'; sub='a las '+hm(DW.saved); }
+  else { t='Al día en Drive'; sub=P; }
+  const flash=s==='ok'&&DW.saved&&now-DW.saved<1600, sig=s+'|'+t+'|'+sub+'|'+(flash?1:0); if(sig===DW.bsig) return; DW.bsig=sig;
+  b.dataset.st=s; b.className='hs-sv dw-sv '+s+(s!=='busy'&&(can||s==='conn')?' act':'')+(flash?' flash':'');
+  b.querySelector('.sv-i').innerHTML=DWIC[s]||DWIC.ok; b.querySelector('b').textContent=t; b.querySelector('small').textContent=sub;
+  b.title=((src&&src.title)||t)+(sub&&s!=='busy'&&s!=='warn'?'\n'+sub+'.':''); b.setAttribute('aria-label','Guardar. Estado: '+t+(sub?', '+sub:'')); }
 function dwTop(w){ const ea=$('ppEditorActions'); if(!ea) return; const cb=id=>w.document.getElementById(id);
-  ea.innerHTML='<button type="button" class="btn editor-primary" data-frame-action data-dw="btnSave"><svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg><span>Guardar</span></button><button type="button" class="btn editor-secondary" data-frame-action data-dw="btnClear"><svg viewBox="0 0 24 24"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M12 11v6M9 14h6"/></svg><span>Nuevo paciente</span></button>';
-  ea.querySelectorAll('[data-dw]').forEach(b=>b.onclick=()=>{ try{ const t=cb(b.dataset.dw); if(t) t.click(); }catch(_){} }); ea.hidden=false;
+  /* 14.80 · Hoja de datos en ventana: un solo botón Guardar dinámico (estado de guardado + «Presiona para guardar»), sin «Nuevo paciente» (los pacientes nuevos se crean desde Hospitalizados o Archivo Clínico) */
+  ea.innerHTML='<button type="button" class="hs-sv dw-sv ok act" data-dw-sv aria-live="polite"><span class="sv-i" aria-hidden="true"></span><span class="sv-t"><b>Guardar</b><small>Presiona para guardar</small></span></button>'; DW.bsig='';
+  ea.querySelector('[data-dw-sv]').onclick=e=>{ const st=e.currentTarget.dataset.st; if(st==='busy') return; try{ const t=cb(st==='conn'?'syncSt':'btnSave'); if(t&&!t.disabled) t.click(); }catch(_){} }; ea.hidden=false; try{ dwBtn(w); }catch(_){}
   try{ if(!w.document.getElementById('dwTopCss')){ const st=w.document.createElement('style'); st.id='dwTopCss'; st.textContent='body.child-datos #btnSave,body.child-datos #btnClear{display:none!important}body.child-datos .idx-actions:not(:has(> :not(.acts):not([hidden]))):not(:has(.acts > :not(#btnSave):not(#btnClear):not([hidden]))){display:none!important}'; w.document.head.appendChild(st); } }catch(_){} }
 function dwSync(){ try{ const w0=dwChild(); dwKeys(w0); if(w0&&w0.__hjmChildReady) dwShare(w0); dwSt(w0); }catch(_){}
   if(!dwOn()){ clearInterval(DW.t); DW.t=0; DW.sig=''; try{ const dd=$('dlgPatientFormat'); if(dd&&dd.dataset.pfwKey!=='datos') dd.classList.remove('pfw-datos'); }catch(_){} return; } const w=dwChild(); if(!w||!w.__hjmChildReady) return; const m=dwMode(w), d=$('dlgPatientFormat');
