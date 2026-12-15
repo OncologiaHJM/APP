@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.92">
+<meta name="application-version" content="14.93">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3133,7 +3133,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.92 · Fecha de publicación: 15.12.26</div>
+  <div class="app-footer-version">Versión 14.93 · Fecha de publicación: 15.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -18468,7 +18468,7 @@ try{(function(){
     if(!x||!x.closest("#arV2")) return; e.preventDefault();
     if(x.dataset.adjEdit) editar(x.dataset.adjEdit); else if(x.dataset.adjCx) cancelar(x.dataset.adjCx,true); else if(x.dataset.adjRs) cancelar(x.dataset.adjRs,false); else if(x.dataset.adjVer) ver(x.dataset.adjVer,x); else if(x.dataset.adjDl) descargar(x.dataset.adjDl); else if(x.dataset.adjDel) borrar(x.dataset.adjDel); else { ST.tag=x.dataset.adjF||""; rerender(); } });
   document.addEventListener("toggle",e=>{ const x=e.target; if(x&&x.matches&&x.matches("details.adj-sec")) ST.open=x.open; },true);
-  window.__adjAbrir=abrir;
+  window.__adjAbrir=abrir; window.__adjAgregar=fs=>agregar(fs);   /* 14.93 · desde «Agregar» del panel rápido con «Archivo» */
 })();
 }catch(e){try{console.error(e);}catch(_){}}
 
@@ -26922,6 +26922,7 @@ try{(function(){
         if(k&&!(DRIVE_FILES||[]).some(f=>{ try{ return expKey(expOf(f))===k; }catch(_){ return false; } })) qCrea(pr,ex,m.nombre); } }catch(_){}
       return pr; }; g1.__qCrea=true; window.gcall=g1; } }catch(_){}
   function qEl(){ let el=$('idCola'); if(!el){ el=document.createElement('div'); el.id='idCola'; el.setAttribute('role','status'); el.setAttribute('aria-live','polite'); el.setAttribute('popover','manual'); document.body.appendChild(el); }
+    if(!el.__tk){ el.__tk=1; el.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-ictk]'); if(!b) return; e.preventDefault(); e.stopPropagation(); const [k,i]=b.dataset.ictk.split(':'), t=Q.tareas&&Q.tareas.get(k); if(!t) return; clearTimeout(t.tm); Q.tareas.delete(k); qPintar(); const a=t.fin&&t.fin.acts[+i]; if(a&&typeof a.fn==='function') setTimeout(()=>{ try{ a.fn(); }catch(_){} },30); }); }
     if(!el.__rv){ el.__rv=1; el.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-icrv]'); if(!b) return; e.preventDefault(); e.stopPropagation(); const r=Q.rev.get(b.dataset.exp); Q.rev.delete(b.dataset.exp); qPintar(); if(r&&b.dataset.icrv==='r') setTimeout(()=>{ try{ r.fn(); }catch(_){} },30); if(r&&b.dataset.icrv==='o'&&r.desc) setTimeout(()=>{ try{ r.desc(); }catch(_){} },30); }); }
     return el; }
   /* 14.39 · «Crear» de censos sin archivo: los que esperan su turno salen «En fila para crear»; los que tienen una duda salen «Debe revisarse para crearse» con Omitir / Revisar */
@@ -26929,11 +26930,17 @@ try{(function(){
     const fin=()=>{ Q.crea.delete(prom); if(Q.pend.get(k)===p) Q.pend.delete(k); qPintar(); }; Promise.resolve(prom).then(fin,fin); qPintar(); return {inicia(){ p.espera=false; qPintar(); }}; };
   /* 14.48 · «Crear todos» cede el paso: espera mientras haya una carga de notas tuya en curso o en fila; su avance sale en este mismo mini aviso */
   window.__hjmColaOcupada=()=>!!(Q.cur||Q.jobs.length); window.__hjmColaPintar=()=>qPintar();
+  /* 14.93 · tareas en segundo plano con el mismo mini aviso (p. ej. «Agregando al resumen»): renglón con giro mientras trabaja y, al terminar, el resultado con su botón en el mismo aviso */
+  Q.tareas=new Map(); let TKN=0;
+  window.__hjmColaTarea=function(titulo,nombre){ const k='t'+(++TKN), t={k,titulo:String(titulo||''),nombre:String(nombre||'').trim(),fin:null}; Q.tareas.set(k,t); qPintar();
+    return {fin(msg,kind,o){ if(t.fin) return; if(!msg){ Q.tareas.delete(k); qPintar(); return; } o=o||{}; t.fin={msg:String(msg),kind:kind||'ok',acts:[].concat(o.actions||[],o.action||[])};
+      clearTimeout(t.tm); t.tm=setTimeout(()=>{ Q.tareas.delete(k); qPintar(); },o.ms||({ok:9000,warn:15000,err:15000}[kind]||9000)); qPintar(); }}; };
   window.__hjmColaRevisar=function(exp,nombre,motivo,fn,desc){ const k=String(exp||'').trim(); Q.rev.set(k,{exp:k,nombre:String(nombre||'').trim(),motivo:String(motivo||''),fn,desc}); qPintar(); };
   function qPintar(){ try{ if(window.__hjmAdmMarcar) window.__hjmAdmMarcar(); }catch(_){} try{
     const el=qEl(), c=Q.cur, cola=Q.jobs, pend=[...Q.pend.values()];
     const BK=window.__njCola&&window.__njCola.bulk&&window.__njCola.bulk.run?window.__njCola.bulk:null;
-    if(!c&&!cola.length&&!pend.length&&!Q.rev.size&&!BK){ el.classList.remove('on'); try{ if(el.matches(':popover-open')) el.hidePopover(); }catch(_){} return; }
+    const TKS=[...((Q.tareas&&Q.tareas.values())||[])];
+    if(!c&&!cola.length&&!pend.length&&!Q.rev.size&&!BK&&!TKS.length){ el.classList.remove('on'); try{ if(el.matches(':popover-open')) el.hidePopover(); }catch(_){} return; }
     const nm=j=>E(j.nombre||('Exp. '+j.exp));
     let h='';
     if(BK) h+=`<div class="ic-l"><span class="ic-g">${ico()}</span><span class="ic-t"><b>${window.__njCola.stop?'Deteniendo «Crear todos»':BK.espera?'Crear todos en pausa, primero tus notas':'Creando todos'}</b> · ${BK.hecho} de ${BK.tot}${BK.cre?` <em>${BK.cre} creados</em>`:''}</span>${(c||pend.length)?'':'<span class="ic-sp" aria-hidden="true"></span>'}</div>`;
@@ -26944,6 +26951,8 @@ try{(function(){
     if(cola.length) h+=`<div class="ic-q">En espera (${cola.length}): ${cola.map(nm).join(', ')}</div>`;
     const RV=[...Q.rev.values()]; RV.slice(0,3).forEach(r=>{ h+=`<div class="ic-l ic-rv"><span class="ic-g">${ico()}</span><span class="ic-t"><b>Debe revisarse para crearse</b> · ${nm(r)}<small title="${E(r.motivo)}">${E(r.motivo)}</small></span><span class="ic-bt"><button type="button" data-icrv="o" data-exp="${E(r.exp)}" title="Pasa al final de la lista de pendientes">Descartar</button><button type="button" class="ic-ok" data-icrv="r" data-exp="${E(r.exp)}">Revisar</button></span></div>`; });
     if(RV.length>3) h+=`<div class="ic-q">y ${RV.length-3} más por revisar (salen al contestar estos)</div>`;
+    TKS.forEach(t=>{ if(!t.fin){ h+=`<div class="ic-l"><span class="ic-g">${ico()}</span><span class="ic-t"><b>${E(t.titulo)}</b>${t.nombre?' · '+E(t.nombre):''}</span><span class="ic-sp" aria-hidden="true"></span></div>`; return; }
+      const f=t.fin; h+=`<div class="ic-l ic-rv ic-fin ic-${E(f.kind)}"><span class="ic-g">${ico()}</span><span class="ic-t"><b>${f.kind==='ok'?'Listo':'Revisa'}</b>${t.nombre?' · '+E(t.nombre):''}<small>${E(f.msg)}</small></span><span class="ic-bt">${f.acts.map((a,i)=>`<button type="button" class="ic-ok" data-ictk="${E(t.k)}:${i}">${E(a.label)}</button>`).join('')}<button type="button" class="ic-x" data-ictk="${E(t.k)}:x" aria-label="Cerrar aviso">×</button></span></div>`; });
     if(el.innerHTML!==h) el.innerHTML=h; el.classList.add('on');
     try{ if(!el.matches(':popover-open')) el.showPopover(); if(window.__hjmAvisosArriba) window.__hjmAvisosArriba(); }catch(_){}
   }catch(_){} }
@@ -27501,6 +27510,7 @@ try{(function(){
     a=document.createElement('dialog'); a.id='dlgResAdd'; a.className='res-add';
     a.innerHTML='<div class="res-head"><b>Agregar</b><button type="button" class="res-x" id="resAddX" aria-label="Cerrar">×</button></div>'
       +'<label class="res-drop" id="resDrop">'+IC_UP+'<b class="res-dt">Arrastra aquí los PDF o las imágenes</b><b class="res-mt">Elegir PDF o imágenes</b><small>Laboratorios, estudios de imagen, patología, reportes de cirugía o interconsultas. Primero se extrae solo el texto clínico.</small><input type="file" id="resFile" accept="application/pdf,image/*" multiple hidden></label>'
+      +'<div class="res-lkrow" id="resLkRow"><div class="res-lk"><input type="url" id="resLink" placeholder="…o pega el link de Drive" autocomplete="off" aria-label="Link de Drive del PDF o la foto"><button type="button" class="res-btn res-sm" id="resLinkGo">Traer</button></div><div class="res-seg" id="resSeg" role="radiogroup" aria-label="Agregar a"><button type="button" role="radio" class="res-sg-res gm-undo" data-res-dest="res" aria-checked="true">'+ico()+'<span>Resumen</span></button><button type="button" role="radio" class="res-sg-arch" data-res-dest="arch" aria-checked="false">'+IC_FOLD+'<span>Archivo</span></button></div></div>'
       +'<ul class="res-files" id="resFiles"></ul><p class="res-msg" id="resAddMsg" role="alert"></p>'
       +'<div class="res-foot"><button type="button" class="res-btn" id="resAddNo">Cancelar</button><button type="button" class="gm-fill res-gm" id="resAddGo" disabled>'+ico()+'<span>Integrar al resumen</span></button></div>';
     $i('dlgResHJM').appendChild(a);
@@ -27513,10 +27523,47 @@ try{(function(){
     a.addEventListener('cancel',e=>{ if($i('resAddGo').classList.contains('busy')) e.preventDefault(); });
     $i('resFiles').addEventListener('click',e=>{ const x=e.target.closest('[data-rm]'); if(!x) return; S.files.splice(+x.dataset.rm,1); lista(); });
     $i('resAddGo').onclick=integrar;
+    /* 14.93 · link de Drive y selector Resumen / Archivo */
+    $i('resLinkGo').onclick=traerLink; $i('resLink').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); traerLink(); } });
+    $i('resSeg').addEventListener('click',e=>{ const b=e.target.closest('[data-res-dest]'); if(b) destino(b.dataset.resDest); });
     return a; }
+  /* 14.93 · regla de Jaime: en el «Agregar» del panel rápido, en la misma fila del link, el selector Resumen (Gemini) / Archivo (carpeta amarilla).
+     Con «Archivo» la ventana se queda igual; al leer el PDF, las fotos o el link pasa a «Agregar a Expediente» del Archivo clínico (etiqueta, fecha y subir), sin Gemini. */
+  const IC_FOLD='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v1M3 7v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2H3z"/></svg>';
+  const TXT={res:['Arrastra aquí los PDF o las imágenes','Elegir PDF o imágenes','Laboratorios, estudios de imagen, patología, reportes de cirugía o interconsultas. Primero se extrae solo el texto clínico.'],
+    arch:['Arrastra aquí el PDF o las fotos del estudio','Tomar foto o elegir archivos','Biopsias, tomografías, reportes o cualquier estudio. Al leerlo pasas a elegir la etiqueta y la fecha para subirlo al archivo clínico, sin Gemini.']};
+  const canArch=()=>{ try{ return typeof canPerm!=='function'||(canPerm('ver_archivo')&&canPerm('editar_documentos')); }catch(_){ return false; } };
+  function titulo(){ const a=$i('dlgResAdd'); if(!a) return; const h=a.querySelector('.res-head b'); if(!h) return; const id=a.dataset.quick; if(!id){ h.textContent='Agregar'; return; }
+    let nm=''; try{ const f=(typeof DRIVE_FILES!=='undefined'&&DRIVE_FILES||[]).find(x=>x&&x.id===id); nm=String((f&&f.meta&&f.meta.nombre)||'').trim(); }catch(_){}
+    h.textContent=(S.dest==='arch'?'Agregar al archivo clínico':'Agregar al resumen')+(nm?' · '+nm:''); }
+  function destino(d){ const a=addEnsure(); if(d==='arch'&&!(a.dataset.quick&&canArch())) d='res'; S.dest=d;
+    a.classList.toggle('res-arch',d==='arch'); a.querySelectorAll('[data-res-dest]').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.resDest===d)));
+    const t=TXT[d]; const z=$i('resDrop'); z.querySelector('.res-dt').textContent=t[0]; z.querySelector('.res-mt').textContent=t[1]; z.querySelector('small').textContent=t[2];
+    titulo(); $i('resAddMsg').textContent='';
+    if(d==='arch'&&S.files.length){ const fs=S.files.slice(); S.files=[]; lista(); aArchivo(fs); } }
+  async function traerLink(){ const inp=$i('resLink'), bt=$i('resLinkGo'), m=$i('resAddMsg'), v=String(inp.value||'').trim(); if(!v||bt.disabled) return;
+    if(!/drive\.google|docs\.google|^[\w-]{25,}$/.test(v)){ m.textContent='Pega el link de Drive del PDF o la foto.'; return; }
+    if(typeof window.hjmLongCall!=='function'){ m.textContent='Sin conexión con el servidor.'; return; }
+    bt.disabled=true; bt.textContent='Trayendo…'; m.textContent='';
+    try{ const r=await window.hjmLongCall('hjmAdjDeLink',v); if(!r||!r.b64) throw new Error('el servidor no devolvió el archivo');
+      const bin=atob(r.b64), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
+      inp.value=''; await agregar([new File([u],r.nombre||'archivo',{type:r.mime||''})]); }
+    catch(e){ m.textContent='No se pudo traer el link: '+String(e&&e.message||e); }
+    finally{ bt.disabled=false; bt.textContent='Traer'; } }
+  /* Pasa a «Agregar a Expediente» del Archivo clínico: se abre el Expediente del paciente (la misma lectura de siempre) y ahí se cargan los archivos */
+  async function aArchivo(fs){ const a=$i('dlgResAdd'), id=a&&a.dataset.quick; fs=[...(fs||[])].filter(Boolean); if(!id||!fs.length) return;
+    if(typeof window.arWinOpen!=='function'){ $i('resAddMsg').textContent='El Archivo clínico no está disponible.'; return; }
+    try{ a.close(); }catch(_){} delete a.dataset.quick; S.files=[]; lista();
+    try{ window.arWinOpen(id); }catch(e){ say('No se pudo abrir el Archivo clínico: '+String(e&&e.message||e),'warn'); return; }
+    const t0=Date.now(), dl=$i('dlgPatientFormat');
+    while(Date.now()-t0<90000){ await new Promise(r=>setTimeout(r,250));
+      if(!dl||!dl.open) return;   /* se cerró la ventana: no se hace nada */
+      let w=null; try{ const fr=typeof PPIW!=='undefined'&&PPIW.frame; w=fr&&fr.style.visibility!=='hidden'&&fr.contentWindow; }catch(_){ w=null; }
+      if(w&&w.__hjmChildReady&&typeof w.__adjAgregar==='function'){ try{ w.__adjAbrir(); await w.__adjAgregar(fs); }catch(e){ say('No se pudieron pasar los archivos al Archivo clínico: '+String(e&&e.message||e),'warn'); } return; } }
+    say('El Archivo clínico tardó demasiado en abrir; vuelve a intentarlo desde «Agregar a Expediente».','warn'); }
   function lista(){ const u=$i('resFiles'); u.innerHTML=S.files.map((f,i)=>'<li><span>'+E(f.name)+'</span><small>'+(f.size/1048576).toFixed(1)+' MB</small><button type="button" data-rm="'+i+'" aria-label="Quitar">×</button></li>').join(''); $i('resAddGo').disabled=!S.files.length; }
-  async function agregar(fs){ if(window.__hjmScan){ try{ fs=await window.__hjmScan.lote(fs); }catch(_){} } /* 14.88 · fotos como escáner */ const m=$i('resAddMsg'); m.textContent=''; fs.forEach(f=>{ const t=f.type||(/\.pdf$/i.test(f.name)?'application/pdf':''); if(!OKT.test(t)){ m.textContent='Solo PDF o imágenes: «'+f.name+'» no se agregó.'; return; } S.files.push(f); }); if(S.files.reduce((s,f)=>s+f.size,0)>MAXB){ m.textContent='Máximo 18 MB en total.'; } if(S.files.length>10){ S.files=S.files.slice(0,10); m.textContent='Máximo 10 archivos a la vez.'; } lista(); }
-  function abrirAdd(){ if(!canGem()){ say('Tu usuario no tiene el permiso «Generar nota con Gemini».','warn'); return; } const a=addEnsure(); { const d=$i('dlgResHJM'); if(d&&a.parentNode!==d) d.appendChild(a); delete a.dataset.quick; const h=a.querySelector('.res-head b'); if(h) h.textContent='Agregar'; } S.files=[]; lista(); $i('resAddMsg').textContent=''; if(!a.open) a.showModal(); }
+  async function agregar(fs){ { const a0=$i('dlgResAdd'); if(S.dest==='arch'&&a0&&a0.dataset.quick){ aArchivo(fs); return; } } if(window.__hjmScan){ try{ fs=await window.__hjmScan.lote(fs); }catch(_){} } /* 14.88 · fotos como escáner */ const m=$i('resAddMsg'); m.textContent=''; fs.forEach(f=>{ const t=f.type||(/\.pdf$/i.test(f.name)?'application/pdf':''); if(!OKT.test(t)){ m.textContent='Solo PDF o imágenes: «'+f.name+'» no se agregó.'; return; } S.files.push(f); }); if(S.files.reduce((s,f)=>s+f.size,0)>MAXB){ m.textContent='Máximo 18 MB en total.'; } if(S.files.length>10){ S.files=S.files.slice(0,10); m.textContent='Máximo 10 archivos a la vez.'; } lista(); }
+  function abrirAdd(){ if(!canGem()){ say('Tu usuario no tiene el permiso «Generar nota con Gemini».','warn'); return; } const a=addEnsure(); { const d=$i('dlgResHJM'); if(d&&a.parentNode!==d) d.appendChild(a); delete a.dataset.quick; const h=a.querySelector('.res-head b'); if(h) h.textContent='Agregar'; } S.files=[]; lista(); destino('res'); $i('resLink').value=''; $i('resSeg').hidden=true; $i('resAddMsg').textContent=''; if(!a.open) a.showModal(); }
   const b64=f=>new Promise((ok,ko)=>{ const r=new FileReader(); r.onload=()=>ok(String(r.result).replace(/^data:[^,]*,/,'')); r.onerror=()=>ko(new Error('No se pudo leer '+f.name)); r.readAsDataURL(f); });
   async function integrar(){
     { const a0=$i('dlgResAdd'); if(a0&&a0.dataset.quick) return integrarRapido(a0.dataset.quick); }
@@ -27573,8 +27620,7 @@ try{(function(){
     if(typeof window.hjmLongCall!=='function'){ say('Sin conexión con el servidor.','warn'); return; }
     ensure(); const a=addEnsure(); if(a.parentNode!==document.body) document.body.appendChild(a);
     const c0=RC.get(id); Q.id=id; Q.pr=(c0&&Date.now()-c0.t<60000)?Promise.resolve(c0):leer(id); Q.pr.catch(()=>{});
-    a.dataset.quick=id; S.files=[]; lista(); $i('resAddMsg').textContent='';
-    try{ const f=(typeof DRIVE_FILES!=='undefined'&&DRIVE_FILES||[]).find(x=>x&&x.id===id), nm=String((f&&f.meta&&f.meta.nombre)||'').trim(); const h=a.querySelector('.res-head b'); if(h) h.textContent='Agregar al resumen'+(nm?' · '+nm:''); }catch(_){}
+    a.dataset.quick=id; S.files=[]; lista(); $i('resAddMsg').textContent=''; $i('resLink').value=''; $i('resSeg').hidden=!canArch(); destino('res');
     if(!a.open) a.showModal(); };
   async function integrarRapido(id){
     const a=$i('dlgResAdd'), m=$i('resAddMsg'); if(!S.files.length) return;
@@ -27582,7 +27628,10 @@ try{(function(){
     if(typeof window.hjmLongCall!=='function'){ m.textContent='Sin conexión con el servidor.'; return; }
     const files=S.files.slice(); S.files=[]; lista(); a.close(); delete a.dataset.quick;
     const f0=(typeof DRIVE_FILES!=='undefined'&&DRIVE_FILES||[]).find(x=>x&&x.id===id), nm=String((f0&&f0.meta&&f0.meta.nombre)||'el paciente').trim();
-    say('Agregando al resumen de '+nm+'… Puedes seguir trabajando: te aviso al terminar.','info',{ms:6000});
+    /* 14.93 · regla de Jaime: el aviso de «Agregar al resumen» es el mini aviso inferior (marco y logo de Gemini) de «Cargando notas»; el resultado sale en ese mismo aviso */
+    let TK=null; try{ TK=window.__hjmColaTarea?window.__hjmColaTarea('Agregando al resumen',nm):null; }catch(_){ TK=null; }
+    if(!TK){ try{ notify('Agregando al resumen de '+nm+'… Puedes seguir trabajando: te aviso al terminar.','info',{ms:6000}); }catch(_){} }
+    const say=(m,k,o)=>{ if(TK){ TK.fin(m,k||'ok',o||{}); TK=null; return; } try{ notify(m,k||'ok',o||{}); }catch(_){} };
     const fin=(n,comp,r,extra)=>{ const nu=n-comp; return [nu?(nu===1?'Se agregó 1 entrada':'Se agregaron '+nu+' entradas'):'',comp?(comp===1?'se completó 1 entrada':'se completaron '+comp+' entradas'):''].filter(Boolean).join(' y ')+' en el resumen de '+nm+(extra||'')+'.'+(r&&r.sinId?' No se pudo confirmar el paciente en '+r.sinId+' documento(s): verifícalo.':''); };
     try{
       const [c,archivos]=await Promise.all([(Q.id===id&&Q.pr?Q.pr:leer(id)).catch(()=>null).then(c=>c||leer(id)), Promise.all(files.map(async f=>({mime:f.type||'application/pdf',b64:await b64(f)})))]);
@@ -27609,6 +27658,7 @@ try{(function(){
       say(fin(n,comp,r),'ok',{ms:12000,actions:[{label:'Ver resumen',fn:()=>{ try{ abrir(id); }catch(_){} }}]});
       try{ censoLabsExtra(cur.rid,p,lb,pr,ex); }catch(_){}
     }catch(e){ say('No se pudo agregar al resumen de '+nm+': '+String(e&&e.message||e),'warn',{ms:15000}); }
+    finally{ if(TK){ TK.fin(); TK=null; } }
   }
   window.__hjmResOpen=abrir; window.__hjmResOpenExp=exp=>{ const k=String(exp||'').replace(/\D/g,''); const f=(typeof DRIVE_FILES!=='undefined'&&DRIVE_FILES||[]).find(x=>x&&x.meta&&String(x.meta.exp||'').replace(/\D/g,'')===k&&k); if(!f){ try{ notify('No encontré a este paciente en la lista para abrir su resumen.','warn'); }catch(_){} return; } abrir(f.id); }; window.__hjmResIns=insertar; window.__hjmResLab=insLab; window.__hjmResPartir=partir; window.__hjmResMd={toHTML,toMd};
 })();}catch(e){try{console.error(e);}catch(_){}}
@@ -29429,6 +29479,88 @@ html[data-theme="dark"]:root body div#ppFrequentPop#ppFrequentPop#ppFrequentPop#
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-cl-ia-res]");if(!b)return;e.preventDefault();e.stopImmediatePropagation();const exp=(document.getElementById("expediente")||{}).value||"";let W=window;try{if(window.__hjmChildFormat&&parent.__hjmResOpenExp)W=parent;}catch(_){}try{W.__hjmResOpenExp&&W.__hjmResOpenExp(exp);}catch(err){console.error(err);}},true);
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-pff-file]");if(!b)return;e.preventDefault();e.stopImmediatePropagation();const id=b.dataset.pffFile;try{document.getElementById("ppFrequentPop")?.querySelector("[data-pff-close]")?.click();}catch(_){}try{if(typeof window.arWinOpen==="function")window.arWinOpen(id);}catch(err){console.error(err);}},true);
 </script>
-
+<style id="hjm1493">
+/* 14.93 · «Agregar» del panel rápido: fila de link + selector Resumen / Archivo */
+dialog.res-add .res-lkrow{display:flex;align-items:center;gap:8px;margin:8px 16px 0;flex-wrap:wrap}
+dialog.res-add .res-lk{flex:1 1 220px;min-width:0;display:flex;gap:6px}
+dialog.res-add .res-lk input{flex:1;min-width:0;height:36px;box-sizing:border-box;border:1px solid #cfd8e4;border-radius:999px;padding:0 14px;font:600 12.5px system-ui,sans-serif;color:#1d2733;background:#fff}
+dialog.res-add .res-lk input:focus{outline:2px solid #3186FF;outline-offset:1px;border-color:#3186FF}
+dialog.res-add .res-sm{height:36px;padding:0 14px;border-radius:999px;border:1px solid #cfd8e4;background:#f4f7fb;color:#24374f;font:700 12.5px system-ui,sans-serif;cursor:pointer;flex:none}
+dialog.res-add .res-sm:disabled{opacity:.6;cursor:progress}
+dialog.res-add .res-seg{display:inline-flex;flex:none;padding:3px;gap:2px;border:1px solid #cfd8e4;border-radius:999px;background:#f4f7fb}
+dialog.res-add .res-seg[hidden]{display:none}
+dialog.res-add .res-seg button{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border:1px solid transparent;border-radius:999px;background:transparent;color:#5b6b80;font:700 12.5px system-ui,sans-serif;cursor:pointer}
+dialog.res-add .res-seg button svg{width:16px;height:16px;flex:none}
+dialog.res-add .res-seg .res-sg-arch svg{fill:none;stroke:#99731B;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+dialog.res-add .res-seg .res-sg-res[aria-checked="true"]{color:#1d2733;background:linear-gradient(#fff,#fff) padding-box,linear-gradient(110deg,#33B76C,#E2C028,#F0464A,#3186FF) border-box;border:1.5px solid transparent;box-shadow:0 1px 3px rgba(15,30,60,.12)}
+dialog.res-add .res-seg .res-sg-arch[aria-checked="true"]{color:#7A5A12;background:#FFF3CE;border-color:#E9D28A;box-shadow:0 1px 3px rgba(120,90,20,.15)}
+dialog.res-add .res-seg button:focus-visible{outline:2px solid #3186FF;outline-offset:1px}
+dialog.res-add.res-arch #resAddGo{display:none}
+dialog.res-add.res-arch .res-drop svg{color:#99731B}
+dialog.res-add.res-arch .res-drop.on{border-color:#D9B44A;background:#FFF8E1}
+@media (max-width:520px){dialog.res-add .res-seg{flex:1 1 100%;justify-content:stretch}dialog.res-add .res-seg button{flex:1;justify-content:center}}
+html[data-theme="dark"] dialog.res-add .res-lk input{background:#2D333C;border-color:#59616B;color:#e3eaf3}
+html[data-theme="dark"] dialog.res-add .res-sm,html[data-theme="dark"] dialog.res-add .res-seg{background:#2D333C;border-color:#59616B;color:#CED6E0}
+html[data-theme="dark"] dialog.res-add .res-seg button{color:#AFB9C5}
+html[data-theme="dark"] dialog.res-add .res-seg .res-sg-res[aria-checked="true"]{color:#e3eaf3;background:linear-gradient(#3A4048,#3A4048) padding-box,linear-gradient(110deg,#33B76C,#E2C028,#F0464A,#3186FF) border-box}
+html[data-theme="dark"] dialog.res-add .res-seg .res-sg-arch svg{stroke:#F2CF6B}
+html[data-theme="dark"] dialog.res-add .res-seg .res-sg-arch[aria-checked="true"]{color:#F2CF6B;background:rgba(242,207,107,.14);border-color:rgba(242,207,107,.40)}
+html[data-theme="dark"] dialog.res-add.res-arch .res-drop svg{color:#F2CF6B}
+html[data-theme="dark"] dialog.res-add.res-arch .res-drop.on{border-color:#B8973E;background:#3A3524}
+/* 14.93 · resultado de tareas en el mini aviso inferior */
+#idCola .ic-fin .ic-t{white-space:normal}
+#idCola .ic-fin .ic-t small{display:block}
+#idCola .ic-bt button.ic-x{padding:4px 8px;font-size:14px;line-height:1;border-color:transparent;background:transparent}
+html[data-theme="dark"] #idCola .ic-bt button.ic-x{background:transparent;border-color:transparent}
+/* 14.93 · «Agregar a Expediente» con el mismo diseño de la ventana pequeña de «Agregar» */
+dialog.adj-dlg{width:min(560px,calc(100vw - 24px));border:1px solid #d6dde8;border-radius:16px;background:#fff;color:#1d2733;box-shadow:0 24px 60px rgba(15,30,60,.3)}
+dialog.adj-dlg::backdrop{background:rgba(15,25,40,.45)}
+dialog.adj-dlg .adj-in{padding:0 16px 16px}
+dialog.adj-dlg .adj-h{margin:0 -16px 4px;padding:12px 14px 10px 18px;border-bottom:1px solid #e6ebf2;gap:10px;background:#fff;z-index:3}
+dialog.adj-dlg .adj-x:focus:not(:focus-visible){outline:none;box-shadow:none}
+dialog.adj-dlg .adj-x:focus-visible{outline:2px solid #3186FF;outline-offset:1px}
+dialog.adj-dlg .adj-pv>.adj-pvb{flex:none}
+dialog.adj-dlg .adj-h>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+dialog.adj-dlg .adj-h b{font:700 15px system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+dialog.adj-dlg .adj-h small{font:12px system-ui,sans-serif;color:#66788d}
+dialog.adj-dlg .adj-hi{width:30px;height:30px;border-radius:9px;color:#99731B;background:#FFF3CE;border:1px solid #E9D28A}
+dialog.adj-dlg .adj-hi svg{width:17px;height:17px}
+dialog.adj-dlg .adj-x{color:#1d2733;border-radius:10px}
+dialog.adj-dlg .adj-step{margin:14px 0 8px;font:700 12.5px system-ui,sans-serif;color:#24374f}
+dialog.adj-dlg .adj-n{width:20px;height:20px;background:#eef2f7;color:#4d6a8f;border:1px solid #cfd8e4;font:700 11px system-ui,sans-serif}
+dialog.adj-dlg .adj-drop{gap:6px;padding:24px 16px;border:2px dashed #b9c7da;border-radius:14px;background:#f7f9fc}
+dialog.adj-dlg .adj-drop:hover,dialog.adj-dlg .adj-drop.on{border-color:#3186FF;background:#eef5ff}
+dialog.adj-dlg .adj-dropi{width:auto;height:auto;border-radius:0;background:none;color:#4d6a8f}
+dialog.adj-dlg .adj-dropi svg{width:30px;height:30px}
+dialog.adj-dlg .adj-drop b{font:700 14px system-ui,sans-serif;color:#1d2733}
+dialog.adj-dlg .adj-drop small{font:12px/1.4 system-ui,sans-serif;color:#66788d;max-width:400px}
+dialog.adj-dlg .adj-lk input,dialog.adj-dlg .adj-date,dialog.adj-dlg .adj-nota{height:36px;box-sizing:border-box;border:1px solid #cfd8e4;border-radius:999px;padding:0 14px;font:600 12.5px system-ui,sans-serif;color:#1d2733;background:#fff}
+dialog.adj-dlg .adj-lk input:focus,dialog.adj-dlg .adj-date:focus,dialog.adj-dlg .adj-nota:focus{outline:2px solid #3186FF;outline-offset:1px;border-color:#3186FF}
+dialog.adj-dlg .adj-pv,dialog.adj-dlg .adj-dup{border-radius:14px}
+dialog.adj-dlg .adj-tg>span{font:700 11px system-ui,sans-serif;letter-spacing:.04em;color:#66788d;padding-top:6px}
+dialog.adj-dlg .adj-tag{font:700 12.5px system-ui,sans-serif;padding:6px 12px}
+dialog.adj-dlg .adj-btn{height:36px;padding:0 14px;border-radius:999px;border:1px solid #cfd8e4;background:#f4f7fb;color:#24374f;font:700 12.5px system-ui,sans-serif}
+dialog.adj-dlg .adj-btn.sm{height:32px;padding:0 12px;font-size:12px}
+dialog.adj-dlg .adj-btn.pri{border:1px solid #E9D28A;background:#FFF3CE;color:#7A5A12}
+dialog.adj-dlg .adj-btn.pri:not(:disabled):hover{background:#FFEBB0;border-color:#D9B44A}
+dialog.adj-dlg .adj-btn:disabled{opacity:.55;cursor:default}
+dialog.adj-dlg .adj-f{margin:12px 0 0;gap:8px}
+dialog.adj-dlg .adj-msg{font:600 12.5px system-ui,sans-serif;color:#b3261e}
+html[data-theme="dark"] dialog.adj-dlg{border-color:#535962;background:#323232;color:#CED6E0}
+html[data-theme="dark"] dialog.adj-dlg .adj-h{border-bottom-color:#4E555E;background:#323232}
+html[data-theme="dark"] dialog.adj-dlg .adj-h small,html[data-theme="dark"] dialog.adj-dlg .adj-drop small,html[data-theme="dark"] dialog.adj-dlg .adj-tg>span{color:#AFB9C5}
+html[data-theme="dark"] dialog.adj-dlg .adj-hi{color:#F2CF6B;background:rgba(242,207,107,.14);border-color:rgba(242,207,107,.40)}
+html[data-theme="dark"] dialog.adj-dlg .adj-x,html[data-theme="dark"] dialog.adj-dlg .adj-drop b{color:#e3eaf3}
+html[data-theme="dark"] dialog.adj-dlg .adj-step{color:#CED6E0}
+html[data-theme="dark"] dialog.adj-dlg .adj-n{background:#2D333C;color:#9EAEC3;border-color:#59616B}
+html[data-theme="dark"] dialog.adj-dlg .adj-drop{border-color:#59616B;background:#2D333C}
+html[data-theme="dark"] dialog.adj-dlg .adj-drop:hover,html[data-theme="dark"] dialog.adj-dlg .adj-drop.on{border-color:#3186FF;background:#243347}
+html[data-theme="dark"] dialog.adj-dlg .adj-dropi{color:#9EAEC3}
+html[data-theme="dark"] dialog.adj-dlg .adj-lk input,html[data-theme="dark"] dialog.adj-dlg .adj-date,html[data-theme="dark"] dialog.adj-dlg .adj-nota{background:#2D333C;border-color:#59616B;color:#e3eaf3}
+html[data-theme="dark"] dialog.adj-dlg .adj-btn:not(.pri){background:#2D333C;border-color:#59616B;color:#CED6E0}
+html[data-theme="dark"] dialog.adj-dlg .adj-btn.pri{background:rgba(242,207,107,.14);border-color:rgba(242,207,107,.40);color:#F2CF6B}
+html[data-theme="dark"] dialog.adj-dlg .adj-msg{color:#DF8D89}
+@media (max-width:600px){dialog.adj-dlg .adj-in{padding:0 14px 14px}dialog.adj-dlg .adj-h{margin:0 -14px 4px}}
+</style>
 </body>
 </html>
