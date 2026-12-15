@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.74">
+<meta name="application-version" content="14.76">
 <style id="hjm1317">
 /* 13.17 · Panel de Control: sin desenfoque del fondo (en celular costaba al abrir) */
 #dlgStats::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,32,52,.62)!important}
@@ -3123,7 +3123,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.74 · Fecha de publicación: 14.12.26</div>
+  <div class="app-footer-version">Versión 14.76 · Fecha de publicación: 14.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -26314,6 +26314,27 @@ try{(function(){
   function unificaL(L,lab){ const out=[]; let c=0; L.forEach(l=>{ if(!/^\s*[-•]\s/.test(l)){ out.push(l); return; } const idx=out.map((_,i)=>i).filter(i=>/^\s*[-•]\s/.test(out[i])); const d=decide(out,idx,l,lab); if(d.a==='skip'){ c++; return; } if(d.a==='rep'){ out[d.i]=d.v; c++; return; } out.push(l); }); return {L:out,c}; }
   function unifica(md,lb){ let c=0; const L=String(md||'').split('\n'); const h=L.findIndex(l=>isHead(l)&&headKey(l).startsWith('PROTOCOLO')); if(h>=0){ let e=h+1; while(e<L.length&&!isHead(L[e])) e++; const u=unificaL(L.slice(h+1,e),false); c+=u.c; L.splice(h+1,e-h-1,...u.L); } const ul=unificaL(String(lb||'').split('\n'),true); c+=ul.c; return {md:L.join('\n'),lb:ul.L.join('\n'),c}; }
   window.__hjmResUnifica=unifica;
+  /* 14.76 · «Actualizar resumen» no recorta hallazgos: si la IA le quitó datos (cifras o texto) a una viñeta de PROTOCOLO que ya estaba, se restituye la viñeta original; si borró un estudio de imagen, patología o endoscopia, se devuelve; los laboratorios que ya estaban se suman (sin llamadas nuevas a Gemini) */
+  const esBul=l=>/^\s*[-•]\s+\S/.test(l);
+  const sigT=l=>{ const x=limpiaM(l).replace(/\*\*/g,'').replace(/^\s*[-•]\s*/,'').replace(/\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\b/g,' ').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase(); const w=x.split(/[^A-Z0-9.,%]+/).map(s=>s.replace(/^[.,]+|[.,]+$/g,'')).filter(Boolean); return {num:new Set(w.filter(s=>/\d/.test(s))),pal:new Set(w.filter(s=>!/\d/.test(s)&&s.length>=4))}; };
+  function pierde(o,n){ const A=sigT(o), B=sigT(n); const nf=[...A.num].filter(s=>!B.num.has(s)).length; const pa=[...A.pal], pf=pa.filter(s=>!B.pal.has(s)).length; return nf>0||(pa.length>=4&&pf/pa.length>.25); }
+  function protSecc(md){ const L=String(md||'').split('\n'); const h=L.findIndex(l=>isHead(l)&&headKey(l).startsWith('PROTOCOLO')); let e=h+1; if(h>=0) while(e<L.length&&!isHead(L[e])) e++; return {L,h,e}; }
+  function protege(oMd,oLb,nMd,nLb){ let r=0; const O=protSecc(oMd), N=protSecc(nMd);
+    if(O.h>=0){ const ob=O.L.slice(O.h+1,O.e).filter(esBul);
+      if(ob.length&&N.h<0){ N.L.push('',O.L[O.h]); N.h=N.L.length-1; N.e=N.L.length; }
+      if(N.h>=0){ const nb=N.L.slice(N.h+1,N.e).filter(l=>l.trim());
+        ob.forEach(o=>{ const k=fkey(o); let bi=-1,bc=0;
+          nb.forEach((n,i)=>{ if(!esBul(n)) return; const mismo=k!=null&&fkey(n)===k, c=mismo?Math.max(cubre(n,o),cubre(o,n)):cubre(n,o); if((mismo&&c>=.5||c>=.6)&&c>bc){ bc=c; bi=i; } });
+          if(bi<0){ if(/^(ca|ve|ro)$/.test(colorDe(o))){ nb.push(o); r++; } return; }
+          if(!pierde(o,nb[bi])) return;
+          if(cubre(o,nb[bi])>=.7) nb[bi]=o; else nb.splice(bi+1,0,o); r++; });
+        N.L.splice(N.h+1,N.e-N.h-1,...nb); } }
+    let lb=nLb;
+    if(oLb!=null&&String(oLb).trim()){ const nl=String(nLb==null?'':nLb).split('\n').filter(esBul), ol=String(oLb).split('\n').filter(esBul);
+      const all=nl.concat(ol).map((l,i)=>[l,i]).sort((a,b)=>((fkey(b[0])||0)-(fkey(a[0])||0))||(a[1]-b[1])).map(x=>x[0]);
+      const u=unificaL(all,true); lb=u.L.join('\n'); const n1=nl.length; if(u.L.length>n1||u.L.join('\n')!==nl.join('\n')) r+=Math.max(0,u.L.length-n1); }
+    return {md:N.L.join('\n'),lb,r}; }
+  window.__hjmResProtege=protege;
   /* 11.16 · DIAGNÓSTICO después de PADECIMIENTO ACTUAL, con el diagnóstico actual del censo */
   function ponDx(md,dx,et){ dx=String(dx||'').replace(/\s+/g,' ').trim(); et=String(et||'').replace(/\s+/g,' ').trim(); let L=String(md||'').replace(/\r/g,'').split('\n');
     L=L.map(l=>{ if(!isHead(l)) return l; const k=headKey(l); return /^DIAGNOSTICO\s*PROTOCOLO/.test(k)?l.replace(/DIAGN[OÓ]STICO\s*(?=PROTOCOLO)/i,''):l; });
@@ -26499,7 +26520,7 @@ try{(function(){
       try{ if(r&&r.dxia&&window.__hjmDxiaRecibe) window.__hjmDxiaRecibe(r.dxia); }catch(_){}   /* 13.86 · dx IA de aventón */
       if(!mismo(id0)){ say('El resumen generado se descartó porque cerraste la ventana.','warn'); return; }
       const t=String(r&&r.texto||'').trim(); if(!t){ say('Gemini no devolvió el resumen.','warn'); return; }
-      const sp2=partir(t); const uu=unifica(ponDx(ordenProt(sp2.md),dxPref(),etPref()),sp2.lb==null?S.lb:sp2.lb); guardaPrev(); pintar(colorProt(uu.md),uu.lb); say('Resumen actualizado con Gemini'+(uu.c?' · se unificaron '+uu.c+' entradas repetidas':'')+'. Revísalo; puedes deshacerlo mientras la ventana siga abierta.');
+      const sp2=partir(t); let pr={md:sp2.md,lb:sp2.lb,r:0}; try{ pr=protege(S.md,S.lb,sp2.md,sp2.lb); }catch(_){} const uu=unifica(ponDx(ordenProt(pr.md),dxPref(),etPref()),pr.lb==null?S.lb:pr.lb); guardaPrev(); pintar(colorProt(uu.md),uu.lb); say('Resumen actualizado con Gemini'+(pr.r?' · se conservaron '+pr.r+' hallazgos que la IA había recortado':'')+(uu.c?' · se unificaron '+uu.c+' entradas repetidas':'')+'. Revísalo; puedes deshacerlo mientras la ventana siga abierta.');
       try{ window.__hjmStatsBump&&window.__hjmStatsBump('ia'); }catch(_){}
     }catch(e){ say('No se pudo actualizar el resumen: '+String(e&&e.message||e),'warn'); }
     finally{ b.classList.remove('busy'); b.disabled=false; sp.textContent='Actualizar resumen'; }
