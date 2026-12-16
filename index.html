@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.00">
+<meta name="application-version" content="15.01">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3133,7 +3133,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.00 · Fecha de publicación: 15.12.26</div>
+  <div class="app-footer-version">Versión 15.01 · Fecha de publicación: 15.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -18262,7 +18262,7 @@ try{(function(){
     if(!OK.test(t)) return {err:"«"+f.name+"» no es PDF ni una imagen que se pueda abrir."};
     const h=await huella(f0);
     if(String(f.type||"").toLowerCase()!==t){ try{ const x=EXT[t]||"", nm=String(f.name||"archivo"); f=new File([f],x&&!new RegExp("\\."+(x==="jpg"?"jpe?g":x)+"$","i").test(nm)?nm.replace(/\.[a-z0-9]{2,5}$/i,"")+"."+x:nm,{type:t}); }catch(_){} } /* el nombre lleva la extensión real */
-    if(t==="application/pdf") return {pdf:true,f,b:f,mime:t,h};
+    if(t==="application/pdf"){ const b=await comprimePdf(f); return {pdf:true,f,b,mime:t,h}; }
     let g=f, heic=false, conv=false, sc=false, warn="", au2=au;
     if(t==="image/heic"){ if(window.__hjmScan&&window.__hjmScan.aJpeg){ auto("Convirtiendo la foto HEIC a JPG…","run"); try{ const j=await window.__hjmScan.aJpeg(f); if(j&&j!==f){ f=g=j; t="image/jpeg"; heic=true; } }catch(e){ warn=String(e&&e.message||e||"error desconocido"); } auto(""); } else warn="no se pudo convertir la foto HEIC"; } /* 14.89 · HEIC → JPG antes del escáner y del OCR */
     else if(!/^image\/(jpeg|png|webp)$/.test(t)){ auto("Convirtiendo la imagen a JPG…","run"); const j=await aJpg(f); auto(""); if(!j) return {err:"«"+f.name+"»: este dispositivo no puede abrir ese formato de imagen. Guárdala como JPG o PDF."}; f=g=j; t="image/jpeg"; conv=true; }
@@ -18371,12 +18371,24 @@ try{(function(){
   async function jpgDe(b){ let bm=null; try{ bm=await createImageBitmap(b); }catch(_){ throw new Error("una de las hojas no se pudo abrir en este dispositivo"); }
     const c=document.createElement("canvas"); c.width=bm.width; c.height=bm.height; const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(bm,0,0); try{ bm.close&&bm.close(); }catch(_){}
     const o=await new Promise(ok=>c.toBlob(ok,"image/jpeg",.88)); if(!o) throw new Error("no se pudo preparar una de las hojas"); return {w:c.width,h:c.height,u:new Uint8Array(await o.arrayBuffer())}; }
-  async function aPdf(bs){ const parts=[], offs=[]; let pos=0; const put=x=>{ const u=typeof x==="string"?new TextEncoder().encode(x):x; parts.push(u); pos+=u.length; };
-    const ims=[]; for(const b of bs) ims.push(await jpgDe(b)); const n=ims.length, kids=[]; for(let i=0;i<n;i++) kids.push((3+i*3)+" 0 R");
+  async function aPdf(bs){ const ims=[]; for(const b of bs) ims.push(await jpgDe(b)); return armaPdf(ims); }
+  /* 15.01 · regla de Jaime: un PDF que se sube a Expediente físico se comprime en el navegador (sin servidor ni IA): cada página se vuelve a dibujar a ~170 ppp (lado largo máx. 2200 px, igual que las fotos) en JPEG 0.8 a color. Solo se usa si pesa al menos 30 % menos. Se deja tal cual: menos de 600 KB, más de 40 páginas, protegido, o con texto digital (pesando menos de 4 MB) para no volver imagen el texto. */
+  async function comprimePdf(f){ if(!f||f.size<600*1024) return f; let O=null; try{ if(window.parent&&window.parent!==window&&window.parent.__hjmOcr) O=window.parent.__hjmOcr; }catch(_){} O=O||window.__hjmOcr; if(!O||!O.pdfjs) return f;
+    let doc=null; try{ auto("Optimizando el PDF para que pese menos…","run"); const L=await O.pdfjs(); doc=await L.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise; const n=doc.numPages; if(!n||n>40) return f;
+      if(f.size<4*1048576){ let tx=0; const m=Math.min(3,n); for(let i=1;i<=m;i++){ try{ const tc=await (await doc.getPage(i)).getTextContent(); tx+=tc.items.reduce((a,it)=>a+String(it.str||"").replace(/\s/g,"").length,0); }catch(_){} } if(tx>=150*m) return f; }
+      const ims=[]; let tot=0;
+      for(let i=1;i<=n;i++){ auto("Optimizando el PDF para que pese menos… página "+i+" de "+n,"run"); const pg=await doc.getPage(i), v=pg.getViewport({scale:1}), k=Math.min(170/72,2200/Math.max(v.width,v.height)), vp=pg.getViewport({scale:k});
+        const c=document.createElement("canvas"); c.width=Math.round(vp.width); c.height=Math.round(vp.height); const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height);
+        await pg.render({canvasContext:x,viewport:vp}).promise; const b=await new Promise(ok=>c.toBlob(ok,"image/jpeg",.8)); const w=c.width, h=c.height; c.width=c.height=0; try{ pg.cleanup(); }catch(_){} if(!b) return f;
+        tot+=b.size; if(tot>f.size*0.7) return f; ims.push({w,h,u:new Uint8Array(await b.arrayBuffer()),pw:v.width,ph:v.height}); }
+      const out=armaPdf(ims); if(out.size>f.size*0.7) return f; try{ return new File([out],f.name||"documento.pdf",{type:"application/pdf"}); }catch(_){ out.name=f.name; return out; }
+    }catch(_){ return f; } finally{ try{ doc&&doc.destroy(); }catch(_){} auto(""); } }
+  function armaPdf(ims){ const parts=[], offs=[]; let pos=0; const put=x=>{ const u=typeof x==="string"?new TextEncoder().encode(x):x; parts.push(u); pos+=u.length; };
+    const n=ims.length, kids=[]; for(let i=0;i<n;i++) kids.push((3+i*3)+" 0 R");
     put("%PDF-1.4\n"); put(new Uint8Array([37,226,227,207,211,10]));
     const obj=(k,s)=>{ offs[k]=pos; put(k+" 0 obj\n"+s+"\nendobj\n"); };
     obj(1,"<</Type/Catalog/Pages 2 0 R>>"); obj(2,"<</Type/Pages/Kids["+kids.join(" ")+"]/Count "+n+">>");
-    ims.forEach((im,i)=>{ const pg=3+i*3, ct=pg+1, ix=pg+2, W=595.28, H=+(W*im.h/im.w).toFixed(2), cs="q "+W+" 0 0 "+H+" 0 0 cm /Im0 Do Q";
+    ims.forEach((im,i)=>{ const pg=3+i*3, ct=pg+1, ix=pg+2, W=im.pw?+im.pw.toFixed(2):595.28, H=im.ph?+im.ph.toFixed(2):+(W*im.h/im.w).toFixed(2), cs="q "+W+" 0 0 "+H+" 0 0 cm /Im0 Do Q";
       obj(pg,"<</Type/Page/Parent 2 0 R/MediaBox[0 0 "+W+" "+H+"]/Resources<</XObject<</Im0 "+ix+" 0 R>>>>/Contents "+ct+" 0 R>>");
       obj(ct,"<</Length "+cs.length+">>\nstream\n"+cs+"\nendstream");
       offs[ix]=pos; put(ix+" 0 obj\n<</Type/XObject/Subtype/Image/Width "+im.w+"/Height "+im.h+"/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length "+im.u.length+">>\nstream\n"); put(im.u); put("\nendstream\nendobj\n"); });
@@ -21712,12 +21724,19 @@ async function bakReadAll(list,rd,tick){
 }
 async function bakReadAgenda(){ const out=[]; for(const [t,n] of [["comite","COMITE"],["quirofano","QUIROFANO"]]){ try{ const r=await G("hjmAgendaLeer",t,null); if(r&&r.items) out.push({name:n+".json",text:JSON.stringify({app:"agenda-hjm",tipo:t,v:1,ts:r.ts||0,items:r.items})}); }catch(_){} try{ const h=await G("hjmAgendaHistorico",t,null); if(h&&h.items&&Object.keys(h.items).length) out.push({name:n+"_HISTORICO.json",text:JSON.stringify({app:"agenda-hjm-hist",tipo:t,v:1,meses:h.meses||[],items:h.items})}); }catch(_){} } return out; }
 async function bakInfo(){ try{ BAKINFO=await G("hjmRespaldoUltimos"); BAKERR=""; }catch(e){ BAKINFO=null; BAKERR=(e&&e.code==="accion")||/Acción no permitida/i.test(String(e&&e.message))?"Falta actualizar Codigo.gs a la versión 18.":"No se pudo consultar la última copia en línea."; } return BAKINFO; }
+/* 15.01 · regla de Jaime: Expediente físico también va a la copia semanal (Codigo.gs 183): el servidor copia solo lo nuevo o cambiado a RespaldosJCF/ExpedienteFisico (una copia por archivo, lo borrado se conserva). Sin urlfetch ni Gemini; la app repite la llamada mientras queden archivos. */
+async function bakExpFis(key,say){ let r=null, c=0; say("Respaldo semanal: revisando Expediente físico…");
+  for(let n=0;n<40;n++){ try{ r=await G("hjmRespaldoExpFisico",key); }catch(_){ return null; } if(!r) return null; c+=r.copiados||0; if(!r.pendientes) break;
+    say("Respaldo semanal: copiando Expediente físico… ("+c+" archivos)"); if(r.ocupado) await new Promise(ok=>setTimeout(ok,20000)); }
+  return r; }
+function bakExpLine(){ const x=BAKINFO&&BAKINFO.EXPFIS; if(!x) return ""; const f=x.fin?new Date(x.fin).toLocaleDateString("es-MX",{timeZone:"America/Mexico_City",day:"2-digit",month:"2-digit",year:"2-digit"}).replace(/\//g,"."):"";
+  return `<div class="st-msg">Expediente físico: ${x.n?x.n+" archivo"+(x.n===1?"":"s")+" respaldado"+(x.n===1?"":"s")+(f?" · al día el "+f:""):"aún sin copia"} (RespaldosJCF › ExpedienteFisico; solo se copia lo nuevo y lo borrado se conserva).</div>`; }
 async function bakRun(force,say){
   if(!canPerm('descargar_bases'))return false;
   if(BAKRUN) return false; BAKRUN=true; const release=holdTransfer(true); const key=bakKey(); say=say||(()=>{});
   try{
     await ensureFolder();
-    if(!force){ const inf=await bakInfo(); if(!inf) return false; const ok=k=>inf[k]&&inf[k].name===k+"_"+key+".zip"; if(ok("PACIENTES")&&ok("CENSOS")&&(ok("AGENDA")||!("AGENDA" in inf))) return true; }
+    if(!force){ const inf=await bakInfo(); if(!inf) return false; const ok=k=>inf[k]&&inf[k].name===k+"_"+key+".zip"; if(ok("PACIENTES")&&ok("CENSOS")&&(ok("AGENDA")||!("AGENDA" in inf))){ if(inf.EXPFIS&&inf.EXPFIS.semana!==key) await bakExpFis(key,say); return true; } }
     let r1,r2;
     say("Respaldo semanal: leyendo expedientes…");
     const pl=onlyJsonFiles(await G("hjmList",FOLDER.id));
@@ -21729,6 +21748,7 @@ async function bakRun(force,say){
     const cf=await bakReadAll(cl,async f=>{ const r=await G("hjmCensoRead",f.id); return r&&r.content; },(d,t)=>say("Respaldo semanal: censos "+d+" de "+t+"…"));
     if(cf.length){ say("Respaldo semanal: guardando censos…"); r2=await bakUpload("CENSOS_"+key+".zip",await bakZip(cf),force); }
     let af=[]; try{ say("Respaldo semanal: leyendo Comité y Quirófano…"); af=await bakReadAgenda(); if(af.length){ say("Respaldo semanal: guardando Comité y Quirófano…"); await bakUpload("AGENDA_"+key+".zip",await bakZip(af),force); } }catch(_){}
+    await bakExpFis(key,say);
     try{ let need=true; try{ need=dirty||!remoteCache||Date.now()-lastSync>60000; }catch(_){} if(need) await syncRemote(); const o=remoteCache||await loadRemote(); if(o){ const wire=Object.assign({},o,{app:"solicitudes-hjm",tipo:"hjm-stats",datos:{expediente:"_ESTADISTICAS",nombres:"Estadísticas de uso"}}); await G("hjmEstadisticasRespaldo","ESTADISTICAS_"+key+".json",JSON.stringify(wire),JSON.stringify({})); } }catch(_){}
     if(!(r1&&r1.existe)) await bakReviewAfter({pac:pf,cen:cf,est:remoteCache,ag:af},key,say);
     await bakInfo(); BAKERR="";
@@ -21818,7 +21838,7 @@ function bakCardHTML(){
   const G0=bakGroups(), part=(x,t)=>x?`<span class="bk-pt" title="${esc(x.name)} · ${(x.size/1048576).toFixed(1)} MB">✓ ${t}</span>`:`<span class="bk-pt bk-no">— ${t}</span>`;
   const tbl=BAKLIST===null?`<div class="st-msg">Cargando copias…</div>`:G0.length?`<div class="st-scroll"><table class="st-act"><thead><tr><th>Copia</th><th>Contiene</th><th></th></tr></thead><tbody>${G0.map(g=>`<tr><td class="nm">${bakDLbl(g.k)}</td><td>${part(g.pac,"Pacientes")} ${part(g.cen,"Censos")} ${part(g.ag,"Comité y Quirófano")} ${part(g.est,"Estadísticas")}</td><td style="white-space:nowrap"><button type="button" class="st-btn st-sm" data-bkv="${g.k}">Ver</button> <button type="button" class="st-btn st-sm" data-bkd="${g.k}" title="Descargar esta copia completa (un .zip)">Descargar</button>${adm?` <button type="button" class="st-btn st-sm" data-bkr="${g.k}">Restaurar</button>`:""}</td></tr>`).join("")}</tbody></table></div>`:`<div class="st-msg">Aún no hay copias semanales.</div>`;
   const V=BAKVIEW, view=V?`<div class="bk-view"><b>Copia del ${esc(bakDLbl(V.k))} contra lo guardado hoy</b> ${V.msg?`<span class="st-sub">${esc(V.msg)}</span>`:""}${V.dif?(bakNLost(V.dif)?bakDifTable(V.dif):`<div class="st-msg">✓ Nada de esa copia se ha perdido: pacientes, censos y estadísticas siguen completos.</div>`):""}</div>`:"";
-  return `<div class="st-card bk-card" id="bkCard"><h3>Copias de seguridad semanales</h3>${warn}${tbl}${view}<div class="st-msg" id="bkMsg" aria-live="polite"></div></div>`;
+  return `<div class="st-card bk-card" id="bkCard"><h3>Copias de seguridad semanales</h3>${warn}${bakExpLine()}${tbl}${view}<div class="st-msg" id="bkMsg" aria-live="polite"></div></div>`;
 }
 async function bakCurrent(say){ const cur={pac:await bakReadCurrent(say),cen:await bakReadCens(say),est:null,ag:[]}; try{ cur.ag=await bakReadAgenda(); }catch(_){} try{ cur.est=remoteCache||await loadRemote(); }catch(_){} return cur; }
 function bakCardWire(host){
