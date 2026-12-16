@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.95">
+<meta name="application-version" content="14.98">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3133,7 +3133,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.95 · Fecha de publicación: 15.12.26</div>
+  <div class="app-footer-version">Versión 14.98 · Fecha de publicación: 15.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -12022,7 +12022,7 @@ addEventListener("resize",()=>{if(current)fitPaper()});
 
 /* ---------- Guardar / abrir paciente (los datos viajan dentro del propio HTML) ---------- */
 let SAVED_FMT={};
-function toast(msg,sub,ms){const d=document.createElement("div");d.className="toast";d.setAttribute("role","status");const t=document.createElement("b");t.className="toast-t";t.textContent=msg;d.appendChild(t);if(sub){const u=document.createElement("small");u.className="toast-s";u.textContent=sub;d.appendChild(u);}document.querySelectorAll(".toast").forEach(x=>x.remove());document.body.appendChild(d);setTimeout(()=>d.remove(),ms||3200);}
+function toast(msg,sub,ms){const d=document.createElement("div");d.className="toast";d.setAttribute("role","status");const t=document.createElement("b");t.className="toast-t";t.textContent=msg;d.appendChild(t);if(sub){const u=document.createElement("small");u.className="toast-s";u.textContent=sub;d.appendChild(u);}document.querySelectorAll(".toast").forEach(x=>x.remove());document.body.appendChild(d);try{ if(window.__hjmAvLay) window.__hjmAvLay(); }catch(_){}setTimeout(()=>d.remove(),ms||3200);}
 /* Avisos emergentes: ok / warn / err / info (con botón de acción opcional) */
 let _popT=0;
 function hjmCuotaTxt(msg){ try{ const t=String(msg==null?"":msg); if(!/demasiadas veces para un mismo d[ií]a|too many times for one day|urlfetch/i.test(t)) return msg;
@@ -12039,7 +12039,7 @@ function notify(msg,kind="info",opt={}){
   const ic={ok:"✓",warn:"!",err:"×",info:""}[kind]||"";
   const d=document.createElement("div"); d.className="pop "+kind+(opt.loading?" loading":""); if(opt.loading)d.setAttribute("aria-busy","true"); d.setAttribute("role",kind==="info"?"status":"alert");
   d.innerHTML=`<span class="pi">${ic}</span><span class="pm">${esc(msg)}</span>`;
-  if(opt.gm){ try{ const pi=d.querySelector(".pi"); pi.innerHTML=window.__gmIco?window.__gmIco():""; pi.classList.add("pi-gm"); }catch(_){} }   /* 14.73 · aviso de Gemini con su logo */
+  if(opt.gm){ try{ const pi=d.querySelector(".pi"); pi.innerHTML=window.__gmIco?window.__gmIco():""; pi.classList.add("pi-gm"); d.classList.add("av-gm"); }catch(_){} }   /* 14.73 · aviso de Gemini con su logo */
   if(opt.messageParts){const pm=d.querySelector(".pm");pm.replaceChildren();opt.messageParts.forEach(part=>{if(part.break){pm.appendChild(document.createElement("br"));return;}if(part.bold){const strong=document.createElement("strong");strong.textContent=part.text;pm.appendChild(strong);}else pm.appendChild(document.createTextNode(part.text));});}
   const actions=[].concat(opt.actions||[],opt.action||[]);
   let actionHost=d;
@@ -12054,8 +12054,26 @@ function notify(msg,kind="info",opt={}){
     modal.oncancel=e=>e.preventDefault();modal.appendChild(d);h.appendChild(modal);modal.showModal();
   }else h.appendChild(d);
   try{ if(typeof h.showPopover==="function"){ if(h.getAttribute("popover")!=="manual") h.setAttribute("popover","manual"); if(h.matches(":popover-open")) h.hidePopover(); h.showPopover(); } }catch(_){}
+  try{ if(window.__hjmAvLay) window.__hjmAvLay(); }catch(_){}
   if(!opt.persist&&!opt.modal)_popT=setTimeout(()=>{ if(h.firstChild===d) close(); },opt.ms||({ok:3200,warn:6500,err:8000,info:20000}[kind]||4000));
 }
+/* 14.98 · avisos abajo, apilados: el mini aviso de la cola (#idCola) va hasta abajo, encima de él los avisos (#popHost) y encima el toast. Con la barra inferior del celular (hn-compact) todos suben sobre ella. Solo acomoda; sin llamadas. */
+(function(){ try{ if(window.__hjmAvLay) return;
+  const SA="env(safe-area-inset-bottom,0px)";
+  function base(){ let b=0, sa=true; try{ if(document.body&&document.body.classList.contains("hn-compact")){ const n=document.getElementById("hjmNav"); if(n&&getComputedStyle(n).display!=="none"&&getComputedStyle(n).visibility!=="hidden"){ const r=n.getBoundingClientRect(); if(r.height&&r.top>innerHeight/2&&r.top<innerHeight){ b=Math.round(innerHeight-r.top)+10; sa=false; } } } }catch(_){} return {b:b||14,sa}; }
+  const pon=(el,y,sa)=>{ try{ el.style.setProperty("bottom",sa?"calc("+y+"px + "+SA+")":y+"px","important"); }catch(_){} };
+  function lay(){ try{ const B=base(); let y=B.b;
+    const ic=document.getElementById("idCola"); if(ic){ pon(ic,y,B.sa); if(ic.classList.contains("on")&&ic.offsetHeight) y+=ic.offsetHeight+8; }
+    const h=document.getElementById("popHost"); if(h){ if(h.classList.contains("centered")) h.style.removeProperty("bottom"); else { pon(h,y,B.sa); const p=h.querySelector(":scope>.pop"); if(p&&h.offsetHeight) y+=h.offsetHeight+8; } }
+    document.querySelectorAll(".toast").forEach(t=>pon(t,y,B.sa));
+  }catch(_){} }
+  window.__hjmAvLay=lay;
+  let ro=null; try{ ro=new ResizeObserver(()=>lay()); }catch(_){}
+  const vig=()=>{ ["idCola","popHost"].forEach(id=>{ const e=document.getElementById(id); if(e&&ro&&!e.__avRo){ e.__avRo=1; ro.observe(e); } }); lay(); };
+  addEventListener("resize",()=>lay());
+  const ini=()=>{ vig(); setInterval(()=>{ if(!document.hidden) vig(); },1500); };
+  if(document.body) ini(); else document.addEventListener("DOMContentLoaded",ini,{once:true});
+}catch(_){} })();
 /* 14.17 · regla de Jaime: todo aviso (toast, notify, cambio de diagnóstico, avisos flotantes) se ve SIEMPRE encima de cualquier ventana abierta. Las ventanas modales viven en la capa superior; el aviso se vuelve popover y se sube encima de la más reciente cada vez que se abre o cierra una. Los que tienen botones se meten en esa ventana para que se puedan tocar. */
 (function(){ try{
   if(!window.HTMLDialogElement||window.__hjmAvArriba) return; window.__hjmAvArriba=1;
@@ -24430,7 +24448,7 @@ try{(function(){
       const nHosp=files.filter(f=>f.meta&&f.meta.exp&&metaHosp(f.meta)).length, nH=(o.pac||[]).filter(p=>!p.exc&&(p.sec==="H"||p.sec==="P")).length;
       if(libs.length&&(libs.length>Math.max(6,Math.round(nHosp*0.25))||nH<nHosp*0.5)) notas.push("La hoja pedía liberar "+libs.length+" cama(s) a la vez ("+libs.slice(0,4).map(c=>(c.f.meta||{}).nombre||"").join(", ")+(libs.length>4?"…":"")+"); no se liberó ninguna. Si de verdad salieron, dales alta en la app.");
       else cambios.push(...libs);
-      for(const c of cambios){ await new Promise((resolve,reject)=>ppApply(c.f,c.ch,{quiet:true,auto:true,save:true,done:err=>err?reject(err):resolve()})); }
+      for(const c of cambios){ await new Promise(resolve=>{ let t=setTimeout(()=>{ t=0; notas.push(((c.f.meta||{}).nombre||"Un paciente")+": su guardado tardó demasiado; se reintenta en la siguiente puesta al día."); resolve(); },150000); ppApply(c.f,c.ch,{quiet:true,auto:true,save:true,done:err=>{ if(!t) return; clearTimeout(t); if(err) notas.push(((c.f.meta||{}).nombre||"Un paciente")+": no se pudo guardar ("+String(err&&err.message||err)+")."); resolve(); }}); }); }   /* 14.96 · un paciente que falla o se tarda ya no detiene a los demás */
       CEN._hoja={modo:"hoja",censo:nombre,fecha:o.fecha,cambios:cambios.map(c=>c.txt).concat(notas,respeta),at:Date.now()};
       if(cambios.length||notas.length){ try{ if(cambios.length) notify("Censo "+o.fecha+" integrado: "+cambios.length+" paciente(s) puestos al día (defunciones, altas, camas y duplicados). El detalle está arriba del Censo actual.","info",{ms:8000}); }catch(_){} setTimeout(()=>{ try{ renderPP(); cenRender(); }catch(_){} },400); }
       return cambios.length;
@@ -25302,7 +25320,7 @@ function navBuild(){
   nav.innerHTML='<div class="hn-in">'+NAV.map(([k,l],i)=>(i===2?'<span class="hn-sep" aria-hidden="true"></span>':'')+`<button type="button" data-nav="${k}">${IC[k]}<span>${l}</span><b class="hn-n" hidden></b></button>`).join('')+'<i class="hn-ind" aria-hidden="true"></i></div>';
   top.after(nav);
   document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('#hjmNav [data-nav]'); if(b){ e.preventDefault(); navGo(b.dataset.nav); } });
-  const mq=matchMedia('(max-width:700px), (max-width:1180px) and (hover:none) and (pointer:coarse)'); const cmp=()=>{ document.body.classList.toggle('hn-compact',mq.matches); navSync(); }; try{ mq.addEventListener('change',cmp); }catch(_){ mq.addListener(cmp); } cmp();
+  const mq=matchMedia('(max-width:800px), (max-width:1180px) and (hover:none) and (pointer:coarse)'); const cmp=()=>{ document.body.classList.toggle('hn-compact',mq.matches); navSync(); }; try{ mq.addEventListener('change',cmp); }catch(_){ mq.addListener(cmp); } cmp();
   addEventListener('resize',()=>navIndicator());
 }
 function navIndicator(){ const nav=$i('hjmNav'); if(!nav||nav.hidden) return; const ind=nav.querySelector('.hn-ind'), a=nav.querySelector('button[aria-current="page"]'); if(!ind) return; if(!a){ if(ind.style.opacity!=='0') ind.style.opacity='0'; return; }
@@ -26955,6 +26973,7 @@ try{(function(){
       const f=t.fin; h+=`<div class="ic-l ic-rv ic-fin ic-${E(f.kind)}"><span class="ic-g">${ico()}</span><span class="ic-t"><b>${f.kind==='ok'?'Listo':'Revisa'}</b>${t.nombre?' · '+E(t.nombre):''}<small>${E(f.msg)}</small></span><span class="ic-bt">${f.acts.map((a,i)=>`<button type="button" class="ic-ok" data-ictk="${E(t.k)}:${i}">${E(a.label)}</button>`).join('')}<button type="button" class="ic-x" data-ictk="${E(t.k)}:x" aria-label="Cerrar aviso">×</button></span></div>`; });
     if(el.innerHTML!==h) el.innerHTML=h; el.classList.add('on');
     try{ if(!el.matches(':popover-open')) el.showPopover(); if(window.__hjmAvisosArriba) window.__hjmAvisosArriba(); }catch(_){}
+    try{ if(window.__hjmAvLay) window.__hjmAvLay(); }catch(_){}
   }catch(_){} }
   async function qCorrer(){
     if(Q.run) return; Q.run=true;
@@ -27174,7 +27193,7 @@ try{(function(){
       const pr=r.propuestas||[]; if(pr.length) h+=`<div class="id-sec"><p class="id-note">Gemini propone ${pr.length} liga(s) de cirugías. Marca las que confirmas:</p><div class="id-list">${pr.map((p,k)=>`<label class="id-it"><input type="checkbox" data-p="${k}"${p.confianza==='ALTA'?' checked':''}><span><b>${E(TIPO[p.g]||'')}: ${E(p.t)}${p.e?' · '+E(p.e):''}</b><small>→ cama ${E(p.cama)} · ${E(p.nombre)} · exp. ${E(p.exp)} · ${E(p.dx)}</small></span></label>`).join('')}</div></div>`;
       $('ccS2').innerHTML=h+concHTML(r.conc); $('ccS2').hidden=false; $('ccLig').hidden=!pr.length; return; }
     let h=r.previo?`<p class="id-note"><b>Censo ${E(r.fecha)}: aún no llega su corte</b> (${E(corteTxt(r.corte))}). No se guardó en el Archivo de Censos; solo se puso al día el censo actual: camas, altas y defunciones. Copia verificada (${r.celdas} celdas), ${r.pacientes} pacientes: ${r.H} hospitalizados, ${r.E} altas, ${r.D} defunciones.</p>`:`<p class="id-note"><b>${E(r.name)}</b> guardado y verificado: copia idéntica (${r.celdas} celdas). ${r.pacientes} pacientes: ${r.H} hospitalizados, ${r.E} altas, ${r.D} defunciones.</p>`;
-    if(r.previo){ if((r.avisos||[]).length) h+=`<details class="id-av"><summary>${r.avisos.length} aviso(s)</summary><ul>${r.avisos.map(a=>'<li>'+E(a)+'</li>').join('')}</ul></details>`; h+=concHTML(r.conc)+(r.n!=null?`<p class="id-note">${r.n?r.n+' paciente(s) puestos al día. El detalle sale arriba del Censo actual.':'Los pacientes ya estaban al día con este censo.'}</p>`:''); $('ccS2').innerHTML=h; $('ccS2').hidden=false; $('ccLig').hidden=true; return; }
+    if(r.previo){ if((r.avisos||[]).length) h+=`<details class="id-av"><summary>${r.avisos.length} aviso(s)</summary><ul>${r.avisos.map(a=>'<li>'+E(a)+'</li>').join('')}</ul></details>`; h+=concHTML(r.conc)+`<p class="id-note" id="ccAlDia">${r.n===undefined?'Poniendo al día a los pacientes en segundo plano… Puedes cerrar este cuadro y seguir usando la app; te aviso al terminar.':r.n===false?E(r.err||'La puesta al día no terminó.'):r.n==null?'':r.n?r.n+' paciente(s) puestos al día. El detalle sale arriba del Censo actual.':'Los pacientes ya estaban al día con este censo.'}</p>`; $('ccS2').innerHTML=h; $('ccS2').hidden=false; $('ccLig').hidden=true; return; }
     if((r.avisos||[]).length) h+=`<details class="id-av"><summary>${r.avisos.length} aviso(s)</summary><ul>${r.avisos.map(a=>'<li>'+E(a)+'</li>').join('')}</ul></details>`;
     if(r.falta&&r.falta.length) h+=`<small>La hoja no trae: ${E(r.falta.join(', '))}.</small>`;
     const sin=r.sinLigar||[], pr=r.propuestas||[];
@@ -27193,13 +27212,25 @@ try{(function(){
     if(typeof window.hjmLongCall!=='function'){ $('ccErr').textContent='Sin conexión con el servidor.'; return; }
     const b=$('ccGo'); S.busy=true; b.disabled=true; b.textContent='Cargando…'; $('ccErr').textContent=''; $('ccS2').hidden=true; $('ccLig').hidden=true;
     try{ const r=await window.hjmLongCall('hjmCargarCenso',{hoja:v,fecha:$('ccFecha').value.trim()},{step:()=>{ b.textContent='Reintentando…'; }}); S.r=r;
-      if(r&&r.previo){ b.textContent='Poniendo al día…'; try{ r.n=window.__hjmCenAplicar?await window.__hjmCenAplicar(r.obj):null; }catch(_){ r.n=null; } pintar(r); say('Censo '+r.fecha+': aún no llega su corte. Se puso al día el censo actual; no se guardó en el Archivo de Censos.','ok',{ms:12000}); try{ renderPP(); cenRender(); }catch(_){} return; }
+      if(r&&r.previo){ r.n=undefined; pintar(r); alDiaFondo(r); return; }   /* 14.96 · la puesta al día corre en segundo plano: el cuadro se libera en cuanto la copia está verificada */
       pintar(r); refrescar(); ponerAlDia(); try{ if(r.actualizado&&window.CEN&&CEN.hist&&CEN.histName===r.name&&!CEN.edit&&!CEN.hist.pending()&&typeof cenOpenHist==='function') cenOpenHist(r.name); }catch(_){}
       say(r.actualizado?('Censo '+r.name+(r.cambios?': se actualizaron '+r.cambios+' rubro(s); no se duplicó.':': sin cambios, se quedó igual.')):('Censo '+r.name+' cargado y verificado ('+r.pacientes+' pacientes). Entra a las estadísticas en la siguiente actualización automática.'),'ok',{ms:12000}); }
     catch(e){ $('ccErr').textContent=String(e&&e.message||e); if(e&&e.code==='fecha') $('ccFecha').focus();
       const nm=(String(e&&e.message||'').match(/JCF\d{6}\.json/)||[])[0];
       if(e&&e.code==='existe'&&nm){ try{ const c=await window.hjmLongCall('hjmCensoConcordancia',{name:nm}); $('ccS2').innerHTML=`<p class="id-note"><b>${E(nm)}</b> ya estaba cargado. Así cuadra:</p>`+concHTML(c); $('ccS2').hidden=false; ponerAlDia(); }catch(_){} } }
     finally{ S.busy=false; b.disabled=false; b.textContent='Cargar'; }
+  }
+  /* 14.96 · puesta al día de un censo previo a su corte, en segundo plano y con tope de tiempo */
+  function alDiaFondo(r){
+    if(!window.__hjmCenAplicar){ r.n=null; pintar(r); return; }
+    if(window.__ccAlDiaBusy){ r.n=false; r.err='Ya hay una puesta al día del censo en curso; esta se omitió. Vuelve a cargar el censo cuando termine.'; pintar(r); return; }
+    window.__ccAlDiaBusy=true; say('Censo '+r.fecha+' leído y verificado. Poniendo al día a los pacientes en segundo plano…','info',{ms:8000});
+    const nota=()=>{ try{ const el=$('ccAlDia'); if(el&&S.r===r){ pintar(r); } }catch(_){} };
+    window.__hjmTO(window.__hjmCenAplicar(r.obj),10*60000,'La puesta al día del censo').then(n=>{ r.n=n||0;
+        say('Censo '+r.fecha+': '+(n?n+' paciente(s) puestos al día':'los pacientes ya estaban al día')+'. No se guardó en el Archivo de Censos (aún no llega su corte).','ok',{ms:12000}); },
+      e=>{ r.n=false; r.err='La puesta al día no terminó: '+String(e&&e.message||e).replace(/[.\s]+$/,'')+'. La copia del censo sí quedó verificada; los cambios que alcanzaron a guardarse se conservan. Vuelve a cargar el censo para terminar.';
+        say(r.err,'warn',{ms:15000}); })
+      .finally(()=>{ window.__ccAlDiaBusy=false; nota(); try{ renderPP(); cenRender(); }catch(_){} });
   }
   async function ligar(){
     if(S.busy||!S.r) return; const sel=[...document.querySelectorAll('#ccS2 [data-p]')].filter(x=>x.checked).map(x=>S.r.propuestas[+x.dataset.p]);
@@ -29512,6 +29543,35 @@ html[data-theme="dark"] dialog.res-add.res-arch .res-drop.on{border-color:#B8973
 #idCola .ic-fin .ic-t small{display:block}
 #idCola .ic-bt button.ic-x{padding:4px 8px;font-size:14px;line-height:1;border-color:transparent;background:transparent}
 html[data-theme="dark"] #idCola .ic-bt button.ic-x{background:transparent;border-color:transparent}
+/* 14.98 · regla de Jaime: TODOS los avisos (notify y toast) salen abajo, con el diseño del mini aviso de «Cargar ingreso» (tarjeta compacta blanca, marco de color, sombra suave). El color del marco dice el tipo: verde listo, ámbar revisa, rojo error, azul en curso; los de Gemini llevan el marco de colores de Gemini. Se apilan sobre el mini aviso de la cola y sobre la barra inferior del celular (window.__hjmAvLay). Los avisos centrados y los que son ventana (pop-modal) se quedan como estaban. */
+html:root body .pophost:not(.centered){top:auto!important;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:max-content!important;max-width:min(92vw,440px)!important;display:flex;flex-direction:column;align-items:center;gap:6px}
+html:root body .pophost .pop{--av-c:#3186FF;left:auto!important;right:auto!important;box-sizing:border-box;width:max-content;max-width:min(92vw,440px);margin:0;padding:8px 10px 8px 12px!important;gap:8px!important;align-items:center!important;flex-wrap:wrap;border-radius:14px!important;color:#1C1E21!important;font:600 12.5px/1.3 "Public Sans",system-ui,sans-serif!important;background:#fff!important;border:1.5px solid var(--av-c)!important;box-shadow:0 8px 24px rgba(28,30,33,.22)!important;overflow:visible!important;animation:hjAvUp .26s cubic-bezier(.2,.8,.2,1) both!important}
+html:root body .pophost .pop::before{display:none!important}
+html:root body .pophost .pop.ok{--av-c:#33B76C}html:root body .pophost .pop.warn{--av-c:#E0A100}html:root body .pophost .pop.err{--av-c:#F0464A}
+html:root body .pophost .pop.av-gm{border-color:transparent!important;background:linear-gradient(#fff,#fff) padding-box,linear-gradient(110deg,#33B76C,#E2C028,#F0464A,#3186FF) border-box!important}
+html:root body .pophost .pop .pm{flex:1 1 180px!important;min-width:0;color:inherit!important;font:inherit!important;line-height:1.35!important;padding:0!important;overflow-wrap:anywhere}
+html:root body .pophost .pop .pm strong{font-weight:800}
+html:root body .pophost .pop .pi{width:18px!important;height:18px!important;min-width:18px!important;border-radius:50%!important;background:var(--av-c)!important;color:#fff!important;font:800 11px/18px "Public Sans",system-ui,sans-serif!important;border:0!important;align-self:center}
+html:root body .pophost .pop .pi.pi-gm{background:transparent!important}html:root body .pophost .pop .pi.pi-gm .gm-ico{width:16px!important;height:16px!important}
+html:root body .pophost .pop.info .pi:empty{width:12px!important;height:12px!important;min-width:12px!important;background:none!important;border:2px solid rgba(49,134,255,.25)!important;border-top-color:#3186FF!important;animation:cmSpin .8s linear infinite!important}
+html:root body .pophost .pop .pa{font:700 11.5px/1 "Public Sans",system-ui,sans-serif!important;padding:6px 10px!important;border-radius:999px!important;border:1px solid #C3D8F1!important;background:#EEF5FD!important;color:#1F5FAD!important;min-height:0!important;white-space:nowrap}
+html:root body .pophost .pop .pa.pa-danger{border-color:#F3B9BD!important;background:#FDEEEF!important;color:#B4232E!important}
+html:root body .pophost .pop .px{font-size:15px!important;line-height:1!important;padding:3px 6px!important;width:auto!important;height:auto!important;min-width:0!important;min-height:0!important;color:#5E6773!important;background:transparent!important;border-radius:8px!important}
+html:root body .pophost .pop.pop-confirm,html:root body .pophost .pop.pop-stack{width:min(92vw,440px);padding:10px 12px!important;gap:8px 10px!important;grid-template-columns:18px minmax(0,1fr) auto!important}
+html:root body .pophost .pop-confirm .pop-actions{padding-top:8px!important;border-top:1px solid #E4E8EE!important}
+html:root body .toast.toast{top:auto!important;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:50%!important;right:auto!important;transform:translateX(-50%)!important;min-width:0!important;width:max-content!important;max-width:min(92vw,420px)!important;box-sizing:border-box;padding:8px 14px 8px 36px!important;gap:2px!important;border-radius:14px!important;color:#1C1E21!important;background:#fff!important;border:1.5px solid #33B76C!important;box-shadow:0 8px 24px rgba(28,30,33,.22)!important;font-family:"Public Sans",system-ui,sans-serif!important;animation:hjAvUpT .26s cubic-bezier(.2,.8,.2,1) both!important}
+html:root body .toast.toast::before{content:"✓"!important;left:11px!important;top:50%!important;margin:0!important;transform:translateY(-50%)!important;width:18px!important;height:18px!important;border-radius:50%!important;background:#33B76C!important;color:#fff!important;font:800 11px/18px "Public Sans",system-ui,sans-serif!important;text-align:center}
+html:root body .toast.toast .toast-t{font:700 12.5px/1.3 "Public Sans",system-ui,sans-serif!important;color:inherit!important}
+html:root body .toast.toast .toast-s{font:500 11.5px/1.3 "Public Sans",system-ui,sans-serif!important;color:#5E6773!important}
+html[data-theme="dark"]:root body .pophost .pop,html[data-theme="dark"]:root body .toast.toast{color:#DCE6FA!important;background:#363B41!important;box-shadow:0 8px 24px rgba(0,0,0,.45)!important}
+html[data-theme="dark"]:root body .pophost .pop.av-gm{background:linear-gradient(#363B41,#363B41) padding-box,linear-gradient(110deg,#33B76C,#E2C028,#F0464A,#3186FF) border-box!important}
+html[data-theme="dark"]:root body .pophost .pop .pa{border-color:#4B5A6D!important;background:#283444!important;color:#8CB1DE!important}
+html[data-theme="dark"]:root body .pophost .pop .pa.pa-danger{border-color:#6D4B50!important;background:#442830!important;color:#F2A3AA!important}
+html[data-theme="dark"]:root body .pophost .pop .px,html[data-theme="dark"]:root body .toast.toast .toast-s{color:#AEB9C7!important}
+html[data-theme="dark"]:root body .pophost .pop-confirm .pop-actions{border-top-color:#4B5058!important}
+@keyframes hjAvUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes hjAvUpT{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){html:root body .pophost .pop,html:root body .toast.toast{animation:none!important}}
 /* 14.93 · «Agregar a Expediente» con el mismo diseño de la ventana pequeña de «Agregar» */
 dialog.adj-dlg{width:min(560px,calc(100vw - 24px));border:1px solid #d6dde8;border-radius:16px;background:#fff;color:#1d2733;box-shadow:0 24px 60px rgba(15,30,60,.3)}
 dialog.adj-dlg::backdrop{background:rgba(15,25,40,.45)}
@@ -29561,6 +29621,54 @@ html[data-theme="dark"] dialog.adj-dlg .adj-btn:not(.pri){background:#2D333C;bor
 html[data-theme="dark"] dialog.adj-dlg .adj-btn.pri{background:rgba(242,207,107,.14);border-color:rgba(242,207,107,.40);color:#F2CF6B}
 html[data-theme="dark"] dialog.adj-dlg .adj-msg{color:#DF8D89}
 @media (max-width:600px){dialog.adj-dlg .adj-in{padding:0 14px 14px}dialog.adj-dlg .adj-h{margin:0 -14px 4px}}
+</style>
+<style id="hjm1497">
+/* 14.97 · regla de Jaime: en una ventana angosta de PC (701–800 px) el encabezado se partía en dos renglones desordenados y las pestañas de arriba no cabían. Ahora las pestañas van abajo como en el celular (hn-compact hasta 800 px, antes 700) y entre 541 y 720 px el encabezado va en un solo renglón: logo · Hospital Juárez de México · Servicio/usuario · cangrejo. */
+@media (min-width:541px) and (max-width:720px){
+  html body .top{grid-template-columns:auto minmax(0,1fr) auto auto!important;grid-template-rows:auto!important;align-items:center!important;column-gap:12px!important;padding:8px 14px 6px!important;min-height:0!important}
+  html body .top .home-logo{grid-row:1!important;grid-column:1!important}
+  html body .top .brand{grid-row:1!important;grid-column:2!important;align-self:center!important;min-width:0}
+  html body .top .brand h1{font-size:clamp(19px,3.4vw,24px)!important;line-height:1.1!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  html body .top .credit{grid-row:1!important;grid-column:3!important;align-self:center!important;justify-self:end!important;text-align:right!important;width:auto!important}
+  html body .top>.seal.crab{grid-row:1!important;grid-column:4!important}
+  html body .top .seal,html body .top>.seal.crab{width:40px!important;height:40px!important}
+  html body .top .credit .credit-name{font-size:15px!important}
+}
+/* 14.97 · regla de Jaime: «Pacientes creados sin nota de ingreso» con filas compactas para ver varios a la vez. En pantallas < 768 px la tabla pasaba a tarjetas con etiquetas «Paciente/Expediente» y botones apilados (~150 px por paciente); ahora nombre y expediente en dos renglones cortos y los botones en una sola fila. */
+html body #ppPendingPanels #ppAdmissions .pp-nj-ex{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+@media screen and (min-width:768px) and (max-width:1023px){
+  html body #ppPendingPanels #ppAdmissions .pp-nj-ta col.c-ac{width:340px}
+  html body #ppPendingPanels #ppAdmissions .pp-nj-ta col.c-ex{width:130px}
+  html body #ppPendingPanels #ppAdmissions .pp-nj-ta .pp-nj-btns{grid-auto-flow:column;grid-template-columns:128px 96px 96px}
+  html body #ppPendingPanels #ppAdmissions .pp-nj-ta .pp-nj-btns>.pp-nj-ing{grid-column:auto}
+}
+@media screen and (max-width:767px){
+  html body #ppPendingPanels #ppAdmissions table.pp-nj-ta tbody{gap:0!important}
+  html body #ppPendingPanels #ppAdmissions table.pp-nj-ta tbody tr{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:"nm act" "ex act";column-gap:10px;row-gap:1px;align-items:center;padding:7px 10px!important;margin:0!important;border:0!important;border-bottom:1px solid #E3E8EF!important;border-radius:0!important;box-shadow:none!important}
+  html body #ppPendingPanels #ppAdmissions table.pp-nj-ta tbody tr:last-child{border-bottom:0!important}
+  html body #ppPendingPanels #ppAdmissions table.pp-nj-ta tbody td{display:block!important;padding:0!important;margin:0!important;border:0!important;min-width:0;font-size:12.5px!important;line-height:1.3}
+  html body #ppPendingPanels #ppAdmissions table.pp-nj-ta tbody td::before{display:none!important;content:none!important}
+  html body #ppPendingPanels #ppAdmissions table.pp-nj-ta tbody td:nth-child(1){grid-area:nm}
+  html body #ppPendingPanels #ppAdmissions table.pp-nj-ta tbody td:nth-child(2){grid-area:ex;color:#5B6675}
+  html body #ppPendingPanels #ppAdmissions table.pp-nj-ta tbody td.pp-nj-act{grid-area:act;padding-top:0!important}
+  html body #ppPendingPanels #ppAdmissions .pp-nj-nm{white-space:nowrap!important;font-weight:600}
+  html body #ppPendingPanels #ppAdmissions .pp-nj-ex .cpy,html body #ppPendingPanels #ppAdmissions .pp-nj-ex button{width:24px!important;height:24px!important;min-width:24px!important;min-height:24px!important;padding:0!important}
+  html body #ppPendingPanels #ppAdmissions .pp-nj-btns,html body #ppPendingPanels #ppAdmissions .pp-nj-ta .pp-nj-btns{display:flex!important;flex-wrap:nowrap;gap:6px;width:auto!important;justify-content:flex-end}
+  html body #ppPendingPanels #ppAdmissions .pp-nj-btns>button{width:auto!important;height:30px!important;min-height:30px!important;padding:0 10px!important;font-size:12px!important;grid-column:auto!important}
+  :where(html[data-theme="dark"]) body #ppPendingPanels #ppAdmissions table.pp-nj-ta tbody tr{border-bottom-color:#3A414B!important}
+  :where(html[data-theme="dark"]) body #ppPendingPanels #ppAdmissions table.pp-nj-ta tbody td:nth-child(2){color:#AEB7C2}
+}
+html[data-theme="dark"] body #ppPendingPanels #ppAdmissions .pp-nj-btns>button{background-color:#2F3947!important;color:#CFE0F3!important}
+html[data-theme="dark"] body #ppPendingPanels #ppAdmissions .pp-nj-btns>button:not(.pp-nj-ing){border-color:#56708F!important}
+html[data-theme="dark"] body #ppPendingPanels #ppAdmissions .pp-nj-btns>button:hover{background-color:#3A4758!important}
+@media screen and (max-width:560px){
+  html body #ppPendingPanels #ppAdmissions table.pp-nj-ta tbody tr{grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:"nm ex" "act act";row-gap:6px}
+  html body #ppPendingPanels #ppAdmissions table.pp-nj-ta tbody td:nth-child(2){justify-self:end}
+  html body #ppPendingPanels #ppAdmissions .pp-nj-btns,html body #ppPendingPanels #ppAdmissions .pp-nj-ta .pp-nj-btns{display:flex!important;width:100%!important}
+  html body #ppPendingPanels #ppAdmissions .pp-nj-btns>button{flex:1 1 0;min-width:0;padding:0 4px!important;font-size:11.5px!important}
+  html body #ppPendingPanels #ppAdmissions .pp-nj-btns>button.pp-nj-ing{flex-grow:1.45}
+  html body #ppPendingPanels #ppAdmissions .pp-nj-btns>button.pp-nj-ing{gap:4px}
+}
 </style>
 </body>
 </html>
