@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.06">
+<meta name="application-version" content="15.08">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3133,7 +3133,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.06 · Fecha de publicación: 16.12.26</div>
+  <div class="app-footer-version">Versión 15.08 · Fecha de publicación: 16.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -14048,6 +14048,10 @@ function admissionStatus(patient){
   return (patient.historial?.notas??[]).some(r=>{if(!r||isCx(r))return false;const t=String(r.p?.tipo||r.t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();return (/INGRESO/.test(t)&&!/REINGRESO/.test(t))||/HISTORIA CLINICA|RESUMEN SESION|PRIMERA VEZ/.test(t);});
 }
 function admissionNk(f){const k=f&&f.meta&&f.meta.nk;return typeof k==="string"?/[ih]/.test(k):undefined;}
+/* 15.08 · regla de Jaime: fecha (AAAAMMDD) de la Nota de Ingreso más reciente; igual que ingresoFecha_ del servidor 187 (meta.ni) */
+function admissionIngFecha(patient){let best="";(patient?.historial?.notas??[]).forEach(r=>{if(!r||isCx(r))return;const t=String(r.p?.tipo||r.t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();if(!/INGRESO/.test(t)||/REINGRESO/.test(t))return;const m=String(r.p?.fecha||"").trim().match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2}|\d{4})$/);if(!m)return;const v=String(m[3].length===2?2000+ +m[3]:+m[3])+m[2].padStart(2,"0")+m[1].padStart(2,"0");if(v>best)best=v;});return best;}
+const admissionNiCache=new Map();
+function admissionNiIndex(actor){if(!admissionNiCache.has(actor)){let saved=[];try{saved=JSON.parse(localStorage.getItem("hjm.admissionNi."+actor)||"[]");}catch(_){}admissionNiCache.set(actor,new Map(Array.isArray(saved)?saved.filter(x=>Array.isArray(x)&&typeof x[1]==="string"):[]));}return admissionNiCache.get(actor);}
 function admissionIndex(actor){
   if(!admissionCache.has(actor)){
     let saved=[];
@@ -14065,7 +14069,7 @@ async function pendingAdmissionToggle(panel){
   admissionOpen=panel.open;
   if(!panel.open||!pendingVisible())return;
   try{window.__hjmSinIng&&window.__hjmSinIng.sync();}catch(_){}
-  const actor=sessionUserName(), cache=admissionIndex(actor);
+  const actor=sessionUserName(), cache=admissionIndex(actor), niCache=admissionNiIndex(actor);
   const files=uniqueFiles(onlyJsonFiles(DRIVE_FILES).filter(f=>! /\.nota-\d{8}-\d{4}\.json$/i.test(f.name)));
   const key=f=>JSON.stringify([f.id,f.modified||""]);
   const sig=JSON.stringify([actor,...files.map(key)]);
@@ -14075,21 +14079,30 @@ async function pendingAdmissionToggle(panel){
   let failed=0,finished=false,timer;
   job.paint=()=>{
     const out=output();if(!out)return;
-    const pending=files.filter(f=>{const k=admissionNk(f);return k===undefined?cache.get(key(f))===false:!k;}), verified=files.filter(f=>admissionNk(f)!==undefined||cache.has(key(f))).length;
+    /* 15.08 · regla de Jaime: quien está hospitalizado hoy necesita una Nota de Ingreso fechada ±5 días de su fecha de ingreso, aunque ya tenga otra de ingreso o de Primera Vez de antes; si no la tiene entra a la lista y va hasta arriba. Fecha de ingreso = la de la Hoja de datos; si no hay, el primer día de su racha actual en los censos. Fecha de la nota = meta.ni (servidor 187); con un servidor anterior se lee solo el archivo de esos hospitalizados (una vez por cambio del archivo) */
+    const fN=v=>{const m=String(v||"").trim().match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2}|\d{4})$/);if(!m)return 0;const y=+m[3]<100?2000+ +m[3]:+m[3];return y*10000+(+m[2])*100+(+m[1]);};
+    let CI=window.__admCI; try{ const C=(window.__hjmStatsCensos&&window.__hjmStatsCensos())||{}, ks=Object.keys(C).filter(k=>C[k]&&Array.isArray(C[k].hx)), sg=ks.length+"|"+ks.reduce((n,k)=>n+(C[k].ts||0)%997,0);
+      if(!CI||CI.sg!==sg||!CI.v2){ const M=new Map(); let prev=new Set(); ks.sort().forEach(k=>{ const v=+k.replace(/-/g,"")||0, cur=new Set(); C[k].hx.forEach(h=>{ const e=njKey(h[0]); if(!e||cur.has(e)) return; cur.add(e); const o=M.get(e)||{n:0,last:0,st:0}; o.n++; if(v>o.last) o.last=v; if(!prev.has(e)||!o.st) o.st=v; M.set(e,o); }); prev=cur; }); CI=window.__admCI={sg,M,v2:1}; } }catch(_){ CI=CI||{M:new Map()}; }
+    const hospNow=f=>{const m=f.meta||{};try{return !!camaHosp(m.cama,m.hosp);}catch(_){return false;}};
+    const admOf=f=>{const d=fN((f.meta||{}).ingreso);if(d)return d;const o=CI.M.get(njKey(expOf(f)));if(CI.mx===undefined)CI.mx=[...CI.M.values()].reduce((a,x)=>Math.max(a,x.last),0);return o&&o.st&&o.last===CI.mx?o.st:0;};
+    const niOf=f=>{const m=f.meta||{};if(typeof m.ni==="string")return m.ni;if(typeof m.nk==="string"&&!/i/.test(m.nk))return "";return niCache.has(key(f))?niCache.get(key(f)):undefined;};
+    const ymd=n=>n?new Date(Math.floor(n/10000),Math.floor(n/100)%100-1,n%100):null, dd=n=>{const x=String(n);return x.slice(6,8)+"."+x.slice(4,6)+"."+x.slice(2,4);};
+    const HN=new Map();
+    files.forEach(f=>{ if(!hospNow(f)) return; const a=admOf(f); if(!a) return; const ni=niOf(f); if(ni===undefined) return; const n=+ni||0;
+      if(n&&Math.abs(ymd(n)-ymd(a))<=5*864e5+36e5) return; HN.set(f.id,{a,n,ms:+ymd(a)}); });
+    const pending=files.filter(f=>{if(HN.has(f.id))return true;const k=admissionNk(f);return k===undefined?cache.get(key(f))===false:!k;}), verified=files.filter(f=>admissionNk(f)!==undefined||cache.has(key(f))).length;
     /* 13.46 · orden: primero quien tiene hospitalización (la más reciente arriba; hospitalizado hoy sin fecha cuenta como reciente) y después el resto por última modificación del archivo */
-    {const fN=v=>{const m=String(v||"").trim().match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2}|\d{4})$/);if(!m)return 0;const y=+m[3]<100?2000+ +m[3]:+m[3];return y*10000+(+m[2])*100+(+m[1]);},
-      mT=f=>{const t=Date.parse(f.modified||"");return isNaN(t)?0:t;},
-      hK=f=>{const m=f.meta||{};let h=false;try{h=camaHosp(m.cama,m.hosp);}catch(_){}const d=fN(m.ingreso);return d?d:h?99999999:0;};
+    {const mT=f=>{const t=Date.parse(f.modified||"");return isNaN(t)?0:t;},
+      hK=f=>{const d=fN((f.meta||{}).ingreso);return d?d:hospNow(f)?99999999:0;};
      /* 14.45 · regla de Jaime: arriba los que casi seguro tienen nota de ingreso en el Drive. Grupo 1: hospitalizados de verdad (3 o más censos, u hospitalizados hoy); grupo 2: 1 o 2 censos; grupo 3: nunca en censos (consulta externa, interconsulta). En cada grupo, el censo más reciente primero. Sin llamadas: usa los censos ya cargados */
-     let CI=window.__admCI; try{ const C=(window.__hjmStatsCensos&&window.__hjmStatsCensos())||{}, ks=Object.keys(C).filter(k=>C[k]&&Array.isArray(C[k].hx)), sg=ks.length+"|"+ks.reduce((n,k)=>n+(C[k].ts||0)%997,0);
-       if(!CI||CI.sg!==sg){ const M=new Map(); ks.sort().forEach(k=>{ const v=+k.replace(/-/g,"")||0; C[k].hx.forEach(h=>{ const e=njKey(h[0]); if(!e) return; const o=M.get(e)||{n:0,last:0}; o.n++; if(v>o.last) o.last=v; M.set(e,o); }); }); CI=window.__admCI={sg,M}; } }catch(_){ CI=CI||{M:new Map()}; }
-     const gK=f=>{ const m=f.meta||{}; let h=false; try{ h=camaHosp(m.cama,m.hosp); }catch(_){} const o=CI.M.get(njKey(expOf(f)))||{n:0,last:0}; return [h||o.n>=3?2:o.n>0?1:0, h?99999999:o.last]; };
+     /* 15.08 · hasta arriba los hospitalizados hoy, del ingreso más reciente al más antiguo */
+     const gK=f=>{ const h=hospNow(f), o=CI.M.get(njKey(expOf(f)))||{n:0,last:0}; return [h?3:o.n>=3?2:o.n>0?1:0, h?(admOf(f)||99999999):o.last]; };
      const K=new Map(pending.map(f=>{ const g=gK(f); return [f,[g[0],g[1],hK(f),mT(f)]]; }));
      pending.sort((a,b)=>{const x=K.get(a),y=K.get(b);return (y[0]-x[0])||(y[1]-x[1])||(y[2]-x[2])||(y[3]-x[3])||String(a.meta?.nombre||"").localeCompare(String(b.meta?.nombre||""),"es");});}
     /* 13.18 · «Sin ingreso» (etiqueta, para todos) y «Descartar» (de cada cuenta) se guardan en Drive (_SIN_INGRESO_HJM.json): no se pierden al recargar ni en otro equipo. Nadie sale de la lista: pendientes arriba; descartados y sin ingreso al final con su etiqueta y «Volver a mostrar» */
     const SIG=window.__hjmSinIng,storeKey="hjm.pendingHidden."+actor;let legacy=[];try{legacy=JSON.parse(localStorage.getItem(storeKey)||"[]");}catch(_){}
     if(SIG&&Array.isArray(legacy)&&legacy.length){try{legacy.forEach(id=>SIG.set("desc",id,true));localStorage.removeItem(storeKey);}catch(_){}legacy=[];}
-    const stOf=id=>{try{if(SIG)return SIG.state(id);}catch(_){}return {sin:false,por:"",desc:legacy.includes(id)};};
+    const stOf=id=>{let st;try{if(SIG)st=SIG.state(id);}catch(_){}if(!st)st={sin:false,por:"",desc:legacy.includes(id)};const hn=HN.get(id);if(hn){st=Object.assign({},st);if(st.sin&&(st.sinTs||0)<hn.ms)st.sin=false;if(st.desc&&(st.descTs||0)<hn.ms)st.desc=false;}return st;};
     const repaint=()=>{try{window.__hjmPendAdmPaint();}catch(_){}};
     if(!out.firstChild)out.innerHTML='<p role="status"></p><table class="pp-nj-t pp-nj-ta"><colgroup><col class="c-nm"><col class="c-ex"><col class="c-ac"></colgroup><thead><tr><th>Paciente</th><th>Expediente</th><th></th></tr></thead><tbody></tbody></table><details hidden><summary></summary><table><tbody></tbody></table></details>';
     /* 14.72 · regla de Jaime: de 10 en 10 con «Ver más». Solo se crean las filas que se ven (antes se creaban todas y se ocultaban; en pantallas < 768 px una regla de la tabla móvil las volvía a mostrar y la página se trababa) */
@@ -14103,13 +14116,14 @@ async function pendingAdmissionToggle(panel){
     const want=[];
     for(const {f,st,sin,hide} of show){
       let r=existing.get(f.id);const exp=String(expOf(f));
-      if(!r){r=document.createElement("tr");r.dataset.file=f.id;r.innerHTML='<td><span class="pp-nj-nmw"><span class="pp-nj-nm"></span><span class="pp-nj-tag" hidden></span></span></td><td><span class="pp-nj-ex">'+(typeof ppCpyHTML==="function"?ppCpyHTML():"")+'<span data-sel class="pp-nj-exv"></span></span></td><td class="pp-nj-act"><div class="pp-nj-btns"><button type="button" class="pp-nj-ing" hidden></button><button type="button" class="pp-nj-b pp-nj-si" hidden>Sin ingreso</button><button type="button" class="pp-nj-b pp-nj-dc"></button></div></td>';}
+      if(!r){r=document.createElement("tr");r.dataset.file=f.id;r.innerHTML='<td><span class="pp-nj-nmw"><span class="pp-nj-nm"></span><span class="pp-nj-tag" hidden></span></span><small class="pp-nj-rvm pp-nj-hn" hidden></small></td><td><span class="pp-nj-ex">'+(typeof ppCpyHTML==="function"?ppCpyHTML():"")+'<span data-sel class="pp-nj-exv"></span></span></td><td class="pp-nj-act"><div class="pp-nj-btns"><button type="button" class="pp-nj-ing" hidden></button><button type="button" class="pp-nj-b pp-nj-si" hidden>Sin ingreso</button><button type="button" class="pp-nj-b pp-nj-dc"></button></div></td>';}
       const btn=r.querySelector(".pp-nj-dc"),sb=r.querySelector(".pp-nj-si"),tag=r.querySelector(".pp-nj-tag"),nm=r.querySelector(".pp-nj-nm");
       /* 13.17 · «Cargar ingreso» (Gemini) junto a Descartar: abre la ventana de cargar notas e indicaciones de este paciente */
       { const ib=r.querySelector(".pp-nj-ing"); if(ib){ let ok=false; try{ ok=!hide&&typeof window.__hjmIngresoDocPara==="function"&&canPerm("cargar_ingreso"); }catch(_){}
         if(ib.hidden===ok) ib.hidden=!ok; if(ok&&!ib.dataset.on){ ib.dataset.on="1"; let ic=""; try{ ic=window.__gmIco?window.__gmIco():""; }catch(_){} ib.innerHTML=ic+"<span>Cargar ingreso</span>"; ib.title="Pega el link del Google Doc y carga la nota de ingreso e indicaciones de este paciente"; }
         ib.onclick=()=>{ if(r.classList.contains("nj-cg")||r.classList.contains("nj-fila")) return; try{ window.__hjmIngresoDocPara(f.id); }catch(e){ try{ console.error(e); }catch(_){} } }; } }
       if(r.dataset.ek!==exp)r.dataset.ek=exp;
+      { const hz=r.querySelector(".pp-nj-hn"), hn=HN.get(f.id); if(hz){ const tx=hn?"Hospitalizado, ingresó el "+dd(hn.a)+(hn.n?" · su Nota de Ingreso más reciente es del "+dd(hn.n):" · sin Nota de Ingreso"):""; if(hz.textContent!==tx) hz.textContent=tx; if(hz.hidden===!!tx) hz.hidden=!tx; } }
       const nmv=f.meta?.nombre||"—";if(nm.textContent!==nmv){nm.textContent=nmv;nm.title=nmv;}{const ev=r.querySelector(".pp-nj-exv");if(ev&&ev.textContent!==exp)ev.textContent=exp;}
       if(tag.hidden===hide)tag.hidden=!hide;const tl=sin?"Sin ingreso":"Descartado",tk=tl+(sin&&SIG?"|x":"");if(tag.dataset.tk!==tk){tag.dataset.tk=tk;tag.textContent=tl;if(sin&&SIG)tag.insertAdjacentHTML("beforeend",'<button type="button" class="pp-nj-tx" data-njtx aria-label="Quitar la etiqueta «Sin ingreso»" title="Quitar «Sin ingreso»: vuelve a la lista de pendientes">×</button>');}const tt=sin?"No tiene nota de ingreso en el Drive; no necesita cargarse"+(st.por?" · marcado por "+st.por:""):hide?"Descartado por ti; sigue en la lista, al final":"";if(tag.title!==tt)tag.title=tt;
       r.classList.toggle("pp-nj-sin",sin);r.classList.toggle("pp-nj-dsc",hide&&!sin);r.classList.toggle("dsc",hide);
@@ -14136,12 +14150,13 @@ async function pendingAdmissionToggle(panel){
     if(out.firstChild.textContent!==status)out.firstChild.textContent=status;
   };
   job.paint();
-  await ppPool(files.filter(f=>admissionNk(f)===undefined&&!cache.has(key(f))),4,async f=>{
-    if(!output()||cache.has(key(f)))return;
+  const needNi=f=>{const m=f.meta||{};if(typeof m.ni==="string"||niCache.has(key(f)))return false;if(typeof m.nk==="string"&&!/i/.test(m.nk))return false;try{return !!camaHosp(m.cama,m.hosp);}catch(_){return false;}};
+  await ppPool(files.filter(f=>(admissionNk(f)===undefined&&!cache.has(key(f)))||needNi(f)),4,async f=>{
+    if(!output()||(cache.has(key(f))&&!needNi(f)))return;
     let timeout;
     try{
       const res=await Promise.race([gcall("hjmReadFull",f.id),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error("Tiempo agotado")),30000);})]);
-      cache.set(key(f),admissionStatus(JSON.parse(res.content)));
+      const po=JSON.parse(res.content); cache.set(key(f),admissionStatus(po)); niCache.set(key(f),admissionIngFecha(po));
     }catch(_){failed++;}
     finally{clearTimeout(timeout);}
     if(!timer)timer=setTimeout(()=>{timer=null;job.paint();},350);
@@ -14149,6 +14164,7 @@ async function pendingAdmissionToggle(panel){
   clearTimeout(timer);finished=true;job.paint();
   if(admissionJob===job)admissionJob=null;
   try{localStorage.setItem("hjm.admissionIndex2."+actor,JSON.stringify(files.filter(f=>f.modified&&cache.has(key(f))).map(f=>[key(f),cache.get(key(f))])));}catch(_){}
+  try{localStorage.setItem("hjm.admissionNi."+actor,JSON.stringify(files.filter(f=>f.modified&&niCache.has(key(f))).map(f=>[key(f),niCache.get(key(f))])));}catch(_){}
 }
 /* 13.21 · Un renglón del censo solo es paciente si el expediente es un número (3–10 cifras, quizá con 1–2 letras) y el nombre no es texto de QT/labs.
    En el censo del 01.12.26 la hoja traía renglones de continuación (QT y labs escritos debajo del paciente, en otras columnas) y se leyeron como pacientes. */
@@ -20859,7 +20875,7 @@ function getEntry(f){ if(fresh(f)) return Promise.resolve(PCACHE[f.id]); if(INFL
     let bad=""; if(!o) bad="JSON ilegible o incompleto"; else if(o.app!=="solicitudes-hjm") bad="no es un expediente de la app"; else { const ex=String(d.expediente||"").trim(); const me=f.meta&&f.meta.exp&&String(f.meta.exp).trim(); if(!ex) bad="sin número de expediente"; else if(me&&expKey(me)!==expKey(ex)) bad=`expediente del archivo (${ex}) distinto al de la lista (${me})`; }
     if(!bad&&c.length>1500000) bad=`archivo muy grande (${kb(c.length)}, límite ≈1.9 MB)`;
     const e={m:String(f.modified||""),sz:new Blob([c]).size,bad,ed:(o&&o.ultimoEditor&&o.ultimoEditor.u)||(f.meta&&f.meta.ed)||"",clinica:d.clinica||"",med:String(d.medico||""),patientName:d.nombreCompleto||[d.apPaterno,d.apMaterno,d.nombres].filter(Boolean).join(" "),patientExp:String(d.expediente||""),patientDx:String(d.diagnostico||""),cie:String(d.dxIA||"").slice(0,300),dxo:String(d.dxOncIA||"").slice(0,400),dxN:hjmDxDeNotas(h),fullIdentity:true,fn:String(d.fnac||"").trim(),gen:String(d.genero||"").trim(),ing:String(d.fIngreso||"").trim(),res:String(d.residente||"").trim(),au:o?hjmAuRaw(o):null,nn:Array.isArray(h.notas)?h.notas.length:0,ni:Array.isArray(h.indicaciones)?h.indicaciones.length:0,nd:Object.values(h).reduce((t,l)=>t+(Array.isArray(l)?l.filter(r=>r&&r.p&&!(r.cx&&r.cx.on)).length:0),0),ok:!!o};
-    if(!bad&&pendingTechnicalSession()){try{admissionIndex(sessionUserName()).set(JSON.stringify([f.id,f.modified||""]),admissionStatus(o));}catch(_){}}
+    if(!bad&&pendingTechnicalSession()){try{admissionIndex(sessionUserName()).set(JSON.stringify([f.id,f.modified||""]),admissionStatus(o));admissionNiIndex(sessionUserName()).set(JSON.stringify([f.id,f.modified||""]),admissionIngFecha(o));}catch(_){}}
     PCACHE[f.id]=e; DET[f.id]={size:e.sz,ed:e.ed,edTs:0}; delete READFAIL[f.id]; return e;
   }catch(err){ READFAIL[f.id]="no se pudo leer: "+friendly(err); throw err; } finally{ delete INFL[f.id]; } })(); }
 /* 13.35 · Diagnósticos escritos dentro de las notas y altas del expediente (apartado «Diagnóstico», «IDx»…): el perfil oncológico los usa cuando el diagnóstico de la hoja de datos no dice qué tumor es o no trae estadio */
@@ -22914,7 +22930,7 @@ addEventListener("online",()=>{ [CH,AV,AVV].forEach(st=>{ if(st.dirty) xSyncSoon
 wrap("applyGateUser",()=>{ setTimeout(()=>{ try{ PEEK_TS=Date.now(); xSync(AV); xSync(AVV); xSync(CH); }catch(_){} },150); });
 window.__hjmMsg={CH,AV,AVV,x:st=>xSync(st),sync:()=>xSyncAll(),cola:()=>avQueue()};
 window.__hjmSinIng={
-  state:id=>{ xLoad(SI); const me=meK(), s=SI.d.s[id], d=(SI.d.u[me]||{})[id]; return {sin:!!(s&&s.v),por:s&&s.v?nameK(s.by||"",s.by||""):"",desc:!!(d&&d.v)}; },
+  state:id=>{ xLoad(SI); const me=meK(), s=SI.d.s[id], d=(SI.d.u[me]||{})[id]; return {sin:!!(s&&s.v),por:s&&s.v?nameK(s.by||"",s.by||""):"",desc:!!(d&&d.v),sinTs:s?+s.ts||0:0,descTs:d?+d.ts||0:0}; },
   set:(kind,id,on)=>{ if(!siOk(id)) return; xLoad(SI); const me=meK(); if(!me) return; const m=kind==="sin"?SI.d.s:(SI.d.u[me]=SI.d.u[me]||{}), p=m[id];
     if(!p&&!on) return; if(p&&!p.v===!on) return; m[id]={v:on?1:0,ts:Math.max(Date.now(),(p&&+p.ts||0)+1)}; if(kind==="sin") m[id].by=me; xTouch(SI); },
   sync:force=>{ if(force||!SI.at||Date.now()-SI.at>20000){ SI.at=Date.now(); try{ xSync(SI); }catch(_){} } }
@@ -27001,6 +27017,8 @@ try{(function(){
       nN+=nt.length; nI+=ind.length;
       if(varios&&(nt.length||ind.length)) lista+=`<div class="id-doc">Link ${d+1} · ${nt.length} nota(s) y ${ind.length} indicación(es)</div>`;
       lista+=nt.map(n=>fila('n',n,d)).join('')+ind.map(n=>fila('i',n,d)).join(''); });
+    /* 15.07 · regla de Jaime: si el Doc no trae Nota de Ingreso (ni Primera Vez), se dice claro qué sí trae, para no pensar que no se leyó (exp 1245210: solo evolución + indicaciones). Sin llamadas nuevas */
+    try{ const todas=docs.flatMap(dc=>((dc.r||{}).notas||[])); if(!todas.some(n=>/^(?:Nota de Ingreso|Reingreso a piso|Nota de Primera Vez)$/.test(tNormal(n.tipo)))){ const qu=[], cnt={}; todas.forEach(n=>{ const t=tNormal(n.tipo)||'Nota sin tipo'; cnt[t]=(cnt[t]||[]).concat(n.fecha?[n.fecha]:[]); }); Object.keys(cnt).forEach(t=>qu.push(t+(cnt[t].length?' del '+[...new Set(cnt[t])].join(', '):''))); const ni=docs.reduce((a,dc)=>a+(((dc.r||{}).indicaciones||[]).length),0); if(ni) qu.push(ni===1?'indicaciones':ni+' indicaciones'); av.unshift((varios?'Estos Docs no traen':'Este Doc no trae')+' Nota de Ingreso'+(qu.length?': solo '+qu.join(' y ')+'.':'.')+' Para el ingreso pega el Doc del día en que ingresó.'); } }catch(_){}
     if(av.length) h+=`<div class="id-note warn">${av.map(a=>E(a)).join('<br>')}</div>`;
     h+=`<div class="id-sec"><div class="id-h">Se encontraron ${nN} nota(s) y ${nI} indicación(es)${varios?' en '+docs.filter(x=>x.r).length+' links':''}</div><small style="margin:-4px 0 8px">Revisa el tipo y la fecha de cada una. Solo se cargan las marcadas.</small><div class="id-list">${lista}</div></div>`;
     const s2=$('idS2'); s2.innerHTML=h; s2.hidden=false; s2.querySelectorAll('.id-it').forEach(it=>{ const dc=docs[+(it.dataset.doc||0)]; if(dc&&dc.ajeno){ it.querySelector('[data-sel]').checked=false; it.classList.add('id-ajeno'); } }); s2.querySelectorAll('.id-it').forEach(revisar); contar();
