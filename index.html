@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.01">
+<meta name="application-version" content="15.02">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3133,7 +3133,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.01 · Fecha de publicación: 15.12.26</div>
+  <div class="app-footer-version">Versión 15.02 · Fecha de publicación: 15.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -14315,8 +14315,9 @@ function njRevAll(){ try{ return JSON.parse(localStorage.getItem(NJ_REV_K)||"{}"
 function njRevSet(exp,mot){ const R=njRevAll(), k=njKey(exp); if(!k) return; if(mot) R[k]={m:String(mot).slice(0,400),ts:Date.now()}; else if(R[k]) delete R[k]; else return; try{ localStorage.setItem(NJ_REV_K,JSON.stringify(R)); }catch(_){} }
 async function njRevAbrir(exp,b){ if(b){ b.disabled=true; b.textContent="Abriendo…"; }
   try{ const r=await njConsenso(exp); window.__njVolver={y:window.scrollY,ts:Date.now()};
-    const p=Object.assign({},r.p,{_auto:true});
-    if(r.p._k===r.lastK&&typeof window.cenCrearDesdeCenso==="function") await window.cenCrearDesdeCenso(p); else if(typeof window.cenCrearHist==="function") await window.cenCrearHist(p);
+    const p=Object.assign({},r.p,{_auto:true,sexo:r.sexo||""}); let fr=null;
+    if(r.p._k===r.lastK&&typeof window.cenCrearDesdeCenso==="function") fr=await window.cenCrearDesdeCenso(p); else if(typeof window.cenCrearHist==="function") fr=await window.cenCrearHist(p);
+    if(fr&&fr.id){ njRevSet(exp,null); try{ renderPP(); }catch(_){} }
     if(r.sexo){ const g=document.getElementById("genero"); if(g&&!g.value){ g.value=r.sexo; g.dispatchEvent(new Event("input",{bubbles:true})); g.dispatchEvent(new Event("change",{bubbles:true})); } }
   }catch(e){ try{ notify("No se pudo abrir: "+(e&&e.message||e),"error"); }catch(_){} }
   finally{ if(b&&b.isConnected){ b.disabled=false; b.textContent="Revisar"; } } }
@@ -22267,7 +22268,7 @@ function applyHomePref(){
     applyHomeFilters(false);
     if(hasSelectedPatient()||current||currentClinical) return;
     const p=homePref();
-    if(p==="nuevo"){ setTimeout(()=>{ try{ if(!hasSelectedPatient()&&!current&&!currentClinical&&!$("dlgResidentGate").open) $("btnClear").click(); }catch(_){} },250); return; }
+    if(p==="nuevo"){ setTimeout(()=>{ try{ if(!hasSelectedPatient()&&!current&&!currentClinical&&!$("dlgResidentGate").open){ if(typeof window.abrirHojaPacienteNuevo==="function") window.abrirHojaPacienteNuevo({},{contexto:"archivo"}); else $("btnClear").click(); } }catch(_){} },250); return; }
     const v=p==="todos"?"recientes":p==="censo"?"censoActual":"cama";
     if(PP_VIEW!==v){ PP_VIEW=v; ppSyncViewBtns(); try{ renderPP(); }catch(_){} }
   }catch(_){}
@@ -23512,7 +23513,9 @@ function ppIsolatedChildBoot(){
       if(!nav&&!current&&!currentClinical&&document.body.classList.contains('child-datos')){let cam=[];try{cam=window.__hjmDatosCambios?window.__hjmDatosCambios():[];}catch(_){}
         if(cam.length){let ch='stay';try{ch=await (parent.hjmUnsavedAsk||window.hjmUnsavedAsk)('datos');}catch(_){ch=confirm('Hay cambios sin guardar. ¿Cerrar sin guardar?')?'discard':'stay';}
           if(ch==='stay')return false;
-          if(ch==='discard'){try{window.__hjmDatosRevertir&&window.__hjmDatosRevertir(cam);}catch(_){}return true;}}}
+          if(ch==='discard'){try{window.__hjmDatosRevertir&&window.__hjmDatosRevertir(cam);}catch(_){}return true;}
+          /* 15.02 · paciente nuevo sin expediente o sin nombre: no se cierra (antes se cerraba y se perdía lo escrito) */
+          if(ch==='save'&&cam.includes('nuevo')){const v=id=>String((document.getElementById(id)||{}).value||'').trim(),m=[];if(!v('expediente'))m.push('expediente');if(!(v('apPaterno')||v('nombres')))m.push('nombre');if(m.length){try{(parent.notify||notify)('Para guardar al paciente falta '+m.join(' y ')+'.','warn');}catch(_){}try{document.getElementById(m[0]==='expediente'?'expediente':'apPaterno').focus();}catch(_){}return false;}}}}
       if(current&&!PRINT_ONLY_FORMATS.has(current))captureCurrentRecent(true);
       if(hasSelectedPatient()&&DIRTY){
         if(STORE==='drive'&&CAN_DRIVE){if(nav){try{driveSaveNow({silent:true}).catch(()=>{});}catch(_){}}else if(!await driveSaveNow({silent:true}))return false;}
@@ -24607,6 +24610,9 @@ try{(function(){
   function put(id,v){ const e=$(id); if(!e||v==null||String(v).trim()==='') return; e.value=String(v); e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); }
   async function crear(p){
     if(typeof accessRequire==='function'&&!accessRequire('agregar_censo')) return;
+    if(typeof window.abrirHojaPacienteNuevo==='function'){ const n=partir(p.nombre);   /* 15.02 · se crea en la Hoja de datos; luego «Agregar paciente al censo» con su cama y lo del censo */
+      return await window.abrirHojaPacienteNuevo({exp:p.exp,apP:n.p,apM:n.m,nom:n.n,fnac:fecha(p.fnac),sexo:p.sexo||'',cama:'CE',ads:p.adsRaw||p.ads,clin:(Array.isArray(p.cf)&&p.cf[0])||p.clin,dx:p.dx,ingp:p.ingp},{contexto:'censo',aviso:p._auto?'':'Datos tomados del censo anterior. Verifica nombre, sexo y adscrito y guarda: después se abre «Agregar paciente al censo» con su cama.',
+        onSaved:f=>window.__hjmCenAddExistente(f,'add',{cama:p.cama,fIngreso:fecha(p.ing),censoCirugias:p.cir,censoQT:p.qt,censoMT:p.mt,censoLabs:p.labs,pendientes:p.pend,censoEstatus:p.est})}); }
     await cenAddOpen(); await new Promise(r=>setTimeout(r,150));
     try{ cenAddNew(); }catch(_){}
     await new Promise(r=>setTimeout(r,120));
@@ -24623,6 +24629,8 @@ try{(function(){
   /* v8.46 · Paciente de censos anteriores (ya no hospitalizado): se abre como Nuevo Paciente en la hoja de datos con los datos del censo, cama CE; se revisa y se guarda */
   async function crearHist(p){
     if(typeof accessRequire==='function'&&!accessRequire('crear_pacientes')) return;
+    if(typeof window.abrirHojaPacienteNuevo==='function'){ const n=partir(p.nombre);   /* 15.02 · misma ventana de crear paciente: la Hoja de datos (cama CE, sin hospitalizar ni agregar al censo) */
+      return await window.abrirHojaPacienteNuevo({exp:p.exp,apP:n.p,apM:n.m,nom:n.n,fnac:fecha(p.fnac),sexo:p.sexo||'',cama:'CE',ads:p.adsRaw||p.ads,clin:(Array.isArray(p.cf)&&p.cf[0])||p.clin,dx:p.dx,ingp:p.ingp},{contexto:'censo-hist',aviso:p._auto?'Datos tomados de los censos: revisa nombre, sexo y adscrito.':'Datos tomados del censo del '+(p._f||'')+'. Verifica nombre, sexo y adscrito y guarda al paciente.'}); }
     await cenAddOpen(); await new Promise(r=>setTimeout(r,150));
     try{ CENADD.mode='hist'; const t=$('caTitle'); if(t) t.textContent='Crear paciente desde el censo'; const ok=$('caOk'); if(ok) ok.textContent='Crear paciente'; }catch(_){}
     try{ cenAddNew(); }catch(_){} await new Promise(r=>setTimeout(r,120));
@@ -25435,7 +25443,7 @@ function cfgGrupal(){ try{ usrGrpFilter(); }catch(_){} const f=$i('cfgForm'), st
     d.querySelector('#cgOk').onclick=()=>{ d.close(); G.checked=true; send(true); }; }); }
 try{ let cgQ=0; new MutationObserver(()=>{ if(cgQ) return; cgQ=requestAnimationFrame(()=>{ cgQ=0; try{ if($i('cfgForm')||$i('stUsrQ')) cfgGrupal(); }catch(_){} }); }).observe(document.documentElement,{childList:true,subtree:true}); }catch(_){}
 /* Hoja de datos en ventana aislada: la lista de fondo nunca cambia */
-document.addEventListener('click',e=>{ try{ if(window.__hjmChildFormat||!e.target.closest) return; const nw=e.target.closest('#bandNew'); if(nw&&document.body.classList.contains('pp-browse')&&!nw.disabled){ try{ if(typeof can==='function'&&!can('crear_pacientes')) return; }catch(_){} if(window.hjmDatosWindow&&window.hjmDatosWindow('')){ e.preventDefault(); e.stopImmediatePropagation(); } return; } const it=e.target.closest('#ppList .dlg-item[data-id]'); if(!it||!document.body.classList.contains('pp-browse')||V.view) return;
+document.addEventListener('click',e=>{ try{ if(window.__hjmChildFormat||!e.target.closest) return; const nw=e.target.closest('#bandNew'); if(nw&&document.body.classList.contains('pp-browse')&&!nw.disabled){ try{ if(typeof can==='function'&&!can('crear_pacientes')) return; }catch(_){} if(typeof window.abrirHojaPacienteNuevo==='function'){ e.preventDefault(); e.stopImmediatePropagation(); window.abrirHojaPacienteNuevo({},{contexto:'archivo'}); return; } if(window.hjmDatosWindow&&window.hjmDatosWindow('')){ e.preventDefault(); e.stopImmediatePropagation(); } return; } const it=e.target.closest('#ppList .dlg-item[data-id]'); if(!it||!document.body.classList.contains('pp-browse')||V.view) return;
   if(e.target.closest('button,a,input,textarea,select,label,[contenteditable="true"],.pp-pend,.cpy,[data-pp-formats],[data-ppmenu]')) return;
   /* 13.18 · Archivo Clínico (recientes) también abre el acceso rápido al presionar la fila (con «Cargar ingreso» si no hay nota de ingreso); la hoja de datos sigue en su botón del encabezado del acceso rápido */
   if((it.closest('#ppList.by-cama')||(typeof PP_VIEW!=='undefined'&&(PP_VIEW==='cama'||PP_VIEW==='recientes')))&&window.ppFormatsOpen&&typeof ppFrequentAllowed==='function'&&ppFrequentAllowed()){ e.preventDefault(); e.stopImmediatePropagation(); window.__pffPt={x:e.clientX,y:e.clientY}; window.ppFormatsOpen(it); return; }
@@ -25813,8 +25821,14 @@ function openAdd(t,pre,editId){
     const q=d.querySelector('#qaQ'), res=d.querySelector('#qaRes');
     const draw=()=>{ const L=patientSearch(q.value); res.innerHTML=L.map(f=>{ const p=f.meta||{}; return `<button type="button" data-fid="${H(f.id)}"><span class="av">${H(initials(p.nombre))}</span><b>${H(p.nombre||fileExp(f))}</b><small>Exp. ${H(fileExp(f))}${p.cama?' · Cama '+H(p.cama):''}${p.dx?' · '+H(p.dx):''}</small></button>`; }).join('')+`<button type="button" class="new" data-new>${IC.plus}Paciente nuevo${q.value.trim()?' · '+H(q.value.trim()):''}</button>`; };
     q.oninput=draw; draw(); setTimeout(()=>q.focus(),40);
-    res.onclick=async e=>{ const b=e.target.closest('button'); if(!b) return; if(b.hasAttribute('data-new')){ const v=q.value.trim(); st.nuevo=true; st.file=null; if(/^\d[\d-]*$/.test(v)) pre.exp=v; else if(v) { const w=up(v).split(' '); pre.apP=pre.apP||w[0]||''; pre.apM=pre.apM||w[1]||''; pre.nom=pre.nom||w.slice(2).join(' '); } step2(); return; }
-      const f=files().find(x=>x.id===b.dataset.fid); if(!f) return; b.disabled=true; b.querySelector('small').textContent='Cargando datos del paciente…';
+    res.onclick=async e=>{ const b=e.target.closest('button'); if(!b) return; if(b.hasAttribute('data-new')){ const v=q.value.trim();
+        if(typeof window.abrirHojaPacienteNuevo==='function'){   /* 15.02 · el paciente nuevo se crea en la Hoja de datos; al guardarlo se sigue aquí con él ya elegido */
+          const pn={dx:pre.dx,ads:pre.ads,clin:pre.clin,telUno:pre.telUno,telDos:pre.telDos,cx:pre.cx}; if(/^\d[\d-]*$/.test(v)) pn.exp=v; else if(v) pn.nombre=v; try{ d.close(); }catch(_){}
+          const nf=await window.abrirHojaPacienteNuevo(pn,{contexto:Q?'quirofano':'comite',aviso:Q?'Al guardar al paciente sigues con su programación de quirófano.':'Al guardar al paciente sigues con su sesión de comité.'});
+          if(!nf) return; await elegir(nf,null); return; }
+        st.nuevo=true; st.file=null; if(/^\d[\d-]*$/.test(v)) pre.exp=v; else if(v) { const w=up(v).split(' '); pre.apP=pre.apP||w[0]||''; pre.apM=pre.apM||w[1]||''; pre.nom=pre.nom||w.slice(2).join(' '); } step2(); return; }
+      const f=files().find(x=>x.id===b.dataset.fid); if(!f) return; await elegir(f,b); };
+    const elegir=async(f,b)=>{ if(b){ b.disabled=true; b.querySelector('small').textContent='Cargando datos del paciente…'; }
       st.file=f; st.nuevo=false; try{ const r=await gcall('hjmReadFull',f.id); const o=JSON.parse(r.content||'{}'), dd=o.datos||{}; Object.assign(pre,{exp:dd.expediente||fileExp(f),telUno:dd.telUno||'',telDos:dd.telDos||'',apP:dd.apPaterno||'',apM:dd.apMaterno||'',nom:dd.nombres||'',nombre:[dd.apPaterno,dd.apMaterno,dd.nombres].filter(Boolean).join(' ')||(f.meta||{}).nombre||'',fnac:dd.fnac||'',sexo:dd.genero||'',dx:pre.dx||dd.diagnostico||'',cx:pre.cx||dd.cirugia||'',ads:pre.ads||String(dd.medico||'').split('/')[0].trim(),clin:pre.clin||dd.clinica||clinFromAds(dd.medico),fecha:pre.fecha||(Q?normDMY(dd.fPlan):'')}); }
       catch(_){ const p=f.meta||{}; Object.assign(pre,{exp:fileExp(f),nombre:p.nombre||'',dx:pre.dx||p.dx||'',ads:pre.ads||p.adscrito||'',clin:pre.clin||p.clinica||clinFromAds(p.adscrito)}); }
       step2(); };
@@ -27174,6 +27188,108 @@ try{(function(){
   addEventListener('beforeunload',e=>{ try{ if(!window.__hjmChildFormat&&DIRTY&&esNuevo()){ e.preventDefault(); e.returnValue=''; } }catch(_){} });
 })();}catch(e){try{console.error(e);}catch(_){}}
 
+/* 15.02 · regla de Jaime: UNA sola ventana para crear pacientes. Archivo, Censo, Hospitalizados, Quirófano, Comité, «Revisar» / «Completar datos» de censos sin archivo, Agregar al resumen y el «+» general crean al paciente en la ventana de la Hoja de datos (modo paciente nuevo, ya llenada con lo que se sabe). Al guardarlo, cada vía sigue con su paso (cama del censo, fecha de la agenda, agregar el archivo). Sin llamadas nuevas al servidor: se observa el mismo hjmSave del guardado. Uso: window.abrirHojaPacienteNuevo(pre,{contexto,aviso,onSaved,cerrar}) → Promise<archivo|null> */
+try{(function(){
+  if(window.__hjmChildFormat) return;
+  const T=v=>String(v==null?'':v).replace(/\s+/g,' ').trim();
+  const K=e=>{ try{ return expKey(e); }catch(_){ return String(e||'').replace(/\D/g,''); } };
+  const llaves=()=>{ const s=new Set(); (DRIVE_FILES||[]).forEach(f=>{ try{ const k=K(expOf(f)); if(k) s.add(k); }catch(_){} }); return s; };
+  const porExp=k=>k?(DRIVE_FILES||[]).find(f=>{ try{ return K(expOf(f))===k; }catch(_){ return false; } }):null;
+  const J={job:null,vuelo:0};
+  function terminar(jb,f){ if(!jb||jb.fin) return; jb.fin=true; clearInterval(jb.t); if(J.job===jb) J.job=null;
+    try{ const w=dwChild(); if(w) modoNuevo(w,false); }catch(_){}
+    if(f&&jb.cerrar){ const t0=Date.now(); const go=()=>{ try{ const w=dwChild(); const sucio=!!(w&&w.eval&&w.eval('typeof DIRTY!=="undefined"&&DIRTY')); if(sucio&&Date.now()-t0<8000){ setTimeout(go,300); return; } if(PPIW.active) ppIsolatedClose(); }catch(_){ try{ if(PPIW.active) ppIsolatedClose(); }catch(__){} } }; setTimeout(go,500); }
+    try{ jb.res(f||null); }catch(_){}
+    if(f&&typeof jb.onSaved==='function') setTimeout(()=>{ try{ jb.onSaved(f); }catch(e){ try{ console.error(e); }catch(_){} } },f&&jb.cerrar?900:0); }
+  /* el guardado de la ventana pasa por gcall de esta página: ahí se sabe que el paciente nuevo ya existe en Drive */
+  function vigilar(){ const g0=window.gcall; if(typeof g0!=='function'||g0.__hpn) return;
+    const g1=function(fn,...a){ const pr=g0.apply(this,[fn,...a]);
+      try{ const jb=J.job; if(fn==='hjmSave'&&jb&&!jb.fin&&/^JCF/i.test(String(a[1]||''))&&!/\.nota-/i.test(String(a[1]||''))){ let m={}; try{ m=JSON.parse(a[3]||'{}')||{}; }catch(_){} const k=K(m.exp);
+        if(k&&!jb.antes.has(k)){ J.vuelo++; Promise.resolve(pr).then(res=>{ if(res&&res.id&&!res.conflicto&&!jb.fin){ try{ upsertDriveFile(Object.assign({},res,{meta:res.meta||m})); }catch(_){} const f=(DRIVE_FILES||[]).find(x=>x&&x.id===res.id)||{id:res.id,name:res.name,modified:res.modified,meta:res.meta||m}; terminar(jb,f); } },()=>{}).finally(()=>{ J.vuelo=Math.max(0,J.vuelo-1); }); } } }catch(_){}
+      return pr; };
+    Object.keys(g0).forEach(x=>{ try{ g1[x]=g0[x]; }catch(_){} }); g1.__hpn=true; window.gcall=g1; }
+  vigilar(); setTimeout(vigilar,0); setTimeout(vigilar,3000);
+  async function listo(tok){ const t0=Date.now(); while(Date.now()-t0<20000){ if(tok.fin) return null; try{ const w=dwChild(); if(w&&w.__hjmChildReady&&w.document.body.classList.contains('child-datos')) return w; }catch(_){} await new Promise(r=>setTimeout(r,120)); } return null; }
+  function llenar(w,pre){ const D=w.document, put=(id,v)=>{ const e=D.getElementById(id); if(!e||v==null||T(v)==='') return; e.value=String(v); try{ e.dispatchEvent(new w.Event('input',{bubbles:true})); e.dispatchEvent(new w.Event('change',{bubbles:true})); }catch(_){} };
+    let ap=T(pre.apP||pre.apPaterno), am=T(pre.apM||pre.apMaterno), nm=T(pre.nom||pre.nombres);
+    if(!ap&&!nm&&T(pre.nombre)){ try{ const n=window.__cenPartir?window.__cenPartir(pre.nombre):{p:T(pre.nombre),m:'',n:''}; ap=n.p; am=n.m; nm=n.n; }catch(_){ ap=T(pre.nombre); } }
+    let fn=T(pre.fnac); try{ if(fn&&window.__cenFecha) fn=window.__cenFecha(fn)||fn; }catch(_){}
+    let sx=T(pre.sexo||pre.genero); if(!sx&&(nm||T(pre.dx))){ try{ sx=njSexo(nm,pre.dx)||''; }catch(_){} }
+    let ads=T(pre.ads||pre.adsRaw||pre.medico); try{ if(ads&&typeof adsStrict==='function'){ const a=adsStrict(ads); ads=a.ok?a.v:''; } }catch(_){}
+    put('expediente',T(pre.exp||pre.expediente).replace(/\s/g,'')); put('apPaterno',ap); put('apMaterno',am); put('nombres',nm); put('fnac',fn); put('genero',sx);
+    put('cama',pre.cama); put('medico',ads); put('clinica',pre.clin||pre.clinica); put('diagnostico',pre.dx||pre.diagnostico); put('cirugia',pre.cx);
+    put('telUno',pre.telUno); put('telDos',pre.telDos); put('ingresosPrev',pre.ingp||pre.ingresosPrev);
+    try{ w.refresh&&w.refresh(); }catch(_){}
+    modoNuevo(w,true,pre.__ctx||'');
+    try{ const f=['expediente','apPaterno','nombres','fnac','genero'].map(id=>D.getElementById(id)).find(e=>e&&!T(e.value)&&e.type!=='hidden'&&!e.hidden); if(f) f.focus({preventScroll:true}); }catch(_){} }
+  /* mientras el paciente no existe, la ventana solo muestra la Hoja de datos (sin buscador, «Nuevo Paciente» ni accesos al Archivo y formatos) */
+  function modoNuevo(w,on,ctxTxt){ try{ const D=w.document;
+      if(!D.getElementById('hpnCss')){ const s=D.createElement('style'); s.id='hpnCss'; s.textContent=[
+        'body.child-nuevo #pPanel,body.child-nuevo #hjmNav,body.child-nuevo #ppHeaderSearch,body.child-nuevo .pp-new,body.child-nuevo #rcol{display:none!important}',
+        'html body.child-nuevo .wrap{grid-template-columns:minmax(0,1fr)!important;max-width:980px!important;margin-left:auto!important;margin-right:auto!important}html body.child-nuevo #lcol{width:auto!important;max-width:none!important;grid-column:1/-1!important}',
+        '#hpnGuia{display:grid;grid-template-columns:auto 1fr auto;gap:6px 14px;align-items:center;margin:0 0 14px;padding:14px 16px;border-radius:16px;border:1.5px solid rgba(47,111,167,.35);background:rgba(47,111,167,.07);color:inherit;font-family:inherit;box-sizing:border-box}',
+        '#hpnGuia .hg-ic{grid-row:1/3;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#2F6FA7;color:#fff}',
+        '#hpnGuia .hg-ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
+        '#hpnGuia .hg-t{font-weight:700;font-size:16px;line-height:1.25}',
+        '#hpnGuia .hg-s{grid-column:2;font-size:13px;line-height:1.4;opacity:.85}',
+        '#hpnGuia .hg-ch{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}',
+        '#hpnGuia .hg-c{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:4px 11px;border-radius:999px;border:1.5px solid #d08a2c;font-size:12.5px;font-weight:600;cursor:pointer;background:transparent;color:inherit;font-family:inherit}',
+        '#hpnGuia .hg-c i{width:8px;height:8px;border-radius:50%;background:#e0a030;flex:none}',
+        '#hpnGuia .hg-c.ok{border-color:#1f8a4c}#hpnGuia .hg-c.ok i{background:#1f8a4c}',
+        '#hpnGuia .hg-c small{font-weight:500;opacity:.7}',
+        '#hpnGuia .hg-b{grid-column:3;grid-row:1/3;appearance:none;border:0;border-radius:12px;min-height:46px;padding:0 18px;background:#2F6FA7;color:#fff;font:700 14px/1.2 inherit;font-family:inherit;cursor:pointer;white-space:nowrap}',
+        '#hpnGuia .hg-b.off{opacity:.55}',
+        '@media (max-width:640px){#hpnGuia{grid-template-columns:auto 1fr}#hpnGuia .hg-b{grid-column:1/-1;grid-row:auto;width:100%}}'].join(''); D.head.appendChild(s); }
+      D.body.classList.toggle('child-nuevo',!!on);
+      let g=D.getElementById('hpnGuia'); if(!on){ if(g) g.remove(); return; }
+      if(!g){ g=D.createElement('section'); g.id='hpnGuia'; g.setAttribute('aria-label','Paciente nuevo');
+        const nav=D.getElementById('secNav'), host=nav&&nav.parentNode; if(host) host.insertBefore(g,nav); else { const f=D.getElementById('datos'); if(f&&f.parentNode) f.parentNode.insertBefore(g,f); } }
+      const v=id=>T((D.getElementById(id)||{}).value);
+      const pintar=()=>{ const it=[['expediente','Expediente',1],['apPaterno','Nombre',1],['fnac','Fecha de nacimiento',0],['genero','Sexo',0]].map(([id,l,ob])=>{ const ok=id==='apPaterno'?!!(v('apPaterno')||v('nombres')):!!v(id); return '<button type="button" class="hg-c'+(ok?' ok':'')+'" data-hg="'+id+'"><i></i>'+l+(ob&&!ok?' <small>obligatorio</small>':'')+'</button>'; }).join('');
+        const listo=!!(v('expediente')&&(v('apPaterno')||v('nombres')));
+        g.innerHTML='<span class="hg-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="3.6"/><path d="M3.5 20c.7-3.6 3.3-5.6 6.5-5.6 1.4 0 2.7.4 3.8 1.1"/><path d="M18 14v6M15 17h6"/></svg></span><span class="hg-t">Paciente nuevo</span><button type="button" class="hg-b'+(listo?'':' off')+'" data-hg-save>Guardar paciente</button><span class="hg-s">'+(listo?'Ya se puede guardar. Completa lo demás si lo tienes; también se puede después.':'Escribe al menos el expediente y el nombre, y presiona «Guardar paciente».')+(g.dataset.ctx?' '+g.dataset.ctx:'')+'</span><div class="hg-ch">'+it+'</div>'; };
+      if(ctxTxt!=null) g.dataset.ctx=String(ctxTxt||'');
+      pintar();
+      if(!g.__w){ g.__w=1; let t=0; const go=()=>{ clearTimeout(t); t=setTimeout(()=>{ if(g.isConnected) pintar(); },120); }; D.addEventListener('input',go,true); D.addEventListener('change',go,true);
+        g.addEventListener('click',e=>{ const c=e.target.closest('[data-hg]'); if(c){ try{ const el=D.getElementById(c.dataset.hg==='genero'?'genero':c.dataset.hg); const vis=el&&(el.offsetParent?el:el.closest('.f')); if(vis){ vis.scrollIntoView({block:'center',behavior:'smooth'}); if(el.offsetParent) el.focus({preventScroll:true}); } }catch(_){} return; }
+          if(e.target.closest('[data-hg-save]')){ const m=[]; if(!v('expediente')) m.push('expediente'); if(!(v('apPaterno')||v('nombres'))) m.push('nombre'); if(m.length){ try{ notify('Para guardar al paciente falta '+m.join(' y ')+'.','warn'); }catch(_){} try{ D.getElementById(m[0]==='expediente'?'expediente':'apPaterno').focus(); }catch(_){} return; } try{ D.getElementById('btnSave').click(); }catch(_){} } }); }
+    }catch(e){ try{ console.error(e); }catch(_){} } }
+  async function abrir(pre,opt){ pre=pre||{}; opt=opt||{};
+    try{ if(typeof canPerm==='function'&&!canPerm('crear_pacientes')){ notify('Tu usuario no tiene el permiso «Crear pacientes».','warn'); return null; } }catch(_){}
+    const k0=K(T(pre.exp||pre.expediente)), ya=porExp(k0);
+    if(ya){ try{ notify('Ya existe un paciente con el expediente '+T(pre.exp||pre.expediente)+': se usa ese.','info',{ms:5000}); }catch(_){} if(typeof opt.onSaved==='function') setTimeout(()=>{ try{ opt.onSaved(ya); }catch(_){} },0); return ya; }
+    if(J.job&&!J.job.fin) terminar(J.job,null);
+    try{ if(PPIW.active) await ppIsolatedClose(); }catch(_){}
+    if(!(window.hjmDatosWindow&&window.hjmDatosWindow('',opt.seccion||''))){ try{ notify('No se pudo abrir la Hoja de datos: cierra la ventana que está abierta y vuelve a intentarlo.','warn'); }catch(_){} return null; }
+    const ctx=String(opt.contexto||'archivo');
+    const jb={k:k0,antes:llaves(),fin:false,onSaved:opt.onSaved,cerrar:opt.cerrar!=null?!!opt.cerrar:ctx!=='archivo',ctx};
+    const pr=new Promise(r=>{ jb.res=r; }); J.job=jb;
+    const w=await listo(jb); if(w&&!jb.fin){ try{ llenar(w,Object.assign({},pre,{__ctx:opt.aviso||''})); }catch(e){ try{ console.error(e); }catch(_){} } }
+    /* se cerró sin guardar (y nada se está guardando): termina sin paciente */
+    let cerrada=0; jb.t=setInterval(()=>{ if(jb.fin){ clearInterval(jb.t); return; } let viva=true; try{ viva=!!PPIW.active||!!PPIW.saving; }catch(_){ viva=false; }
+      if(viva||J.vuelo){ cerrada=0; return; } if(!cerrada) cerrada=Date.now(); else if(Date.now()-cerrada>3000) terminar(jb,null); },400);
+    return pr; }
+  window.abrirHojaPacienteNuevo=abrir;
+  /* Censo y Hospitalizados: creado el paciente, se abre «Agregar paciente al censo / hospitalizado» ya con él para la cama y los datos del censo */
+  window.__hjmCenAddExistente=async function(f,modo,campos){ if(!f||!f.id) return;
+    try{ if(modo==='hosp'){ if(!accessRequire('editar_pacientes')) return; } else if(!accessRequire('agregar_censo')) return; }catch(_){}
+    const d=cenAddEnsure(); if(!d) return; CENADD.mode=modo==='hosp'?'hosp':'add'; CENADD.selectedId=''; d.classList.remove('ca-hist','edit');
+    $('caTitle').textContent=modo==='hosp'?'Agregar paciente hospitalizado':'Agregar paciente al censo'; $('caOk').textContent=modo==='hosp'?'Hospitalizar':'Agregar paciente';
+    CENADD.open=true; CENADD.wasBrowse=document.body.classList.contains('pp-browse'); document.body.classList.add('cen-add-on'); $('caQ').value='';
+    if(!d.open) d.showModal();
+    await cenAddPick(f.id);
+    try{ const c=$('cama'); if(c&&camaConsulta(c.value)) c.value=''; }catch(_){}
+    const put=(id,v)=>{ const e=$(id); if(!e||v==null||T(v)==='') return; e.value=String(v); e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); };
+    Object.keys(campos||{}).forEach(id=>put(id,campos[id]));
+    try{ refresh(); }catch(_){} try{ cenAddPresentation(true); }catch(_){} try{ caPaint(CENADD.fields); }catch(_){} };
+  /* «+ Paciente nuevo» del buscador de Censo y de Hospitalizados */
+  const desdeTexto=q=>{ q=T(q); return /^\d[\d\s-]*$/.test(q)?{exp:q.replace(/\D/g,'')}:(q?{nombre:q}:{}); };
+  const nuevoCenso=modo=>{ const q=String(($('caQ')||{}).value||''); try{ cenAddClose(); }catch(_){} CENADD.mode='';
+    abrir(desdeTexto(q),{contexto:modo==='hosp'?'hospitalizados':'censo',aviso:modo==='hosp'?'Al guardar al paciente se abre «Hospitalizar» para su cama.':'Al guardar al paciente se abre «Agregar paciente al censo» para su cama.',onSaved:f=>window.__hjmCenAddExistente(f,modo)}); };
+  try{ cenAddNew=function(){ nuevoCenso('add'); }; window.cenAddNew=cenAddNew; }catch(_){}
+  try{ hospAddNew=function(){ nuevoCenso('hosp'); }; window.hospAddNew=hospAddNew; }catch(_){}
+})();}catch(e){try{console.error(e);}catch(_){}}
+
 </script>
 <script>
 /* 12.00 · «Cargar censo» (solo Técnico) en Censos guardados: el servidor lee la hoja, copia celda por celda con verificación y Gemini solo propone ligas para las cirugías que no se ligan por expediente, cama o apellidos. */
@@ -27767,7 +27883,10 @@ try{(function(){
   const gDiceH=()=>{ const d=gDice(G.tx); return d.nom||d.exp?'<small class="rw-d">El documento dice: '+E([d.nom,d.exp?'Exp. '+d.exp:''].filter(Boolean).join(' · '))+'</small>':''; };
   async function gNuevo(){ const a=$i('dlgResAdd'); if(!gPuedeCrear()){ $i('resAddMsg').textContent='Tu usuario no tiene el permiso «Crear pacientes».'; return; }
     const d=gDice(G.tx), antes=new Set(gPacs().map(f=>f.id)), tk=++G.pk, t0=Date.now(); let cerrado=0;
-    gCard('<p class="rw-t rw-run"><i class="rw-sp" aria-hidden="true"></i>Crea al paciente en la ventana de «Crear paciente»; al guardarlo se le agrega este archivo.</p><div class="rw-b"><button type="button" data-gw="no">Cancelar</button></div>').className='res-who';
+    gCard('<p class="rw-t rw-run"><i class="rw-sp" aria-hidden="true"></i>Crea al paciente en la Hoja de datos; al guardarlo se le agrega este archivo.</p><div class="rw-b"><button type="button" data-gw="no">Cancelar</button></div>').className='res-who';
+    if(typeof window.abrirHojaPacienteNuevo==='function'){   /* 15.02 · se crea en la Hoja de datos; al guardarlo se le agrega este archivo */
+      try{ const nf=await window.abrirHojaPacienteNuevo({exp:d.exp,nombre:d.nom},{contexto:'agregar',aviso:'Al guardarlo se le agrega el archivo que estás subiendo.'}); if(tk!==G.pk||!a.open) return; if(nf&&nf.id) gSi(nf.id); else gBuscaUI('No se creó el paciente. Búscalo o vuelve a intentarlo:',1); }
+      catch(e){ gBuscaUI('No se pudo abrir la Hoja de datos: '+String(e&&e.message||e)); } return; }
     try{ await window.cenCrearHist({exp:d.exp,nombre:d.nom,_auto:1}); const t=$i('caTitle'); if(t) t.textContent='Crear paciente nuevo'; }catch(e){ gBuscaUI('No se pudo abrir la ventana de crear paciente: '+String(e&&e.message||e)); return; }
     const k=d.exp?d.exp.replace(/\D/g,''):'';
     const tick=()=>{ if(tk!==G.pk||!a.open) return; const dc=$i('dlgCenAdd'), ab=!!(dc&&dc.open), nuevos=gPacs().filter(f=>!antes.has(f.id)), f=nuevos.find(x=>k&&gExp(x).replace(/\D/g,'')===k)||nuevos[0];
