@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="14.94">
+<meta name="application-version" content="14.95">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3133,7 +3133,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 14.94 · Fecha de publicación: 15.12.26</div>
+  <div class="app-footer-version">Versión 14.95 · Fecha de publicación: 15.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -14403,7 +14403,7 @@ function nnChanges(f){
   return Object.keys(ch).length?ch:null;
 }
 function nnSweep(){
-  if(NN_RUN) return; NN_RUN=true;
+  if(NN_RUN||window.__hjmChildFormat) return; NN_RUN=true;   /* 14.95 · las ventanas (marcos hijos) no corren correcciones de fondo: las hace la página principal */
   try{
     if(!HJM_STAFF.adscritos.length||!Array.isArray(DRIVE_FILES)||!DRIVE_FILES.length) return;
     if(!navigator.onLine||$("dlgResidentGate").open||!apiKey()) return;
@@ -14486,7 +14486,7 @@ function ppApply(f,changes,opt){
     PPQ_N--; PPQ_DONE_AT=Date.now(); renderSync(); setTimeout(renderSync,4200); try{ if(!quiet||err) renderPP(); }catch(_){}
     if(opt&&opt.done) try{ opt.done(err); }catch(_){}
     if(err&&opt&&opt.keep){ if(Date.now()-(window.__pqWarn||0)>60000){ window.__pqWarn=Date.now(); notify("No se pudieron subir algunos pendientes a Drive. Quedan guardados en este equipo y se reintentan solos.","warn"); } }
-    else if(err) notify("No se pudo guardar el cambio de "+(f.meta&&f.meta.nombre||"un paciente")+": "+friendly(err)+". Se restauró el valor anterior.","warn");
+    else if(err&&!(opt&&opt.auto)) notify("No se pudo guardar el cambio de "+(f.meta&&f.meta.nombre||"un paciente")+": "+String(friendly(err)).replace(/[.\s]+$/,"")+". Se restauró el valor anterior.","warn");   /* 14.95 · las correcciones automáticas fallan en silencio y se reintentan solas */
   });
 }
 window.__ppApply=(...a)=>ppApply(...a);
@@ -20801,7 +20801,7 @@ function auGen(au,dx){ if(!au) return ""; let tx="";
 const AU_LS="hjm.auditAuto", AU_ON=true; let AU_RUN=false;
 function auEst(){ try{ return JSON.parse(localStorage.getItem(AU_LS)||"{}")||{}; }catch(_){ return {}; } }
 async function hjmAuditoria(force){
-  if(AU_RUN||!AU_ON||ANA_RUN) return; try{ if(!sessionUserName()||!canPerm("editar_pacientes")||!HJM_STAFF.adscritos.length||!FOLDER||!FOLDER.id||!(DRIVE_FILES||[]).length) return; }catch(_){ return; }
+  if(AU_RUN||!AU_ON||ANA_RUN||window.__hjmChildFormat) return; try{ if(!sessionUserName()||!canPerm("editar_pacientes")||!HJM_STAFF.adscritos.length||!FOLDER||!FOLDER.id||!(DRIVE_FILES||[]).length) return; }catch(_){ return; }
   const st=auEst(), dia=new Date().toISOString().slice(0,10); if(st.d!==dia){ st.d=dia; st.n=0; } if(st.sin&&Date.now()-st.sin<3*3600e3) return; if(!force&&Date.now()-(st.t||0)<20*60000) return;
   AU_RUN=true; st.t=Date.now(); const guarda=()=>{ try{ localStorage.setItem(AU_LS,JSON.stringify(st)); }catch(_){} }; guarda();
   let pool=0, fin=false; const turno=async()=>{ if(fin) return false; if(pool<=0){ let r=null; try{ r=await gcall("hjmAuditCupo",5); }catch(_){ r=null; } pool=(r&&r.dados)||0; if(pool<=0){ fin=true; st.sin=Date.now(); guarda(); return false; } } pool--; st.n=(st.n||0)+1; guarda(); return true; };
