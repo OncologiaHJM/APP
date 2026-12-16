@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.08">
+<meta name="application-version" content="15.09">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3133,7 +3133,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.08 · Fecha de publicación: 16.12.26</div>
+  <div class="app-footer-version">Versión 15.09 · Fecha de publicación: 16.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -14089,7 +14089,8 @@ async function pendingAdmissionToggle(panel){
     const ymd=n=>n?new Date(Math.floor(n/10000),Math.floor(n/100)%100-1,n%100):null, dd=n=>{const x=String(n);return x.slice(6,8)+"."+x.slice(4,6)+"."+x.slice(2,4);};
     const HN=new Map();
     files.forEach(f=>{ if(!hospNow(f)) return; const a=admOf(f); if(!a) return; const ni=niOf(f); if(ni===undefined) return; const n=+ni||0;
-      if(n&&Math.abs(ymd(n)-ymd(a))<=5*864e5+36e5) return; HN.set(f.id,{a,n,ms:+ymd(a)}); });
+      /* 15.09 · regla de Jaime: una Nota de Ingreso posterior a la fecha de ingreso (o hasta 5 días antes) ya es de esta estancia; solo entra quien no tiene ninguna o cuya última es de una estancia anterior */
+      if(n&&ymd(n)-ymd(a)>=-(5*864e5+36e5)) return; HN.set(f.id,{a,n,ms:+ymd(a)}); });
     const pending=files.filter(f=>{if(HN.has(f.id))return true;const k=admissionNk(f);return k===undefined?cache.get(key(f))===false:!k;}), verified=files.filter(f=>admissionNk(f)!==undefined||cache.has(key(f))).length;
     /* 13.46 · orden: primero quien tiene hospitalización (la más reciente arriba; hospitalizado hoy sin fecha cuenta como reciente) y después el resto por última modificación del archivo */
     {const mT=f=>{const t=Date.parse(f.modified||"");return isNaN(t)?0:t;},
@@ -14123,7 +14124,7 @@ async function pendingAdmissionToggle(panel){
         if(ib.hidden===ok) ib.hidden=!ok; if(ok&&!ib.dataset.on){ ib.dataset.on="1"; let ic=""; try{ ic=window.__gmIco?window.__gmIco():""; }catch(_){} ib.innerHTML=ic+"<span>Cargar ingreso</span>"; ib.title="Pega el link del Google Doc y carga la nota de ingreso e indicaciones de este paciente"; }
         ib.onclick=()=>{ if(r.classList.contains("nj-cg")||r.classList.contains("nj-fila")) return; try{ window.__hjmIngresoDocPara(f.id); }catch(e){ try{ console.error(e); }catch(_){} } }; } }
       if(r.dataset.ek!==exp)r.dataset.ek=exp;
-      { const hz=r.querySelector(".pp-nj-hn"), hn=HN.get(f.id); if(hz){ const tx=hn?"Hospitalizado, ingresó el "+dd(hn.a)+(hn.n?" · su Nota de Ingreso más reciente es del "+dd(hn.n):" · sin Nota de Ingreso"):""; if(hz.textContent!==tx) hz.textContent=tx; if(hz.hidden===!!tx) hz.hidden=!tx; } }
+      { const hz=r.querySelector(".pp-nj-hn"), hn=HN.get(f.id); if(hz){ const tx=hn?"Hospitalizado desde el "+dd(hn.a)+(hn.n?" · sin Nota de Ingreso de esta estancia (la última es del "+dd(hn.n)+")":" · sin Nota de Ingreso"):""; if(hz.textContent!==tx) hz.textContent=tx; if(hz.hidden===!!tx) hz.hidden=!tx; } }
       const nmv=f.meta?.nombre||"—";if(nm.textContent!==nmv){nm.textContent=nmv;nm.title=nmv;}{const ev=r.querySelector(".pp-nj-exv");if(ev&&ev.textContent!==exp)ev.textContent=exp;}
       if(tag.hidden===hide)tag.hidden=!hide;const tl=sin?"Sin ingreso":"Descartado",tk=tl+(sin&&SIG?"|x":"");if(tag.dataset.tk!==tk){tag.dataset.tk=tk;tag.textContent=tl;if(sin&&SIG)tag.insertAdjacentHTML("beforeend",'<button type="button" class="pp-nj-tx" data-njtx aria-label="Quitar la etiqueta «Sin ingreso»" title="Quitar «Sin ingreso»: vuelve a la lista de pendientes">×</button>');}const tt=sin?"No tiene nota de ingreso en el Drive; no necesita cargarse"+(st.por?" · marcado por "+st.por:""):hide?"Descartado por ti; sigue en la lista, al final":"";if(tag.title!==tt)tag.title=tt;
       r.classList.toggle("pp-nj-sin",sin);r.classList.toggle("pp-nj-dsc",hide&&!sin);r.classList.toggle("dsc",hide);
