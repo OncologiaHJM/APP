@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.09">
+<meta name="application-version" content="15.10">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3133,7 +3133,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.09 · Fecha de publicación: 16.12.26</div>
+  <div class="app-footer-version">Versión 15.10 · Fecha de publicación: 16.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -3249,6 +3249,11 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
 <div id="clinicalPrint" aria-hidden="true"></div>
 
 <style id="hjm-estilos">
+/* 15.10 · paciente nuevo: ventana angosta (no ocupa todo el ancho para tan pocos datos) y la ventana de origen se oculta mientras está abierta (sin ventanas apiladas) */
+@media screen and (min-width:701px){html body #dlgPatientFormat.pfw-nuevo{width:min(96vw,680px);height:min(94dvh,980px)}}
+html body dialog.hpn-oculta{visibility:hidden!important}html body dialog.hpn-oculta::backdrop{opacity:0!important}
+html body #dlgPatientFormat.pfw-nuevo #ppEditorActions .dw-sv.hpn-falta{opacity:.78}
+
 :where([data-hjm-av][popover]){inset:auto;margin:0;border:0;padding:0;background:transparent;color:inherit;overflow:visible;width:auto;height:auto;max-height:none}:where([data-hjm-av][popover])::backdrop{display:none}
 /* Hospitalizados en Z Fold 7 desplegado (601–900 px): tarjeta en dos columnas simétricas
    [cama] [nombre / expediente·FN·edad / diagnóstico] [adscrito·clínica·ingreso / pendientes] [acciones] */
@@ -23761,6 +23766,8 @@ function dwBtn(w){ const b=document.querySelector('#ppEditorActions [data-dw-sv]
   if(!w.__dwIn){ w.__dwIn=true; try{ w.document.addEventListener('input',e=>{ try{ if(e.isTrusted&&e.target&&e.target.type!=='search') DW.inAt=Date.now(); }catch(_){} },true); }catch(_){} }
   const src=w.document.querySelector('.sync-st'), now=Date.now(); let st=src?(['busy','dirty','warn','conn','ok'].find(c=>src.classList.contains(c))||'ok'):'ok';
   try{ if(st==='ok'&&(SAVING||DSN_N>0)) st='busy'; }catch(_){}
+  if(typeof PPIW!=='undefined'&&PPIW.nuevo&&window.__hpnFalta){ const fa=window.__hpnFalta(w), bz=st==='busy', s3=bz?'busy':'dirty', t3=bz?'Guardando…':'Guardar paciente', u3=bz?'Creando al paciente':fa.length?'Falta '+fa.join(' y '):'Listo para guardar', g3='n|'+s3+'|'+u3; if(g3===DW.bsig) return; DW.bsig=g3;
+    b.dataset.st=s3; b.className='hs-sv dw-sv '+s3+(bz?'':' act')+(fa.length&&!bz?' hpn-falta':''); b.querySelector('.sv-i').innerHTML=bz?DWIC.busy:'<svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="3.6"/><path d="M3.5 20c.7-3.6 3.3-5.6 6.5-5.6 1.4 0 2.7.4 3.8 1.1"/><path d="M18 14v6M15 17h6"/></svg>'; b.querySelector('b').textContent=t3; b.querySelector('small').textContent=u3; b.title=t3+(u3?' · '+u3:''); b.setAttribute('aria-label',t3+(u3?', '+u3:'')); return; }
   let k=''; try{ k=String((w.document.getElementById('expediente')||{}).value||'').trim(); }catch(_){}
   if(k!==DW.bk){ DW.bk=k; DW.bw=false; DW.err=false; }
   if(st==='busy'){ if(!DW.bw) DW.bAt=now; DW.bw=true; DW.err=false; } else if(DW.bw){ DW.bw=false; if(st==='dirty'&&(DW.inAt||0)<(DW.bAt||0)) DW.err=true; }
@@ -23784,15 +23791,15 @@ function dwBtn(w){ const b=document.querySelector('#ppEditorActions [data-dw-sv]
 function dwTop(w){ const ea=$('ppEditorActions'); if(!ea) return; const cb=id=>w.document.getElementById(id);
   /* 14.80 · Hoja de datos en ventana: un solo botón Guardar dinámico (estado de guardado + «Presiona para guardar»), sin «Nuevo paciente» (los pacientes nuevos se crean desde Hospitalizados o Archivo Clínico) */
   ea.innerHTML='<button type="button" class="hs-sv dw-sv ok act" data-dw-sv aria-live="polite"><span class="sv-i" aria-hidden="true"></span><span class="sv-t"><b>Guardar</b><small>Presiona para guardar</small></span></button>'; DW.bsig='';
-  ea.querySelector('[data-dw-sv]').onclick=e=>{ const st=e.currentTarget.dataset.st; if(st==='busy') return; try{ const t=cb(st==='conn'?'syncSt':'btnSave'); if(t&&!t.disabled) t.click(); }catch(_){} }; ea.hidden=false; try{ dwBtn(w); }catch(_){}
+  ea.querySelector('[data-dw-sv]').onclick=e=>{ const st=e.currentTarget.dataset.st; if(st==='busy') return; try{ if(typeof PPIW!=='undefined'&&PPIW.nuevo&&window.__hpnGuardar){ window.__hpnGuardar(w); return; } }catch(_){} try{ const t=cb(st==='conn'?'syncSt':'btnSave'); if(t&&!t.disabled) t.click(); }catch(_){} }; ea.hidden=false; try{ dwBtn(w); }catch(_){}
   try{ if(!w.document.getElementById('dwTopCss')){ const st=w.document.createElement('style'); st.id='dwTopCss'; st.textContent='body.child-datos #btnSave,body.child-datos #btnClear{display:none!important}body.child-datos .idx-actions:not(:has(> :not(.acts):not([hidden]))):not(:has(.acts > :not(#btnSave):not(#btnClear):not([hidden]))){display:none!important}'; w.document.head.appendChild(st); } }catch(_){} }
 function dwSync(){ try{ const w0=dwChild(); dwKeys(w0); if(w0&&w0.__hjmChildReady) dwShare(w0); dwSt(w0); }catch(_){}
   if(!dwOn()){ clearInterval(DW.t); DW.t=0; DW.sig=''; try{ const dd=$('dlgPatientFormat'); if(dd&&dd.dataset.pfwKey!=='datos') dd.classList.remove('pfw-datos'); }catch(_){} return; } const w=dwChild(); if(!w||!w.__hjmChildReady) return; const m=dwMode(w), d=$('dlgPatientFormat');
   let nm=''; try{ const q=id=>String((w.document.getElementById(id)||{}).value||'').trim(); nm=q('nombreCompleto')||[q('apPaterno'),q('apMaterno'),q('nombres')].filter(Boolean).join(' '); if(nm&&window.__hjmPacLine) nm=window.__hjmPacLine({nombreCompleto:nm,expediente:q('expediente'),fnac:q('fnac'),cama:q('cama')}); }catch(_){}
-  const sig=m+'|'+nm; if(sig===DW.sig) return; DW.sig=sig;
-  if(m==='datos'){ $('ppFormatWindowTitle').textContent='Hoja de datos'; const bar=d.querySelector('.pfw-actions'); if(bar) bar.hidden=true; const sel=$('ppEditorSelector'); if(sel) sel.hidden=true; dwTop(w); const tb=$('ppWindowTabs'); if(tb) tb.hidden=true; d.classList.add('pfw-datos'); }
+  const NV=(typeof PPIW!=='undefined'&&PPIW.nuevo)||null, sig=m+'|'+nm+'|'+(NV?'n':''); if(sig===DW.sig) return; DW.sig=sig;
+  if(m==='datos'){ $('ppFormatWindowTitle').textContent=NV?'Paciente nuevo':'Hoja de datos'; const bar=d.querySelector('.pfw-actions'); if(bar) bar.hidden=true; const sel=$('ppEditorSelector'); if(sel) sel.hidden=true; dwTop(w); const tb=$('ppWindowTabs'); if(tb) tb.hidden=true; d.classList.add('pfw-datos'); }
   else { d.classList.remove('pfw-datos'); const ED=['notas','indicaciones','repCx','alta','postop']; if(m!=='fmt'){ try{ const L=window.__ppLastChrome; ppIsolatedChrome(m,L&&L.key===m?L.state:null); }catch(_){} } const bar=d.querySelector('.pfw-actions'); if(bar) bar.hidden=m==='archive'||ED.includes(m)||chemoKeys.includes(m); try{ d.querySelectorAll('[data-frame-action],[data-frame-blank]').forEach(b=>b.disabled=b.dataset.permissionDisabled==='true'); }catch(_){} }
-  $('ppFormatWindowPatient').textContent=nm||'Paciente nuevo'; }
+  $('ppFormatWindowPatient').textContent=NV?((nm||'Datos del paciente')+(NV.sigue?' · Después: '+NV.sigue:'')):(nm||'Paciente nuevo'); }
 function dwOpen(id,sec){ DW.busy=false; DW.saved=0; if(typeof ppIsolatedOpen!=='function') return false; id=id||''; try{ if(PPIW.active) return false; }catch(_){} DW.sig=''; ppIsolatedOpen(id,'datos',{section:sec||''}); clearInterval(DW.t); DW.t=setInterval(dwSync,250); return true; }
 try{window.hjmDatosWindow=dwOpen;
 }catch(e){try{console.error(e);}catch(_){}}
@@ -25917,7 +25924,7 @@ function openAdd(t,pre,editId){
         if(typeof window.abrirHojaPacienteNuevo==='function'){   /* 15.02 · el paciente nuevo se crea en la Hoja de datos; al guardarlo se sigue aquí con él ya elegido */
           const pn={dx:pre.dx,ads:pre.ads,clin:pre.clin,telUno:pre.telUno,telDos:pre.telDos,cx:pre.cx}; if(/^\d[\d-]*$/.test(v)) pn.exp=v; else if(v) pn.nombre=v; try{ d.close(); }catch(_){}
           const nf=await window.abrirHojaPacienteNuevo(pn,{contexto:Q?'quirofano':'comite',aviso:Q?'Al guardar al paciente sigues con su programación de quirófano.':'Al guardar al paciente sigues con su sesión de comité.'});
-          if(!nf) return; await elegir(nf,null); return; }
+          if(!nf){ step1(); const q2=d.querySelector('#qaQ'); if(q2&&v){ q2.value=v; try{ q2.oninput(); }catch(_){} } return; } await elegir(nf,null); return; }
         st.nuevo=true; st.file=null; if(/^\d[\d-]*$/.test(v)) pre.exp=v; else if(v) { const w=up(v).split(' '); pre.apP=pre.apP||w[0]||''; pre.apM=pre.apM||w[1]||''; pre.nom=pre.nom||w.slice(2).join(' '); } step2(); return; }
       const f=files().find(x=>x.id===b.dataset.fid); if(!f) return; await elegir(f,b); };
     const elegir=async(f,b)=>{ if(b){ b.disabled=true; b.querySelector('small').textContent='Cargando datos del paciente…'; }
@@ -27290,11 +27297,15 @@ try{(function(){
   const llaves=()=>{ const s=new Set(); (DRIVE_FILES||[]).forEach(f=>{ try{ const k=K(expOf(f)); if(k) s.add(k); }catch(_){} }); return s; };
   const porExp=k=>k?(DRIVE_FILES||[]).find(f=>{ try{ return K(expOf(f))===k; }catch(_){ return false; } }):null;
   const J={job:null,vuelo:0};
-  function terminar(jb,f){ if(!jb||jb.fin) return; jb.fin=true; clearInterval(jb.t); if(J.job===jb) J.job=null;
-    try{ const w=dwChild(); if(w) modoNuevo(w,false); }catch(_){}
-    if(f&&jb.cerrar){ const t0=Date.now(); const go=()=>{ try{ const w=dwChild(); const sucio=!!(w&&w.eval&&w.eval('typeof DIRTY!=="undefined"&&DIRTY')); if(sucio&&Date.now()-t0<8000){ setTimeout(go,300); return; } if(PPIW.active) ppIsolatedClose(); }catch(_){ try{ if(PPIW.active) ppIsolatedClose(); }catch(__){} } }; setTimeout(go,500); }
-    try{ jb.res(f||null); }catch(_){}
-    if(f&&typeof jb.onSaved==='function') setTimeout(()=>{ try{ jb.onSaved(f); }catch(e){ try{ console.error(e); }catch(_){} } },f&&jb.cerrar?900:0); }
+  /* 15.10 · sin ventanas apiladas: la ventana de origen se oculta mientras está la Hoja; al guardar se cierra la Hoja y LUEGO sigue el paso siguiente; al cerrarla sin guardar se regresa a la ventana de origen */
+  function mostrarOcultas(jb){ try{ (jb.ocultas||[]).forEach(d=>{ try{ d.classList.remove('hpn-oculta'); }catch(_){} }); }catch(_){} jb.ocultas=[]; }
+  function terminar(jb,f){ if(!jb||jb.fin) return; jb.fin=true; clearInterval(jb.t); if(J.job===jb) J.job=null; try{ PPIW.nuevo=null; }catch(_){}
+    const seguir=()=>{ mostrarOcultas(jb); try{ jb.res(f||null); }catch(_){}
+      if(f&&typeof jb.onSaved==='function') setTimeout(()=>{ try{ jb.onSaved(f); }catch(e){ try{ console.error(e); }catch(_){} } },60);
+      else if(!f&&typeof jb.onCancel==='function') setTimeout(()=>{ try{ jb.onCancel(); }catch(e){ try{ console.error(e); }catch(_){} } },60); };
+    if(f&&jb.cerrar){ const t0=Date.now(); const go=async()=>{ try{ const w=dwChild(); const sucio=!!(w&&w.eval&&w.eval('typeof DIRTY!=="undefined"&&DIRTY')); if(sucio&&Date.now()-t0<8000){ setTimeout(go,250); return; } if(PPIW.active) await ppIsolatedClose(); }catch(_){ try{ if(PPIW.active) await ppIsolatedClose(); }catch(__){} } try{ const dd=$('dlgPatientFormat'); if(dd) dd.classList.remove('pfw-nuevo'); }catch(_){} seguir(); }; setTimeout(go,300); return; }
+    try{ const w=dwChild(); if(w) modoNuevo(w,false); }catch(_){} try{ const dd=$('dlgPatientFormat'); if(dd) dd.classList.remove('pfw-nuevo'); DW.sig=''; DW.bsig=''; }catch(_){}
+    seguir(); }
   /* el guardado de la ventana pasa por gcall de esta página: ahí se sabe que el paciente nuevo ya existe en Drive */
   function vigilar(){ const g0=window.gcall; if(typeof g0!=='function'||g0.__hpn) return;
     const g1=function(fn,...a){ const pr=g0.apply(this,[fn,...a]);
@@ -27303,7 +27314,7 @@ try{(function(){
       return pr; };
     Object.keys(g0).forEach(x=>{ try{ g1[x]=g0[x]; }catch(_){} }); g1.__hpn=true; window.gcall=g1; }
   vigilar(); setTimeout(vigilar,0); setTimeout(vigilar,3000);
-  async function listo(tok){ const t0=Date.now(); while(Date.now()-t0<20000){ if(tok.fin) return null; try{ const w=dwChild(); if(w&&w.__hjmChildReady&&w.document.body.classList.contains('child-datos')) return w; }catch(_){} await new Promise(r=>setTimeout(r,120)); } return null; }
+  async function listo(tok){ const t0=Date.now(); while(Date.now()-t0<20000){ if(tok.fin) return null; try{ if(Date.now()-t0>400&&!PPIW.active&&!PPIW.saving) return null; }catch(_){} try{ const w=dwChild(); if(w&&w.__hjmChildReady&&w.document.body.classList.contains('child-datos')) return w; }catch(_){} await new Promise(r=>setTimeout(r,120)); } return null; }
   function llenar(w,pre){ const D=w.document, put=(id,v)=>{ const e=D.getElementById(id); if(!e||v==null||T(v)==='') return; e.value=String(v); try{ e.dispatchEvent(new w.Event('input',{bubbles:true})); e.dispatchEvent(new w.Event('change',{bubbles:true})); }catch(_){} };
     let ap=T(pre.apP||pre.apPaterno), am=T(pre.apM||pre.apMaterno), nm=T(pre.nom||pre.nombres);
     if(!ap&&!nm&&T(pre.nombre)){ try{ const n=window.__cenPartir?window.__cenPartir(pre.nombre):{p:T(pre.nombre),m:'',n:''}; ap=n.p; am=n.m; nm=n.n; }catch(_){ ap=T(pre.nombre); } }
@@ -27314,51 +27325,39 @@ try{(function(){
     put('cama',pre.cama); put('medico',ads); put('clinica',pre.clin||pre.clinica); put('diagnostico',pre.dx||pre.diagnostico); put('cirugia',pre.cx);
     put('telUno',pre.telUno); put('telDos',pre.telDos); put('ingresosPrev',pre.ingp||pre.ingresosPrev);
     try{ w.refresh&&w.refresh(); }catch(_){}
-    modoNuevo(w,true,pre.__ctx||'');
+    modoNuevo(w,true);
     try{ const f=['expediente','apPaterno','nombres','fnac','genero'].map(id=>D.getElementById(id)).find(e=>e&&!T(e.value)&&e.type!=='hidden'&&!e.hidden); if(f) f.focus({preventScroll:true}); }catch(_){} }
   /* mientras el paciente no existe, la ventana solo muestra la Hoja de datos (sin buscador, «Nuevo Paciente» ni accesos al Archivo y formatos) */
-  function modoNuevo(w,on,ctxTxt){ try{ const D=w.document;
-      if(!D.getElementById('hpnCss')){ const s=D.createElement('style'); s.id='hpnCss'; s.textContent=[
-        'body.child-nuevo #pPanel,body.child-nuevo #hjmNav,body.child-nuevo #ppHeaderSearch,body.child-nuevo .pp-new,body.child-nuevo #rcol{display:none!important}',
-        'html body.child-nuevo .wrap{grid-template-columns:minmax(0,1fr)!important;max-width:980px!important;margin-left:auto!important;margin-right:auto!important}html body.child-nuevo #lcol{width:auto!important;max-width:none!important;grid-column:1/-1!important}',
-        '#hpnGuia{display:grid;grid-template-columns:auto 1fr auto;gap:6px 14px;align-items:center;margin:0 0 14px;padding:14px 16px;border-radius:16px;border:1.5px solid rgba(47,111,167,.35);background:rgba(47,111,167,.07);color:inherit;font-family:inherit;box-sizing:border-box}',
-        '#hpnGuia .hg-ic{grid-row:1/3;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#2F6FA7;color:#fff}',
-        '#hpnGuia .hg-ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
-        '#hpnGuia .hg-t{font-weight:700;font-size:16px;line-height:1.25}',
-        '#hpnGuia .hg-s{grid-column:2;font-size:13px;line-height:1.4;opacity:.85}',
-        '#hpnGuia .hg-ch{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}',
-        '#hpnGuia .hg-c{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:4px 11px;border-radius:999px;border:1.5px solid #d08a2c;font-size:12.5px;font-weight:600;cursor:pointer;background:transparent;color:inherit;font-family:inherit}',
-        '#hpnGuia .hg-c i{width:8px;height:8px;border-radius:50%;background:#e0a030;flex:none}',
-        '#hpnGuia .hg-c.ok{border-color:#1f8a4c}#hpnGuia .hg-c.ok i{background:#1f8a4c}',
-        '#hpnGuia .hg-c small{font-weight:500;opacity:.7}',
-        '#hpnGuia .hg-b{grid-column:3;grid-row:1/3;appearance:none;border:0;border-radius:12px;min-height:46px;padding:0 18px;background:#2F6FA7;color:#fff;font:700 14px/1.2 inherit;font-family:inherit;cursor:pointer;white-space:nowrap}',
-        '#hpnGuia .hg-b.off{opacity:.55}',
-        '@media (max-width:640px){#hpnGuia{grid-template-columns:auto 1fr}#hpnGuia .hg-b{grid-column:1/-1;grid-row:auto;width:100%}}'].join(''); D.head.appendChild(s); }
+  function modoNuevo(w,on){ try{ const D=w.document;
+      if(!D.getElementById('hpnCss')){ const s=D.createElement('style'); s.id='hpnCss'; const G='html:root body.child-nuevo #view-data #datos#datos#datos>fieldset:not(.cen-mode):not(.cen-dlg)>.grid>'; s.textContent=[
+        'body.child-nuevo #pPanel,body.child-nuevo #hjmNav,body.child-nuevo #ppHeaderSearch,body.child-nuevo .pp-new,body.child-nuevo #rcol,body.child-nuevo #hpnGuia{display:none!important}',
+        'html body.child-nuevo .wrap{grid-template-columns:minmax(0,1fr)!important;max-width:none!important;margin-left:auto!important;margin-right:auto!important}html body.child-nuevo #lcol{width:auto!important;max-width:none!important;grid-column:1/-1!important}',
+        /* 15.10 · regla de Jaime: en el paciente nuevo, Médico tratante, Clínica, Residente y Diagnóstico van antes de Hospitalización */
+        G+'.idh[data-g="hosp"]{order:38!important}',
+        G+'.f:has(>#cama),'+G+'.f:has(>#servicio),'+G+'.f:has(>#fecha){order:39!important}',
+        G+'.f.dxia-f{display:none!important}',
+        'html body.child-nuevo #secNav#secNav{gap:0!important;padding:4px!important}html body.child-nuevo #secNav#secNav .sn{padding-left:5px!important;padding-right:5px!important}'].join(''); D.head.appendChild(s); }
       D.body.classList.toggle('child-nuevo',!!on);
-      let g=D.getElementById('hpnGuia'); if(!on){ if(g) g.remove(); return; }
-      if(!g){ g=D.createElement('section'); g.id='hpnGuia'; g.setAttribute('aria-label','Paciente nuevo');
-        const nav=D.getElementById('secNav'), host=nav&&nav.parentNode; if(host) host.insertBefore(g,nav); else { const f=D.getElementById('datos'); if(f&&f.parentNode) f.parentNode.insertBefore(g,f); } }
-      const v=id=>T((D.getElementById(id)||{}).value);
-      const pintar=()=>{ const it=[['expediente','Expediente',1],['apPaterno','Nombre',1],['fnac','Fecha de nacimiento',0],['genero','Sexo',0]].map(([id,l,ob])=>{ const ok=id==='apPaterno'?!!(v('apPaterno')||v('nombres')):!!v(id); return '<button type="button" class="hg-c'+(ok?' ok':'')+'" data-hg="'+id+'"><i></i>'+l+(ob&&!ok?' <small>obligatorio</small>':'')+'</button>'; }).join('');
-        const listo=!!(v('expediente')&&(v('apPaterno')||v('nombres')));
-        g.innerHTML='<span class="hg-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="3.6"/><path d="M3.5 20c.7-3.6 3.3-5.6 6.5-5.6 1.4 0 2.7.4 3.8 1.1"/><path d="M18 14v6M15 17h6"/></svg></span><span class="hg-t">Paciente nuevo</span><button type="button" class="hg-b'+(listo?'':' off')+'" data-hg-save>Guardar paciente</button><span class="hg-s">'+(listo?'Ya se puede guardar. Completa lo demás si lo tienes; también se puede después.':'Escribe al menos el expediente y el nombre, y presiona «Guardar paciente».')+(g.dataset.ctx?' '+g.dataset.ctx:'')+'</span><div class="hg-ch">'+it+'</div>'; };
-      if(ctxTxt!=null) g.dataset.ctx=String(ctxTxt||'');
-      pintar();
-      if(!g.__w){ g.__w=1; let t=0; const go=()=>{ clearTimeout(t); t=setTimeout(()=>{ if(g.isConnected) pintar(); },120); }; D.addEventListener('input',go,true); D.addEventListener('change',go,true);
-        g.addEventListener('click',e=>{ const c=e.target.closest('[data-hg]'); if(c){ try{ const el=D.getElementById(c.dataset.hg==='genero'?'genero':c.dataset.hg); const vis=el&&(el.offsetParent?el:el.closest('.f')); if(vis){ vis.scrollIntoView({block:'center',behavior:'smooth'}); if(el.offsetParent) el.focus({preventScroll:true}); } }catch(_){} return; }
-          if(e.target.closest('[data-hg-save]')){ const m=[]; if(!v('expediente')) m.push('expediente'); if(!(v('apPaterno')||v('nombres'))) m.push('nombre'); if(m.length){ try{ notify('Para guardar al paciente falta '+m.join(' y ')+'.','warn'); }catch(_){} try{ D.getElementById(m[0]==='expediente'?'expediente':'apPaterno').focus(); }catch(_){} return; } try{ D.getElementById('btnSave').click(); }catch(_){} } }); }
+      const g=D.getElementById('hpnGuia'); if(g) g.remove();
     }catch(e){ try{ console.error(e); }catch(_){} } }
+  /* 15.10 · lo que falta para poder guardar (lo usa el botón «Guardar paciente» de la ventana) */
+  window.__hpnFalta=function(w){ try{ const v=id=>T((w.document.getElementById(id)||{}).value), m=[]; if(!v('expediente')) m.push('expediente'); if(!(v('apPaterno')||v('nombres'))) m.push('nombre'); return m; }catch(_){ return []; } };
+  window.__hpnGuardar=function(w){ const m=window.__hpnFalta(w); if(m.length){ try{ notify('Para guardar al paciente falta '+m.join(' y ')+'.','warn'); }catch(_){} try{ const el=w.document.getElementById(m[0]==='expediente'?'expediente':'apPaterno'); el.scrollIntoView({block:'center',behavior:'smooth'}); el.focus({preventScroll:true}); }catch(_){} return; } try{ w.document.getElementById('btnSave').click(); }catch(_){} };
+  const SIGUE={quirofano:'programación de quirófano',comite:'sesión de comité',censo:'cama en el censo',hospitalizados:'cama de hospitalización',agregar:'agregar el archivo'};
   async function abrir(pre,opt){ pre=pre||{}; opt=opt||{};
     try{ if(typeof canPerm==='function'&&!canPerm('crear_pacientes')){ notify('Tu usuario no tiene el permiso «Crear pacientes».','warn'); return null; } }catch(_){}
     const k0=K(T(pre.exp||pre.expediente)), ya=porExp(k0);
     if(ya){ try{ notify('Ya existe un paciente con el expediente '+T(pre.exp||pre.expediente)+': se usa ese.','info',{ms:5000}); }catch(_){} if(typeof opt.onSaved==='function') setTimeout(()=>{ try{ opt.onSaved(ya); }catch(_){} },0); return ya; }
     if(J.job&&!J.job.fin) terminar(J.job,null);
     try{ if(PPIW.active) await ppIsolatedClose(); }catch(_){}
-    if(!(window.hjmDatosWindow&&window.hjmDatosWindow('',opt.seccion||''))){ try{ notify('No se pudo abrir la Hoja de datos: cierra la ventana que está abierta y vuelve a intentarlo.','warn'); }catch(_){} return null; }
     const ctx=String(opt.contexto||'archivo');
-    const jb={k:k0,antes:llaves(),fin:false,onSaved:opt.onSaved,cerrar:opt.cerrar!=null?!!opt.cerrar:ctx!=='archivo',ctx};
+    const ocultas=[...document.querySelectorAll('dialog[open]')].filter(x=>x.id!=='dlgPatientFormat'); ocultas.forEach(x=>{ try{ x.classList.add('hpn-oculta'); }catch(_){} });
+    try{ PPIW.nuevo={sigue:SIGUE[ctx]||''}; }catch(_){}
+    if(!(window.hjmDatosWindow&&window.hjmDatosWindow('',opt.seccion||''))){ ocultas.forEach(x=>{ try{ x.classList.remove('hpn-oculta'); }catch(_){} }); try{ PPIW.nuevo=null; }catch(_){} try{ notify('No se pudo abrir la Hoja de datos: cierra la ventana que está abierta y vuelve a intentarlo.','warn'); }catch(_){} return null; }
+    try{ const dd=$('dlgPatientFormat'); if(dd) dd.classList.add('pfw-nuevo'); }catch(_){}
+    const jb={k:k0,antes:llaves(),fin:false,onSaved:opt.onSaved,onCancel:opt.onCancel,cerrar:opt.cerrar!=null?!!opt.cerrar:ctx!=='archivo',ctx,ocultas};
     const pr=new Promise(r=>{ jb.res=r; }); J.job=jb;
-    const w=await listo(jb); if(w&&!jb.fin){ try{ llenar(w,Object.assign({},pre,{__ctx:opt.aviso||''})); }catch(e){ try{ console.error(e); }catch(_){} } }
+    const w=await listo(jb); if(w&&!jb.fin){ try{ llenar(w,pre); }catch(e){ try{ console.error(e); }catch(_){} } try{ const av=T(opt.aviso); if(av&&!/^Al guardar/i.test(av)) notify(av,'info',{ms:7000}); }catch(_){} }
     /* se cerró sin guardar (y nada se está guardando): termina sin paciente */
     let cerrada=0; jb.t=setInterval(()=>{ if(jb.fin){ clearInterval(jb.t); return; } let viva=true; try{ viva=!!PPIW.active||!!PPIW.saving; }catch(_){ viva=false; }
       if(viva||J.vuelo){ cerrada=0; return; } if(!cerrada) cerrada=Date.now(); else if(Date.now()-cerrada>3000) terminar(jb,null); },400);
@@ -27379,7 +27378,8 @@ try{(function(){
   /* «+ Paciente nuevo» del buscador de Censo y de Hospitalizados */
   const desdeTexto=q=>{ q=T(q); return /^\d[\d\s-]*$/.test(q)?{exp:q.replace(/\D/g,'')}:(q?{nombre:q}:{}); };
   const nuevoCenso=modo=>{ const q=String(($('caQ')||{}).value||''); try{ cenAddClose(); }catch(_){} CENADD.mode='';
-    abrir(desdeTexto(q),{contexto:modo==='hosp'?'hospitalizados':'censo',aviso:modo==='hosp'?'Al guardar al paciente se abre «Hospitalizar» para su cama.':'Al guardar al paciente se abre «Agregar paciente al censo» para su cama.',onSaved:f=>window.__hjmCenAddExistente(f,modo)}); };
+    abrir(desdeTexto(q),{contexto:modo==='hosp'?'hospitalizados':'censo',aviso:modo==='hosp'?'Al guardar al paciente se abre «Hospitalizar» para su cama.':'Al guardar al paciente se abre «Agregar paciente al censo» para su cama.',onSaved:f=>window.__hjmCenAddExistente(f,modo),
+      onCancel:()=>{ try{ if(modo==='hosp') hospAddOpen(); else cenAddOpen(); setTimeout(()=>{ const e=$('caQ'); if(e&&q){ e.value=q; e.dispatchEvent(new Event('input',{bubbles:true})); } },80); }catch(_){} }}); };
   try{ cenAddNew=function(){ nuevoCenso('add'); }; window.cenAddNew=cenAddNew; }catch(_){}
   try{ hospAddNew=function(){ nuevoCenso('hosp'); }; window.hospAddNew=hospAddNew; }catch(_){}
 })();}catch(e){try{console.error(e);}catch(_){}}
