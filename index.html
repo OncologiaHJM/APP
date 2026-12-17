@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.13">
+<meta name="application-version" content="15.15">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3133,7 +3133,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.13 · Fecha de publicación: 16.12.26</div>
+  <div class="app-footer-version">Versión 15.15 · Fecha de publicación: 16.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -16913,6 +16913,110 @@ function cenSumaLineas(cur,nv,arriba){
   if(!nuevos.length) return String(cur||"").trim();
   return (arriba?nuevos.concat(c):c.concat(nuevos)).join("\n");
 }
+/* 15.14 · Etapa 2 censo-hoja: diagnóstico, adscrito y clínica. Misma regla que 15.12 (censoHojaMem guarda lo último que se tomó de la hoja; «h:campo» = lo que decía la hoja, para no repetir avisos mientras la hoja no cambie).
+   Diagnóstico: un dx de la hoja más corto o abreviado no pisa uno más completo de la app (calidad = palabras distintas + estadio/TNM); si la app ya contiene lo de la hoja se queda en silencio, si no, va a la lista de revisión.
+   Adscrito: solo registrados y completos (adsClean; un apellido repetido se decide por la clínica de la hoja); nunca De Luna, Rosas ni Calderón ni uno sin clínica. Clínica: la de la hoja con su nombre registrado. */
+const cenFzN=t=>String(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/[^A-Z0-9]+/g," ").trim();
+const CEN_ADS_EXCL=/(?:^| )(?:DE LUNA|ROSAS|CALDERON)(?: |$)/;
+function cenDxPal(t){ return new Set(cenFzN(t).split(" ").filter(x=>x.length>=4&&/^[A-Z]+$/.test(x))); }
+function cenDxCalidad(t){ const n=cenFzN(t); let q=cenDxPal(t).size; if(/\b(?:EC|ESTADIO|ETAPA|FIGO)\b/.test(n)) q+=2; if(/\b[YPC]{0,2}T[0-4XI][A-DS]?\d?\s?N[0-3X]/.test(n)) q+=2; return q; }
+function cenDxCubre(a,b){ const A=cenDxPal(a), B=[...cenDxPal(b)]; return B.length?B.filter(w=>A.has(w)).length/B.length:1; }
+function cenAdsHoja(raw,clin){
+  raw=String(raw||"").trim(); if(!raw) return null; let nm="";
+  try{ nm=String(adsClean(raw)||"").split(" / ")[0]||""; }catch(_){}
+  if(!nm){ try{ const w=cenFzN(raw).split(" ").filter(x=>x.length>=3&&x!=="DRA"); const cc=cenFzN(clinClean(clin)||"");
+      const hits=(HJM_STAFF.adscritos||[]).filter(a=>{ const n=cenFzN(a.nombre).split(" "); return w.length&&w.every(t=>n.includes(t))&&!!cc&&cenFzN(a.clinica)===cc; });
+      if(hits.length===1) nm=hits[0].nombre; }catch(_){} }
+  if(!nm) return null;
+  if(CEN_ADS_EXCL.test(" "+cenFzN(nm).replace(/^DRA? /,"")+" ")) return {n:nm,excl:true};
+  let c=""; try{ c=clinAuto(nm); }catch(_){} if(!c){ try{ const a=adsExact(nm); c=String(a&&a.clinica||"").trim(); }catch(_){} }
+  return c?{n:nm,c}:{n:nm,sinClin:true};
+}
+/* 15.15 · Etapa 3 censo-hoja: los renglones de LABS de la hoja con fecha («15.12.26 LEUCOS 8.6 HB 7.5…», «(04.12.2026): …», «LABS (03.12.2026): …») pasan a Laboratorios del paciente (labsHJM)
+   con el formato del Resumen («- 15.12.26 Hb 7.5 Hto 24.1 Plt 415 Leu 8.6 …», fuera de rango en negritas), SIN Gemini. Solo se agregan fechas que el paciente no tiene; lo que no se entiende
+   (sin fecha, estudios de imagen, menos de 2 valores reconocidos) se queda solo en la columna LABS del censo. Una fecha que alguien borró en la app no se vuelve a agregar (censoHojaMem.labsF). */
+const CEN_LAB_MAP=[[/^(?:RECUENTO DE )?(?:GLOBULOS BLANCOS|LEUCOCITOS|LEUCOS?|LEUC|LEU|LUECOS|WBC)$/,"Leu"],[/^(?:HEMOGLOBINA|HB|HGB|BH)$/,"Hb"],[/^(?:HEMATOCRITO|HTO|HCT)$/,"Hto"],[/^(?:PLAQUETAS|PLAQ|PLT|PLQ|PLA)$/,"Plt"],
+  [/^(?:NEUTROFILOS(?: ABSOLUTOS)?|NEUTROS?|NEUT|NEU)$/,"Neu"],[/^(?:LINFOCITOS(?: ABSOLUTOS)?|LINFOS?|LINF)$/,"Linf"],[/^(?:MONOCITOS(?: ABSOLUTOS)?|MONOS?|MON)$/,"Mono"],[/^(?:EOSINOFILOS(?: ABSOLUTOS)?|EOS)$/,"Eos"],[/^(?:BASOFILOS(?: ABSOLUTOS)?|BAS|BASO)$/,"Bas"],
+  [/^(?:RECUENTO DE )?(?:GLOBULOS ROJOS|ERITROCITOS)$/,"Eri"],[/^(?:VOLUMEN CORPUSCULAR MEDIO|VCM)$/,"VCM"],[/^(?:CONCENTRACION DE HEMOGLOBINA CORPUSCULAR MEDIA|CHCM)$/,"CHCM"],[/^(?:HEMOGLOBINA CORPUSCULAR MEDIA|HCM)$/,"HCM"],
+  [/^(?:GLUCOSA(?: EN SUERO| SERICA| CENTRAL)?|GLUC|GLUCO|GLU)$/,"Glu"],[/^(?:UREA|URE)$/,"Urea"],[/^BUN$/,"BUN"],[/^(?:CREATININA(?: EN SUERO| SERICA)?|CREAT|CREA|CR)$/,"Cr"],[/^(?:ACIDO URICO|AC URICO|AU)$/,"AU"],
+  [/^(?:SODIO|NA)$/,"Na"],[/^(?:POTASIO|K)$/,"K"],[/^(?:CLORO|CL)$/,"Cl"],[/^(?:CALCIO|CA)$/,"Ca"],[/^(?:FOSFORO|FOSFO|P)$/,"P"],[/^(?:MAGNESIO|MG)$/,"Mg"],
+  [/^(?:ALBUMINA|ALB)$/,"Alb"],[/^(?:PREALBUMINA|PRE ALBUMINA|PREALB)$/,"Prealb"],[/^(?:TRANSFERRINA|TRANSF)$/,"Transf"],[/^(?:GLOBULINA|GLOB)$/,"Glob"],[/^(?:PROTEINAS TOTALES|PROT T|PROT TOT)$/,"PT"],[/^(?:COLESTEROL|CT)$/,"CT"],
+  [/^(?:BILIRRUBINA TOTAL|BT)$/,"BT"],[/^(?:BILIRRUBINA DIRECTA|BD)$/,"BD"],[/^(?:BILIRRUBINA INDIRECTA|BI)$/,"BI"],[/^TGO$/,"TGO"],[/^AST$/,"AST"],[/^TGP$/,"TGP"],[/^ALT$/,"ALT"],[/^(?:FOSFATASA ALCALINA|FA)$/,"FA"],[/^GGT$/,"GGT"],[/^(?:DHL|LDH)$/,"DHL"],
+  [/^(?:TIEMPO DE PROTROMBINA|TP)$/,"TP"],[/^INR$/,"INR"],[/^(?:TTPA|TTP|TPT|PTT)$/,"TTPa"],[/^(?:FIBRINOGENO|FIB)$/,"Fib"],[/^PCR$/,"PCR"],[/^(?:PROCALCITONINA|PCT)$/,"PCT"],[/^VSG$/,"VSG"],[/^(?:CK|CPK)$/,"CK"],[/^CK MB$/,"CK-MB"],
+  [/^AMILASA$/,"Amilasa"],[/^LIPASA$/,"Lipasa"],[/^(?:OSM|OSMOLARIDAD)$/,"Osm"],[/^PH$/,"pH"],[/^PCO2$/,"pCO2"],[/^PO2$/,"pO2"],[/^HCO3$/,"HCO3"],[/^BE$/,"BE"],[/^(?:LACT|LACTATO)$/,"Lact"],[/^HBA1C$/,"HbA1c"],
+  [/^(?:ACE|CEA)$/,"ACE"],[/^CA125$/,"CA 125"],[/^CA199$/,"CA 19-9"],[/^CA153$/,"CA 15-3"],[/^AFP$/,"AFP"],[/^(?:BHCG|HCG)$/,"BHCG"],[/^PSA$/,"PSA"],[/^PTH$/,"PTH"],[/^TSH$/,"TSH"],[/^(?:CALCIO IONICO|CLCIO IONICO|CA IONICO)$/,"Ca ion"]];
+const CEN_LAB_ORD=["Hb","Hto","Plt","Leu","Neu","Linf","Mono","Eos","Bas","Eri","VCM","HCM","CHCM","BT","BD","BI","Alb","Prealb","Transf","Glob","PT","CT","Ca","Ca ion","Cl","K","Na","P","Mg","Cr","Glu","BUN","Urea","AU","TGO","AST","TGP","ALT","FA","GGT","DHL","CK","CK-MB","Amilasa","Lipasa","TP","INR","TTPa","Fib","PCR","PCT","VSG","Osm","pH","pCO2","pO2","HCO3","BE","Lact","HbA1c","ACE","CA 125","CA 19-9","CA 15-3","AFP","BHCG","PSA","PTH","TSH"];
+const CEN_LAB_RG={Hb:[12,17.5],Hto:[36,52],Plt:[150,450],Leu:[4.5,11],Neu:[1.8,7.7],Linf:[1,4.8],Glu:[70,110],Cr:[0.5,1.2],BUN:[7,20],Urea:[15,45],Na:[135,145],K:[3.5,5.1],Cl:[98,107],Ca:[8.5,10.5],Mg:[1.7,2.4],P:[2.5,4.5],Alb:[3.5,5.2],BT:[0,1.2],BD:[0,0.3],TGO:[0,40],AST:[0,40],TGP:[0,41],ALT:[0,41],FA:[40,129],GGT:[0,60],DHL:[0,250],TP:[0,14],INR:[0.8,1.2],TTPa:[25,38],Fib:[200,400],Lact:[0.5,2.2]};
+const CEN_LAB_IMG=/\b(?:TAC|TC|TACTAP|ANGIO|ANGIOTC|USG|RM|RMN|PET|PETCT|RX|GAMMAGRAMA|ENDOSCOPIA|COLONOSCOPIA|BIOPSIA|BJ|MASTOGRAFIA|ECO|ECOCARDIOGRAMA|REPORTE)\b/;
+function cenLabNombre(nm){ const w=String(nm||"").trim().split(" ").filter(Boolean); for(let i=0;i<w.length;i++){ const t=w.slice(i).join(" "); for(const [re,c] of CEN_LAB_MAP) if(re.test(t)) return c; } return ""; }
+function cenLabPares(seg){
+  const out=new Map();
+  let t=" "+String(seg).replace(/(\d),(\d)/g,"$1.$2").replace(/(\d)\.(?=\s|$|,)/g,"$1").normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/\(\s*[\d.,]+\s*%?\s*\)/g," ").replace(/\bCA\s*19\s*-?\s*9\b/g,"CA199").replace(/\bCA\s*-?\s*125\b/g,"CA125").replace(/\bCA\s*15\s*-?\s*3\b/g,"CA153").replace(/\bCK\s*-\s*MB\b/g,"CK MB").replace(/(\d)\s*MIL\b/g,"$1").replace(/\b(K|NA|CL|CA|HB|MG|CR|P|AST|ALT|BT|BD|FA)(\d{1,2}(?:\.\d+)?)\b/g,"$1 $2")
+    .replace(/\b(?:G\/DL|MG\/DL|MMOL\/L|MEQ\/L|UI\/L|U\/L|FL|PG|MMHG|SEG)\b/g," ").replace(/10\^\d\/\S+/g," ").replace(/["%]/g," ").replace(/[,;]/g," ")+" ";
+  const e=t.search(/\bEGO\b|\bORINA\b/); if(e>=0){ const r=t.slice(e).search(/\s(?:LEUCOS?|LEU|HB|HEMOGLOBINA)\s+\d/); t=r>=0?t.slice(0,e)+t.slice(e+r):t.slice(0,e); }
+  const re=/([A-Z][A-Z0-9]*(?: [A-Z][A-Z0-9]*)*)\s*[:=.]?\s*(-?[<>]?\d+(?:\.\d+)?)/g; let m;
+  const DIF=/^(?:Neu|Linf|Mono|Eos|Bas)$/, pct=v=>parseFloat(v)>=20;   /* diferencial: ≥100 = células/µL (se pasa a miles), 20–99 = porcentaje; el absoluto gana al porcentaje */
+  while((m=re.exec(t))){ const c=cenLabNombre(m[1]); if(!c) continue; let v=m[2].replace(/\.$/,""); if(DIF.test(c)&&parseFloat(v)>=100) v=String(+(parseFloat(v)/1000).toFixed(2)); if(!out.has(c)||(DIF.test(c)&&pct(out.get(c))&&!pct(v))) out.set(c,v); }
+  return out; }
+function cenLabsHoja(txt,fCenso,actual,mem){
+  txt=String(txt||"").replace(/\r/g,""); if(!txt.trim()) return null;
+  const dRe=/(?:^|[^\d.\/])(\d{1,2})[.\/](\d{1,2})[.\/](\d{4}|\d{2})(?![\d])/g, fc=cenIngDay(fCenso);
+  const okF=(d,mo,y)=>{ d=+d; mo=+mo; y=+y; if(y<100) y+=2000; if(!(d>=1&&d<=31&&mo>=1&&mo<=12)) return null; const k=y*10000+mo*100+d, ms=Date.UTC(y,mo-1,d);
+    if(Number.isFinite(fc)&&(ms>fc+864e5||ms<fc-400*864e5)) return null; return {k,f:String(d).padStart(2,"0")+"."+String(mo).padStart(2,"0")+"."+String(y).slice(2)}; };
+  const E=new Map();
+  const toma=(F,seg)=>{ if(!F) return; let s=String(seg||""); const im=s.toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g,"").search(CEN_LAB_IMG); if(im>=0) s=s.slice(0,im); const P=cenLabPares(s); if(P.size<2) return;
+    const x=E.get(F.k)||{f:F.f,k:F.k,p:new Map()}; P.forEach((v,c)=>{ if(!x.p.has(c)) x.p.set(c,v); }); E.set(F.k,x); };
+  txt.split(/\n|\/\//).forEach(lin=>{ const ds=[]; let m; dRe.lastIndex=0; while((m=dRe.exec(lin))){ const F=okF(m[1],m[2],m[3]); const i=m.index+(m[0].length-m[0].replace(/^[^\d]/,"").length); if(F) ds.push({F,i,j:m.index+m[0].length}); }
+    if(!ds.length) return;
+    const antes=lin.slice(0,ds[0].i);
+    ds.forEach((x,n)=>{ const seg=lin.slice(x.j,n+1<ds.length?ds[n+1].i:lin.length); toma(x.F,seg); });
+    if(ds.length===1&&cenLabPares(lin.slice(ds[0].j)).size<2&&cenLabPares(antes).size>=2) toma(ds[0].F,antes); });   /* «…valores… LABS (15.12.2026):» con la fecha al final */
+  if(!E.size) return null;
+  const fk=l=>{ const m=/(\d{2})\.(\d{2})\.(\d{2,4})/.exec(l); if(!m) return null; const y=m[3].length===4?+m[3]:2000+(+m[3]); return y*10000+(+m[2])*100+(+m[1]); };
+  const L=String(actual||"").split("\n").filter(l=>l.trim()), tiene=new Set(L.map(fk).filter(Boolean));
+  const antes=new Set(Array.isArray(mem.labsF)?mem.labsF:[]), nuevas=[];
+  [...E.values()].sort((a,b)=>b.k-a.k).forEach(x=>{ if(tiene.has(x.k)||antes.has(x.k)) return;
+    const ps=[...x.p.entries()].sort((a,b)=>{ const ia=CEN_LAB_ORD.indexOf(a[0]), ib=CEN_LAB_ORD.indexOf(b[0]); return (ia<0?999:ia)-(ib<0?999:ib); });
+    const l="- "+x.f+" "+ps.map(([c,v])=>{ const g=CEN_LAB_RG[c], n=parseFloat(String(v).replace(/[<>]/g,"")); if(/^(?:Neu|Linf|Mono|Eos|Bas)$/.test(c)&&n>=20) return c+" "+v+"%"; return (g&&!/[<>]/.test(v)&&Number.isFinite(n)&&(n<g[0]||n>g[1]))?"**"+c+" "+v+"**":c+" "+v; }).join(" ");
+    let at=L.length; const i=L.findIndex(q=>{ const kq=fk(q); return kq!=null&&kq<x.k; }); if(i>=0) at=i; L.splice(at,0,l); nuevas.push(x.k); });
+  /* se recuerdan las fechas que ya pasaron de la hoja (si alguien las borra en la app no regresan); solo las últimas 60 */
+  const fs=[...new Set([...antes,...nuevas,...[...E.keys()].filter(k=>tiene.has(k))])].sort((a,b)=>b-a).slice(0,60);
+  if(JSON.stringify(fs)!==JSON.stringify(Array.isArray(mem.labsF)?mem.labsF:[])) mem.labsF=fs;
+  return nuevas.length?{txt:L.join("\n"),n:nuevas.length}:null;
+}
+function cenHojaToma(dk,cur,mem,viejo){ if(!cur) return "si"; if(Object.prototype.hasOwnProperty.call(mem,dk)) return mem[dk]===cur?"si":"app"; return viejo?"si":"nuevo"; }
+function cenFichaHoja(p,d,ch,mem,viejo,consv,nom){
+  const corto=v=>v.length>80?v.slice(0,80)+"…":v, nada=(dk,v)=>mem["h:"+dk]===v;
+  /* Diagnóstico */
+  const dxv=String(p.dx||"").replace(/[ \t]+/g," ").trim(), dxc=String(d.diagnostico||"").trim();
+  if(dxv&&!nada("diagnostico",dxv)){
+    if(cenFzN(dxv)===cenFzN(dxc)) mem.diagnostico=dxc;
+    else { const t=cenHojaToma("diagnostico",dxc,mem,viejo), qv=cenDxCalidad(dxv), qc=cenDxCalidad(dxc);
+      if(t==="app") consv.push(nom+": se conservó el diagnóstico de la app (se cambió en la app después del censo anterior); la hoja dice «"+corto(dxv)+"»");
+      else if(!dxc||qv>=qc*(t==="si"?0.8:1)){ ch.diagnostico=dxv; mem.diagnostico=dxv; }
+      else if(cenDxCubre(dxc,dxv)>=0.8) mem.diagnostico=dxc;
+      else { mem.diagnostico=dxc; consv.push(nom+": se conservó el diagnóstico de la app porque está más completo; revisa si la hoja trae algo nuevo: «"+corto(dxv)+"»"); } }
+    mem["h:diagnostico"]=dxv; }
+  /* Adscrito */
+  const ar=String(p.adsRaw||p.ads||"").trim(), mc=String(d.medico||"").trim(); let adsNuevo="";
+  if(ar&&!nada("medico",ar)){ const A=cenAdsHoja(ar,p.clin);
+    if(A&&A.n&&!A.excl&&!A.sinClin){
+      if(cenFzN(A.n)===cenFzN(mc.split("/")[0])) mem.medico=mc;
+      else { const t=cenHojaToma("medico",mc,mem,viejo);
+        if(t==="si"){ ch.medico=A.n; mem.medico=A.n; adsNuevo=A.n; }
+        else consv.push(nom+": se conservó el adscrito de la app ("+mc+"); la hoja dice «"+ar+"»"); } }
+    mem["h:medico"]=ar; }
+  /* Clínica */
+  const cr=String(p.clin||"").trim(), cc=String(d.clinica||"").trim(); let cv="";
+  try{ cv=String(clinClean(cr)||"")||String(clinClean((Array.isArray(p.cf)?p.cf:[]).join("/"))||""); }catch(_){} if(!cv&&adsNuevo){ try{ cv=String(clinAuto(adsNuevo)||""); }catch(_){} }
+  const ck=cr||cv;
+  if(cv&&!nada("clinica",ck)){
+    if(cenFzN(cv)===cenFzN(cc)) mem.clinica=cc;
+    else { const t=cenHojaToma("clinica",cc,mem,viejo);
+      if(t==="si"||adsNuevo){ ch.clinica=cv; mem.clinica=cv; }
+      else consv.push(nom+": se conservó la clínica de la app ("+cc+"); la hoja dice «"+cr+"»"); }
+    mem["h:clinica"]=ck; }
+}
 async function cenIntegrarActual(opt){
   opt=opt||{}; const say=typeof opt.say==="function"?opt.say:()=>{};
   /* 14.34 · opt.obj: censo cargado antes de su corte (no está en Censos); se integra igual, respetando lo editado en la app */
@@ -16941,8 +17045,8 @@ async function cenIntegrarActual(opt){
   if(!pre&&!opt.forzar&&localStorage.getItem("cenIntegrado")===firma)return {estado:"hecho",name,fecha:o.fecha};
   say("Integrando el censo "+o.fecha+" al Censo actual: leyendo "+match.length+" expediente(s)…");
   if(await cenLoadDatos(match.map(x=>x[1])))throw new Error("Faltan expedientes por leer para integrar el censo.");
-  const F={cir:"censoCirugias",qt:"censoQT",mt:"censoMT",labs:"censoLabs",pend:"censoPendientes",est:"censoEstatus"}, VAC={dx:"diagnostico",ing:"fIngreso",adsRaw:"medico",clin:"clinica",fnac:"fnac"};
-  let pacs=0, campos=0, n=0;
+  const F={cir:"censoCirugias",qt:"censoQT",mt:"censoMT",labs:"censoLabs",pend:"censoPendientes",est:"censoEstatus"}, VAC={ing:"fIngreso",fnac:"fnac"};
+  let pacs=0, campos=0, n=0, labsN=0, labsP=0;
   for(const [p,f] of match){
     n++; const d=cenDat(f), mod=Date.parse(f.meta?.modEn||d.modEn||"")||fileTime(f)||0, viejo=!mod||mod<=T, ch={};
     /* 15.12 · la hoja manda: se guarda lo último que se tomó de la hoja (censoHojaMem); si la app sigue con ese valor, nadie lo cambió en la app y la hoja lo reemplaza */
@@ -16951,10 +17055,14 @@ async function cenIntegrarActual(opt){
       if(!cur||viejo||(Object.prototype.hasOwnProperty.call(mem,dk)&&mem[dk]===cur)){ ch[dk]=v; mem[dk]=v; }
       else if(v&&(k==="labs"||k==="cir")){ const z=cenSumaLineas(cur,v,k==="labs"); if(z!==cur) ch[dk]=z; mem[dk]=z; }
       else if(v) consv.push(((f.meta||{}).nombre||p.nombre||"")+": se conservaron sus "+NOMF[k]+" de la app (se cambiaron en la app después del censo anterior; la hoja dice «"+v.slice(0,60)+(v.length>60?"…":"")+"»)"); });
+    /* 15.14 · Etapa 2: diagnóstico, adscrito y clínica de la hoja con la misma regla (la hoja manda salvo cambio en la app); se decide con criterio y lo dudoso va a la lista de revisión */
+    try{ cenFichaHoja(p,d,ch,mem,viejo,consv,(f.meta||{}).nombre||p.nombre||""); }catch(e){ try{ console.warn("ficha hoja",e); }catch(_){} }
+    /* 15.15 · Etapa 3: labs fechados de la hoja → Laboratorios del paciente (sin Gemini, solo fechas nuevas) */
+    try{ const LB=cenLabsHoja(p.labs,o.fecha,d.labsHJM,mem); if(LB){ ch.labsHJM=LB.txt; labsN+=LB.n; labsP++; } }catch(e){ try{ console.warn("labs hoja",e); }catch(_){} }
     if(JSON.stringify(mem)!==mem0) ch.censoHojaMem=JSON.stringify(mem);
-    /* 12.27 · ficha (dx, ingreso, adscrito, clínica, nacimiento): la hoja solo LLENA lo vacío; nunca cambia «DR. NOMBRE COMPLETO» por «DR. APELLIDO» ni «TUMORES MIXTOS» por «TM». Fechas solo si son válidas. */
+    /* 12.27 · ingreso y nacimiento: la hoja solo LLENA lo vacío (o un reingreso más reciente). Fechas solo si son válidas. */
     Object.entries(VAC).forEach(([k,dk])=>{ let v=String(p[k]||(k==="adsRaw"?p.ads:"")||"").trim(); const cur=String(d[dk]||"").trim(); if(!v) return;
-      if(k==="ing"||k==="fnac"){ v=v.replace(/([.\/-])[.\/ -]+/g,"$1"); if(!Number.isFinite(cenIngDay(v))) return; }
+      if(k==="ing"||k==="fnac"){ v=v.replace(/([.\/-])[.\/ -]+/g,"$1"); if(!Number.isFinite(cenIngDay(v))) return; if(k==="fnac"&&Number.isFinite(cenIngDay(o.fecha))&&cenIngDay(v)>cenIngDay(o.fecha)-365*864e5) return; }   /* 15.14 · una «fecha de nacimiento» de este año (error de la hoja) no se copia */
       /* 12.36 · reingreso: si la hoja trae una fecha de ingreso MÁS RECIENTE (y no posterior al censo), manda la hoja; antes se quedaba la del internamiento anterior */
       if(cur){ if(k!=="ing") return; const nv=cenIngDay(v), cv=cenIngDay(cur), fc=cenIngDay(o.fecha); if(!(Number.isFinite(nv)&&(!Number.isFinite(cv)||nv>cv)&&(!Number.isFinite(fc)||nv<=fc+864e5))) return; }
       /* 12.36 · adscrito abreviado en la hoja: se busca el nombre completo en la lista de adscritos */
@@ -16966,6 +17074,7 @@ async function cenIntegrarActual(opt){
     if(Object.keys(ch).length){ pacs++; campos+=Object.keys(ch).length; say("Integrando el censo "+o.fecha+" al Censo actual: paciente "+n+" de "+match.length+"…");
       await new Promise((resolve,reject)=>ppApply(f,ch,{quiet:true,auto:true,save:true,done:err=>err?reject(err):resolve()})); }
   }
+  if(labsP) consv.push("Laboratorios: "+labsN+" fecha(s) nueva(s) de la hoja pasaron a Laboratorios de "+labsP+" paciente(s); lo que no se pudo leer se quedó solo en la columna LABS del censo.");
   if(!pre) try{ localStorage.setItem("cenIntegrado",firma); }catch(_){}
   try{ cenRender(); }catch(_){}
   return {estado:"ok",name,fecha:o.fecha,total:rows.length,encontrados:match.length,pacs,campos,consv,fuera:fuera.map(p=>((p.cama?p.cama+" · ":"")+(p.nombre||p.exp||"")).trim())};
