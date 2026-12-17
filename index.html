@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.10">
+<meta name="application-version" content="15.11">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3133,7 +3133,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.10 · Fecha de publicación: 16.12.26</div>
+  <div class="app-footer-version">Versión 15.11 · Fecha de publicación: 16.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -19689,7 +19689,9 @@ let svTab="res";
 const arC=(exp,id)=>`<span class="on-arw">${arB(exp,id)}</span>`, arHd=h=>canPerm("ver_archivo")?[""].concat(h):h, arCl=(exp,c)=>canPerm("ver_archivo")?[arC(exp)].concat(c):c;
 /* ===== v5.16 · Estadísticas por apartados (Resumen · Actividad · Censo · Oncología) y Oncología por región / tipo de cáncer / estadio ===== */
 const ONC=window.HJM_ONCO;
-const SV_TABS=[["res","Resumen"],["pac","Pacientes"],["hos","Hospitalización","Hospital"],["cen","Censos"],["qx","Quirófano"],["onc","Perfil oncológico","Onco"],["act","Uso de la app","Uso app"]];
+/* 15.11 · Subpestañas en orden lógico y agrupadas: General · Servicio clínico (hospitalización, censos, quirófano) · Pacientes (perfil oncológico, expedientes) · Plataforma (uso de la app). «Pacientes» pasa a llamarse «Expedientes» (son los archivos en Drive, no el periodo) */
+const SV_TABS=[["res","Resumen","",1],["hos","Hospitalización","Hospital",2],["cen","Censos","",2],["qx","Quirófano","",2],["onc","Perfil oncológico","Onco",3],["pac","Expedientes","",3],["act","Uso de la app","Uso app",4]];
+const SV_DESC={res:"Lo más importante del periodo: hospitalización, cirugías, perfil oncológico y uso de la app.",hos:"Ocupación del piso, ingresos y egresos, estancia, estancias prolongadas y mortalidad.",cen:"Movimiento diario según los censos finales: pacientes por clínica, ingresos, egresos y estados.",qx:"Cirugías realizadas y suspendidas por día y por clínica, procedimientos e interconsultas.",onc:"Tipos de cáncer, estadio al llegar y edad de los pacientes atendidos.",pac:"Expedientes guardados en Drive: notas, cama, adscrito, clínica, edad y sexo. No depende del periodo.",act:"Quién usa la app, qué registra y a qué horas."};
 const ONC_FLD='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v1M3 7v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2H3z"/></svg>';
 const ONC_STAGES=[["0","Estadio 0 / in situ","#8FB8A8"],["I","Estadio I","#6FA8DC"],["II","Estadio II","#4F7FBF"],["III","Estadio III","#D9822B"],["IV","Estadio IV","#B5473A"],["","Sin estadio identificado","#B8BEC6"]];
 const ONC_REF={ing:"Fecha de ingreso",reg:"Fecha de alta en la app",mod:"Última modificación"};
@@ -20013,7 +20015,7 @@ function resumenView(P){
    <div class="st-card"><h3>Ingresos y egresos <small>· según los censos finales</small></h3>${rs.length?chartSVG(L,[{name:"Ingresos",v:asc.map(r=>sv("ing",r)),c:"#2F6FA7"},{name:"Egresos",v:asc.map(r=>sv("egr",r)),c:"#D9822B"}],{line:true,title:"Ingresos contra egresos",xName:"Censo"}):'<div class="st-msg">Aún no hay censos finales en este periodo.</div>'}<div class="on-go"><button type="button" class="st-btn st-sm" data-sv="cen">Ver censos →</button></div></div></div>
    <div class="st-card"><h3>Actividad diaria <small>· últimos 14 días</small></h3>${dailyActivity(P.A,14)}<div class="on-go"><button type="button" class="st-btn st-sm" data-sv="act">Ver uso de la app →</button></div></div>`;
 }
-function svNav(){ return `<div class="sv-nav" role="tablist" aria-label="Apartados de estadísticas">${SV_TABS.map(([k,l,sh])=>`<button type="button" role="tab" data-sv="${k}" aria-selected="${svTab===k}"${sh?` title="${l}"`:""}>${sh?`<span class="sv-l">${l}</span><span class="sv-s" aria-hidden="true">${sh}</span>`:l}</button>`).join("")}</div>`; }
+function svNav(){ return `<div class="sv-nav" role="tablist" aria-label="Apartados de estadísticas">${SV_TABS.map(([k,l,sh,g],i)=>(i&&SV_TABS[i-1][3]!==g?'<i class="sv-sep" aria-hidden="true"></i>':'')+`<button type="button" role="tab" data-sv="${k}" aria-selected="${svTab===k}"${sh?` title="${l}"`:""}>${sh?`<span class="sv-l">${l}</span><span class="sv-s" aria-hidden="true">${sh}</span>`:l}</button>`).join("")}</div><div class="sv-desc">${SV_DESC[svTab]||""}</div>`; }
 
 async function renderStats(body){
  if(!accessRequire("ver_estadisticas"))return;
@@ -20044,7 +20046,7 @@ async function renderStats(body){
   else if(svTab==="hos") main=hosView();
   else if(svTab==="pac") main='<div class="st-card" id="stPacStats"></div>';
   else main=oncView();
-  body.innerHTML=(svTab==="pac"?"":PER)+svNav()+`<div class="sv-main">${main}</div>`;
+  body.innerHTML=svNav()+(svTab==="pac"?"":PER)+`<div class="sv-main">${main}</div>`;   /* 15.11 · las subpestañas van primero y no se mueven al cambiar de apartado; el periodo queda debajo */
   if(svTab==="pac") drawPacStats();
   wireDet(body); wireList(body,period); hosWire(body);
   body.querySelectorAll("[data-sv]").forEach(b=>b.onclick=b.onkeydown=e=>{ if(e&&e.type==="keydown"&&e.key!=="Enter"&&e.key!==" ") return; if(e&&e.type==="keydown") e.preventDefault(); svTab=b.dataset.sv; render().then(()=>{ const s=scroller($s("stBody")); if(s) s.scrollTop=0; }); });
@@ -21041,7 +21043,8 @@ function drawPacStats(){
     else entries.sort((a,b)=>count(b[1])-count(a[1])||a[0].localeCompare(b[0],"es"));
     if(limit)entries=entries.slice(0,limit);
     const max=Math.max(1,...entries.map(([,key])=>count(key)));
-    return '<section><h3>'+title+'</h3>'+ (entries.map(([label,key])=>`<button type="button" class="frow pac-bar" ${attr(key,title+" · "+label)}><span>${esc(label)}</span><span class="bar"><i style="width:${100*count(key)/max}%"></i></span><b>${count(key)}</b></button>`).join("")||'<div class="st-msg">Sin datos.</div>')+'</section>';
+    const shown=l=>section==="gender"?({F:"Femenino",M:"Masculino",FEMENINO:"Femenino",MASCULINO:"Masculino"})[String(l).toUpperCase()]||l:(section==="admission"&&/^\d{4}-\d{2}$/.test(l)?["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+l.slice(5)-1]+" "+l.slice(2,4):l);   /* 15.11 · «F» → Femenino y «2026-12» → dic 26 */
+    return '<section><h3>'+title+'</h3>'+ (entries.map(([label,key])=>`<button type="button" class="frow pac-bar" ${attr(key,title+" · "+shown(label))}><span>${esc(shown(label))}</span><span class="bar"><i style="width:${100*count(key)/max}%"></i></span><b>${count(key)}</b></button>`).join("")||'<div class="st-msg">Sin datos.</div>')+'</section>';
   }
   const pct=k=>files.length?Math.round(100*count(k)/files.length)+"% del total":"";
   host.innerHTML='<h3>Pacientes en Drive</h3><div class="st-kpis pac-3k">'+
@@ -23815,14 +23818,14 @@ try{dwGuard();
 /* Los controles principales viven siempre en las mismas celdas. Los avisos no crean filas. */
 function cenBandPeriodSync(fallback){
  const agenda=document.body.classList.contains('pp-browse')&&typeof window.hjmAgendaView==='function'?window.hjmAgendaView():null,agendaTitle=document.getElementById('ppBandTitle');
- if(agenda&&agendaTitle){const t=agenda==='qx'?'Quirófano':'Comité Multidisciplinario';if(agendaTitle.textContent!==t)agendaTitle.textContent=t;if(document.body.classList.contains('cen-band-dates'))document.body.classList.remove('cen-band-dates');return;}
+ if(agenda&&agendaTitle){const t=agenda==='qx'?'Quirófano':'Comité Multidisciplinario';if(agendaTitle.textContent!==t)agendaTitle.textContent=t;agendaTitle.dataset.short=agenda==='qx'?'Quirófano':'Comité';if(document.body.classList.contains('cen-band-dates'))document.body.classList.remove('cen-band-dates');return;}
  const identity=document.querySelector('.band-id');if(!identity)return;
  let host=document.getElementById('cenBandPeriod');if(!host){host=document.createElement('div');host.id='cenBandPeriod';identity.prepend(host);}host.setAttribute('aria-label','Vista actual y fechas del censo');
  const browse=document.body.classList.contains('pp-browse'),live=browse&&document.getElementById('pPanel')?.classList.contains('cen-on')&&PP_VIEW==='censoActual';
  document.body.classList.toggle('cen-band-dates',!!live);document.body.classList.toggle('pp-band-heading',browse);host.hidden=!browse;
  let heading=document.getElementById('ppBandTitle');if(!heading){heading=document.createElement('span');heading.id='ppBandTitle';heading.setAttribute('role','heading');heading.setAttribute('aria-level','2');host.prepend(heading);}
  const original=document.querySelector('#pPanel .pp-head h2'),label=PP_VIEW==='cama'?'Hospitalizados':PP_VIEW==='recientes'?'Archivo Clínico':PP_VIEW==='censoActual'?(CEN.mode==='hist'?(original?.textContent||'Censo'):'Censo Actual'):(original?.textContent||'Archivo Censos');
- if(heading.textContent!==label)heading.textContent=label;
+ if(heading.textContent!==label)heading.textContent=label;heading.dataset.short=({'Hospitalizados':'Hospital','Archivo Clínico':'Archivo','Censo Actual':'Censo','Archivo Censos':'Censos'})[label]||label;   /* 15.11 · en celular el título largo se cortaba («Hospitaliz…»): se usa el corto */
  const chips=document.getElementById('cenChips'),dest=live?host:(fallback||document.getElementById('cenDateActions'));if(chips&&dest&&chips.parentNode!==dest)dest.appendChild(chips);
 }
 function ppHeaderArrange(){
@@ -26441,6 +26444,35 @@ html:root body #dlgStats .pm-hero .pm-steps>li>b{width:20px!important;height:20p
 html:root body #dlgStats #stTab>.st-per{position:sticky;top:0;z-index:4;background:var(--hj-wash,#F5F8FC);box-shadow:0 -20px 0 var(--hj-wash,#F5F8FC);padding:2px 0 6px;margin:0}html:where([data-theme="dark"]):root body #dlgStats #stTab>.st-per:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){background:var(--hj-wash,#2C333E)}
 html:root body #dlgStats #stTab>.sv-nav{top:38px!important;margin-top:0!important}
 }
+/* 15.11 · Celular (≤430 px): título corto en la barra (Comité, Censo, Hospital, Archivo) en lugar de cortarse con «…» */
+@media screen and (max-width:430px){html:root body.pp-browse .band #ppBandTitle[data-short]{font-size:0!important;text-overflow:clip!important}html:root body.pp-browse .band #ppBandTitle[data-short]::after{content:attr(data-short);font-size:19px;letter-spacing:-.012em}}
+/* 15.11 · Censo Actual en celular angosto (≤400 px): «Agregar» queda solo con su ícono para que las fechas de Guardia y Censo no se monten debajo del botón */
+@media screen and (max-width:400px){html:root body.cen-band-dates .band #bandNew{font-size:0!important;gap:0!important;padding-left:10px!important;padding-right:10px!important;min-width:44px}html:root body.cen-band-dates .band #bandNew svg{width:20px!important;height:20px!important;margin:0!important}html:root body.pp-browse.cen-band-dates .band #bandNew::after{content:none!important;display:none!important}html:root body.cen-band-dates #cenBandPeriod{min-width:max-content}}
+/* 15.11 · Estadísticas: subpestañas agrupadas (separadores en PC), descripción del apartado y periodo debajo; en móvil y Fold plegado, cuadrícula de 4 sin huecos */
+html:root body #dlgStats #stBody #stTab .sv-nav{margin:0 0 4px!important;align-items:center}
+html:root body #dlgStats #stBody #stTab .sv-nav>.sv-sep{flex:0 0 1px;width:1px;height:24px;margin:0 3px;background:#C9CDD2;border-radius:1px}
+html[data-theme="dark"]:root body #dlgStats #stBody #stTab .sv-nav>.sv-sep{background:#5C5F62}
+html:root body #dlgStats #stBody #stTab .sv-desc{margin:2px 6px 10px;font-size:12.5px;line-height:1.35;color:#6A6D70}
+html[data-theme="dark"]:root body #dlgStats #stBody #stTab .sv-desc{color:#A9ACAF}
+html:root body #dlgStats #stBody #stTab .sv-desc:empty{display:none}
+html:root body #dlgStats #stBody #stTab .st-per>.st-note:empty{display:none!important}
+html[data-theme="dark"]:root body #dlgStats #stBody #stTab .sv-nav>button[aria-selected=true]{background:#2F4A66!important;color:#E3EEF9!important;box-shadow:0 1px 4px rgba(0,0,0,.35)!important}
+html:root body #dlgStats #stBody #stTab>.sv-main{margin-top:0!important}
+html:root body #dlgStats #stBody #stTab .sv-nav+.sv-desc+.st-per{margin-top:0}
+html:root body #dlgStats #stBody #stTab .sv-main>#stPacStats{margin-top:4px}
+@media (min-width:641px){html:root body #dlgStats #stBody #stTab .sv-nav{flex-wrap:nowrap!important}html:root body #dlgStats #stBody #stTab .sv-nav>button{flex:1 1 auto!important;min-width:0!important;padding:7px 10px!important}html:root body #dlgStats #stBody #stTab .st-per>button{flex:0 0 auto!important;padding:7px 16px!important}html:root body #dlgStats #stBody #stTab .st-per{margin-bottom:8px!important}}
+@media (min-width:641px) and (max-width:900px){html:root body #dlgStats #stBody #stTab .sv-nav>button{font-size:12px!important;padding:6px 4px!important}}
+@media (max-width:640px){
+ html:root body #dlgStats #stBody #stTab .sv-nav{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:4px!important}
+ html:root body #dlgStats #stBody #stTab .sv-nav>.sv-sep{display:none}
+ html:root body #dlgStats #stBody #stTab .sv-nav>button{flex:none!important;min-height:40px;padding:6px 2px!important;font-size:12px!important;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal!important}
+ html:root body #dlgStats #stBody #stTab .sv-nav>button[data-sv="pac"]{grid-column:span 2}
+ html:root body #dlgStats #stBody #stTab .sv-desc{font-size:12px;margin:0 4px 8px}
+ html:root body #dlgStats #stBody #stTab .st-per{display:flex!important;flex-wrap:wrap!important;overflow:visible!important;gap:4px!important;margin:0 0 8px!important;-webkit-mask-image:none!important;mask-image:none!important}
+ html:root body #dlgStats #stBody #stTab .st-per>button{flex:1 1 auto!important;min-width:0!important;min-height:38px;padding:4px 6px!important;font-size:12px!important;white-space:nowrap!important;overflow-wrap:normal!important}
+ html:root body #dlgStats #stBody #stTab .st-per>.st-rng,html:root body #dlgStats #stBody #stTab .st-per>.st-note{flex:1 1 100%!important;white-space:normal!important}
+}
+@media (max-width:560px){html:root body #dlgStats #stBody #stTab .sv-nav .sv-l{display:none}html:root body #dlgStats #stBody #stTab .sv-nav .sv-s{display:inline}}
 </style><script>
 /* v10.60 · Censo: barra horizontal flotante sincronizada con la tabla (siempre visible al pie de la pantalla) · 12.99: primero se lee y luego se escribe, sin trabajo al desplazar la tabla */
 try{(function(){ const mk=sc=>{ const b=document.createElement('div'); b.className='cen-hbar'; b.setAttribute('aria-hidden','true'); b.innerHTML='<div></div>'; sc.after(b);
