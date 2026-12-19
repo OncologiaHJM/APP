@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.57">
+<meta name="application-version" content="15.58">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3183,7 +3183,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.57 · Fecha de publicación: 19.12.26</div>
+  <div class="app-footer-version">Versión 15.58 · Fecha de publicación: 19.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -22104,13 +22104,14 @@ setTimeout(()=>{ try{ hjmAuditoria(); }catch(_){} },120000); setInterval(()=>{ t
 /* 15.56 · regla de Jaime: pasada ÚNICA y automática para los estudios que se subieron antes de que se guardara su texto leído (15.49). Se buscan con la lista ya analizada
    (PCACHE: solo pacientes con archivos en el Archivo clínico), se baja cada archivo sin texto, se lee con el OCR propio de la app (sin servidor de OCR ni Gemini) y se guarda en su
    HIST.adjuntos p.ocr; si la lectura sale dudosa queda p.ocrNo (el resumen lo manda al OCR del servidor como antes). Así ninguno se vuelve a leer. Al terminar se marca en este
-   equipo y no se repite; los que se suban después ya llegan con su texto. Solo la página principal, administradores, sin el paciente abierto en pantalla, uno por uno. */
+   equipo y no se repite; los que se suban después ya llegan con su texto. Solo la página principal, sin el paciente abierto en pantalla, uno por uno.
+   15.58 · regla de Jaime: corre solo al ingresar en modo Técnico (isTechnicalAdmin), no con cuenta de administrador normal. */
 const OCRF_LS="hjm-ocrf-v1", OCRF_TRY="hjm-ocrf-try";
 let OCRF_RUN=false;
 async function hjmOcrFaltante(force){
   if(OCRF_RUN||ANA_RUN||window.__hjmChildFormat) return {k:"no"};
   try{ if(!force&&localStorage.getItem(OCRF_LS)) return {k:"hecho"}; }catch(_){}
-  try{ if(!sessionUserName()||!(isRealAdmin()||isTechnicalAdmin())||!canPerm("editar_pacientes")||!FOLDER||!FOLDER.id||!(DRIVE_FILES||[]).length||!navigator.onLine) return {k:"no"}; }catch(_){ return {k:"no"}; }
+  try{ if(!sessionUserName()||!isTechnicalAdmin()||!FOLDER||!FOLDER.id||!(DRIVE_FILES||[]).length||!navigator.onLine) return {k:"no"}; }catch(_){ return {k:"no"}; }
   const O=window.__hjmOcr; if(!O||typeof O.leer!=="function"||typeof window.hjmLongCall!=="function") return {k:"no"};
   const files=uniqueFiles(DRIVE_FILES||[]), sin=files.filter(f=>!PCACHE[f.id]||PCACHE[f.id].az===undefined);
   if(sin.length>20) return {k:"espera",sin:sin.length};   /* la lista aún no está analizada en este equipo: se intenta después de la próxima vuelta de análisis */
