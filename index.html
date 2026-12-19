@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.49">
+<meta name="application-version" content="15.50">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3183,7 +3183,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.49 · Fecha de publicación: 19.12.26</div>
+  <div class="app-footer-version">Versión 15.50 · Fecha de publicación: 19.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -19956,9 +19956,9 @@ try{(function(){
   function detectaDoc(texto,o){ o=o||{}; const tx=String(texto||''), low=tx.toLowerCase(), top=low.slice(0,450), res={cod:'',fecha:'',fuenteFecha:'',nota:'',pista:'',dudaFecha:false};
     if(tx.replace(/\s/g,'').length<25) return res;
     /* número de patología del hospital: BJ 1234-25 / CJ-123/26 */
-    const reN=/\b([BC])\s?J\s*[-:#.]?\s*(\d{2,6})\s*[-\/–—]\s*(\d{2,4})\b/gi, nms=[...tx.matchAll(reN)], nm=nms.find(x=>/n[uú]m(ero)?\.?\s*$|no\.?\s*$/i.test(tx.slice(Math.max(0,x.index-14),x.index)))||nms.find(x=>!/(ver|v[eé]ase|previa)\s*$/i.test(tx.slice(Math.max(0,x.index-10),x.index)))||null; let pc=nm?nm[1].toUpperCase()+'J':''; if(nm) res.nota=pc+' '+nm[2].replace(/^0+(?=\d{3})/,'')+'-'+nm[3];
+    const reN=/\b([BC])\s?J\s*[-:#.]?\s*(\d{2,6})\s*[-\/–—]\s*(\d{2,4})\b/gi, nms=[...tx.matchAll(reN)], nm=nms.find(x=>/n[uú]m(ero)?\.?\s*$|no\.?\s*$/i.test(tx.slice(Math.max(0,x.index-14),x.index)))||nms.find(x=>!/(ver|v[eé]ase|previa)\s*$/i.test(tx.slice(Math.max(0,x.index-10),x.index)))||null; let pc=nm?nm[1].toUpperCase()+'J':''; let yN=nm?nm[3]:''; if(nm) res.nota=pc+' '+nm[2].replace(/^0+(?=\d{3})/,'')+'-'+nm[3];
     else { const n2=/n[uú]m(?:ero)?\.?\s*([bc])\s?j\s*[:#.]?\s*(\d{3,6})(\d{2})\b/i.exec(tx); /* el OCR a veces se come el guion: «NUMERO BJ: 0195924» */
-      if(n2){ pc=n2[1].toUpperCase()+'J'; res.nota=pc+' '+n2[2].replace(/^0+(?=\d{3})/,'')+'-'+n2[3]; }
+      if(n2){ pc=n2[1].toUpperCase()+'J'; yN=n2[3]; res.nota=pc+' '+n2[2].replace(/^0+(?=\d{3})/,'')+'-'+n2[3]; }
       else { const n3=/n[uú]m(?:ero)?\.?\s*([bc])\s?j\b/i.exec(tx); if(n3) pc=n3[1].toUpperCase()+'J'; } }
     const R=[['PETCT',/\bpet\s*[-\/]?\s*(ct|tc)\b|emisi[oó]n de positrones|\b18\s*f?\s*-?\s*fdg\b|\bfdg\b|suv\s*m[aá]x/g],
       ['GAMMA',/gammagra(ma|f[ií]a)|centellogra|rastreo [oó]seo|\bmdp\b|tecnecio/g],
@@ -20002,8 +20002,25 @@ try{(function(){
     if(conK.length){ const top1=conK[0], rival=conK.find(c=>c.f!==top1.f&&c.s===top1.s); if(!rival){ res.fecha=top1.f; res.fuenteFecha=top1.lab; } else res.dudaFecha=true; }
     else if(dist.length===1){ res.fecha=dist[0]; res.fuenteFecha='única fecha del documento'; }
     else if(dist.length>1) res.dudaFecha=true;
+    /* 15.50 · regla de Jaime: en BJ y CJ la fecha ideal es la FECHA DE SOLICITUD; manda sobre recepción, diagnóstico e informe. El año del número (BJ 1234-24 → 2024) corrige al OCR si lee mal el año. */
+    if(pc&&/^(BJ|CJ|IHQ|LAM)$/.test(res.cod)){ const fs1=fSolRec(tx,yN,o.hoy,nm?nm.index:0);
+      if(fs1.sol&&!(fs1.rec&&fs1.sol.t>fs1.rec.t+864e5)){ res.fecha=fs1.sol.f; res.fuenteFecha='fecha de solicitud'+(fs1.sol.corr?' (año según el número '+pc+')':''); res.dudaFecha=false; }
+      else if(!fs1.sol&&fs1.rec&&!res.fecha&&res.dudaFecha){ res.fecha=fs1.rec.f; res.fuenteFecha='fecha de recepción (sin fecha de solicitud)'+(fs1.rec.corr?' (año según el número '+pc+')':''); res.dudaFecha=false; } }
     if(o.fuente==='ocr'&&o.conf!=null&&o.conf<55){ res.fecha=''; res.dudaFecha=dist.length>0; }
     return res; }
+  /* 15.50 · fecha de solicitud y de recepción de un reporte de patología: la fecha va pegada a su etiqueta («FECHA DE SOLICITUD: 03-ABRIL-24», «F. solicitud 03/04/2024», «Solicitado el 3 de abril de 2024»), en el mismo renglón.
+     yN = año del número BJ/CJ: si el año leído no es ese ni el anterior, o no se pudo leer, se usa el del número. */
+  function fSolRec(tx,yN,hoy,i0){ const Y=yN?(+yN<100?2000+(+yN):+yN):0, H=hoy||new Date(), lim=new Date(H.getFullYear(),H.getMonth(),H.getDate()+1);
+    const mk=(d,m,y,corr)=>{ const t=new Date(y,m-1,d); if(t.getFullYear()!==y||t.getMonth()!==m-1||t.getDate()!==d||t>lim) return null; return {f:String(d).padStart(2,'0')+'.'+String(m).padStart(2,'0')+'.'+String(y).slice(2),t:+t,corr}; };
+    const lee=sn=>{ const z=sn.replace(/(^|[^a-z])[oO](?=\d)/g,'$10').replace(/(\d)[oO](?=[^a-z]|$)/g,'$10');
+      const r=fechasDe(z,hoy).filter(f=>f.i<=6)[0];
+      if(r){ const p=r.f.split('.'), y=2000+(+p[2]); if(!Y||y===Y||y===Y-1) return {f:r.f,t:r.t,corr:false}; return mk(+p[0],+p[1],Y,true); }
+      if(!Y) return null;   /* el año no se leyó o salió imposible: día y mes con el año del número */
+      const m=/^\s*(\d{1,2})\s*(?:de\s+|[.\/-]\s*)(\d{1,2}|ene|feb|mar|abr|may|jun|jul|ago|sep|set|oct|nov|dic)[a-záéíóú]*\.?\s*(?:de\s+|del\s+|[.\/-]\s*)\S{1,4}/i.exec(z);
+      if(!m) return null; const mes=/^\d/.test(m[2])?+m[2]:MES[m[2].toLowerCase().slice(0,3)]; return mes?mk(+m[1],mes,Y,true):null; };
+    const busca=re=>{ const hs=[]; let m; while((m=re.exec(tx))){ const sn=tx.slice(m.index+m[0].length,m.index+m[0].length+34).split(/\n/)[0]; const r=lee(sn); if(r) hs.push(Object.assign(r,{i:m.index})); } return hs.find(h=>h.i>=i0-300)||hs[0]||null; };
+    return {sol:busca(/(?:fecha\s*(?:de\s*(?:la\s*)?)?solicitud|f\.?\s*(?:de\s*)?solicitud|solicitad[oa](?:\s+el)?)\s*[:.\-]?\s*/gi),
+      rec:busca(/(?:fecha\s*(?:de\s*)?recepci[oó]n|f\.?\s*(?:de\s*)?recepci[oó]n|recibid[oa](?:\s+el)?)\s*[:.\-]?\s*/gi)}; }
   window.__hjmScan={revisar,lote,esImg,esHeic,aJpeg,detectaDoc,_t:{detecta,warp,realza,prepara,aArchivo}};
 })();
 /* v3.42 · Vista «Todos» / «Expedientes»: sin botón de tres puntos; el administrativo abre el archivo clínico en ventana */
