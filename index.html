@@ -2840,7 +2840,7 @@ dialog.ing-doc .id-it.off{opacity:.55}
 dialog.ing-doc .id-it.falta{border-color:#d08a00}:where(html[data-theme="dark"]) dialog.ing-doc .id-it.falta:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){border-color:#D3A64F}
 dialog.ing-doc .id-st{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 dialog.ing-doc .id-st em{margin-left:0}
-dialog.ing-doc .id-st em.bad{color:#b42318}:where(html[data-theme="dark"]) dialog.ing-doc .id-st em.bad:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){color:#E28E88}
+dialog.ing-doc .id-st em.warn{color:#b54708}:where(html[data-theme="dark"]) dialog.ing-doc .id-st em.warn{color:#F0B37E}dialog.ing-doc .id-st em.bad{color:#b42318}:where(html[data-theme="dark"]) dialog.ing-doc .id-st em.bad:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){color:#E28E88}
 dialog.ing-doc .id-st select{width:auto;padding:3px 6px;font-size:12px}
 dialog.ing-doc .id-list{max-height:min(52vh,460px)}
 dialog.ing-doc .id-fir{display:block;font-size:12px;opacity:.8;margin:2px 0 4px}
@@ -3183,7 +3183,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.41 · Fecha de publicación: 19.12.26</div>
+  <div class="app-footer-version">Versión 15.42 · Fecha de publicación: 19.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -28338,7 +28338,7 @@ try{(function(){
     let adsR=''; try{ adsR=n.adscrito&&typeof adsClean==='function'?adsClean(n.adscrito):''; }catch(_){ adsR=''; }
     const res=ind?'':String(n.residente||'').trim(), fir=[adsR?E(adsR)+' (adscrito)':'',res?E(res)+' (residente)':''].filter(Boolean).join(' · ');
     /* 14.06 · regla de Jaime: si ya hay una nota de ese tipo o indicaciones de esa fecha, llega desmarcada */
-    return `<div class="id-it" data-k="${k}" data-ix="${n.i}" data-doc="${d}" data-dup="${n.dup?1:''}" data-nof="${fecha?'':1}" data-ads="${E(adsR)}" data-res="${E(res)}"><input type="checkbox" data-sel aria-label="Cargar"${n.dup||n.dia||!fecha?'':' checked'}>
+    return `<div class="id-it" data-k="${k}" data-ix="${n.i}" data-doc="${d}" data-dup="${n.dup?1:''}" data-nof="${fecha?'':1}" data-inf="${E(n.inf||'')}" data-inff="${E(n.inf?fecha:'')}" data-pista="${E(n.pista||'')}" data-dupf="${E(n.dupF||'')}" data-ads="${E(adsR)}" data-res="${E(res)}"><input type="checkbox" data-sel aria-label="Cargar"${n.dup||n.dia||!fecha||n.dudosa?'':' checked'}>
       <div class="id-main"><div class="id-meta">${tipoSel}<input data-f="fecha" value="${E(fecha)}" placeholder="DD.MM.AA" inputmode="numeric" aria-label="Fecha"><input data-f="hora" value="${E(n.hora||'')}" placeholder="HH:MM" inputmode="numeric" aria-label="Hora"></div>
       <small class="id-pre">${pre}</small>${fir?`<small class="id-fir">Firma: ${fir}</small>`:''}<div class="id-st"></div></div></div>`;
   }
@@ -28346,10 +28346,12 @@ try{(function(){
     const k=it.dataset.k, f=dmy(it.querySelector('[data-f="fecha"]').value), t=k==='i'?'':String((it.querySelector('[data-f="tipo"]')||{}).value||''), on=it.querySelector('[data-sel]').checked, st=it.querySelector('.id-st');
     const RR=docR(it), dk=x=>[f,(x||'').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'')].join('|'), dia=f&&RR.dias&&(k==='i'||t)?(RR.dias[dk(t)]||RR.dias[dk(window.__hjmTipoSrv(t))]||''):'';
     let h='';
-    if(it.dataset.dup) h+='<em>Ya está en el expediente.</em>';
+    /* 15.42 · fecha inferida por el servidor 194 (cirugías de la ficha, nota pre/post que la acompaña o notas vecinas del Doc) y duplicado por contenido */
+    if(it.dataset.dup) h+='<em>Ya está en el expediente'+(it.dataset.dupf&&it.dataset.dupf!==f?' (cargada con fecha '+E(it.dataset.dupf)+')':'')+'.</em>';
     else if(dia){ const sel=it.querySelector('[data-dec]'); const v=sel?sel.value:'agregar'; h+=`<em>Ya hay ${k==='i'?'indicaciones':'una nota de este tipo'} del ${E(f)}.</em> <select data-dec aria-label="Qué hacer"><option value="agregar"${v==='agregar'?' selected':''}>Agregar como otra</option><option value="sobrescribir"${v==='sobrescribir'?' selected':''}>Sobrescribir la existente</option></select>`; }
     /* 15.26 · regla de Jaime: si no se detectó la fecha, llega desmarcada con aviso en rojo; al escribir la fecha se marca sola (o se marca a mano) */
-    if(!f&&it.dataset.nof) h+='<em class="bad">No se detectó la fecha. '+(on?'Escríbela (DD.MM.AA) para cargarla.':'Escríbela (DD.MM.AA) y se marcará para cargar.')+'</em>';
+    if(f&&it.dataset.inf&&f===it.dataset.inff) h+='<em class="warn">Fecha inferida de '+E(it.dataset.inf)+'. Verifícala.</em>';
+    if(!f&&it.dataset.nof) h+='<em class="bad">No se detectó la fecha. '+(it.dataset.pista?E(it.dataset.pista)+' ':'')+(on?'Escríbela (DD.MM.AA) para cargarla.':'Escríbela (DD.MM.AA) y se marcará para cargar.')+'</em>';
     else if(on&&!f) h+='<em class="bad">Escribe la fecha (DD.MM.AA).</em>';
     if(on&&k==='n'&&!t) h+='<em class="bad">Elige el tipo de nota.</em>';
     const keep=st.querySelector('[data-dec]'); st.innerHTML=h; if(keep&&st.querySelector('[data-dec]')) st.querySelector('[data-dec]').value=keep.value;
