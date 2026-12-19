@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.53">
+<meta name="application-version" content="15.54">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3183,7 +3183,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.53 · Fecha de publicación: 19.12.26</div>
+  <div class="app-footer-version">Versión 15.54 · Fecha de publicación: 19.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -21975,6 +21975,8 @@ let PCACHE={}; try{ PCACHE=JSON.parse(LS.get("hjm-pac-cache-v2")||"{}")||{}; }ca
 try{ window.__hjmPC=()=>PCACHE; }catch(_){}
 const pcSave=()=>{ try{ LS.set("hjm-pac-cache-v2",JSON.stringify(PCACHE)); }catch(_){} };
 function adsOf(v){ const out=[]; String(v||"").split("/").map(x=>x.trim()).filter(Boolean).forEach(x=>{ let a=null; try{ a=staffAdscritoLoose(x.toLocaleUpperCase("es-MX")); }catch(_){} if(a) out.push({n:a.nombre,c:a.clinica}); }); return out; }
+/* 15.54 · regla de Jaime: el tamaño de cada expediente incluye lo subido al Archivo clínico. PDF e imágenes (ExpedienteFisicoJCF) se suman con el tamaño que quedó guardado en HIST.adjuntos al subirlos; links, textos y lo leído ya van dentro del JSON. Sin llamadas nuevas */
+const adjSz=h=>{ let b=0,n=0; (Array.isArray(h&&h.adjuntos)?h.adjuntos:[]).forEach(r=>{ const p=r&&r.p; if(p&&p.fid){ n++; b+=Math.max(0,+p.size||0); } }); return [b,n]; };
 const INFL={}, READFAIL={};
 const fresh=f=>PCACHE[f.id]&&PCACHE[f.id].m===String(f.modified||"")&&PCACHE[f.id].nd!==undefined;
 function getEntry(f){ if(fresh(f)) return Promise.resolve(PCACHE[f.id]); if(INFL[f.id]) return INFL[f.id];
@@ -21984,6 +21986,7 @@ function getEntry(f){ if(fresh(f)) return Promise.resolve(PCACHE[f.id]); if(INFL
     if(!bad&&c.length>1500000) bad=`archivo muy grande (${kb(c.length)}, límite ≈1.9 MB)`;
     const e={m:String(f.modified||""),sz:new Blob([c]).size,bad,ed:(o&&o.ultimoEditor&&o.ultimoEditor.u)||(f.meta&&f.meta.ed)||"",clinica:d.clinica||"",med:String(d.medico||""),patientName:d.nombreCompleto||[d.apPaterno,d.apMaterno,d.nombres].filter(Boolean).join(" "),patientExp:String(d.expediente||""),patientDx:String(d.diagnostico||""),cie:String(d.dxIA||"").slice(0,300),dxo:String(d.dxOncIA||"").slice(0,400),dxN:hjmDxDeNotas(h),fullIdentity:true,fn:String(d.fnac||"").trim(),gen:String(d.genero||"").trim(),ing:String(d.fIngreso||"").trim(),res:String(d.residente||"").trim(),au:o?hjmAuRaw(o):null,nn:Array.isArray(h.notas)?h.notas.length:0,ni:Array.isArray(h.indicaciones)?h.indicaciones.length:0,nd:Object.values(h).reduce((t,l)=>t+(Array.isArray(l)?l.filter(r=>r&&r.p&&!(r.cx&&r.cx.on)).length:0),0),ok:!!o};
     if(!bad&&pendingTechnicalSession()){try{admissionIndex(sessionUserName()).set(JSON.stringify([f.id,f.modified||""]),admissionStatus(o));admissionNiIndex(sessionUserName()).set(JSON.stringify([f.id,f.modified||""]),admissionIngFecha(o));}catch(_){}}
+    { const z=adjSz(h); e.az=z[0]; e.an=z[1]; }
     PCACHE[f.id]=e; DET[f.id]={size:e.sz,ed:e.ed,edTs:0}; delete READFAIL[f.id]; return e;
   }catch(err){ READFAIL[f.id]="no se pudo leer: "+friendly(err); throw err; } finally{ delete INFL[f.id]; } })(); }
 /* 13.35 · Diagnósticos escritos dentro de las notas y altas del expediente (apartado «Diagnóstico», «IDx»…): el perfil oncológico los usa cuando el diagnóstico de la hoja de datos no dice qué tumor es o no trae estadio */
@@ -22075,7 +22078,10 @@ async function analyzeAll(onTick,force){
   if(ANA_RUN){ const w0=Date.now(); while(ANA_RUN&&Date.now()-w0<20*60000) await new Promise(r=>setTimeout(r,250)); return; } ANA_RUN=true; window.__anaT0=Date.now();
   try{ if(force) Object.values(PCACHE).forEach(e=>e.m="");
     const fs=DRIVE_FILES; fs.forEach(f=>{ const c=PCACHE[f.id]; if(c&&c.m===String(f.modified||"")) DET[f.id]={size:c.sz,ed:c.ed,edTs:0}; });
-    const todo=fs.filter(f=>!fresh(f)); let i=0,done=0; if(onTick) onTick(0,todo.length);
+    const todo=fs.filter(f=>!fresh(f));
+    /* 15.54 · regla de Jaime (opción rápida): los expedientes leídos antes de que se contara el Archivo clínico se releen todos en la primera vuelta (≈1 conexión cada uno, una sola vez por equipo) */
+    if(!force) fs.filter(f=>fresh(f)&&PCACHE[f.id].az===undefined&&!PCACHE[f.id].bad).forEach(f=>{ PCACHE[f.id].m=""; todo.push(f); });
+    let i=0,done=0; if(onTick) onTick(0,todo.length);
     const w=async()=>{ while(i<todo.length){ const f=todo[i++]; try{ await getEntry(f); }catch(_){} done++; if(onTick&&(done%8===0||done===todo.length)) onTick(done,todo.length); } };
     await Promise.all(Array.from({length:typeof window.__hjmReadBatched==="function"?24:6},w)); const ids=new Set(DRIVE_FILES.map(f=>f.id)); Object.keys(PCACHE).forEach(k=>{ if(!ids.has(k)) delete PCACHE[k]; }); pcSave(); setTimeout(()=>{ try{ hjmAuditoria(); }catch(_){} },4000);
   } finally{ ANA_RUN=false; } }
@@ -22091,7 +22097,7 @@ function drawPacStats(){
     const key=section+"|"+label;
     chartGroups.get(section).set(label,key); add(key,f);
   }
-  let totalBytes=0,totalNotes=0,totalOrders=0;
+  let totalBytes=0,totalNotes=0,totalOrders=0,adjBytes=0,adjFiles=0,adjKnown=0;
   for(const f of files){
     add("all",f);
     /* 14.50 · regla de Jaime: registrados / con Nota de Ingreso o Primera Vez / con cualquier nota. Usa la marca meta.nk de la lista (igual que Academia y «Pacientes creados sin nota de ingreso»: i = ingreso, h = Primera Vez, Historia Clínica vieja o Resumen Sesión) y, para «cualquier nota», también las notas ya leídas del expediente. Sin llamadas nuevas */
@@ -22122,7 +22128,7 @@ function drawPacStats(){
       continue;
     }
     if((c.nd!=null?c.nd:(c.nn||0)+(c.ni||0))>0)add("withDocs",f); else add("noDocs",f);
-    add("size",f); totalBytes+=c.sz;
+    add("size",f); totalBytes+=c.sz; if(c.az!==undefined){ adjBytes+=c.az||0; adjFiles+=c.an||0; adjKnown++; }
     if(c.nn){add("notes",f);totalNotes+=c.nn;}
     if(c.ni){add("orders",f);totalOrders+=c.ni;}
     const age=parseInt(edad(c.fn,todayStr()),10);
@@ -22154,10 +22160,11 @@ function drawPacStats(){
     kpi(count("noNote"),"Sin nota",pct("noNote"),attr("noNote","Sin nota"))+
     '</div>'+(count("noMark")?`<p class="st-msg">${count("noMark")} archivo(s) aún sin marca de notas del servidor: no cuentan como «con Nota de Ingreso o Primera Vez» (en «cualquier nota» cuentan si ya se leyeron con notas).</p>`:"")+'<div class="st-kpis">'+
     tile("bed","Con cama asignada")+tile("day","Editados en 24 h")+tile("week","Editados en 7 días")+tile("old","Sin editar +30 días")+tile("withDocs","Con notas en Drive",count("withDocs"),"Ingreso, evolución, comité, indicaciones u otro documento","Con notas en Drive (ingreso, evolución, comité, indicaciones u otro documento)")+tile("noDocs","Sin ninguna nota ni documento")+(count("unread")?tile("unread",ANA_RUN?"Expedientes leyéndose…":"Expedientes sin leer",count("unread"),ANA_RUN?"Las cifras se completan al terminar":"",ANA_RUN?"Expedientes leyéndose… (las cifras se completan al terminar)":"Expedientes sin leer"):"")+
-    tile("size","Tamaño promedio por archivo",count("size")?kb(totalBytes/count("size")):"—","Total "+kb(totalBytes),"Tamaño promedio por archivo · total "+kb(totalBytes))+'</div><div class="st-grid2">'+
+    tile("size","Tamaño promedio por expediente",count("size")?kb((totalBytes+adjBytes)/count("size")):"—","Total "+kb(totalBytes+adjBytes)+(adjBytes?" · Archivo clínico "+kb(adjBytes):""),"Tamaño promedio por expediente (notas y datos + Archivo clínico) · total "+kb(totalBytes+adjBytes)+" = expedientes "+kb(totalBytes)+" + Archivo clínico "+kb(adjBytes)+" ("+adjFiles+" PDF o imágenes)")+'</div><div class="st-grid2">'+
     chart("staff","Pacientes por adscrito")+chart("clinic","Pacientes por clínica")+chart("age","Por grupo etario")+chart("resident","Residentes con más pacientes (top 6)",6)+chart("gender","Por género")+chart("admission","Ingresos por mes (últimos 6)")+'</div><div class="st-kpis">'+
     tile("noStaff","Sin médico asignado")+tile("notes","Notas guardadas",totalNotes)+tile("orders","Indicaciones guardadas",totalOrders)+tile("month","Editados en 30 días")+'</div>'+
-    (count("size")<files.length?`<p class="st-msg">Datos de contenido disponibles para ${count("size")} de ${files.length} expedientes.</p>`:"");
+    (count("size")<files.length?`<p class="st-msg">Datos de contenido disponibles para ${count("size")} de ${files.length} expedientes.</p>`:"")+
+    (count("size")&&adjKnown<count("size")?`<p class="st-msg">Archivo clínico (PDF e imágenes) sumado en ${adjKnown} de ${count("size")} expedientes; los demás se están leyendo y se suman al terminar.</p>`:"");
   /* 14.62 · regla de Jaime: «Sin nota» abre la lista de esos pacientes con «Cargar ingreso» en cada uno, para cualquier usuario que vea Estadísticas (sin el permiso «Cargar ingreso»). Misma ventana y mismas llamadas de «Cargar ingreso» */
   function showSinNota(records,dialog){
     let ic=""; try{ ic=window.__gmIco?window.__gmIco():""; }catch(_){}
@@ -22180,7 +22187,7 @@ function drawPacStats(){
     const headers=["Expediente","Paciente","Diagnóstico","Cama","Adscrito","Residente","Edad","Género","Ingreso","Última edición","Tamaño","Notas","Indicaciones"];
     const rows=records.map(f=>{
       const c=(fresh(f)&&PCACHE[f.id])||{}, m=f.meta||{}, exp=fexp(f);
-      const cells=[exp,c.patientName||m.nombre,c.patientDx||m.dx,m.cama,c.med,c.res,c.fn&&edad(c.fn,todayStr()),c.gen,c.ing,fileTime(f)&&new Date(fileTime(f)).toLocaleDateString("es-MX",{day:"2-digit",month:"2-digit",year:"2-digit"}).replace(/\//g,"."),c.sz!=null&&kb(c.sz),c.nn,c.ni];
+      const cells=[exp,c.patientName||m.nombre,c.patientDx||m.dx,m.cama,c.med,c.res,c.fn&&edad(c.fn,todayStr()),c.gen,c.ing,fileTime(f)&&new Date(fileTime(f)).toLocaleDateString("es-MX",{day:"2-digit",month:"2-digit",year:"2-digit"}).replace(/\//g,"."),c.sz!=null&&kb(c.sz+(c.az||0)),c.nn,c.ni];
       return detTr(arCl(exp,cells.map(v=>esc(String(v===false||v==null||v===""?"—":v)))));
     });
     dialog.querySelector("#stlB").innerHTML=rows.length?detTbl(arHd(headers),rows):'<p class="st-msg">Ningún paciente en este rubro.</p>';
@@ -22939,7 +22946,7 @@ async function bakExpFis(key,say){ let r=null, c=0; say("Respaldo semanal: revis
     say("Respaldo semanal: copiando Expediente físico… ("+c+" archivos)"); if(r.ocupado) await new Promise(ok=>setTimeout(ok,20000)); }
   return r; }
 function bakExpLine(){ const x=BAKINFO&&BAKINFO.EXPFIS; if(!x) return ""; const f=x.fin?new Date(x.fin).toLocaleDateString("es-MX",{timeZone:"America/Mexico_City",day:"2-digit",month:"2-digit",year:"2-digit"}).replace(/\//g,"."):"";
-  return `<div class="st-msg">Expediente físico: ${x.n?x.n+" archivo"+(x.n===1?"":"s")+" respaldado"+(x.n===1?"":"s")+(f?" · al día el "+f:""):"aún sin copia"} (RespaldosJCF › ExpedienteFisico; solo se copia lo nuevo y lo borrado se conserva).</div>`; }
+  return `<div class="st-msg">Expediente físico: ${x.n?x.n+" archivo"+(x.n===1?"":"s")+" respaldado"+(x.n===1?"":"s")+(x.tam?" ("+(x.tam>=1073741824?(x.tam/1073741824).toFixed(2)+" GB":(x.tam/1048576).toFixed(1)+" MB")+")":"")+(f?" · al día el "+f:""):"aún sin copia"} (RespaldosJCF › ExpedienteFisico; solo se copia lo nuevo y lo borrado se conserva).</div>`; }
 async function bakRun(force,say){
   if(!canPerm('descargar_bases'))return false;
   if(BAKRUN) return false; BAKRUN=true; const release=holdTransfer(true); const key=bakKey(); say=say||(()=>{});
