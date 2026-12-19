@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.30">
+<meta name="application-version" content="15.31">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3183,7 +3183,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.30 · Fecha de publicación: 18.12.26</div>
+  <div class="app-footer-version">Versión 15.31 · Fecha de publicación: 18.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -29132,7 +29132,7 @@ try{(function(){
   /* texto leído → pacientes que coinciden, el mejor primero. Expediente con o sin espacios/guiones entre grupos (no se cuentan fechas); nombre sin acentos, en cualquier orden, tolerando errores del OCR */
   function gIdentifica(tx){
     const src=String(tx||''), sinF=src.replace(/\b\d{1,2}\s*[.\/-]\s*\d{1,2}\s*[.\/-]\s*\d{2,4}\b/g,' ').replace(/\b\d{1,2}:\d{2}\b/g,' ');
-    const dig=new Set(); { const re=/\d[\d .\-]{0,18}\d/g; let m; while((m=re.exec(sinF))){ const g=m[0].split(/[^\d]+/).filter(Boolean); for(let i=0;i<g.length;i++){ let s=''; for(let j=i;j<g.length;j++){ s+=g[j]; if(s.length>=5&&s.length<=10) dig.add(s); if(s.length>10) break; } } } }
+    const dig=pgDig(src);   /* 15.31 · el expediente puede venir partido en renglones («125 35↵19») */
     const toks=[...new Set(GN(src).split(' ').map(GO).filter(t=>t.length>=3&&!/\d/.test(t)))], tset=new Set(toks), memo=new Map();
     const tiene=p=>{ if(tset.has(p)) return true; if(memo.has(p)) return memo.get(p); const v=p.length>=5&&toks.some(t=>Math.abs(t.length-p.length)<=2&&gPar(p,t)); memo.set(p,v); return v; };
     const out=[];
@@ -29146,7 +29146,15 @@ try{(function(){
     }
     const hosp=f=>{ const c=String((f.meta&&f.meta.cama)||'').trim(); return c&&!/^(CE|RIP|ALTA|-+)$/i.test(c)?1:0; };
     out.sort((a,b)=>b.sc-a.sc||hosp(b.f)-hosp(a.f)||gNom(a.f).localeCompare(gNom(b.f),'es',{numeric:true}));
-    return out; }
+    /* 15.31 · regla de Jaime: el EXPEDIENTE manda. Si el documento dice «Exp. N»: solo el paciente con ese expediente; si no existe, ninguno (se ofrece crearlo) y los de mismo nombre completo con otro expediente van aparte.
+       Sin expediente en el documento: solo nombre completo (ya no basta una parte del nombre) */
+    const dE0=gDice(src).exp, corto=dE0&&dE0.length<6, dE=corto?'':dE0, xD=f=>gExp(f).replace(/\D/g,'');
+    if(corto){ const res=out.filter(r=>r.porExp||r.comp); res.expCorto=dE0; return res; }   /* expediente leído incompleto: no se toma como definitivo */
+    if(dE){ const ok=out.filter(r=>xD(r.f)===dE); if(ok.length) return ok;
+      const res=out.filter(r=>(r.porExp&&r.hit>=2)||(!xD(r.f)&&r.comp)); res.docExp=dE; const dn=gDice(src).nom, nt=dn?GT(dn).map(GO):null, mis=r=>{ if(!nt) return true; const pt=[...new Set(GT(r.f.meta.nombre))]; return pt.filter(p=>nt.some(t=>gPar(p,t))).length>=Math.min(pt.length,3); };
+      res.otroExp=out.filter(r=>!res.includes(r)&&xD(r.f)&&r.comp&&mis(r)).slice(0,4); return res; }
+    if(out.some(r=>r.porExp)) return out.filter(r=>r.porExp);
+    return out.filter(r=>r.comp); }
   const gPor=r=>r.porExp&&r.hit?'coincide el expediente y el nombre':r.porExp?'coincide el expediente':r.comp?'coincide el nombre completo':'coincide parte del nombre';
   const gFuerte=r=>!!r&&(r.porExp||r.comp)&&r.sc>=70;
   /* tarjeta dentro de la misma ventana */
@@ -29165,6 +29173,13 @@ try{(function(){
       return; }
     if(res.length){ gCard('<p class="rw-t">'+(res.length===1?'Puede ser de este paciente registrado':'Puede ser de alguno de estos pacientes registrados')+': elige a quién agregarlo</p>'+gDiceH()+'<div class="rw-l">'+res.slice(0,6).map(gRow).join('')+'</div>'
         +'<div class="rw-b"><button type="button" data-gw="otro">Buscar otro paciente</button>'+gNuevoB()+'<button type="button" data-gw="no">Cancelar</button></div>').className='res-who rw-warn-c'; return; }
+    if(res.expCorto&&!res.length){ gBuscaUI('El expediente del documento se leyó incompleto (Exp. '+res.expCorto+'): no se usa para elegir paciente. Búscalo por nombre o expediente completo, o créalo:',1); return; }
+    if(res.docExp){ const ot=res.otroExp||[], nuevo=gNuevoB().replace('+ Crear paciente nuevo','+ Crear paciente nuevo con Exp. '+E(res.docExp));
+      gCard('<p class="rw-t">El Exp. '+E(res.docExp)+' no está registrado en la app</p>'+gDiceH()+'<small class="rw-d">'+(gPuedeCrear()?'Créalo como paciente nuevo; al guardarlo se le agrega este archivo.':'Pide a quien tenga el permiso «Crear pacientes» que lo registre.')+'</small>'
+        +'<div class="rw-b">'+nuevo+'<button type="button" data-gw="otro">Buscar otro paciente</button><button type="button" data-gw="no">Cancelar</button></div>'
+        +(ot.length?'<small class="rw-d rw-ot">Mismo nombre pero con otro expediente (revisa antes de elegir):</small><div class="rw-l">'+ot.map(r=>gRow({f:r.f,sc:null})).join('')+'</div>':'')).className='res-who rw-warn-c';
+      try{ const b=$i('resWho').querySelector('.rw-new'); if(b) b.focus({preventScroll:true}); }catch(_){}
+      return; }
     const d=gDice(G.tx); if(d.nom||d.exp){ gBuscaUI('Este paciente no existe en la app: ningún paciente registrado coincide con el documento.',1); return; }
     gBuscaUI('No se identificó al paciente en el documento (no se leyó su nombre ni su expediente). Búscalo para agregarlo:'); }
   /* 15.00 · regla de Jaime: si el paciente no existe, se ofrece crearlo con la MISMA ventana de crear paciente de Censo/Archivo (cenCrearHist, prellenada con lo leído); al guardarse se agrega el archivo a ese paciente */
@@ -29172,11 +29187,14 @@ try{(function(){
     for(const l of src.split(/\n+/)){ const m=/(?:^|[\s|])(?:nombre(?:\s+del?\s+paciente)?\s*[:.\-]?|paciente\s*[:.]|pac\.\s*:?)\s*(.+)$/i.exec(l); if(!m) continue;
       const v=m[1].split(/\b(?:exp(?:ediente)?|registro|edad|fecha|sexo|cama|servicio|no\.|n[uú]m|f\.?\s?n|g[eé]nero|folio|m[eé]dico|dr\.?|dra\.?)\b|[:\d]/i)[0];
       const w=GN(v).split(' ').filter(t=>t.length>=2&&!/\d/.test(t)&&!/^(FEMENINA|FEMENINO|MASCULINO|MASCULINA|ANOS|SEXO|EDAD|SR|SRA|C)$/.test(t)); if(w.length>=2&&w.length<=6){ nom=w.join(' '); break; } }
-    { const m=/(?:exp(?:ediente)?|registro|no\.?\s*de\s*exp)\.?\s*[:#.\-]?\s*(\d[\d .\-]{3,14}\d)/i.exec(src); if(m){ const dg=m[1].replace(/\D/g,''); if(dg.length>=5&&dg.length<=9) exp=dg; } }
+    if(!nom){ const fl=src.replace(/\s*\n\s*/g,' '), m=/(?:^|\s)nombre(?:\s+del?\s+paciente)?\s*:\s*(.+)$/i.exec(fl);   /* 15.31 · PDF con el nombre partido en renglones */
+      if(m){ const v=m[1].split(/\s[A-Za-zÁÉÍÓÚÑáéíóúñ.]+\s*:|\b(?:exp(?:ediente)?|registro|edad|fecha|sexo|cama|servicio|g[eé]nero|folio)\b|\d/i)[0]; const w=GN(v).split(' ').filter(t=>t.length>=2&&!/^(FEMENINA|FEMENINO|MASCULINO|MASCULINA|ANOS|SEXO|EDAD|SR|SRA|C)$/.test(t)); if(w.length>=2&&w.length<=6) nom=w.join(' '); } }
+    { const m=/(?:exp(?:ediente)?|registro|no\.?\s*de\s*exp)\.?\s*[:#.\-]?\s*(\d[\d \t\r\n.\-]{2,16}\d|\d{5,9})/i.exec(src);   /* 15.31 · grupos en renglones distintos se unen («125 35↵19» = 1253519); tras 6 dígitos no se cruza otro renglón */
+      if(m){ let dg=''; for(const p of m[1].split(/([\r\n]+)/)){ if(/^[\r\n]+$/.test(p)){ if(dg.length>=6) break; continue; } const d=p.replace(/\D/g,''); if(dg.length+d.length>9) break; dg+=d; } if(dg.length>=5&&dg.length<=9) exp=dg; } }
     return {nom,exp}; }
   const gPuedeCrear=()=>{ try{ return typeof window.cenCrearHist==='function'&&typeof canPerm==='function'&&canPerm('crear_pacientes'); }catch(_){ return false; } };
   const gNuevoB=()=>gPuedeCrear()?'<button type="button" class="rw-new" data-gw="nuevo">+ Crear paciente nuevo</button>':'';
-  const gDiceH=()=>{ const d=gDice(G.tx); return d.nom||d.exp?'<small class="rw-d">El documento dice: '+E([d.nom,d.exp?'Exp. '+d.exp:''].filter(Boolean).join(' · '))+'</small>':''; };
+  const gDiceH=()=>{ const d=gDice(G.tx); return d.nom||d.exp?'<small class="rw-d">El documento dice: '+E([d.nom,d.exp?'Exp. '+d.exp+(d.exp.length<6?' (incompleto)':''):''].filter(Boolean).join(' · '))+'</small>':''; };
   async function gNuevo(){ const a=$i('dlgResAdd'); if(!gPuedeCrear()){ $i('resAddMsg').textContent='Tu usuario no tiene el permiso «Crear pacientes».'; return; }
     const d=gDice(G.tx), antes=new Set(gPacs().map(f=>f.id)), tk=++G.pk, t0=Date.now(); let cerrado=0;
     gCard('<p class="rw-t rw-run"><i class="rw-sp" aria-hidden="true"></i>Crea al paciente en la Hoja de datos; al guardarlo se le agrega este archivo.</p><div class="rw-b"><button type="button" data-gw="no">Cancelar</button></div>').className='res-who';
@@ -29230,7 +29248,7 @@ try{(function(){
      Modo paciente: si alguna hoja es de otro paciente, se muestran las hojas con casilla (las del paciente marcadas, las ajenas desmarcadas) y solo se agregan las marcadas.
      Modo identificar: si el archivo trae hojas de varios pacientes, cada hoja se asigna a su paciente y se sube a cada uno (Archivo: «Agregar a Expediente» de uno en uno; Resumen: una llamada por paciente, igual que si se agregaran por separado).
      Ante la duda la hoja queda sin asignar (o desmarcada) para que el usuario decida. */
-  function pgDig(src){ const sinF=String(src||'').replace(/\b\d{1,2}\s*[.\/-]\s*\d{1,2}\s*[.\/-]\s*\d{2,4}\b/g,' ').replace(/\b\d{1,2}:\d{2}\b/g,' '), dig=new Set(); const re=/\d[\d .\-]{0,18}\d/g; let m;
+  function pgDig(src){ const sinF=String(src||'').replace(/\b\d{1,2}\s*[.\/-]\s*\d{1,2}\s*[.\/-]\s*\d{2,4}\b/g,' ').replace(/\b\d{1,2}:\d{2}\b/g,' '), dig=new Set(); const re=/\d[\d \t\r\n.\-]{0,18}\d/g; let m;
     while((m=re.exec(sinF))){ const g=m[0].split(/[^\d]+/).filter(Boolean); for(let i=0;i<g.length;i++){ let s=''; for(let j=i;j<g.length;j++){ s+=g[j]; if(s.length>=5&&s.length<=10) dig.add(s); if(s.length>10) break; } } } return dig; }
   function pgEs(tx,pac){ const src=String(tx||''); if(!src.trim()) return {est:'nada'};
     const ex=String(pac.exp||'').replace(/\D/g,''); if(ex.length>=5&&pgDig(src).has(ex)) return {est:'ok',txt:'Del paciente · coincide el expediente'};
@@ -31431,6 +31449,7 @@ dialog.res-add .res-who.rw-warn-c{border-color:#E8CB7E;background:#FFF9E9}
 dialog.res-add .res-who .rw-t{margin:0;font-weight:600;overflow-wrap:anywhere}
 dialog.res-add .res-who .rw-t b{font-weight:800}
 dialog.res-add .res-who .rw-d{display:block;margin-top:3px;color:#5b6b80;font-size:12px}
+dialog.res-add .res-who .rw-d.rw-ot{margin-top:12px}
 dialog.res-add .res-who .rw-run{display:flex;align-items:center;gap:8px;color:#1F5FAD}
 dialog.res-add .res-who .rw-sp{width:12px;height:12px;flex:none;border-radius:50%;border:2px solid rgba(49,134,255,.25);border-top-color:#3186FF;animation:cmSpin .8s linear infinite}
 dialog.res-add .res-who .rw-b{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
