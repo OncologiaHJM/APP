@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.41">
+<meta name="application-version" content="15.43">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3183,7 +3183,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.42 · Fecha de publicación: 19.12.26</div>
+  <div class="app-footer-version">Versión 15.43 · Fecha de publicación: 19.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -5178,6 +5178,20 @@ html body #secNav .sn[hidden]{display:none!important}
 html body #secNav .sn-more{flex:none;align-self:center;margin-left:auto;border:0;background:transparent;color:#2563A6;font-family:inherit;font-size:12.5px;font-weight:650;line-height:1;padding:9px 11px;border-radius:999px;cursor:pointer;white-space:nowrap}
 html body #secNav .sn-more:hover,html body #secNav .sn-more:focus-visible{background:rgba(37,99,166,.1);outline:none}
 html[data-theme="dark"] body #secNav .sn-more{color:#9CC3EE}html[data-theme="dark"] body #secNav .sn-more:hover,html[data-theme="dark"] body #secNav .sn-more:focus-visible{background:rgba(156,195,238,.14)}
+/* 15.43 · Posibles duplicados en filas apiladas */
+#dlgStats .dp-card{margin-top:8px;padding:8px 10px}
+#dlgStats .dp-nom{font-size:12.5px;margin-bottom:4px}
+#dlgStats .dp-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:7px 0;border-top:1px solid rgba(128,128,128,.2)}
+#dlgStats .dp-info{flex:1 1 180px;min-width:0}
+#dlgStats .dp-exp{font-size:13px}
+#dlgStats .dp-sub{font-size:11.5px;opacity:.72;margin-top:2px}
+#dlgStats .dp-sug{display:inline-block;width:auto;padding:1px 8px;border-radius:999px;background:#DFF5E8;color:#14653A;font-size:11px;font-weight:700;vertical-align:1px;margin-left:4px}
+#dlgStats .dp-keep{flex:0 0 auto;white-space:nowrap}
+#dlgStats .dp-conf{margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(217,119,6,.10);font-size:12.5px;line-height:1.4}
+#dlgStats .dp-cbtn,#dlgStats .dp-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+#dlgStats .dp-res{margin:4px 0 8px;padding:7px 10px;border-radius:10px;background:rgba(20,101,58,.10);font-size:12.5px}
+@media (max-width:520px){#dlgStats .dp-keep{flex:1 1 100%}#dlgStats .dp-cbtn .st-btn,#dlgStats .dp-acts .st-btn{flex:1 1 auto}}
+:where(html[data-theme="dark"]) #dlgStats .dp-sug{background:rgba(52,199,123,.18);color:#8FE0B4}
 /* Agenda (Quirófano y Comité): mismos colores de acción */
 html body .qx-c-act .qx-btn.bad{color:#B42318;border-color:#F4C7C2;background:#FEF3F2}html:where([data-theme="dark"]) body .qx-c-act .qx-btn.bad:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){color:#E28E88;border-color:#7B423C;background:#4C221E}
 html body .qx-c-act .qx-btn.bad:hover{background:#FDE4E1}html:where([data-theme="dark"]) body .qx-c-act .qx-btn.bad:hover:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){background:#522520}
@@ -13647,7 +13661,7 @@ async function unificarDuplicadosAuto(opt){
       const antes=DRIVE_FILES.filter(f=>dupKey(expOf(f))===k).length; if(antes<2) continue;
       if(typeof opt.onTick==="function") try{ opt.onTick(n+1,gs.length,g[0]); }catch(_){}
       const tw=DRIVE_FILES.filter(f=>dupKey(expOf(f))===k);
-      if(new Set(tw.map(f=>expKey(expOf(f)))).size>1){ const keep=[...tw].sort((a,b)=>fileTime(b)-fileTime(a))[0]; await unificarConExp(tw.map(f=>f.id),keep.id,{quiet:true}); }
+      if(new Set(tw.map(f=>expKey(expOf(f)))).size>1){ const keep=[...tw].sort((a,b)=>fileTime(b)-fileTime(a))[0]; try{ await unificarConExp(tw.map(f=>f.id),keep.id,{quiet:true}); }catch(_){} }
       else await unificarPaciente(g[0].id,{quiet:true});
       const despues=DRIVE_FILES.filter(f=>dupKey(expOf(f))===k).length; if(despues<antes||UNIFY_NODEL){ n++; arch+=antes; }
     }
@@ -13692,19 +13706,23 @@ function dupProbables(){
   return out;
 }
 async function unificarConExp(ids,keepId,opt){
-  opt=opt||{}; if(UNIFYING) return keepId; const twins=ids.map(id=>DRIVE_FILES.find(f=>f.id===id)).filter(Boolean); const main=twins.find(f=>f.id===keepId); if(!main||twins.length<2) return keepId;
+  /* 15.43 · antes, si otra unificación corría o el archivo principal cambiaba en ese instante (se abre o guarda seguido), salía sin hacer nada o con «Lo editaron mientras tanto» y el Panel borraba el aviso al redibujar. Ahora espera su turno, vuelve a leer y combinar hasta 4 veces y deja en window.__unifRes qué pasó. */
+  opt=opt||{}; for(let w=0;UNIFYING&&w<60;w++) await new Promise(r=>setTimeout(r,500)); if(UNIFYING) throw new Error("Hay otra unificación en curso; intenta en unos segundos");
+  const twins=ids.map(id=>DRIVE_FILES.find(f=>f.id===id)).filter(Boolean); const main=twins.find(f=>f.id===keepId); if(!main||twins.length<2) throw new Error("Ya no están los dos archivos en la lista; actualiza la lista de pacientes");
   UNIFYING=true;
   try{ const viejos=[...twins].sort((a,b)=>fileTime(a)-fileTime(b)), extras=twins.filter(f=>f.id!==main.id);
-    let payload=null, base="";
-    for(const f of viejos){ const r=await readRemoteFull(f.id); if(!r.obj) throw new Error("No se pudo leer un archivo"); payload=payload?mergePatient(r.obj,payload,null):r.obj; if(f.id===main.id) base=r.modified||""; }
-    const keepExp=String(expOf(main)||((payload.datos||{}).expediente)||"").trim(); if(!keepExp) throw new Error("El archivo elegido no tiene expediente");
-    payload.datos=Object.assign({},payload.datos,{expediente:keepExp}); payload.guardado=new Date().toISOString();
-    const meta=Object.assign({},...viejos.map(f=>f.meta||{}),main.meta||{},{app:"solicitudes-hjm",exp:keepExp.slice(0,60)});
-    const res=await gcall("hjmSave",FOLDER.id,main.name,JSON.stringify(payload),JSON.stringify(meta),JSON.stringify({forzar:true,base}));
-    if(!res||res.conflicto) throw new Error("Lo editaron mientras tanto; intenta de nuevo");
+    const keepExp0=String(expOf(main)||"").trim(); if(!keepExp0) throw new Error("El archivo elegido no tiene expediente");
+    const leer=async()=>{ let payload=null, base=""; for(const f of viejos){ const r=await readRemoteFull(f.id); if(!r.obj) throw new Error("No se pudo leer el archivo "+(f.name||"")); payload=payload?mergePatient(r.obj,payload,null):r.obj; if(f.id===main.id) base=r.modified||""; } return {payload,base}; };
+    const keepExp=keepExp0, meta=Object.assign({},...viejos.map(f=>f.meta||{}),main.meta||{},{app:"solicitudes-hjm",exp:keepExp.slice(0,60)});
+    let res=null;
+    for(let i=0;i<4;i++){ const {payload,base}=await leer(); payload.datos=Object.assign({},payload.datos,{expediente:keepExp}); payload.guardado=new Date().toISOString();
+      res=await gcall("hjmSave",FOLDER.id,main.name,JSON.stringify(payload),JSON.stringify(meta),JSON.stringify({forzar:true,base}));
+      if(res&&!res.conflicto) break; await new Promise(r=>setTimeout(r,800*(i+1))); }
+    if(!res||res.conflicto) throw new Error("El expediente "+keepExp+" se estaba guardando en otro equipo; ciérralo en los demás equipos e intenta de nuevo");
     if(res.id&&res.modified) try{ upsertDriveFile(res); }catch(_){}
-    for(const f of extras){ try{ const r=await readRemoteFull(f.id); if(r.obj){ r.obj.datos=Object.assign({},r.obj.datos,{expediente:keepExp}); const m2=Object.assign({},f.meta||{},{exp:keepExp.slice(0,60)}); await gcall("hjmSave",FOLDER.id,f.name,JSON.stringify(r.obj),JSON.stringify(m2),JSON.stringify({forzar:true,base:r.modified||""})); f.meta=m2; } }catch(_){} }
-    await trashExtras(extras);
+    for(const f of extras){ for(let i=0;i<3;i++){ try{ const r=await readRemoteFull(f.id); if(!r.obj) break; r.obj.datos=Object.assign({},r.obj.datos,{expediente:keepExp}); const m2=Object.assign({},f.meta||{},{exp:keepExp.slice(0,60)}); const s2=await gcall("hjmSave",FOLDER.id,f.name,JSON.stringify(r.obj),JSON.stringify(m2),JSON.stringify({forzar:true,base:r.modified||""})); if(s2&&s2.conflicto) continue; f.meta=m2; break; }catch(_){ break; } } }
+    const borrados=await trashExtras(extras);
+    window.__unifRes={exp:keepExp,n:twins.length,papelera:!!borrados,nodel:!!UNIFY_NODEL};
     UNIFY_LOG.unshift({ts:Date.now(),exp:keepExp,nombre:String(meta.nombre||""),n:twins.length,name:main.name}); UNIFY_LOG.length=Math.min(UNIFY_LOG.length,20);
     if(!opt.quiet) notify(`Se unificaron ${twins.length} archivos en el Exp. ${keepExp}.`,"ok",{ms:6000});
     try{ renderPP(); }catch(_){} return main.id;
@@ -21940,7 +21958,7 @@ function dupGroups(){ const g={}; DRIVE_FILES.forEach(f=>{ const k=expKey(fexp(f
 async function drawDup(){
   if(!$s("stDup")) return; const gs=dupGroups();
   const draw=()=>{ const h=$s("stDup"); if(!h) return; const gs2=dupGroups();
-    h.innerHTML=`<h3>Pacientes duplicados <small style="font-weight:500;color:#7B7E81">· ${gs2.length} expediente(s) con más de un archivo</small></h3>${gs2.length?`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:4px 0 6px"><button type="button" class="st-btn st-sm" data-dupall>Unificar todos ahora</button><span class="st-msg" style="margin:0">Se suman los registros de todos los archivos y se complementan los datos; si ambos tienen algo distinto, manda el más reciente. Los repetidos van a la papelera de Drive.</span></div>`:""}${gs2.length?gs2.map(g=>`<div class="st-card" style="margin-top:8px;padding:8px 10px"><b style="color:#353B40;font-size:12.5px">Exp. ${esc(fexp(g[0]))} · ${esc(String((g[0].meta&&g[0].meta.nombre)||""))}</b> ${canPerm("ver_archivo")?arB(fexp(g[0]),g[0].id):""}<table style="margin-top:4px"><thead><tr><th>Archivo</th><th>Última modificación</th><th>Peso</th><th>Modificó</th><th></th></tr></thead><tbody>${g.slice().sort((a,b)=>fileTime(b)-fileTime(a)).map(f=>{ const d=DET[f.id]; return `<tr><td style="text-align:left;word-break:break-all">${esc(f.name||"")}</td><td>${new Date(fileTime(f)).toLocaleString("es-MX",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).replace(/\//g,".").replace(",","")}</td><td>${d?(d.size?kb(d.size):"—"):"…"}</td><td>${esc((d&&d.ed)||(f.meta&&f.meta.ed)||"—")}</td><td>${eqBusy("d"+f.id)?'<button type="button" class="st-btn st-sm" disabled>En cola…</button>':`<button type="button" class="st-btn st-sm" data-ddel="${esc(f.id)}">Eliminar este</button>`}</td></tr>`; }).join("")}</tbody></table></div>`).join(""):'<div class="st-msg">No hay pacientes duplicados.</div>'}${gs2.length?'<div class="st-msg" style="margin-top:8px">La app los unifica sola al cargar la lista de pacientes (y al abrir o guardar a ese paciente). «Eliminar este» borra un archivo sin combinarlo: lo que solo estaba en él se pierde (queda en la papelera de Drive).</div>':""}${(typeof UNIFY_LOG!=="undefined"&&UNIFY_LOG.length)?`<div class="st-msg" style="margin-top:8px"><b>Unificados recientemente:</b> ${UNIFY_LOG.slice(0,6).map(x=>esc("Exp. "+x.exp+(x.nombre?" · "+x.nombre:"")+" ("+x.n+" archivos)")).join(" · ")}</div>`:""}<div class="st-msg" id="stDupMsg" aria-live="polite"></div>`;
+    h.innerHTML=`<h3>Pacientes duplicados <small style="font-weight:500;color:#7B7E81">· ${gs2.length} expediente(s) con más de un archivo</small></h3>${gs2.length?`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:4px 0 6px"><button type="button" class="st-btn st-sm" data-dupall>Unificar todos ahora</button><span class="st-msg" style="margin:0">Se suman los registros de todos los archivos y se complementan los datos; si ambos tienen algo distinto, manda el más reciente. Los repetidos van a la papelera de Drive.</span></div>`:""}${gs2.length?gs2.map(g=>`<div class="st-card" style="margin-top:8px;padding:8px 10px"><b style="color:#353B40;font-size:12.5px">Exp. ${esc(fexp(g[0]))} · ${esc(String((g[0].meta&&g[0].meta.nombre)||""))}</b> ${canPerm("ver_archivo")?arB(fexp(g[0]),g[0].id):""}<table style="margin-top:4px"><thead><tr><th>Archivo</th><th>Última modificación</th><th>Peso</th><th>Modificó</th><th></th></tr></thead><tbody>${g.slice().sort((a,b)=>fileTime(b)-fileTime(a)).map(f=>{ const d=DET[f.id]; return `<tr><td style="text-align:left;word-break:break-all">${esc(f.name||"")}</td><td>${new Date(fileTime(f)).toLocaleString("es-MX",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).replace(/\//g,".").replace(",","")}</td><td>${d?(d.size?kb(d.size):"—"):"…"}</td><td>${esc((d&&d.ed)||(f.meta&&f.meta.ed)||"—")}</td><td>${eqBusy("d"+f.id)?'<button type="button" class="st-btn st-sm" disabled>En cola…</button>':`<button type="button" class="st-btn st-sm" data-ddel="${esc(f.id)}">Eliminar este</button>`}</td></tr>`; }).join("")}</tbody></table></div>`).join(""):'<div class="st-msg">No hay pacientes duplicados.</div>'}${gs2.length?'<div class="st-msg" style="margin-top:8px">La app los unifica sola al cargar la lista de pacientes (y al abrir o guardar a ese paciente). «Eliminar este» borra un archivo sin combinarlo: lo que solo estaba en él se pierde (queda en la papelera de Drive).</div>':""}${(typeof UNIFY_LOG!=="undefined"&&UNIFY_LOG.length)?`<div class="st-msg" style="margin-top:8px"><b>Unificados recientemente:</b> ${UNIFY_LOG.slice(0,6).map(x=>esc("Exp. "+x.exp+(x.nombre?" · "+x.nombre:"")+" ("+x.n+" archivos)")).join(" · ")}</div>`:""}<div class="st-msg" id="stDupMsg" aria-live="polite"></div>`; try{ dupProbDraw(); }catch(_){}
     const ua=h.querySelector("[data-dupall]"); if(ua) ua.onclick=async()=>{ if(!isAdmin()) return; ua.disabled=true; ua.textContent="Unificando…"; const m=$s("stDupMsg"); if(m) m.textContent="Unificando duplicados…";
       try{ const r=await window.unificarDuplicadosAuto({force:true,silent:true,onTick:(i,t,f)=>{ const mm=$s("stDupMsg"); if(mm) mm.textContent="Unificando "+i+" de "+t+": Exp. "+fexp(f)+"…"; }}); draw(); const m2=$s("stDupMsg"); if(m2) m2.textContent=r.busy?"Ya se están unificando en segundo plano; espera unos segundos.":(r.n?"Listo: se unificaron "+r.n+" expediente(s) ("+r.arch+" archivos reunidos).":"No se pudo unificar ninguno ahora.")+(r.omit?" El paciente abierto en pantalla se unifica al guardarlo.":""); }
       catch(e){ const m2=$s("stDupMsg"); if(m2) m2.textContent="No se pudo unificar: "+friendly(e); ua.disabled=false; ua.textContent="Unificar todos ahora"; } };
@@ -21949,19 +21967,29 @@ async function drawDup(){
       const f=DRIVE_FILES.find(x=>x.id===b.dataset.ddel); if(!f) return;
       eqAdd("d"+f.id,"Eliminar duplicado Exp. "+fexp(f),async()=>{ await G("hjmBorrarDuplicado",f.id); DRIVE_FILES=DRIVE_FILES.filter(x=>x.id!==f.id); await syncRemote({borrados:[{ts:Date.now(),by:userName(),exp:fexp(f),nombre:"(duplicado) "+String((f.meta&&f.meta.nombre)||"")}]}); },()=>{ try{ renderPP(); }catch(_){} draw(); if($s("stPacTbl")) pacRows(); });
       draw(); }); };
-  draw(); dupProbDraw();
+  draw();
   const fs=gs.flat().filter(f=>!DET[f.id]); let i=0; const w=async()=>{ while(i<fs.length){ const f=fs[i++]; try{ await loadDet(f); }catch(_){ DET[f.id]={size:0,ed:"",edTs:0}; } draw(); } }; await Promise.all([w(),w(),w()]);
 }
+/* 15.43 · Posibles duplicados: el resultado ya no se borra al redibujar, confirmación clara dentro de la tarjeta y filas apiladas (sin tabla ni barra horizontal en pantalla angosta). */
+let DP_MSG="";
 function dupProbDraw(){
   const h=$s("stDup"); if(!h||typeof window.dupProbables!=="function") return; let box=h.querySelector("#stDupProb"); if(!box){ box=document.createElement("div"); box.id="stDupProb"; h.appendChild(box); }
-  const L=window.dupProbables(); if(!L.length){ box.innerHTML=""; return; } const adm=isAdmin();
-  box.innerHTML=`<h3 style="margin-top:14px">Posibles duplicados <small style="font-weight:500;color:#7B7E81">· ${L.length} · mismo nombre${L.some(x=>x.fn)?" y fecha de nacimiento":""} con expediente distinto</small></h3><div class="st-msg" style="margin:0 0 6px">No se unifican solos porque el expediente no coincide. «Sugerido» marca el expediente con el largo habitual y el que más aparece en los censos. Elige qué expediente se queda: se juntan todos los registros en ese archivo y el otro va a la papelera de Drive.</div>`+L.map((g,gi)=>`<div class="st-card" style="margin-top:8px;padding:8px 10px"><b style="font-size:12.5px">${esc(g.nom)}</b>${g.fn?` <small>· F. nac. ${esc(g.fn)}</small>`:""}<div class="st-scroll"><table class="st-act"><thead><tr><th>Expediente</th><th>Cama</th><th>Última modificación</th><th></th></tr></thead><tbody>${g.files.slice().sort((p,q)=>(q.id===g.sug)-(p.id===g.sug)).map(f=>`<tr><td class="nm">${esc(expOf(f)||"(sin expediente)")}${f.id===g.sug?' <small class="dp-sug" title="Tiene el largo habitual de los expedientes y es el que más aparece en los censos">sugerido</small>':""}</td><td>${esc((f.meta&&f.meta.cama)||"")}</td><td>${new Date(fileTime(f)).toLocaleString("es-MX",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).replace(/\//g,".").replace(",","")}</td><td>${adm&&expOf(f)?`<button type="button" class="st-btn st-sm" data-dpkeep="${gi}|${f.id}">Unificar en este expediente</button>`:""}</td></tr>`).join("")}</tbody></table></div>${adm?`<button type="button" class="st-btn st-sm" data-dpno="${gi}" style="margin-top:6px">No son la misma persona</button>`:""}</div>`).join("")+`<div class="st-msg" id="stDupProbMsg" aria-live="polite"></div>`;
-  box.querySelectorAll("[data-dpkeep]").forEach(b=>b.onclick=async()=>{ if(!isAdmin()) return; const [gi,id]=b.dataset.dpkeep.split("|"), g=L[+gi];
-    if(!b.dataset.ok){ b.dataset.ok="1"; b.textContent="¿Seguro? toca otra vez"; b.classList.add("st-danger"); setTimeout(()=>{ if(b.isConnected){ delete b.dataset.ok; b.textContent="Unificar en este expediente"; b.classList.remove("st-danger"); } },6000); return; }
-    b.disabled=true; const m=$s("stDupProbMsg"); if(m) m.textContent="Unificando…";
-    try{ await bg(()=>window.unificarConExp(g.files.map(f=>f.id),id,{quiet:true})); if(m) m.textContent="Listo: quedó un solo archivo."; }catch(e){ if(m) m.textContent="No se pudo unificar: "+friendly(e); }
-    dupProbDraw(); try{ drawDup(); }catch(_){} });
-  box.querySelectorAll("[data-dpno]").forEach(b=>b.onclick=()=>{ const g=L[+b.dataset.dpno]; try{ const a=JSON.parse(localStorage.getItem("hjm-dup-no")||"[]"); a.push(g.sig); localStorage.setItem("hjm-dup-no",JSON.stringify(a.slice(-200))); }catch(_){} dupProbDraw(); });
+  const L=window.dupProbables(), adm=isAdmin(), fd=f=>new Date(fileTime(f)).toLocaleString("es-MX",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).replace(/\//g,".").replace(",","");
+  const msg=DP_MSG?`<div class="dp-res" role="status">${DP_MSG}</div>`:"";
+  if(!L.length){ box.innerHTML=msg; return; }
+  box.innerHTML=`<h3 style="margin-top:14px">Posibles duplicados <small style="font-weight:500;color:#7B7E81">· ${L.length} · mismo nombre${L.some(x=>x.fn)?" y fecha de nacimiento":""} con expediente distinto</small></h3>${msg}<div class="st-msg" style="margin:0 0 6px">No se unifican solos porque el expediente no coincide. «Sugerido» marca el expediente con el largo habitual y el que más aparece en los censos. Elige qué expediente se queda: se juntan todos los registros en ese archivo y el otro va a la papelera de Drive (se puede recuperar desde ahí).</div>`+L.map((g,gi)=>`<div class="st-card dp-card" data-dpg="${gi}"><div class="dp-nom"><b>${esc(g.nom)}</b>${g.fn?` <small>· F. nac. ${esc(g.fn)}</small>`:""}</div>${g.files.slice().sort((p,q)=>(q.id===g.sug)-(p.id===g.sug)).map(f=>`<div class="dp-row"><div class="dp-info"><div class="dp-exp">Exp. <b>${esc(expOf(f)||"(sin expediente)")}</b>${f.id===g.sug?' <span class="dp-sug" title="Tiene el largo habitual de los expedientes y es el que más aparece en los censos">sugerido</span>':""}</div><div class="dp-sub">${(f.meta&&f.meta.cama)?"Cama "+esc(f.meta.cama)+" · ":""}Modificado ${fd(f)}</div></div>${adm&&expOf(f)?`<button type="button" class="st-btn st-sm dp-keep" data-dpkeep="${gi}|${esc(f.id)}">Unificar en este</button>`:""}</div>`).join("")}<div class="dp-conf" hidden></div>${adm?`<div class="dp-acts"><button type="button" class="st-btn st-sm" data-dpno="${gi}">No son la misma persona</button></div>`:""}</div>`).join("");
+  box.querySelectorAll("[data-dpkeep]").forEach(b=>b.onclick=()=>{ if(!isAdmin()) return; const [gi,id]=b.dataset.dpkeep.split("|"), g=L[+gi], card=b.closest(".dp-card"), cf=card.querySelector(".dp-conf");
+    const keep=g.files.find(f=>f.id===id), otros=g.files.filter(f=>f.id!==id).map(f=>expOf(f)||"(sin expediente)");
+    cf.hidden=false; cf.innerHTML=`<div>Todo quedará en el <b>Exp. ${esc(expOf(keep))}</b>. El archivo del Exp. ${esc(otros.join(", "))} se combina en él y luego va a la papelera de Drive.</div><div class="dp-cbtn"><button type="button" class="st-btn st-sm st-danger" data-dpsi>Sí, unificar</button><button type="button" class="st-btn st-sm" data-dpcancel>Cancelar</button></div>`;
+    cf.querySelector("[data-dpcancel]").onclick=()=>{ cf.hidden=true; cf.innerHTML=""; };
+    cf.querySelector("[data-dpsi]").onclick=async()=>{ card.querySelectorAll("button").forEach(x=>x.disabled=true); cf.innerHTML=`<div>Unificando en el Exp. ${esc(expOf(keep))}… no cierres la app.</div>`;
+      try{ window.__unifRes=null; await bg(()=>window.unificarConExp(g.files.map(f=>f.id),id,{quiet:true})); const r=window.__unifRes||{};
+        DP_MSG=`✓ ${esc(g.nom)}: quedó un solo paciente en el Exp. ${esc(expOf(keep))}.`+(r.papelera?" El archivo repetido está en la papelera de Drive.":" No se pudo mandar el archivo repetido a la papelera; ya tiene el mismo expediente y se quitará en la siguiente revisión.");
+        try{ notify(`Unificado en el Exp. ${expOf(keep)}.`,"ok",{ms:6000}); }catch(_){} }
+      catch(e){ DP_MSG=`No se pudo unificar ${esc(g.nom)}: ${esc(friendly(e))}`; try{ notify("No se pudo unificar: "+friendly(e),"warn",{ms:9000}); }catch(_){} }
+      try{ drawDup(); }catch(_){ dupProbDraw(); } };
+  });
+  box.querySelectorAll("[data-dpno]").forEach(b=>b.onclick=()=>{ const g=L[+b.dataset.dpno]; try{ const a=JSON.parse(localStorage.getItem("hjm-dup-no")||"[]"); a.push(g.sig); localStorage.setItem("hjm-dup-no",JSON.stringify(a.slice(-200))); }catch(_){} DP_MSG=""; dupProbDraw(); });
 }
 function renderPac(body){
  if(!accessRequire("ver_estadisticas"))return;
