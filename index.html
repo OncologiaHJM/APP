@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.32">
+<meta name="application-version" content="15.35">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3183,7 +3183,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.32 · Fecha de publicación: 18.12.26</div>
+  <div class="app-footer-version">Versión 15.35 · Fecha de publicación: 19.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -22754,7 +22754,7 @@ const BD_COLS=[
  ["fing","Fecha de ingreso",1,r=>bdD(r.ing),r=>bdK(r.ing)],
  ["fegr","Fecha de egreso",0,r=>bdD(r.egr),r=>bdK(r.egr)],
  ["fdef","Fecha de defunción",0,r=>bdD(r.def),r=>bdK(r.def)],
- ["ee","Expediente electrónico",1,r=>{ if(r.nk===null) return ""; const i=/i/.test(r.nk), h=/h/.test(r.nk); return i&&h?"Sí · Ingreso y Primera Vez":i?"Sí · Ingreso"+(r.ni?" "+bdD(r.ni):""):h?"Sí · Primera Vez":"No"; },r=>r.nk===null?"":(/i/.test(r.nk)?2:0)+(/h/.test(r.nk)?1:0)+(r.ni||"")]
+ ["ee","Expediente electrónico",1,r=>{ if(r.nk===null) return r.id?"":"No"; const i=/i/.test(r.nk), h=/h/.test(r.nk); return i&&h?"Sí · Ingreso y Primera Vez":i?"Sí · Ingreso"+(r.ni?" "+bdD(r.ni):""):h?"Sí · Primera Vez":"No"; },r=>r.nk===null?"":(/i/.test(r.nk)?2:0)+(/h/.test(r.nk)?1:0)+(r.ni||"")]
 ];
 const BD_PRESET={bas:BD_COLS.filter(c=>c[2]).map(c=>c[0]),tes:["ed","sex","dx","tipo","reg","eta","etf","tnm","hist","clin","sit","fing","fegr","fdef","ee"],all:BD_COLS.map(c=>c[0])};
 function bdColsOn(){ if(!BD.cols){ let s=null; try{ s=JSON.parse(LS.get("hjm-bd-cols")||"null"); }catch(_){} if(Array.isArray(s)&&s.some(k=>k==="ni"||k==="pv")) s=s.filter(k=>k!=="ni"&&k!=="pv").concat(["ee"]); BD.cols=new Set(Array.isArray(s)&&s.length?s:BD_PRESET.bas); } return BD.cols; }
@@ -22768,7 +22768,7 @@ function bdRows(){ const k=hjmDataSig(), src=oncRows(); if(BD.rows&&BD.rowsK===k
   BD.rowsK=k; BD.src=src; return BD.rows; }
 /* 15.25 · regla de Jaime: con «Ver pacientes pendientes de ingresar» activo (Técnico, Configuración), la Base de datos muestra «Cargar ingreso» en los pacientes de la búsqueda que no tienen Nota de Ingreso (también los que solo están en censos: se crean como en «censos sin archivo»). Mismo flujo y mismas llamadas de «Cargar ingreso»; nada nuevo al servidor ni a Gemini. */
 function bdIngOn(){ try{ return typeof pendingVisible==="function"&&pendingVisible()&&typeof window.__hjmIngresoDocPara==="function"&&canPerm("cargar_ingreso")&&canPerm("generar_gemini"); }catch(_){ return false; } }
-function bdPend(r){ return r.nk===null?!r.id:!/i/.test(r.nk); }
+function bdPend(r){ return r.nk===null?!r.id:!/[ih]/.test(r.nk); }   /* 15.35 · regla de Jaime: con Nota de Ingreso O Nota de Primera Vez ya no sale «Cargar ingreso» */
 let BD_CL={k:"",m:null};
 function bdCenLast(){ let C={}; try{ C=(window.__hjmStatsCensos&&window.__hjmStatsCensos())||{}; }catch(_){} const ks=Object.keys(C).filter(k=>C[k]&&Array.isArray(C[k].hx)).sort(), sig=ks.length+":"+(ks[ks.length-1]||"");
   if(BD_CL.k===sig&&BD_CL.m) return BD_CL.m; const m=new Map(); ks.forEach(k=>C[k].hx.forEach(h=>{ const e=njKey(String(h[0]||"").trim()); if(e) m.set(e,k); })); BD_CL={k:sig,m}; return m; }
@@ -22787,7 +22787,9 @@ function bdLlTs(id){ try{ const m=JSON.parse(LS.get("hjm-bd-llen")||"{}")||{}; r
 function bdLlSet(id,t){ try{ const m=bdLlTs(); m[id]=t; const ks=Object.keys(m); if(ks.length>1500) ks.slice(0,ks.length-1500).forEach(k=>delete m[k]); LS.set("hjm-bd-llen",JSON.stringify(m)); }catch(_){} }
 function bdIngSt(r){ try{ const st=window.__hjmIngColaSt?window.__hjmIngColaSt():null; return st&&r.exp?(st.get(expKey(r.exp))||""):""; }catch(_){ return ""; } }
 const BD_SPIN='<i class="bd-spin" aria-hidden="true"></i>';
-function bdLlBtn(r){ if(!r.id||r.nk==="") return ""; let ic=""; try{ ic=window.__gmIco?window.__gmIco():""; }catch(_){}
+function bdLlBtn(r){ let ic=""; try{ ic=window.__gmIco?window.__gmIco():""; }catch(_){}
+  /* 15.35 · regla de Jaime: «Llenado automático» y su fecha SIEMPRE se ven; lo que desaparece con Nota de Ingreso o Primera Vez es «Cargar ingreso». Si el paciente solo está en el censo (aún sin archivo) se ve desactivado hasta cargar su ingreso. */
+  if(!r.id) return `<span class="bd-llw"><button type="button" class="bd-llb" disabled title="Primero usa «Cargar ingreso»: el paciente aún no tiene archivo en la app">${ic}<span>Llenado automático</span></button><small class="bd-llt">Sin archivo aún</small></span>`;
   const ph=BD_LL.get(r.id)||"", ist=bdIngSt(r), ocup=ist==="cur"||ist==="fila", t=bdLlTs(r.id);
   return `<span class="bd-llw"><button type="button" class="bd-llb${ph?" bd-busy":""}" data-bd-llen="${esc(r.id)}" data-bd-exp="${esc(r.exp)}"${ph||ocup?" disabled":""}${ph?' aria-busy="true"':""} title="${ocup?"Espera a que termine «Cargar ingreso»":"Llena con Gemini los campos vacíos de la ficha y actualiza el Resumen (sin nombre, expediente ni fecha de nacimiento)"}">${ph?BD_SPIN:ic}<span>${esc(ph||"Llenado automático")}</span></button><small class="bd-llt" data-bd-llt="${esc(r.id)}">${t?"Últ. vez "+esc(t):"Sin usar aún"}</small></span>`; }
 function bdIngCell(r){ const ist=bdIngSt(r);
@@ -22866,7 +22868,7 @@ function bdSug(rows){ const cnt=new Map(), gc=new Map(); rows.forEach(r=>{ cnt.s
 function bdSelName(s){ if(s.startsWith("g:")){ const g=ONC.group[s.slice(2)]; return g?g.n:s; } const L=ONC.leaf[s]; return L?L.n:s; }
 function bdSelColor(s){ const g=ONC.group[s.startsWith("g:")?s.slice(2):(ONC.leaf[s]||{}).g]; return (g&&g.c)||"#9AA3AD"; }
 function bdLabel(){ const a=BD.sel.map(bdSelName).concat(BD.txt.map(t=>"«"+t+"»")); if(!BD.qOff&&ONC.nz(BD.q)) a.push("«"+String(BD.q).trim()+"»"); const F=BD.f, f=[];
-  const NT={sini:"sin Nota de Ingreso",i:"con Nota de Ingreso",h:"con Nota de Primera Vez",ih:"con expediente electrónico (Nota de Ingreso o de Primera Vez)",no:"sin expediente electrónico"};
+  const NT={sini:"sin Nota de Ingreso ni Primera Vez",i:"con Nota de Ingreso",h:"con Nota de Primera Vez",ih:"con expediente electrónico (Nota de Ingreso o de Primera Vez)",no:"sin expediente electrónico"};
   if(F.nota) f.push(NT[F.nota]); if(F.sit) f.push(BD_SIT[F.sit].toLowerCase()); if(F.clin) f.push(F.clin); if(F.ads) f.push(F.ads); if(F.stage) f.push(F.stage==="?"?"sin etapa":"etapa "+F.stage); if(F.sex) f.push(F.sex==="F"?"mujeres":"hombres");
   if(F.e0||F.e1) f.push("edad "+(F.e0||"0")+"–"+(F.e1||"…")); if(F.d0||F.d1) f.push("ingreso "+(F.d0||"…")+" a "+(F.d1||"hoy"));
   return {busca:a.join(" o "),filtros:f.join(" · ")}; }
@@ -22874,7 +22876,7 @@ function bdFCount(){ const F=BD.f; return Object.keys(BD_F0).filter(k=>!(k==="e1
 function bdOpts(list,cur,all){ return `<option value="">${all}</option>`+list.map(([v,l])=>`<option value="${esc(v)}"${v===cur?" selected":""}>${esc(l)}</option>`).join(""); }
 function bdFltHTML(rows){ const F=BD.f, uniq=a=>[...new Set(a.filter(Boolean))].sort((x,y)=>x.localeCompare(y,"es"));
   const cl=uniq(rows.map(r=>r.clin)), ad=uniq(rows.flatMap(r=>r.ads?r.ads.split(" / "):[]));
-  return `<label>Expediente electrónico<select data-bdf="nota">${bdOpts([["ih","Sí (Ingreso o Primera Vez)"],["i","Sí, con Nota de Ingreso"],["h","Sí, con Nota de Primera Vez"],["no","No"],["sini","Sin Nota de Ingreso"]],F.nota,"Todos")}</select></label>
+  return `<label>Expediente electrónico<select data-bdf="nota">${bdOpts([["ih","Sí (Ingreso o Primera Vez)"],["i","Sí, con Nota de Ingreso"],["h","Sí, con Nota de Primera Vez"],["no","No"],["sini","Sin Nota de Ingreso ni Primera Vez"]],F.nota,"Todos")}</select></label>
    <label>Situación<select data-bdf="sit">${bdOpts([["hosp","Hospitalizados"],["fuera","No hospitalizados"],["def","Defunción"]],F.sit,"Todos")}</select></label>
    <label>Clínica<select data-bdf="clin">${bdOpts(cl.map(x=>[x,x]),F.clin,"Todas")}</select></label>
    <label>Adscrito<select data-bdf="ads">${bdOpts(ad.map(x=>[x,x]),F.ads,"Todos")}</select></label>
@@ -22938,7 +22940,7 @@ function bdPaint(){ const tw=document.getElementById("bdTw"); if(!tw) return; co
   const cn=document.getElementById("bdCn"); if(cn) cn.textContent="("+bdColsVis().length+")";
   const src=document.getElementById("bdSrc"); if(src){ const all=bdRows(), sin=all.filter(r=>r.id&&!r.full).length; src.textContent=BD.prog||(sin?sin+" expediente"+(sin===1?"":"s")+" aún sin leer en este equipo: falta su edad y sexo":""); }
   { const pi=document.getElementById("bdPi"); if(pi){ const on=bdIngOn()&&!BD.anon, np=on?out.filter(bdPend).length:0, so=BD.f.nota==="sini";
-    pi.hidden=!on||(!np&&!so); if(!pi.hidden) pi.innerHTML=`<span><b>${np}</b> paciente${np===1?"":"s"} ${bdSearchOn()?"de esta búsqueda ":""}sin Nota de Ingreso. Usa «Cargar ingreso» en cada uno para pegar el link de su Google Doc.</span><button type="button" class="bd-b${so?" bd-pri":""}" data-bd-pend aria-pressed="${so}">${so?"Ver todos":"Ver solo pendientes"}</button>`; } }
+    pi.hidden=!on||(!np&&!so); if(!pi.hidden) pi.innerHTML=`<span><b>${np}</b> paciente${np===1?"":"s"} ${bdSearchOn()?"de esta búsqueda ":""}sin Nota de Ingreso ni de Primera Vez. Usa «Cargar ingreso» en cada uno para pegar el link de su Google Doc.</span><button type="button" class="bd-b${so?" bd-pri":""}" data-bd-pend aria-pressed="${so}">${so?"Ver todos":"Ver solo pendientes"}</button>`; } }
   const sc=tw.querySelector(".bd-sc"), x=sc?sc.scrollLeft:0; tw.innerHTML=bdTable(out); const sc2=tw.querySelector(".bd-sc"); if(sc2) sc2.scrollLeft=x;
   document.querySelectorAll("#bdCard .bd-acts>[data-bd-do]").forEach(b=>{ b.disabled=!out.length||(b.dataset.bdDo==="print"&&!canPerm("imprimir_bd")); });
   { const zp=document.getElementById("bdZp"); if(zp&&!BD_BUSY){ const fil=bdSearchOn()||bdFCount()>0, ids=out.filter(r=>r.id), nt=ids.filter(r=>r.nk&&/[ih]/.test(r.nk)).length, sin=out.length-ids.length;
