@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.39">
+<meta name="application-version" content="15.41">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3183,7 +3183,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.39 · Fecha de publicación: 19.12.26</div>
+  <div class="app-footer-version">Versión 15.41 · Fecha de publicación: 19.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -4033,6 +4033,15 @@ dialog.ing-doc .id-f.rev input,dialog.ing-doc .id-f.rev textarea{border-color:#d
 dialog.ing-doc .id-rev{color:#a86b00;opacity:1;font-weight:600}:where(html[data-theme="dark"]) dialog.ing-doc .id-rev:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){color:#E7CA97}
 dialog.ing-doc .id-note{margin:4px 0 8px;font-size:12.5px}
 dialog.ing-doc .id-note.warn{padding:8px 10px;border-radius:10px;background:rgba(208,138,0,.12)}
+dialog.ing-doc .id-exc{margin:4px 0 8px;font-size:12.5px;border-radius:10px;background:rgba(208,138,0,.10)}
+dialog.ing-doc .id-exc>summary{display:flex;align-items:center;gap:8px;padding:7px 10px;cursor:pointer;list-style:none}
+dialog.ing-doc .id-exc>summary::-webkit-details-marker{display:none}
+dialog.ing-doc .id-exc>summary>span{flex:1;min-width:0;line-height:1.35}
+dialog.ing-doc .id-exc>summary>b{flex:none;font-weight:600;text-decoration:underline;text-underline-offset:2px}
+dialog.ing-doc .id-exc[open]>summary>b{font-size:0}
+dialog.ing-doc .id-exc[open]>summary>b::after{content:"Ocultar";font-size:12.5px}
+dialog.ing-doc .id-exc-b{max-height:120px;overflow:auto;padding:0 10px 8px;line-height:1.45;overflow-wrap:anywhere}
+dialog.ing-doc .id-exc-b>div+div{margin-top:4px}
 dialog.ing-doc .id-av{font-size:12px;margin:6px 0}
 dialog.ing-doc .id-list{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow:auto}
 dialog.ing-doc .id-it{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:0;padding:6px 8px;border-radius:9px;border:1px solid var(--rd-line,#e3e8ef)}:where(html[data-theme="dark"]) dialog.ing-doc .id-it:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){border:1px solid var(--rd-line,#50565E)}
@@ -22903,7 +22912,8 @@ let BD_CL={k:"",m:null};
 function bdCenLast(){ let C={}; try{ C=(window.__hjmStatsCensos&&window.__hjmStatsCensos())||{}; }catch(_){} const ks=Object.keys(C).filter(k=>C[k]&&Array.isArray(C[k].hx)).sort(), sig=ks.length+":"+(ks[ks.length-1]||"");
   if(BD_CL.k===sig&&BD_CL.m) return BD_CL.m; const m=new Map(); ks.forEach(k=>C[k].hx.forEach(h=>{ const e=njKey(String(h[0]||"").trim()); if(e) m.set(e,k); })); BD_CL={k:sig,m}; return m; }
 function bdIngBtn(r){ let ic=""; try{ ic=window.__gmIco?window.__gmIco():""; }catch(_){}
-  const t=' title="Pega el link del Google Doc y carga la nota de ingreso e indicaciones de este paciente">'+ic+'<span>Cargar ingreso</span></button>';
+  /* 15.41 · regla de Jaime: el botón ya no desaparece; con Nota de Ingreso o de Primera Vez se llama «Cargar notas» (más notas e indicaciones), sin ellas «Cargar ingreso». Misma ventana y mismas llamadas. */
+  const lb=bdPend(r)?"Cargar ingreso":"Cargar notas", t=' title="'+(bdPend(r)?"Pega el link del Google Doc y carga la nota de ingreso e indicaciones de este paciente":"Pega el link del Google Doc y carga más notas e indicaciones de este paciente")+'">'+ic+'<span>'+lb+'</span></button>';
   if(r.id) return '<button type="button" class="bd-ingb" data-bd-ing="'+esc(r.id)+'"'+t;
   let k=""; try{ k=bdCenLast().get(njKey(r.exp))||""; }catch(_){} if(!k||!r.exp) return "";
   let bz=false; try{ bz=!!(window.__njBusy&&window.__njBusy.has(njKey(r.exp))); }catch(_){}
@@ -22923,7 +22933,6 @@ function bdLlBtn(r){ let ic=""; try{ ic=window.__gmIco?window.__gmIco():""; }cat
   const ph=BD_LL.get(r.id)||"", ist=bdIngSt(r), ocup=ist==="cur"||ist==="fila", t=bdLlTs(r.id);
   return `<span class="bd-llw"><button type="button" class="bd-llb${ph?" bd-busy":""}" data-bd-llen="${esc(r.id)}" data-bd-exp="${esc(r.exp)}"${ph||ocup?" disabled":""}${ph?' aria-busy="true"':""} title="${ocup?"Espera a que termine «Cargar ingreso»":"Llena con Gemini los campos vacíos de la ficha y actualiza el Resumen (sin nombre, expediente ni fecha de nacimiento)"}">${ph?BD_SPIN:ic}<span>${esc(ph||"Llenado automático")}</span></button><small class="bd-llt" data-bd-llt="${esc(r.id)}">${t?"Últ. vez "+esc(t):"Sin usar aún"}</small></span>`; }
 function bdIngCell(r){ const ist=bdIngSt(r);
-  if(ist==="ok") return `<span class="bd-pl bd-plok bd-ingok">✓ Notas cargadas</span>`;
   let h=bdIngBtn(r); if(!h) return "";
   if(ist==="cur"||ist==="fila") h=h.replace(/^<button type="button" class="bd-ingb/,'<button type="button" disabled aria-busy="true" class="bd-ingb bd-busy').replace(/<svg[\s\S]*?<\/svg>/,BD_SPIN).replace(/<span>[^<]*<\/span><\/button>$/,"<span>"+(ist==="cur"?"Cargando notas…":"En fila para cargar")+"</span></button>");
   return h; }
@@ -22965,7 +22974,7 @@ function bdCards(list,n,cols,ar,ing,act){ const sk=new Set(["nom","exp","ed","se
   return so+`<div class="bd-cards">`+list.slice(0,n).map((r,i)=>{ const meta=[has("exp")&&r.exp?"Exp. "+r.exp:"",has("ed")&&r.ed?r.ed+(/^\d+$/.test(String(r.ed))?" años":""):"",has("sex")&&r.sex?(r.sex==="F"?"Mujer":r.sex==="M"?"Hombre":r.sex):""].filter(Boolean);
     const kv=oth.map(c=>{ const v=String(c[3](r)||"").trim(); return v?`<div class="bd-kv"><i>${esc(c[1])}</i><span>${esc(v)}</span></div>`:""; }).join(""), cv=k=>{ const c=cols.find(x=>x[0]===k); return c?String(c[3](r)||"").trim():""; };
     const ee=cv("ee"), chips=[has("tipo")&&r.tN?`<span class="bd-pl"><i style="background:${esc(r.gc)}"></i>${esc(r.tN)}</span>`:"",cv("eta")?`<span class="bd-pl">Etapa ${esc(cv("eta"))}</span>`:"",cv("sit")?`<span class="bd-pl${r.sit==="hosp"?" bd-plh":r.sit==="def"?" bd-pld":""}">${esc(cv("sit"))}</span>`:"",ee?`<span class="bd-pl${/^Sí/.test(ee)?" bd-plok":" bd-plno"}">${/^Sí/.test(ee)?esc(ee.replace(/^Sí · /,"")):"Sin expediente electrónico"}</span>`:""].join("");
-    const ib=(ing&&bdPend(r)?bdIngCell(r):"")+(act?bdLlBtn(r):"");
+    const ib=(ing?bdIngCell(r):"")+(act?bdLlBtn(r):"");
     return `<article class="bd-cr${bdSinEE(r)?" bd-crno":""}"><div class="bd-ct"><span class="bd-ci">${i+1}</span><div class="bd-cnm">${has("nom")?`<b>${esc(r.nom||"Sin nombre")}</b>`:""}${meta.length?`<small class="bd-cmeta"><span>${esc(meta.join(" · "))}</span>${has("exp")?bdCpyBtn(r.exp):""}</small>`:""}</div>${(ar||bdAddOn())&&r.id?`<span class="bd-car">${bdAddOn()?bdAddBtn(r.id):""}${ar?arC(r.exp,r.id):""}</span>`:""}</div>${has("dx")&&r.dx?`<p class="bd-cdx">${esc(r.dx)}</p>`:""}${chips?`<div class="bd-pls">${chips}</div>`:""}${kv?`<div class="bd-cg">${kv}</div>`:""}${ib?`<div class="bd-cact">${ib}</div>`:""}</article>`; }).join("")+`</div>`; }
 function bdSearchOn(){ return BD.sel.length||BD.txt.length||(!BD.qOff&&ONC.nz(BD.q)); }
 function bdMatch(r){ const z=BD.qOff?"":ONC.nz(BD.q), tx=z?BD.txt.concat([z]):BD.txt; if(!BD.sel.length&&!tx.length) return true;
@@ -23061,7 +23070,7 @@ function bdTable(list){ const cols=bdColsVis(), ar=canPerm("ver_archivo")&&!BD.a
   const more=list.length>n?`<button type="button" class="bd-more" data-bd-more>Mostrar ${Math.min(100,list.length-n)} más (${n} de ${list.length})</button>`:"";
   BD.card=bdNarrow(); if(BD.card) return bdCards(list,n,cols,ar,ing,act)+more;
   const th=cols.map(c=>{ const s=BD.sort.k===c[0]; return `<th data-bd-sort="${c[0]}" aria-sort="${s?(BD.sort.d>0?"ascending":"descending"):"none"}" class="bd-c-${c[0]}">${esc(c[1])}${s?(BD.sort.d>0?" ▲":" ▼"):""}</th>`; }).join("");
-  const ac=ing||act, tr=list.slice(0,n).map((r,i)=>`<tr${bdSinEE(r)?' class="bd-trno"':""}>${ar||bdAddOn()?`<td class="bd-ar"><span class="bd-car">${r.id&&bdAddOn()?bdAddBtn(r.id):""}${r.id&&ar?arC(r.exp,r.id):""}</span></td>`:""}<td class="bd-i">${i+1}</td>${ac?`<td class="bd-ing"><div class="bd-acw">${ing&&bdPend(r)?bdIngCell(r):""}${act?bdLlBtn(r):""}</div></td>`:""}${cols.map(c=>`<td class="bd-c-${c[0]}">${c[0]==="exp"&&r.exp?`<span class="bd-expc">${esc(c[3](r))}${bdCpyBtn(r.exp)}</span>`:esc(c[3](r))}</td>`).join("")}</tr>`).join("");
+  const ac=ing||act, tr=list.slice(0,n).map((r,i)=>`<tr${bdSinEE(r)?' class="bd-trno"':""}>${ar||bdAddOn()?`<td class="bd-ar"><span class="bd-car">${r.id&&bdAddOn()?bdAddBtn(r.id):""}${r.id&&ar?arC(r.exp,r.id):""}</span></td>`:""}<td class="bd-i">${i+1}</td>${ac?`<td class="bd-ing"><div class="bd-acw">${ing?bdIngCell(r):""}${act?bdLlBtn(r):""}</div></td>`:""}${cols.map(c=>`<td class="bd-c-${c[0]}">${c[0]==="exp"&&r.exp?`<span class="bd-expc">${esc(c[3](r))}${bdCpyBtn(r.exp)}</span>`:esc(c[3](r))}</td>`).join("")}</tr>`).join("");
   return `<div class="bd-sc"><table class="bd-t"><thead><tr>${ar||bdAddOn()?'<th class="bd-ar"></th>':""}<th class="bd-i">#</th>${ac?'<th class="bd-ing">Acciones</th>':""}${th}</tr></thead><tbody>${tr}</tbody></table></div>`+more; }
 function bdPaint(){ const tw=document.getElementById("bdTw"); if(!tw) return; const {base,out}=bdList(), N=document.getElementById("bdN"), L=bdLabel();
   const hosp=out.filter(r=>r.sit==="hosp").length, ni=out.filter(r=>r.nk&&/i/.test(r.nk)).length, pv=out.filter(r=>r.nk&&/h/.test(r.nk)).length;
@@ -28355,13 +28364,14 @@ try{(function(){
   window.__hjmTipoNotaDe=(tipo,texto)=>TIPOS().includes(tNormal(tipo))?tNormal(tipo):tNormal(tipoDe(tipo)||tipoEnTexto(texto));
   function pintar(r){
     const docs=(S.docs&&S.docs.length)?S.docs:[{link:S.link,r}], varios=docs.length>1;
-    let h='', av=[], nN=0, nI=0, lista='';
+    let h='', av=[], nN=0, nI=0, lista='', exc=[];
     docs.forEach((dc,d)=>{ const rr=dc.r||{}, nt=rr.notas||[], ind=rr.indicaciones||[];
       nt.forEach(n=>{ if(n&&!TIPOS().includes(n.tipo)){ const t=window.__hjmTipoNotaDe(n.tipo,n.inicio); if(t) n.tipo=t; } });
       /* 13.96 · si la nota empieza con «FECHA 28.07.2026 HORA 07:00», esa fecha y hora mandan sobre la de la columna izquierda (evita fechas repetidas y duplicados falsos) */
       nt.forEach(n=>{ if(!n||n.__fx) return; n.__fx=1; const t0=String(n.inicio||'').replace(/<[^>]+>/g,' ').replace(/[*_]/g,'').slice(0,120), m=t0.match(/\bFECHA\b\s*:?\s*(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})/i); if(!m) return; const dd=('0'+m[1]).slice(-2), mm=('0'+m[2]).slice(-2), yy=m[3].slice(-2); if(+mm<1||+mm>12||+dd<1||+dd>31) return; n.fecha=dd+'.'+mm+'.'+yy; const h=t0.slice(m.index).match(/\bHORA\b\s*:?\s*(\d{1,2})[:.](\d{2})/i); if(h&&+h[1]<24) n.hora=('0'+h[1]).slice(-2)+':'+h[2]; });
       /* 13.96 · regla de Jaime: sin avisos de rutina; solo se avisa si el Doc no es del paciente, si se excluyó algo de otro paciente o si un link no se pudo leer */
-      (rr.avisos||[]).filter(a=>/otro paciente|excluy/i.test(a)).forEach(a=>av.push((varios?'Link '+(d+1)+': ':'')+a)); if(dc.error) av.push('Link '+(d+1)+': '+dc.error);
+      /* 15.40 · regla de Jaime: las notas excluidas de otros pacientes van en un aviso de una línea con «Ver detalle», para que la lista de notas quede a la vista */
+      (rr.avisos||[]).filter(a=>/otro paciente|excluy/i.test(a)).forEach(a=>{ const m=String(a).match(/Se excluyeron (\d+)[\s\S]*?\(expedientes? ([^)]*)\)/i); if(m) exc.push({d,n:+m[1],x:m[2].split(/\s*,\s*/).filter(Boolean)}); else av.push((varios?'Link '+(d+1)+': ':'')+a); }); if(dc.error) av.push('Link '+(d+1)+': '+dc.error);
       /* 13.93 · el Doc debe mencionar el nombre o el expediente del paciente (servidor 127); si no, sus renglones quedan sin marcar */
       const co=rr.coincide; dc.ajeno=!!(co&&(co.otro||!(co.exp||co.nombre)));
       if(dc.ajeno&&(nt.length||ind.length)) av.unshift((varios?'Link '+(d+1)+': ':'')+(co.otro?'el Doc trae otro expediente':'el Doc no menciona el nombre ni el expediente de '+(S.nombre||'este paciente'))+'. Sus notas quedan sin marcar; márcalas solo si estás seguro de que son de este paciente.');
@@ -28371,6 +28381,7 @@ try{(function(){
     /* 15.07 · regla de Jaime: si el Doc no trae Nota de Ingreso (ni Primera Vez), se dice claro qué sí trae, para no pensar que no se leyó (exp 1245210: solo evolución + indicaciones). Sin llamadas nuevas */
     try{ const todas=docs.flatMap(dc=>((dc.r||{}).notas||[])); if(!todas.some(n=>/^(?:Nota de Ingreso|Reingreso a piso|Nota de Primera Vez)$/.test(tNormal(n.tipo)))){ const qu=[], cnt={}; todas.forEach(n=>{ const t=tNormal(n.tipo)||'Nota sin tipo'; cnt[t]=(cnt[t]||[]).concat(n.fecha?[n.fecha]:[]); }); Object.keys(cnt).forEach(t=>qu.push(t+(cnt[t].length?' del '+[...new Set(cnt[t])].join(', '):''))); const ni=docs.reduce((a,dc)=>a+(((dc.r||{}).indicaciones||[]).length),0); if(ni) qu.push(ni===1?'indicaciones':ni+' indicaciones'); av.unshift((varios?'Estos Docs no traen':'Este Doc no trae')+' Nota de Ingreso'+(qu.length?': solo '+qu.join(' y ')+'.':'.')+' Para el ingreso pega el Doc del día en que ingresó.'); } }catch(_){}
     if(av.length) h+=`<div class="id-note warn">${av.map(a=>E(a)).join('<br>')}</div>`;
+    if(exc.length){ const tn=exc.reduce((a,x)=>a+x.n,0), tl=new Set(exc.map(x=>x.d)).size; h+=`<details class="id-exc"><summary><span>Se excluyeron ${tn} ${tn===1?'nota o indicación':'notas o indicaciones'} de otros pacientes${varios?' ('+tl+(tl===1?' link':' links')+')':''}</span><b>Ver detalle</b></summary><div class="id-exc-b">${exc.map(x=>`<div><strong>${varios?'Link '+(x.d+1)+' · ':''}${x.n} de ${x.x.length} expediente(s):</strong> ${E(x.x.join(', '))}</div>`).join('')}</div></details>`; }
     h+=`<div class="id-sec"><div class="id-h">Se encontraron ${nN} nota(s) y ${nI} indicación(es)${varios?' en '+docs.filter(x=>x.r).length+' links':''}</div><small style="margin:-4px 0 8px">Revisa el tipo y la fecha de cada una. Solo se cargan las marcadas.</small><div class="id-list">${lista}</div></div>`;
     const s2=$('idS2'); s2.innerHTML=h; s2.hidden=false; s2.querySelectorAll('.id-it').forEach(it=>{ const dc=docs[+(it.dataset.doc||0)]; if(dc&&dc.ajeno){ it.querySelector('[data-sel]').checked=false; it.classList.add('id-ajeno'); } }); s2.querySelectorAll('.id-it').forEach(revisar); contar();
   }
