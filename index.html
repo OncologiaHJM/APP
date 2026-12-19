@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.51">
+<meta name="application-version" content="15.53">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3183,7 +3183,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.51 · Fecha de publicación: 19.12.26</div>
+  <div class="app-footer-version">Versión 15.53 · Fecha de publicación: 19.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -18922,22 +18922,22 @@ try{(function(){
   function auto(t,k){ const a=document.getElementById("adjAuto"); if(!a) return; a.hidden=!t; a.className="adj-auto"+(k?" "+k:""); a.textContent=t||""; }
   function marcaFecha(){ const fe=dlg().querySelector("#adjFecha"); if(!S.tq.fecha){ fe.classList.add("rev"); fe.classList.remove("sug"); } }
   async function autoLee(){ const tk=++S.lt; if(!S.blob||S.edit) return; let O=null; try{ if(window.parent&&window.parent!==window&&window.parent.__hjmOcr) O=window.parent.__hjmOcr; }catch(_){} /* el Expediente corre en un iframe srcdoc donde el lector no resuelve sus rutas */ O=O||window.__hjmOcr; const SC=window.__hjmScan; if(!O||!SC||!SC.detectaDoc) return;
-    const hojas=S.pdf?[S.pdf.b]:S.pg.filter(p=>!p.warn).map(p=>p.b), mult=hojas.length>1, vivo=()=>tk===S.lt&&!S.edit; if(!S.whoOk) whoCard(null);
+    const hojas=S.pdf?[S.pdf.b]:S.pg.filter(p=>!p.warn).map(p=>p.b), mult=hojas.length>1, vivo=()=>tk===S.lt&&!S.edit; if(!S.whoOk) whoCard(null); let nomA=""; try{ const f0=S.pdf?(S.pdf.f0||S.pdf.f):(S.pg[0]&&(S.pg[0].f0||S.pg[0].f)); nomA=String(f0&&f0.name||""); }catch(_){}   /* 15.53 · el nombre del archivo también cuenta (BJ_1234-25.pdf) */
     auto(mult?"Leyendo la página 1…":"Leyendo el documento…","run");
     let texto="", g=null, rr=null, er=""; const tps=[]; S.ocrFull=null; let nLe=0, todoOk=true, corto=false;
     let pre=S.pre&&S.pre.ocr&&!S.pre.usado?S.pre.ocr:null;   /* 15.03 · regla de Jaime: el documento se lee UNA vez; se usa lo que ya leyó el OCR al identificar al paciente */
-    if(pre&&pre.parcial){ try{ const g0=SC.detectaDoc(String(pre.texto||""),{conf:pre.conf,fuente:pre.fuente}); if(!(g0&&g0.cod&&g0.fecha)) pre=null; }catch(_){ pre=null; } }   /* 15.32 · solo se leyó el encabezado y no bastó: se lee completo */
+    if(pre&&pre.parcial){ try{ const g0=SC.detectaDoc(String(pre.texto||""),{conf:pre.conf,fuente:pre.fuente,nombre:nomA}); if(!(g0&&g0.cod&&g0.fecha)) pre=null; }catch(_){ pre=null; } }   /* 15.32 · solo se leyó el encabezado y no bastó: se lee completo */
     let mem=null; if(!pre){ try{ let PG=null; try{ PG=window.parent&&window.parent!==window&&window.parent.__hjmPag; }catch(_){ PG=null; } PG=PG||window.__hjmPag;   /* 15.32 · regla de Jaime: lo que ya pasó por el OCR (al identificar o revisar las hojas) no se vuelve a leer */
         const ori=S.pdf?[S.pdf.f0||S.pdf.f]:S.pg.filter(p=>!p.warn).map(p=>p.f0||p.f), xs=[]; let ok=PG&&PG.textoDe&&ori.length>0;
         for(const f of ori.slice(0,3)){ if(!ok) break; const x=PG.textoDe(f,3); if(!x) ok=false; else xs.push(x); }
         if(ok&&xs.length&&xs.some(x=>x.texto.trim())){ mem={texto:xs.map(x=>x.texto).join("\n\n"),pags:[].concat(...xs.map(x=>x.pags)),conf:Math.min(...xs.map(x=>x.conf)),fuente:xs.some(x=>x.fuente==="ocr")?"ocr":"pdf",parcial:xs.some(x=>x.parcial)};
-          const g0=SC.detectaDoc(mem.texto,{conf:mem.conf,fuente:mem.fuente}); if(!mem.parcial||(g0&&g0.cod&&g0.fecha)) pre=mem; } }catch(_){ mem=null; } }
-    if(pre){ if(S.pre&&pre===S.pre.ocr) S.pre.usado=1; const tx=String(pre.texto||""); if(tx.trim()){ rr=pre; texto=tx; tps.push(...(Array.isArray(pre.pags)?pre.pags:[tx])); g=SC.detectaDoc(texto,{conf:pre.conf,fuente:pre.fuente}); } else er=String(pre.err||""); }
+          const g0=SC.detectaDoc(mem.texto,{conf:mem.conf,fuente:mem.fuente,nombre:nomA}); if(!mem.parcial||(g0&&g0.cod&&g0.fecha)) pre=mem; } }catch(_){ mem=null; } }
+    if(pre){ if(S.pre&&pre===S.pre.ocr) S.pre.usado=1; const tx=String(pre.texto||""); if(tx.trim()){ rr=pre; texto=tx; tps.push(...(Array.isArray(pre.pags)?pre.pags:[tx])); g=SC.detectaDoc(texto,{conf:pre.conf,fuente:pre.fuente,nombre:nomA}); } else er=String(pre.err||""); }
     for(let i=0;!pre&&i<Math.min(hojas.length,3);i++){
       let r=null; try{ r=await O.leer(hojas[i],{paginas:3,aviso:m=>{ if(vivo()) auto((mult?"Página "+(i+1)+" · ":"")+m,"run"); }}); }   /* 15.03 · de un PDF bastan las 3 primeras páginas para etiqueta y fecha */catch(e){ r=null; er=String(e&&e.message||e||""); }
       if(!vivo()) return;
       if(r){ nLe++; if(!r.ok) todoOk=false; if((r.motivos||[]).some(m=>/solo se leyeron/.test(m))) corto=true; }
-      if(r&&String(r.texto||"").trim()){ rr=r; tps.push(...(Array.isArray(r.pags)?r.pags:[r.texto])); texto+=(texto?"\n\n":"")+r.texto; g=SC.detectaDoc(texto,{conf:r.conf,fuente:r.fuente}); if(g.cod&&g.fecha) break; } }
+      if(r&&String(r.texto||"").trim()){ rr=r; tps.push(...(Array.isArray(r.pags)?r.pags:[r.texto])); texto+=(texto?"\n\n":"")+r.texto; g=SC.detectaDoc(texto,{conf:r.conf,fuente:r.fuente,nombre:nomA}); if(g.cod&&g.fecha) break; } }
     if(!pre&&!corto&&nLe&&nLe===hojas.length&&hojas.length===(S.pdf?1:S.pg.length)&&texto.trim()) S.ocrFull={texto,ok:todoOk,bs:hojas.slice()};   /* 15.49 · se leyó TODO el documento: se guarda con el archivo y no se vuelve a leer */
     if(!vivo()) return;
     S.tx=tps.map(FX.firma).filter(Boolean).slice(0,40); if(!S.dupOk&&!S.dup){ const m=dupTx(); if(m) dupCard(m,"antes"); }   /* 15.30 */
@@ -19972,13 +19972,18 @@ try{(function(){
     let m; const r1=/(?<![\d.\/-])(\d{1,2})\s?[.\/-]\s?(\d{1,2})\s?[.\/-]\s?(\d{4}|\d{2})(?![\d])/g; while((m=r1.exec(tx))) ok(m[1],m[2],m[3],m.index,m[0].length);
     const r2=/(?<!\d)(\d{1,2})\s*(?:de\s+|[.\/-]\s*)?(ene|feb|mar|abr|may|jun|jul|ago|sep|set|oct|nov|dic)[a-záéíóú]*\.?\s*(?:de\s+|del\s+|[.\/-]\s*)?(\d{4}|\d{2})(?!\d)/gi; while((m=r2.exec(tx))) ok(m[1],MES[m[2].toLowerCase()],m[3],m.index,m[0].length);
     return out; }
-  function detectaDoc(texto,o){ o=o||{}; const tx=String(texto||''), low=tx.toLowerCase(), top=low.slice(0,450), res={cod:'',fecha:'',fuenteFecha:'',nota:'',pista:'',dudaFecha:false};
+  function detectaDoc(texto,o){ o=o||{}; const tx=String(texto||''), low=tx.toLowerCase().replace(/servicio(?:\s+(?:solicitante|de procedencia|que solicita|tratante|de origen))?\s*:\s*[^\n:]{0,30}/g,'servicio: '), top=low.slice(0,450), res={cod:'',fecha:'',fuenteFecha:'',nota:'',pista:'',dudaFecha:false};
     if(tx.replace(/\s/g,'').length<25) return res;
     /* número de patología del hospital: BJ 1234-25 / CJ-123/26 */
     const reN=/\b([BC])\s?J\s*[-:#.]?\s*(\d{2,6})\s*[-\/–—]\s*(\d{2,4})\b/gi, nms=[...tx.matchAll(reN)], nm=nms.find(x=>/n[uú]m(ero)?\.?\s*$|no\.?\s*$/i.test(tx.slice(Math.max(0,x.index-14),x.index)))||nms.find(x=>!/(ver|v[eé]ase|previa)\s*$/i.test(tx.slice(Math.max(0,x.index-10),x.index)))||null; let pc=nm?nm[1].toUpperCase()+'J':''; let yN=nm?nm[3]:''; if(nm) res.nota=pc+' '+nm[2].replace(/^0+(?=\d{3})/,'')+'-'+nm[3];
     else { const n2=/n[uú]m(?:ero)?\.?\s*([bc])\s?j\s*[:#.]?\s*(\d{3,6})(\d{2})\b/i.exec(tx); /* el OCR a veces se come el guion: «NUMERO BJ: 0195924» */
       if(n2){ pc=n2[1].toUpperCase()+'J'; yN=n2[3]; res.nota=pc+' '+n2[2].replace(/^0+(?=\d{3})/,'')+'-'+n2[3]; }
-      else { const n3=/n[uú]m(?:ero)?\.?\s*([bc])\s?j\b/i.exec(tx); if(n3) pc=n3[1].toUpperCase()+'J'; } }
+      else { const n4=/m[eé]ro\s*[.:#]?\s*([bc8])\s*[,.•·:#]?\s*j?\s*[,.•·:#\-]*\s*(\d{3,6})\s*[-\/–—]\s*(\d{2})(?!\d)/i.exec(tx); /* 15.53 · el OCR destroza «NÚMERO BJ: 1234-25» → «JMERO 8, • 1234-25» */
+        if(n4){ pc=(n4[1]==='8'?'B':n4[1].toUpperCase())+'J'; yN=n4[3]; res.nota=pc+' '+n4[2].replace(/^0+(?=\d{3})/,'')+'-'+n4[3]; }
+        else { const n3=/n[uú]m(?:ero)?\.?\s*([bc])\s?j\b/i.exec(tx); if(n3) pc=n3[1].toUpperCase()+'J'; } } }
+    /* 15.53 · regla de Jaime: el nombre del archivo «BJ_1234-25.pdf» / «CJ 123-26» ya dice qué es */
+    const nmA=/(?:^|[^a-z0-9])([bc])\s?j[\s_.\-#]*(\d{2,6})[\s_.\-\/]+(\d{2,4})(?!\d)/i.exec(String(o.nombre||'')); let porNom=false;
+    if(nmA){ const pA=nmA[1].toUpperCase()+'J'; if(!pc||pc===pA){ porNom=true; if(!pc){ pc=pA; yN=nmA[3]; res.nota=pc+' '+nmA[2].replace(/^0+(?=\d{3})/,'')+'-'+nmA[3]; } } }
     const R=[['PETCT',/\bpet\s*[-\/]?\s*(ct|tc)\b|emisi[oó]n de positrones|\b18\s*f?\s*-?\s*fdg\b|\bfdg\b|suv\s*m[aá]x/g],
       ['GAMMA',/gammagra(ma|f[ií]a)|centellogra|rastreo [oó]seo|\bmdp\b|tecnecio/g],
       ['TAC',/tomograf[ií]a|\btac\b|\bangio\s*tc\b|\btc\b|hounsfield|\buh\b/g],
@@ -19991,15 +19996,16 @@ try{(function(){
       ['LAB',/biometr[ií]a hem|qu[ií]mica sangu|hemoglobina|leucocitos|plaquetas|creatinina|\bglucosa\b|electrolitos|protrombina|\bttpa?\b|\binr\b|\bbun\b|hematocrito|bilirrubina/g],
       ['IHQ',/inmunohistoqu|\bihq\b|\bki\s*-?\s*67\b|receptores? (de )?(estr[oó]genos?|progesterona)|\bher\s*-?\s*2\b|\bck\s*\d|\bp53\b|\bcd\s?\d{1,3}\b/g],
       ['LAM',/revisi[oó]n de laminillas|laminillas|bloques? de parafina/g],
-      ['PAT',/biopsia|histopatol|anatom[ií]a patol[oó]gica|patolog[ií]a quir|diagn[oó]stico histol|descripci[oó]n (macro|micro)sc[oó]pica|pieza quir[uú]rgica|patol[oó]go/g]];
+      ['PAT',/biopsia|histopatol|anatom[ií]a patol[oó]gica|patolog[ií]a quir|diagn[oó]stico histol|descripci[oó]n (macro|micro)sc[oó]pica|macrosc[oó]pic|microsc[oó]pic|pieza quir[uú]rgica|patol[oó]go|bloques? de parafina|fragmentos? de tejido/g]];
     const sc={}; R.forEach(([c,re])=>{ const n=Math.min(5,(low.match(re)||[]).length); re.lastIndex=0; const t=re.test(top); re.lastIndex=0; sc[c]=n+(t?3:0); });
     if(sc.LAB>0&&(low.match(R[9][1])||[]).length<3) sc.LAB=0; /* laboratorios: al menos 3 analitos */
+    const fmtPat=/fecha\s*(de\s*)?solicit/.test(low)&&/fecha\s*(de\s*|e\s*)?recep/.test(low)&&/diagn[oó]stico/.test(low)&&(!!pc||/fragment|tejid|macr|microsc|etiquetad|patol|laminill|parafin/.test(low)); if(fmtPat) sc.PAT+=3; /* 15.53 · formato del reporte de patología del hospital: solicitud + recepción + diagnóstico */
     if(sc.PETCT>=3) sc.TAC=0; /* el PET-CT también dice tomografía */
     if(sc.MASTO>=3&&sc.USG<sc.MASTO) sc.USG=0;
     let cod='';
     if(/inmunohistoqu|\bihq\b/.test(top)&&sc.IHQ>=4) cod='IHQ';
     else if(/revisi[oó]n de laminillas/.test(low)) cod='LAM';
-    else if(pc&&(sc.PAT>=1||sc.IHQ>=1||/\b[bc]\s?j\b/.test(top))) cod=pc;
+    else if(pc&&(sc.PAT>=1||sc.IHQ>=1||/\b[bc]\s?j\b/.test(top)||porNom||fmtPat)) cod=pc;
     else { const ord=Object.keys(sc).filter(c=>c!=='PAT'&&c!=='IHQ'&&c!=='LAM').sort((a,b)=>sc[b]-sc[a]); const a=ord[0], b=ord[1];
       const pat=Math.max(sc.PAT,sc.IHQ);
       if(sc[a]>=3&&sc[a]>=1.5*Math.max(sc[b]||0,pat)) cod=a;
@@ -20038,7 +20044,7 @@ try{(function(){
       const m=/^\s*(\d{1,2})\s*(?:de\s+|[.\/-]\s*)(\d{1,2}|ene|feb|mar|abr|may|jun|jul|ago|sep|set|oct|nov|dic)[a-záéíóú]*\.?\s*(?:de\s+|del\s+|[.\/-]\s*)\S{1,4}/i.exec(z);
       if(!m) return null; const mes=/^\d/.test(m[2])?+m[2]:MES[m[2].toLowerCase().slice(0,3)]; return mes?mk(+m[1],mes,Y,true):null; };
     const busca=re=>{ const hs=[]; let m; while((m=re.exec(tx))){ const sn=tx.slice(m.index+m[0].length,m.index+m[0].length+34).split(/\n/)[0]; const r=lee(sn); if(r) hs.push(Object.assign(r,{i:m.index})); } return hs.find(h=>h.i>=i0-300)||hs[0]||null; };
-    return {sol:busca(/(?:fecha\s*(?:de\s*(?:la\s*)?)?solicitud|f\.?\s*(?:de\s*)?solicitud|solicitad[oa](?:\s+el)?)\s*[:.\-]?\s*/gi),
+    return {sol:busca(/(?:fecha\s*(?:de\s*(?:la\s*)?)?solicit[a-z]{0,3}(?:\s[a-z](?![a-z]))?|f\.?\s*(?:de\s*)?solicitud|solicitad[oa](?:\s+el)?)\s*[:.\-]?\s*/gi),
       rec:busca(/(?:fecha\s*(?:de\s*)?recepci[oó]n|f\.?\s*(?:de\s*)?recepci[oó]n|recibid[oa](?:\s+el)?)\s*[:.\-]?\s*/gi)}; }
   window.__hjmScan={revisar,lote,esImg,esHeic,aJpeg,detectaDoc,_t:{detecta,warp,realza,prepara,aArchivo}};
 })();
