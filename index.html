@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.38">
+<meta name="application-version" content="15.39">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3183,7 +3183,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.38 · Fecha de publicación: 19.12.26</div>
+  <div class="app-footer-version">Versión 15.39 · Fecha de publicación: 19.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -18819,6 +18819,7 @@ try{(function(){
         if(S.pg.length>=MAXP){ errs.push("Máximo "+MAXP+" páginas por estudio."); break; }
         let r; try{ r=await prepara1(f,i+1,n,au); }catch(e){ r={err:"«"+(f.name||"archivo")+"»: "+String(e&&e.message||e)}; }
         if(pk!==S.pk) return; if(r.err){ errs.push(r.err); continue; } if(r.auto) au=r.auto;
+        if(r.pdf&&r.b.size>MAX){ errs.push("«"+(f.name||"PDF")+"» pesa "+kb(r.b.size)+" aun optimizado (máximo 15 MB): divídelo en dos PDF y súbelos por separado."); continue; }
         if(r.pdf){ if(S.pg.length||n>1){ errs.push("«"+(f.name||"PDF")+"» es PDF: un PDF se sube solo, ya trae sus páginas. Para juntar hojas usa fotos."); continue; } S.pdf=r; add++; break; }
         if(r.b.size>MAX){ errs.push("«"+(f.name||"foto")+"» pesa "+kb(r.b.size)+": el máximo es 15 MB."); continue; }
         if(r.warn&&(S.pg.length||n>1)){ errs.push("«"+(f.name||"foto")+"»: "+r.warn+". No se puede juntar con otras hojas; tómala en JPG."); continue; }
@@ -18940,14 +18941,16 @@ try{(function(){
   async function aPdf(bs){ const ims=[]; for(const b of bs) ims.push(await jpgDe(b)); return armaPdf(ims); }
   /* 15.01 · regla de Jaime: un PDF que se sube a Expediente físico se comprime en el navegador (sin servidor ni IA): cada página se vuelve a dibujar a ~170 ppp (lado largo máx. 2200 px, igual que las fotos) en JPEG 0.8 a color. Solo se usa si pesa al menos 30 % menos. Se deja tal cual: menos de 600 KB, más de 40 páginas, protegido, o con texto digital (pesando menos de 4 MB) para no volver imagen el texto. */
   async function comprimePdf(f){ if(!f||f.size<600*1024) return f; let O=null; try{ if(window.parent&&window.parent!==window&&window.parent.__hjmOcr) O=window.parent.__hjmOcr; }catch(_){} O=O||window.__hjmOcr; if(!O||!O.pdfjs) return f;
-    let doc=null; try{ auto("Optimizando el PDF para que pese menos…","run"); const L=await O.pdfjs(); doc=await L.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise; const n=doc.numPages; if(!n||n>40) return f;
-      if(f.size<4*1048576){ let tx=0; const m=Math.min(3,n); for(let i=1;i<=m;i++){ try{ const tc=await (await doc.getPage(i)).getTextContent(); tx+=tc.items.reduce((a,it)=>a+String(it.str||"").replace(/\s/g,"").length,0); }catch(_){} } if(tx>=150*m) return f; }
-      const ims=[]; let tot=0;
-      for(let i=1;i<=n;i++){ auto("Optimizando el PDF para que pese menos… página "+i+" de "+n,"run"); const pg=await doc.getPage(i), v=pg.getViewport({scale:1}), k=Math.min(170/72,2200/Math.max(v.width,v.height)), vp=pg.getViewport({scale:k});
+    let doc=null; try{ auto("Optimizando el PDF para que pese menos…","run"); const L=await O.pdfjs(); doc=await L.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise; const n=doc.numPages, big=f.size>MAX; if(!n||n>(big?150:40)) return f;   /* 15.39 · un PDF de más de 15 MB se baja de calidad por pasos hasta que quepa */
+      if(!big&&f.size<4*1048576){ let tx=0; const m=Math.min(3,n); for(let i=1;i<=m;i++){ try{ const tc=await (await doc.getPage(i)).getTextContent(); tx+=tc.items.reduce((a,it)=>a+String(it.str||"").replace(/\s/g,"").length,0); }catch(_){} } if(tx>=150*m) return f; }
+      const PAS=big?[[170,2200,.8],[130,1700,.65],[100,1300,.55]]:[[170,2200,.8]], lim=big?MAX*0.95:f.size*0.7;
+      for(let ps=0;ps<PAS.length;ps++){ const [dpi,px,q]=PAS[ps], ims=[]; let tot=0, sal=false;
+      for(let i=1;i<=n;i++){ auto("Optimizando el PDF para que pese menos… página "+i+" de "+n+(ps?" (paso "+(ps+1)+", más ligero)":""),"run"); const pg=await doc.getPage(i), v=pg.getViewport({scale:1}), k=Math.min(dpi/72,px/Math.max(v.width,v.height)), vp=pg.getViewport({scale:k});
         const c=document.createElement("canvas"); c.width=Math.round(vp.width); c.height=Math.round(vp.height); const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height);
-        await pg.render({canvasContext:x,viewport:vp}).promise; const b=await new Promise(ok=>c.toBlob(ok,"image/jpeg",.8)); const w=c.width, h=c.height; c.width=c.height=0; try{ pg.cleanup(); }catch(_){} if(!b) return f;
-        tot+=b.size; if(tot>f.size*0.7) return f; ims.push({w,h,u:new Uint8Array(await b.arrayBuffer()),pw:v.width,ph:v.height}); }
-      const out=armaPdf(ims); if(out.size>f.size*0.7) return f; try{ return new File([out],f.name||"documento.pdf",{type:"application/pdf"}); }catch(_){ out.name=f.name; return out; }
+        await pg.render({canvasContext:x,viewport:vp}).promise; const b=await new Promise(ok=>c.toBlob(ok,"image/jpeg",q)); const w=c.width, h=c.height; c.width=c.height=0; try{ pg.cleanup(); }catch(_){} if(!b) return f;
+        tot+=b.size; if(tot>lim){ sal=true; break; } ims.push({w,h,u:new Uint8Array(await b.arrayBuffer()),pw:v.width,ph:v.height}); }
+      if(sal) continue; const out=armaPdf(ims); if(out.size>lim) continue; try{ return new File([out],f.name||"documento.pdf",{type:"application/pdf"}); }catch(_){ out.name=f.name; return out; } }
+      return f;
     }catch(_){ return f; } finally{ try{ doc&&doc.destroy(); }catch(_){} auto(""); } }
   function armaPdf(ims){ const parts=[], offs=[]; let pos=0; const put=x=>{ const u=typeof x==="string"?new TextEncoder().encode(x):x; parts.push(u); pos+=u.length; };
     const n=ims.length, kids=[]; for(let i=0;i<n;i++) kids.push((3+i*3)+" 0 R");
@@ -18968,9 +18971,8 @@ try{(function(){
     const sv=(()=>{ try{ return parseInt(SRV_V,10)||0; }catch(_){ return 0; } })(); if(sv&&sv<179){ msg("Para traer archivos por link falta pegar en Apps Script el Codigo.gs 179. Avisa al Técnico."); return; }
     if(typeof window.hjmLongCall!=="function"){ msg("Sin conexión con el servidor."); return; }
     bt.disabled=true; const t0=bt.textContent; bt.textContent="Leyendo…"; msg("");
-    try{ const r=await window.hjmLongCall("hjmAdjDeLink",v); if(!r||!r.b64) throw new Error("el servidor aún no tiene esta función (Codigo.gs 179)");
-      const bin=atob(r.b64), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
-      inp.value=""; await agregar([new File([u],r.nombre||"archivo",{type:r.mime||""})]); }
+    try{ const fl=await window.__hjmDeLink(v,(i,n)=>{ bt.textContent=n?"Leyendo "+i+" de "+n+"…":"Leyendo…"; if(i===1) auto("El archivo es grande: se trae por partes y luego se optimiza para subirlo.","run"); }); auto("");
+      inp.value=""; await agregar([fl]); }
     catch(e){ msg("No se pudo traer el link: "+String(e&&e.message||e)); }
     finally{ bt.disabled=false; bt.textContent=t0; } }
   function abrir(){ if(!KEEP) R=null; S.pre=null; if(!can("editar_documentos")){ notify("Tu usuario no tiene permiso para agregar documentos al expediente.","warn"); return; }
@@ -26319,6 +26321,13 @@ try{(function(){
     }
     throw new Error(last||"se perdió la conexión con el servidor");
   };
+  /* 15.39 · regla de Jaime: link de Drive de más de 15 MB → el servidor (Codigo.gs 192) lo manda en partes de 6 MB y aquí se une; después se optimiza para subirlo */
+  window.__hjmDeLink=async function(v,av){ const dec=s=>{ const bin=atob(s), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return u; };
+    let r0=null; try{ r0=await window.hjmLongCall("hjmAdjDeLink",v); }catch(e){ if(!e||e.code!=="adjgrande") throw e; if(av) av(1,0); r0=await window.hjmLongCall("hjmAdjDeLink",{link:v,partes:1,parte:0}); }
+    if(!r0||!r0.b64) throw new Error("el servidor no devolvió el archivo");
+    const n=Math.max(1,r0.partes|0), ps=[dec(r0.b64)];
+    for(let i=1;i<n;i++){ if(av) av(i+1,n); const r=await window.hjmLongCall("hjmAdjDeLink",{link:v,partes:1,parte:i}); if(!r||!r.b64||r.parte!==i) throw new Error("se cortó al traer la parte "+(i+1)+" de "+n); ps.push(dec(r.b64)); }
+    return new File(ps,r0.nombre||"archivo",{type:r0.mime||""}); };
   try{ if(window.__hjmChildFormat&&window.parent!==window&&window.parent.hjmJob){ window.hjmJob=window.parent.hjmJob; return; } }catch(_){}
   const E=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const DRV='<svg viewBox="0 0 87.3 78"><path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/><path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0-1.2 4.5h27.5z" fill="#00ac47"/><path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335"/><path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/><path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/><path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/></svg>';
@@ -29185,9 +29194,8 @@ try{(function(){
     if(!/drive\.google|docs\.google|^[\w-]{25,}$/.test(v)){ m.textContent='Pega el link de Drive del PDF o la foto.'; return; }
     if(typeof window.hjmLongCall!=='function'){ m.textContent='Sin conexión con el servidor.'; return; }
     bt.disabled=true; bt.textContent='Leyendo…'; m.textContent='';
-    try{ const r=await window.hjmLongCall('hjmAdjDeLink',v); if(!r||!r.b64) throw new Error('el servidor no devolvió el archivo');
-      const bin=atob(r.b64), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
-      inp.value=''; await agregar([new File([u],r.nombre||'archivo',{type:r.mime||''})]); }
+    try{ const fl=await window.__hjmDeLink(v,(i,n)=>{ bt.textContent=n?'Leyendo '+i+' de '+n+'…':'Leyendo…'; if(i===1) m.textContent='El archivo es grande: se trae por partes y luego se optimiza para subirlo al archivo clínico.'; }); m.textContent='';
+      inp.value=''; await agregar([fl]); }
     catch(e){ m.textContent='No se pudo traer el link: '+String(e&&e.message||e); }
     finally{ bt.disabled=false; bt.textContent='Leer'; } }
   /* Pasa a «Agregar a Expediente» del Archivo clínico.
