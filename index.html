@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.46">
+<meta name="application-version" content="15.48">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3183,7 +3183,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.46 · Fecha de publicación: 19.12.26</div>
+  <div class="app-footer-version">Versión 15.48 · Fecha de publicación: 19.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -23122,11 +23122,21 @@ const BD_COLS=[
 const BD_PRESET={bas:BD_COLS.filter(c=>c[2]).map(c=>c[0]),tes:["ed","sex","dx","tipo","reg","eta","etf","tnm","hist","clin","sit","fing","fegr","fdef","ee"],all:BD_COLS.map(c=>c[0])};
 function bdColsOn(){ if(!BD.cols){ let s=null; try{ s=JSON.parse(LS.get("hjm-bd-cols")||"null"); }catch(_){} if(Array.isArray(s)&&s.some(k=>k==="ni"||k==="pv")) s=s.filter(k=>k!=="ni"&&k!=="pv").concat(["ee"]); BD.cols=new Set(Array.isArray(s)&&s.length?s:BD_PRESET.bas); } return BD.cols; }
 function bdColsVis(){ const on=bdColsOn(), ia=canPerm("ver_dx_ia"); return BD_COLS.filter(c=>on.has(c[0])&&!(c[5]==="dxia"&&!ia)&&!(c[5]==="pii"&&BD.anon)); }
+/* 15.48 · regla de Jaime: al terminar «Cargar ingreso»/«Cargar notas» con Nota de Ingreso o de Primera Vez, la marca nk se pone al día en ese momento (sin llamadas) para que el botón cambie a «Cargar notas» sin salir de la vista. Vale 30 min o hasta que la lista del servidor ya traiga la marca. */
+const BD_NKL=new Map();
+function bdNkL(id){ const o=id&&BD_NKL.get(id); if(!o) return null; if(Date.now()-o.t>1800000){ BD_NKL.delete(id); return null; } return o; }
+function bdNkMix(id,nk){ const o=bdNkL(id), s=typeof nk==="string"?nk:null; if(!o) return s; let k=s||""; for(const c of o.k) if(k.indexOf(c)<0) k+=c; return k; }
+function bdNiMix(id,ni){ const o=bdNkL(id), s=typeof ni==="string"?ni:""; return o&&o.ni>s?o.ni:s; }
+window.__hjmNkLocal=function(id,exp,k,ni){ try{ k=String(k||""); ni=String(ni||""); if(!k) return; let ek=""; try{ ek=exp?expKey(String(exp).trim()):""; }catch(_){}
+  const ids=new Set(id?[id]:[]); (DRIVE_FILES||[]).forEach(f=>{ try{ if(f&&ek&&expKey(String(expOf(f)||"").trim())===ek) ids.add(f.id); }catch(_){} });
+  ids.forEach(x=>{ const o=BD_NKL.get(x)||{k:"",ni:""}; for(const c of k) if(o.k.indexOf(c)<0) o.k+=c; if(ni>o.ni) o.ni=ni; o.t=Date.now(); BD_NKL.set(x,o); });
+  (DRIVE_FILES||[]).forEach(f=>{ if(!f||!ids.has(f.id)) return; const m=f.meta=f.meta||{}; m.nk=bdNkMix(f.id,m.nk); if(/i/.test(k)) m.ni=bdNiMix(f.id,m.ni); });
+  BD.rows=null; const tw=document.getElementById("bdTw"); if(tw&&tw.isConnected) bdPaint(); }catch(_){} };
 function bdRows(){ const k=hjmDataSig(), src=oncRows(); if(BD.rows&&BD.rowsK===k&&BD.src===src) return BD.rows;
   const fm=new Map(); uniqueFiles(DRIVE_FILES).forEach(f=>fm.set(f.id,f));
   BD.rows=src.map(r=>{ const f=r.id?fm.get(r.id):null, m=(f&&f.meta)||{}, c=r.id&&PCACHE[r.id]&&PCACHE[r.id].ok?PCACHE[r.id]:null, cls=r.cls||{}, g=ONC.group[cls.g]||{}, L=ONC.leaf[cls.t];
     return {id:r.id||"",exp:String(r.exp||""),nom:String(r.nom||""),ed:r.ed||"",edn:r.edn,sex:r.sex||"",dx:String(r.dx||""),t:cls.t||"",g:cls.g||"",gN:g.n||"",gc:g.c||"#9AA3AD",tN:L?L.n:"Sin clasificar",stage:cls.stage||"",stageF:cls.stageFull||cls.stage||"",tnm:cls.tnm||"",hist:cls.hist||"",clin:String(r.clin||""),ads:String(r.ads||""),sit:r.sit||"",cen:!!r.cen,
-      nk:typeof m.nk==="string"?m.nk:null,ni:typeof m.ni==="string"?m.ni:"",cama:String(m.cama||"").trim(),ing:String((c&&c.ing)||m.ingreso||r._ing||"").trim(),egr:String(m.egr||"").trim(),def:String(m.def||"").trim(),res:c?String(c.res||""):"",cie:c?String(c.cie||""):"",fn:c?String(c.fn||""):"",full:!!c,
+      nk:bdNkMix(r.id,m.nk),ni:bdNiMix(r.id,m.ni),cama:String(m.cama||"").trim(),ing:String((c&&c.ing)||m.ingreso||r._ing||"").trim(),egr:String(m.egr||"").trim(),def:String(m.def||"").trim(),res:c?String(c.res||""):"",cie:c?String(c.cie||""):"",fn:c?String(c.fn||""):"",full:!!c,
       nomMal:!!r.nomMal,nomCen:!!r.nomCen,nomRaw:String(r.nomRaw||""),
       hay:String(r.hay||"")+" "+ONC.nz((r.ads||"")+" "+(r.clin||""))}; });
   BD.rowsK=k; BD.src=src; return BD.rows; }
@@ -28742,6 +28752,12 @@ try{(function(){
     say('Se cargaron '+partes.join(' y ')+' a '+(r.paciente||quien)+'.'+extra+llTxt+noEntr,((r.fallidos||[]).length||omitidas.length)?'warn':'ok',{ms:omitidas.length?15000:12000});
     try{ if(window.__hjmIngMark) window.__hjmIngMark(r.id||j.quick,r.notas&&j.ingOk?true:null); }catch(_){}
     try{ if(r.notas&&window.__hjmAuNotas) window.__hjmAuNotas(r.id||j.quick,j.envios); }catch(_){}   /* 14.56 · sin adscrito: el que firma las notas cargadas */
+    /* 15.48 · regla de Jaime: si se cargó una Nota de Ingreso o de Primera Vez, la marca nk del paciente se pone al día aquí mismo con los tipos que se mandaron (sin llamadas): Base de datos cambia «Cargar ingreso» por «Cargar notas» sin salir y volver a entrar */
+    try{ if(r.notas&&window.__hjmNkLocal){ let k='', ni=''; const nz=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase();
+      (j.envios||[]).forEach(o=>{ const A=(o&&o.ajustes&&o.ajustes.n)||{}; Object.keys(A).forEach(x=>{ const a=A[x]||{}, t=nz(a.tipo);
+        if(/INGRESO/.test(t)&&!/REINGRESO/.test(t)){ if(k.indexOf('i')<0) k+='i'; const m=/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2}|\d{4})$/.exec(String(a.fecha||'').trim()); if(m){ const v=String(m[3].length===2?2000+ +m[3]:+m[3])+String(m[2]).padStart(2,'0')+String(m[1]).padStart(2,'0'); if(v>ni) ni=v; } }
+        if(/HISTORIA CLINICA|RESUMEN SESION|PRIMERA VEZ/.test(t)&&k.indexOf('h')<0) k+='h'; }); });
+      if(k) window.__hjmNkLocal(r.id||j.quick,j.exp,k,ni); } }catch(_){}
     /* solo se vuelve a abrir si ese mismo paciente sigue a la vista y sin cambios por guardar; nunca se cambia de pantalla ni de paciente */
     let mismo=false; try{ const dt=$('datos'); let dirty=false; try{ dirty=!!DIRTY; }catch(_){} mismo=!!(dt&&dt.offsetParent!==null&&!dirty&&expKey(val('expediente'))===expKey(j.exp)); }catch(_){}
     if(mismo) recargar(r.id||j.quick); else Q.refrescar=true;
