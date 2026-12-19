@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.45">
+<meta name="application-version" content="15.46">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3183,7 +3183,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.45 · Fecha de publicación: 19.12.26</div>
+  <div class="app-footer-version">Versión 15.46 · Fecha de publicación: 19.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -14634,7 +14634,7 @@ function ppNoJsonList(){ let C={}; try{ C=(window.__hjmStatsCensos&&window.__hjm
   /* 14.06 · regla de Jaime: primero los hospitalizados más de 3 días en los últimos 6 meses de censos, por prioridad de diagnóstico (tumores mixtos: tubo digestivo, HPB, uro-oncología, sarcomas y melanoma; luego mama; luego ginecológicos; luego el resto); después todos los demás, del más reciente al más antiguo */
   const lim6=(()=>{ const d=new Date(lastK+"T12:00:00"); if(isNaN(d)) return ""; d.setMonth(d.getMonth()-6); return d.toISOString().slice(0,10); })();
   /* 14.24 · el mismo paciente con el expediente mal escrito en el censo (un dígito de más o de menos, nombre en otro orden) ya tiene archivo: no se ofrece crearlo otra vez */
-  try{ const FS=uniqueFiles(DRIVE_FILES||[]).map(f=>({e:String(expOf(f)||""),n:String((f.meta||{}).nombre||"")})).filter(x=>x.e&&x.n); [...M.keys()].forEach(k=>{ const x=M.get(k); if(FS.some(f=>cenExpCerca(f.e,x.e)&&cenNomSim(f.n,x.nom))) M.delete(k); }); }catch(_){}
+  try{ const FS=uniqueFiles(DRIVE_FILES||[]).map(f=>({e:String(expOf(f)||""),n:String((f.meta||{}).nombre||""),d:String((f.meta||{}).dx||"")})).filter(x=>x.e&&x.n); [...M.keys()].forEach(k=>{ const x=M.get(k); if(FS.some(f=>(cenExpCerca(f.e,x.e)&&cenNomSim(f.n,x.nom))||cenMismoNombreArch(f.n,f.d,x.nom,x.dx))) M.delete(k); });   /* 15.46 · también mismo nombre completo con otro expediente */ }catch(_){}
   const all0=[...M.values()], D=NJ_DESC||{}; all0.forEach(x=>{ x.tier=njTier(x.dx); x.prio=!!(lim6&&x.last>=lim6&&x.n>3); });
   const all=all0.filter(njValido).sort((a,b)=>(b.prio-a.prio)||(a.prio&&b.prio?(a.tier-b.tier):0)||b.last.localeCompare(a.last)||String(a.nom).localeCompare(String(b.nom))); PP_NJ_BAD=all0.length-all.length;
   const SIG=window.__hjmSinIng, sinOf=x=>{ try{ return !!(SIG&&SIG.state("e_"+njKey(x.e)).sin); }catch(_){ return false; } };   /* 13.18 · «Sin ingreso»: del paciente, para todos (_SIN_INGRESO_HJM.json, clave e_<expediente>) */
@@ -16573,6 +16573,8 @@ function cenLev1(a,b){ if(a===b) return true; if(Math.abs(a.length-b.length)>1) 
 const cenNomToks=t=>cenNomK(t).split(" ").filter(w=>w.length>2);
 function cenNomComun(a,b){ const A=cenNomToks(a), B=cenNomToks(b), u=new Set(); let n=0; A.forEach(x=>{ const k=B.findIndex((y,i)=>!u.has(i)&&(x===y||(x.length>=5&&y.length>=5&&cenLev1(x,y)))); if(k>=0){ u.add(k); n++; } }); return {n,a:A.length,b:B.length}; }
 function cenNomSim(a,b){ const c=cenNomComun(a,b); if(!c.a||!c.b) return false; if(cenNomK(a)===cenNomK(b)) return true; return c.n>=2&&c.n>=Math.ceil(Math.min(c.a,c.b)*0.6); }
+/* 15.46 · renglón del censo sin archivo que ya es un paciente con archivo aunque el expediente no se parezca (p. ej. un duplicado ya unificado en otro expediente): mismo nombre completo (3+ palabras, en cualquier orden), o 3+ palabras del nombre en común y diagnóstico parecido */
+function cenMismoNombreArch(n1,d1,n2,d2){ if(!hjmNomValido(n1)||!hjmNomValido(n2)) return false; const k1=cenNomK(n1); if(k1===cenNomK(n2)&&k1.split(" ").filter(w=>w.length>2).length>=3) return true; const c=cenNomComun(n1,n2); return c.n>=3&&c.n>=Math.ceil(Math.min(c.a,c.b)*0.75)&&typeof window.__oncDxSim==="function"&&window.__oncDxSim(d1,d2); }
 function cenExpCerca(a,b){ a=cenEk(a); b=cenEk(b); if(!a||!b) return false; if(a===b) return true; return Math.min(a.length,b.length)>=5&&cenLev1(a,b); }
 function cenLigaHoja(rows,files){
   const PRI={I:0,H:1,P:1,E:2,D:3}, up=c=>String(c==null?"":c).trim().toUpperCase();
@@ -20825,6 +20827,7 @@ window.hjmNomValido=hjmNomValido;
 function oncNomModa(arr){ const m=new Map(); (arr||[]).forEach(v=>{ v=String(v||"").replace(/\(\s*R\s*\)/gi," ").replace(/\s+/g," ").trim(); if(!hjmNomValido(v)) return; const k=cenNomK(v)||v.toUpperCase(), o=m.get(k)||{v,n:0}; o.n++; o.v=v; m.set(k,o); }); let b=null; m.forEach(o=>{ if(!b||o.n>b.n) b=o; }); return b?b.v:""; }
 function oncDxSim(a,b){ a=String(a||"").trim(); b=String(b||"").trim(); if(!a||!b) return false; const w=x=>new Set(ONC.nz(x).split(" ").filter(z=>z.length>=4)), A=w(a), B=w(b); if(!A.size||!B.size) return false; let c=0; A.forEach(z=>{ if(B.has(z)) c++; }); if(c<2||c<Math.ceil(Math.min(A.size,B.size)*0.5)) return false;
   try{ const x=oncClass(a), y=oncClass(b); if(x.t&&y.t&&x.t!==y.t&&!oncCompat(x,y)) return false; }catch(_){} return true; }
+window.__oncDxSim=oncDxSim;   /* 15.46 · para cenMismoNombreArch */
 function oncRows00(){
   /* v8.29 · conteo afinado: un paciente por expediente (0123 = 123), diagnósticos de relleno no cuentan como diagnóstico, edades imposibles se descartan */
   const crt=oncCrt(), out=[], ek=v=>String(v||"").toUpperCase().replace(/[^0-9A-Z]/g,"").replace(/^0+(?=\d)/,""), best=new Map();
@@ -20860,7 +20863,7 @@ function oncRows00(){
     /* 15.45 · nombre válido que más se repite en sus censos; expediente a un dígito de un paciente con archivo, o de otro renglón del censo, = mismo paciente */
     M.forEach(x=>{ x.raw=String(x.nom||"").replace(/\s+/g," ").trim(); x.nom=oncNomModa(x.noms); });
     { const FR=out.filter(r=>r.exp), xs=[...M.entries()], drop=new Set(), mismo=(n1,d1,x)=>n1&&x.nom?cenNomSim(n1,x.nom):oncDxSim(d1,x.dx);
-      xs.forEach(([e,x])=>{ if(FR.some(r=>cenExpCerca(r.exp,x.e)&&mismo(r.nom||r.nomRaw,r.dx,x))) drop.add(e); });
+      xs.forEach(([e,x])=>{ if(FR.some(r=>(cenExpCerca(r.exp,x.e)&&mismo(r.nom||r.nomRaw,r.dx,x))||cenMismoNombreArch(r.nom,r.dx,x.nom,x.dx))) drop.add(e); });   /* 15.46 · o mismo nombre completo con otro expediente (duplicado ya unificado) */
       xs.forEach(([e,x])=>{ if(drop.has(e)) return; xs.forEach(([e2,y])=>{ if(e2===e||drop.has(e2)||drop.has(e)||!cenExpCerca(x.e,y.e)||!mismo(y.nom,y.dx,x)) return; const sx=(x.nom?1e4:0)+(x.n||0), sy=(y.nom?1e4:0)+(y.n||0); drop.add(sx>=sy?e2:e); }); });
       drop.forEach(e=>M.delete(e)); ONC_CEN_UNIDOS=drop.size; }
     M.forEach(x=>{ let dx=String(x.dx||"").trim(); if(/^(PENDIENTE|POR DEFINIR|SIN DX|\?+)$/i.test(dx)) dx=""; const cls=oncClass(dx); let rd="";
