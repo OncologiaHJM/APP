@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.54">
+<meta name="application-version" content="15.55">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3183,7 +3183,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.54 · Fecha de publicación: 19.12.26</div>
+  <div class="app-footer-version">Versión 15.55 · Fecha de publicación: 19.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -18755,12 +18755,24 @@ try{(function(){
   const IC_EYE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
   const IC_DEL='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13"/></svg>';
   const IC_PRN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><path d="M6 14h12v7H6z"/></svg>';
+  /* 15.52 · regla de Jaime: en el Archivo clínico también se guardan LINKS (visor de PET-CT o tomografía externa, carpeta de Drive con imágenes…) como acceso directo, con la misma etiqueta y fecha.
+     Solo se guarda el link en HIST.adjuntos (p.link, p.host): sin subir nada a Drive, sin urlfetch y sin Gemini. Los links de archivo de Drive (PDF o foto) se siguen leyendo con «Leer». */
+  const IC_LINK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4l-1.1 1.1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.1-1.1"/></svg>';
+  const IC_OPEN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg>';
+  const IC_CP='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
+  const DRV_ARCH=/(drive|docs)\.google\.com\/(file\/d\/|open\?id=|uc\?|document\/|spreadsheets\/|presentation\/)|^[\w-]{25,}$/i;
+  const urlDe=v=>{ v=String(v||"").trim().replace(/^<|>$/g,""); if(!v||/\s/.test(v)) return ""; if(/^www\./i.test(v)||/^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?(\/|$)/i.test(v)) v="https://"+v; try{ const u=new URL(v); return /^https?:$/.test(u.protocol)&&/\./.test(u.hostname)?u.href:""; }catch(_){ return ""; } };
+  const esLinkGuardar=v=>{ v=String(v||"").trim(); return !!urlDe(v)&&!DRV_ARCH.test(v); };
+  const hostDe=u=>{ try{ const h=new URL(u).hostname.replace(/^www\./,""); return /(^|\.)drive\.google\.com$/.test(h)&&/\/folders\//.test(u)?"Carpeta de Google Drive":h; }catch(_){ return ""; } };
+  const esLink=r=>!!(r&&r.p&&r.p.link&&!r.p.fid);
+  function abreLink(r){ const u=urlDe(r&&r.p&&r.p.link); if(!u){ notify("El link guardado no es válido.","warn"); return; } let w=null; try{ w=window.open(u,"_blank","noopener,noreferrer"); }catch(_){ w=null; } if(!w){ try{ const a=document.createElement("a"); a.href=u; a.target="_blank"; a.rel="noopener noreferrer"; document.body.appendChild(a); a.click(); a.remove(); }catch(_){ notify("No se pudo abrir el link.","warn"); } } }
+  async function copiaLink(r){ const u=r&&r.p&&r.p.link||""; try{ await navigator.clipboard.writeText(u); notify("Link copiado.","ok"); }catch(_){ try{ prompt("Copia el link:",u); }catch(__){} } }
   const can=k=>{ try{ return typeof canPerm!=="function"||canPerm(k); }catch(_){ return false; } };
   const ddmmaa=iso=>{ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||""); return m?m[3]+"."+m[2]+"."+m[1].slice(2):""; };
   const ms=f=>{ const m=/^(\d{2})\.(\d{2})\.(\d{2})$/.exec(f||""); return m?Date.UTC(2000+(+m[3]),m[2]-1,+m[1]):0; };
   const kb=n=>n>=1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB";
   let R=null, KEEP=0;   /* 15.03 · regla de Jaime: con «+» Agregar general (o el «Agregar» del panel rápido) se sube aquí mismo al paciente identificado, sin abrir su Expediente: R es ese paciente leído de Drive */
-  const lista=()=>{ try{ return ((R?(R.o&&R.o.historial&&R.o.historial.adjuntos):HIST.adjuntos)||[]).filter(r=>r&&r.p&&r.p.fid); }catch(_){ return []; } };
+  const lista=()=>{ try{ return ((R?(R.o&&R.o.historial&&R.o.historial.adjuntos):HIST.adjuntos)||[]).filter(r=>r&&r.p&&(r.p.fid||r.p.link)); }catch(_){ return []; } };
   const exp=()=>{ if(R) return R.exp; try{ return String(data().expediente||"").trim(); }catch(_){ return ""; } };
   const CACHE=new Map();
   /* ---------- Sección «Estudios y reportes» del Archivo clínico ---------- */
@@ -18769,13 +18781,20 @@ try{(function(){
   const PAT=new Set(["BJ","CJ","IHQ","LAM"]);
   const ICX=k=>{ try{ return RB_IC[k]; }catch(_){ return ""; } };
   const cxOn=r=>!!(r&&r.cx&&r.cx.on);
-  function rowHTML(r){ const p=r.p, t=TAG[p.cod]||TAG.OTRO, img=/^image\//.test(p.mime||""), cx=cxOn(r), id=E(r.id);
+  function rowHTML(r){ if(esLink(r)) return rowLink(r); const p=r.p, t=TAG[p.cod]||TAG.OTRO, img=/^image\//.test(p.mime||""), cx=cxOn(r), id=E(r.id);
     let acts='<button type="button" class="av2-b av2-keep av2-pri" data-adj-ver="'+id+'" title="Ver">'+IC_EYE+'<span>Ver</span></button>'+(can("imprimir_documentos")?'<button type="button" class="av2-b av2-keep av2-ico" data-adj-pr="'+id+'" title="Imprimir" aria-label="Imprimir">'+(ICX("print")||IC_PRN)+'<span>Imprimir</span></button>':'')+'<button type="button" class="av2-b" data-adj-dl="'+id+'" title="Descargar">'+IC_DL+'<span>Descargar</span></button>'; /* 15.06 · regla de Jaime: como las demás entradas, Ver + ícono de Imprimir; Descargar pasa al menú «⋯» */
     if(!cx&&can("editar_documentos")) acts+='<button type="button" class="av2-b" data-adj-edit="'+id+'" title="Editar">'+ICX("edit")+'<span>Editar</span></button>';
     if(cx){ if(can("restaurar_documentos")) acts+='<button type="button" class="av2-b av2-cx av2-rs" data-adj-rs="'+id+'" title="Restaurar">'+ICX("restore")+'<span>Restaurar</span></button>'; }
     else if(can("cancelar_documentos")) acts+='<button type="button" class="av2-b av2-del av2-cx" data-adj-cx="'+id+'" title="Cancelar">'+ICX("cancel")+'<span>Cancelar</span></button>';
     if(can("borrar_documentos")) acts+='<button type="button" class="av2-b av2-del" data-adj-del="'+id+'" title="Borrar">'+IC_DEL+'<span>Borrar</span></button>';
     return '<article class="av2-row adj-row'+(cx?' av2-cancelled':'')+'" style="--c:'+t.col+'" data-adj-row="'+id+'"><span class="av2-ic">'+(img?IC_IMG:IC_PDF)+'</span><div class="av2-main"><div class="av2-t"><b>'+E(nomDe(p))+'</b><span class="adj-ext">'+E((p.ext||EXT[p.mime]||"").toUpperCase())+'</span></div><div class="av2-meta">'+(p.fecha?'<span class="av2-d">'+E(p.fecha)+'</span>':'<span>Sin fecha</span>')+'<span>'+E(savedBy(r))+'</span>'+(p.pags?'<span>'+p.pags+' págs</span>':'')+(p.size?'<span>'+kb(p.size)+'</span>':'')+'</div>'+(p.nota&&!esOtro(p)?'<p class="av2-pv">'+E(p.nota)+'</p>':'')+'</div>'+(cx?'<span class="av2-cxtag">ESTUDIO CANCELADO</span>':'')+'<div class="av2-act">'+acts+'</div></article>'; }
+  function rowLink(r){ const p=r.p, t=TAG[p.cod]||TAG.OTRO, cx=cxOn(r), id=E(r.id), h=p.host||hostDe(p.link);
+    let acts='<button type="button" class="av2-b av2-keep av2-pri adj-open" data-adj-ver="'+id+'" title="Abrir '+E(h||"el link")+' en otra pestaña">'+IC_OPEN+'<span>Abrir</span></button><button type="button" class="av2-b" data-adj-cp="'+id+'" title="Copiar link">'+IC_CP+'<span>Copiar link</span></button>';
+    if(!cx&&can("editar_documentos")) acts+='<button type="button" class="av2-b" data-adj-edit="'+id+'" title="Editar">'+ICX("edit")+'<span>Editar</span></button>';
+    if(cx){ if(can("restaurar_documentos")) acts+='<button type="button" class="av2-b av2-cx av2-rs" data-adj-rs="'+id+'" title="Restaurar">'+ICX("restore")+'<span>Restaurar</span></button>'; }
+    else if(can("cancelar_documentos")) acts+='<button type="button" class="av2-b av2-del av2-cx" data-adj-cx="'+id+'" title="Cancelar">'+ICX("cancel")+'<span>Cancelar</span></button>';
+    if(can("borrar_documentos")) acts+='<button type="button" class="av2-b av2-del" data-adj-del="'+id+'" title="Borrar">'+IC_DEL+'<span>Borrar</span></button>';
+    return '<article class="av2-row adj-row adj-lkrow'+(cx?' av2-cancelled':'')+'" style="--c:'+t.col+'" data-adj-row="'+id+'"><span class="av2-ic">'+IC_LINK+'</span><div class="av2-main"><div class="av2-t"><b>'+E(nomDe(p))+'</b><span class="adj-ext">LINK</span></div><div class="av2-meta">'+(p.fecha?'<span class="av2-d">'+E(p.fecha)+'</span>':'<span>Sin fecha</span>')+'<span>'+E(savedBy(r))+'</span>'+(h?'<span class="adj-host" title="'+E(p.link)+'">'+E(h)+'</span>':'')+'</div>'+(p.nota&&!esOtro(p)?'<p class="av2-pv">'+E(p.nota)+'</p>':'')+'</div>'+(cx?'<span class="av2-cxtag">LINK CANCELADO</span>':'')+'<div class="av2-act">'+acts+'</div></article>'; }
   window.__adjRow=rowHTML;
   window.__adjTimeline=function(){ return lista().filter(r=>!PAT.has(r.p.cod)).map(r=>{ const p=r.p, t=TAG[p.cod]||TAG.OTRO; let m=0; try{ m=arDateMs(p.fecha||"","",r.ts); }catch(_){ m=ms(p.fecha); } return {tp:"adjuntos",adj:true,r,fecha:p.fecha||"",hora:"",tipo:nomDe(p),detail:esOtro(p)?"":p.nota||"",ms:m}; }); };
   window.__adjSec=function(){ const all=lista().filter(r=>PAT.has(r.p.cod)); if(!all.length) return "";
@@ -18801,9 +18820,9 @@ try{(function(){
   function dlg(){ let d=document.getElementById("dlgAdj"); if(d) return d;
     d=document.createElement("dialog"); d.id="dlgAdj"; d.className="adj-dlg";
     d.innerHTML='<form method="dialog" class="adj-in" novalidate><header class="adj-h"><span class="adj-hi">'+IC_ADD+'</span><div><b id="adjTit">Agregar a Expediente</b><small id="adjPac"></small></div><button type="button" class="adj-x" data-adj-x aria-label="Cerrar">×</button></header>'
-      +'<div class="adj-step" id="adjS1"><span class="adj-n">1</span><b>Archivo</b></div>'
+      +'<div class="adj-step" id="adjS1"><span class="adj-n">1</span><b>Archivo o link</b></div>'
       +'<label class="adj-drop" id="adjDrop"><input type="file" id="adjFile" accept="application/pdf,image/*" multiple hidden><span class="adj-dropi">'+IC_DL.replace('M12 4v11m-5-5 5 5 5-5','M12 16V5m-5 5 5-5 5 5')+'</span><b class="adj-pc">Arrastra aquí el PDF o las fotos, o toca para elegir</b><b class="adj-mb">Tomar foto o elegir archivos</b><small>PDF o fotos (JPG, PNG, HEIC…) · varias fotos = un estudio de varias páginas · máximo 15 MB.</small></label>'
-      +'<div class="adj-lk" id="adjLk"><input type="url" id="adjLink" placeholder="…o pega el link de Drive del PDF o la foto" autocomplete="off" aria-label="Link de Drive"><button type="button" class="adj-btn sm" id="adjLinkGo">Leer</button></div>'
+      +'<div class="adj-lk" id="adjLk"><input type="url" id="adjLink" placeholder="…o pega un link: Drive (PDF o foto) o visor de PET-CT, tomografía…" autocomplete="off" aria-label="Link"><button type="button" class="adj-btn sm" id="adjLinkGo"><span>Leer</span></button></div>'
       +'<div class="adj-pv" id="adjPv" hidden></div><p class="adj-auto" id="adjAuto" hidden></p><div class="adj-dup" id="adjDup" role="alert" hidden></div><div class="adj-dup adj-who" id="adjWho" role="status" hidden></div>'
       +'<div class="adj-step"><span class="adj-n">2</span><b>Etiqueta</b></div>'
       +'<div class="adj-tags" id="adjTags">'+TAGS.map(([g,l])=>'<div class="adj-tg"><span>'+E(g)+'</span><div>'+l.map(([c,n,col])=>'<button type="button" class="adj-tag" style="--c:'+col+'" data-adj-tag="'+c+'" aria-pressed="false"><i></i>'+E(n)+'</button>').join("")+'</div></div>').join("")+'</div>'
@@ -18839,7 +18858,7 @@ try{(function(){
     d.querySelector("#adjFecha").addEventListener("input",e=>{ const el=e.target, dg2=el.value.replace(/\D/g,"").slice(0,6); el.value=dg2.replace(/^(\d{2})(\d)/,"$1.$2").replace(/^(\d{2}\.\d{2})(\d)/,"$1.$2"); S.tq.fecha=1; el.classList.remove("sug","rev"); listo(); });
     d.querySelector("#adjNota").addEventListener("input",()=>{ S.tq.nota=1; listo(); });
     d.querySelector("#adjGo").onclick=subir;
-    d.querySelector("#adjLinkGo").onclick=traer; d.querySelector("#adjLink").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); traer(); } }); { const lk=d.querySelector("#adjLink"); lk.addEventListener("paste",()=>setTimeout(()=>{ if(/drive\.google|docs\.google/.test(lk.value||"")) traer(); },0)); }   /* 15.30 · un link pegado se lee solo */
+    d.querySelector("#adjLinkGo").onclick=traer; d.querySelector("#adjLink").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); traer(); } }); { const lk=d.querySelector("#adjLink"); lk.addEventListener("paste",()=>setTimeout(()=>{ lkBtn(); if(/drive\.google|docs\.google/.test(lk.value||"")||esLinkGuardar(lk.value)) traer(); },0)); lk.addEventListener("input",lkBtn); }   /* 15.52 · con un link que no es archivo de Drive el botón dice «Guardar link» */   /* 15.30 · un link pegado se lee solo */
     return d; }
   function fechaOk(v){ const m=/^(\d{2})\.(\d{2})\.(\d{2})$/.exec(String(v||"").trim()); if(!m) return ""; const dd=+m[1], mm=+m[2], yy=2000+ +m[3], t=new Date(yy,mm-1,dd); return t.getFullYear()===yy&&t.getMonth()===mm-1&&t.getDate()===dd?m[0]:""; }
   const soltar=p=>{ if(p&&p.url){ try{ URL.revokeObjectURL(p.url); }catch(_){} p.url=""; } };
@@ -18847,11 +18866,14 @@ try{(function(){
   function cerrar(){ limpiaUrl(); const d=document.getElementById("dlgAdj"); if(d&&d.open) d.close(); }
   function msg(t){ const m=document.getElementById("adjMsg"); if(m) m.textContent=t||""; }
   function otroUI(){ const n=dlg().querySelector("#adjNota"), o=S.cod==="OTRO"; n.placeholder=o?"¿Qué es? (obligatorio): biopsia de piel, espirometría…":"Nota breve (opcional): BJ 1234-25, región…"; n.setAttribute("aria-label",o?"Qué es el estudio (obligatorio)":"Nota breve"); n.required=o; n.classList.toggle("req",o); }
-  function listo(){ const d=dlg(), go=d.querySelector("#adjGo"); go.disabled=S.busy||S.prep||!!S.dup||(!S.edit&&!S.blob)||!S.cod||!fechaOk(d.querySelector("#adjFecha").value)||(S.cod==="OTRO"&&!d.querySelector("#adjNota").value.trim());
-    if(!S.busy) go.querySelector("span").textContent=S.edit?"Guardar cambios":S.rep?"Subir y reemplazar":"Subir al expediente"; }
+  function listo(){ const d=dlg(), go=d.querySelector("#adjGo"); go.disabled=S.busy||S.prep||!!S.dup||(!S.edit&&!S.blob&&!S.link)||!S.cod||!fechaOk(d.querySelector("#adjFecha").value)||(S.cod==="OTRO"&&!d.querySelector("#adjNota").value.trim());
+    if(!S.busy){ go.querySelector("span").textContent=S.edit?"Guardar cambios":S.link?"Guardar link":S.rep?"Subir y reemplazar":"Subir al expediente"; go.classList.toggle("adj-golk",!!S.link&&!S.edit); } }
   function sync(){ const p=S.pdf||S.pg[0]||null; S.file=p?p.f:null; S.blob=p?p.b:null; S.mime=p?p.mime:""; S.scan=!!(p&&p.scan); S.heic=!!(p&&p.heic); }
   const info=p=>E((EXT[p.mime]||"").toUpperCase())+' · '+kb(p.b.size)+(p.heic?' · convertida de HEIC':'')+(p.conv?' · convertida a JPG':'')+(p.scan?' · escaneada':'')+(p.b!==p.f&&p.f&&p.f.size?' · optimizada (antes '+kb(p.f.size)+')':'');
-  function pv(){ const d=dlg(), b=d.querySelector("#adjPv"), z=d.querySelector("#adjDrop"); sync(); d.querySelector("#adjLk").hidden=!!S.blob||!!S.edit||S.prep; if(!S.blob&&!S.prep) auto("");
+  function pv(){ const d=dlg(), b=d.querySelector("#adjPv"), z=d.querySelector("#adjDrop"); sync(); d.querySelector("#adjLk").hidden=!!S.blob||!!S.edit||S.prep||!!S.link; if(!S.blob&&!S.prep&&!S.link) auto("");
+    { const s1=d.querySelector("#adjS1 b"); if(s1) s1.textContent=S.link?"Link":(S.blob||S.prep)?"Archivo":"Archivo o link"; }
+    if(S.link&&!S.edit){ const h=hostDe(S.link); z.hidden=true; b.hidden=false; b.className="adj-pv adj-lkpv";
+      b.innerHTML='<span class="adj-pvi">'+IC_LINK+'</span><div><b>'+E(h||"Link")+'</b><small title="'+E(S.link)+'">'+E(S.link)+'</small><small class="adj-lknote">Se guarda solo el link como acceso directo; no se descarga nada.</small></div><div class="adj-pvb"><a class="adj-btn sm" href="'+E(S.link)+'" target="_blank" rel="noopener noreferrer" title="Probar el link en otra pestaña">'+IC_OPEN+'<span>Probar</span></a><button type="button" class="adj-btn sm" data-adj-quita>Cambiar</button></div>'; return; }
     if(!S.blob){ b.hidden=true; b.innerHTML=""; b.className="adj-pv"; z.hidden=S.prep; return; }
     z.hidden=true; b.hidden=false;
     if(S.pdf||S.pg.length===1){ const p=S.pdf||S.pg[0], img=/^image\/(jpeg|png|webp)$/.test(p.mime); if(img&&!p.url) p.url=URL.createObjectURL(p.b);
@@ -18864,7 +18886,7 @@ try{(function(){
       +'<div class="adj-pgf"><small>'+kb(S.pg.reduce((a,p)=>a+p.b.size,0))+' en total'+(S.pg.some(p=>p.heic)?' · fotos HEIC convertidas':'')+(S.pg.some(p=>p.scan)?' · escaneadas':'')+'</small><button type="button" class="adj-btn sm" data-adj-quita>Quitar todas</button></div>'; }
   function mueve(i,j){ if(S.busy||i<0||j<0||i>=S.pg.length||j>=S.pg.length) return; const p0=S.pg[0], [x]=S.pg.splice(i,1); S.pg.splice(j,0,x); pv(); if(S.pg[0]!==p0) autoLee(); }
   function quitaPg(i){ if(S.busy||!S.pg[i]) return; const p0=S.pg[0]; soltar(S.pg[i]); S.pg.splice(i,1); S.dupOk=false; S.rep=""; dupCard(null); if(!S.pg.length){ quitaTodo(); return; } pv(); listo(); revisaDup(); if(S.pg[0]!==p0) autoLee(); }
-  function quitaTodo(){ S.tk++; S.lt++; S.pk++; S.prep=false; limpiaUrl(); S.pg=[]; S.pdf=null; S.tx=null; S.ocrFull=null; S.dupOk=false; S.rep=""; dupCard(null); S.whoOk=false; whoCard(null); auto(""); pv(); listo(); }
+  function quitaTodo(){ S.tk++; S.lt++; S.pk++; S.prep=false; S.link=""; limpiaUrl(); S.pg=[]; S.pdf=null; S.tx=null; S.ocrFull=null; S.dupOk=false; S.rep=""; dupCard(null); S.whoOk=false; whoCard(null); auto(""); pv(); listo(); }
   async function comprime(f){ if(!/^image\/(jpeg|png|webp)$/i.test(f.type)) return f;
     try{ const bm=await createImageBitmap(f); const M=2200, k=Math.min(1,M/Math.max(bm.width,bm.height)); if(k===1&&f.size<=1.2*1048576){ bm.close&&bm.close(); return f; }
       const c=document.createElement("canvas"); c.width=Math.round(bm.width*k); c.height=Math.round(bm.height*k); const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(bm,0,0,c.width,c.height); bm.close&&bm.close();
@@ -18994,7 +19016,7 @@ try{(function(){
   const numDe=s=>{ const m=/(\d{2,6})\s*[-\/]\s*(\d{2})\b/.exec(String(s||"")); return m?m[1].replace(/^0+/,"")+"-"+m[2]:""; };
   function dupHash(){ const hs=(S.pdf?[S.pdf]:S.pg).map(p=>p.h).filter(Boolean), sz=S.pdf?S.pdf.b.size:(S.pg.length===1?S.pg[0].b.size:0);
     for(const r of lista()){ const q=r.p, qh=Array.isArray(q.hs)?q.hs:[]; if(qh.length?qh.some(x=>hs.includes(x)):(sz&&q.size===sz&&q.mime===S.mime)) return {r,how:"hash"}; } return null; }
-  function dupMeta(cod,fecha,nota){ const n1=numDe(nota); for(const r of lista()){ const q=r.p; if(cxOn(r)||codArch(q)!==cod||q.fecha!==fecha) continue; const n2=numDe(q.nota); if(n1&&n2&&n1!==n2) continue; return {r,how:"meta"}; } return null; }
+  function dupMeta(cod,fecha,nota){ const n1=numDe(nota); for(const r of lista()){ const q=r.p; if(esLink(r)||cxOn(r)||codArch(q)!==cod||q.fecha!==fecha) continue; const n2=numDe(q.nota); if(n1&&n2&&n1!==n2) continue; return {r,how:"meta"}; } return null; }
   /* 15.30 · regla de Jaime: un archivo no se carga dos veces al mismo paciente aunque sus bytes cambien (otro PDF armado con las mismas hojas, reescaneo, link de Drive).
      Huella de CONTENIDO por hoja = simhash de 64 bits de las palabras que ya leyó la app (texto del PDF u OCR propio). Sin IA, sin servidor, sin llamadas extra: se guarda en meta.tx (16 caracteres por hoja). */
   const FX=(()=>{ const nrm=t=>String(t||"").replace(/(\d)[.,:\/](?=\d)/g,"$1D").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9]+/g," ").trim();
@@ -19053,27 +19075,34 @@ try{(function(){
     return new Blob(parts,{type:"application/pdf"}); }
   window.__adjPdf=aPdf;
   /* 14.88 · regla de Jaime: link de Drive (PDF o foto, p. ej. BJ escaneadas) → el servidor lo lee con DriveApp (Codigo.gs 179, sin urlfetch ni Gemini) y sigue el mismo camino que un archivo elegido */
+  function lkBtn(){ const d=dlg(), bt=d.querySelector("#adjLinkGo"), v=d.querySelector("#adjLink").value, lk=esLinkGuardar(v); if(bt.disabled) return; bt.classList.toggle("adj-lkgo",lk); bt.innerHTML=lk?IC_LINK+'<span>Guardar link</span>':'<span>Leer</span>'; bt.title=lk?"Guardar este link como acceso directo en el Archivo clínico (no se descarga nada)":"Traer el PDF o la foto desde Drive"; }
+  function entraLink(v){ const u=urlDe(v); if(!u) return; const d=dlg(); S.tk++; S.lt++; limpiaUrl(); S.pg=[]; S.pdf=null; S.tx=null; S.ocrFull=null; S.dupOk=false; S.rep=""; dupCard(null); S.whoOk=true; whoCard(null); auto("");
+    S.link=u; d.querySelector("#adjLink").value=""; lkBtn(); msg("");
+    if(!S.cod){ const g=String(decodeURIComponent(u)).toUpperCase(), sg=/\bPET|PETCT|PET-CT/.test(g)?"PETCT":/GAMMA|GAMAGRAMA|GAMMAGRAMA/.test(g)?"GAMMA":/TOMOGRAF|ANGIOTAC|\bTAC\b/.test(g)?"TAC":/RESONAN|\bMRI\b/.test(g)?"RM":/MASTOGRAF|MAMMO/.test(g)?"MASTO":/ULTRASON|\bUSG\b/.test(g)?"USG":"";
+      if(sg){ S.cod=sg; d.querySelectorAll("[data-adj-tag]").forEach(b=>{ const on=b.dataset.adjTag===sg; b.setAttribute("aria-pressed",String(on)); b.classList.toggle("sug",on); }); otroUI(); } }
+    pv(); listo(); setTimeout(()=>{ try{ const t=d.querySelector('[data-adj-tag][aria-pressed="true"]')?d.querySelector("#adjFecha"):d.querySelector("#adjTags"); t&&t.scrollIntoView({block:"nearest",behavior:"smooth"}); if(t&&t.id==="adjFecha"&&matchMedia("(pointer:fine)").matches) t.focus({preventScroll:true}); }catch(_){} },60); }
   async function traer(){ const d=dlg(), inp=d.querySelector("#adjLink"), bt=d.querySelector("#adjLinkGo"), v=String(inp.value||"").trim(); if(!v||S.busy||bt.disabled) return;
-    if(!/drive\.google|docs\.google|^[\w-]{25,}$/.test(v)){ msg("Pega el link de Drive del PDF o la foto."); return; }
+    if(esLinkGuardar(v)){ entraLink(v); return; }
+    if(!/drive\.google|docs\.google|^[\w-]{25,}$/.test(v)){ msg("Pega un link completo (https://…) o el link de Drive del PDF o la foto."); return; }
     const sv=(()=>{ try{ return parseInt(SRV_V,10)||0; }catch(_){ return 0; } })(); if(sv&&sv<179){ msg("Para traer archivos por link falta pegar en Apps Script el Codigo.gs 179. Avisa al Técnico."); return; }
     if(typeof window.hjmLongCall!=="function"){ msg("Sin conexión con el servidor."); return; }
-    bt.disabled=true; const t0=bt.textContent; bt.textContent="Leyendo…"; msg("");
+    bt.disabled=true; bt.textContent="Leyendo…"; msg("");
     try{ const fl=await window.__hjmDeLink(v,(i,n)=>{ bt.textContent=n?"Leyendo "+i+" de "+n+"…":"Leyendo…"; if(i===1) auto("El archivo es grande: se trae por partes y luego se optimiza para subirlo.","run"); }); auto("");
       inp.value=""; await agregar([fl]); }
     catch(e){ msg("No se pudo traer el link: "+String(e&&e.message||e)); }
-    finally{ bt.disabled=false; bt.textContent=t0; } }
+    finally{ bt.disabled=false; lkBtn(); } }
   function abrir(){ if(!KEEP) R=null; S.pre=null; if(!can("editar_documentos")){ notify("Tu usuario no tiene permiso para agregar documentos al expediente.","warn"); return; }
     const ex=exp(); if(!ex){ notify("Primero abre o guarda al paciente con su número de expediente.","warn"); return; }
-    const d=dlg(); limpiaUrl(); S.tk++; S.lt++; S.pk++; S.prep=false; S.pg=[]; S.pdf=null; S.cod=""; S.busy=false; S.edit=""; S.tq={}; S.tx=null; S.ocrFull=null; S.cola=""; S.colaId=""; S.dupOk=false; S.rep=""; dupCard(null); S.whoOk=false; whoCard(null); modo(); pv(); msg(""); auto(""); d.querySelector("#adjLink").value=""; d.querySelector("#adjFecha").classList.remove("sug","rev"); d.querySelectorAll("[data-adj-tag]").forEach(b=>b.classList.remove("sug"));
+    const d=dlg(); limpiaUrl(); S.tk++; S.lt++; S.pk++; S.prep=false; S.pg=[]; S.pdf=null; S.cod=""; S.busy=false; S.edit=""; S.tq={}; S.tx=null; S.ocrFull=null; S.cola=""; S.colaId=""; S.link=""; S.dupOk=false; S.rep=""; dupCard(null); S.whoOk=false; whoCard(null); modo(); pv(); msg(""); auto(""); d.querySelector("#adjLink").value=""; lkBtn(); d.querySelector("#adjFecha").classList.remove("sug","rev"); d.querySelectorAll("[data-adj-tag]").forEach(b=>b.classList.remove("sug"));
     d.querySelectorAll("[data-adj-tag]").forEach(b=>b.setAttribute("aria-pressed","false"));
     const n=new Date(); d.querySelector("#adjFecha").value=String(n.getDate()).padStart(2,"0")+"."+String(n.getMonth()+1).padStart(2,"0")+"."+String(n.getFullYear()).slice(2); d.querySelector("#adjNota").value=""; otroUI();
     let nm=""; try{ nm=(window.__hjmPacLine&&window.__hjmPacLine(data()))||data().nombreCompleto||""; }catch(_){} d.querySelector("#adjPac").textContent=nm&&nm.includes(ex)?nm:(nm?nm+" · ":"")+"Exp. "+ex;
     listo(); if(!d.open) d.showModal(); setTimeout(()=>{ try{ if(matchMedia("(pointer:fine)").matches){ const x=d.querySelector("#adjLink"); if(x&&!x.closest("[hidden]")) x.focus({preventScroll:true}); } }catch(_){} },60);   /* 15.30 · listo para Ctrl+V */ }
   const b64=b=>new Promise((ok,ko)=>{ const r=new FileReader(); r.onload=()=>ok(String(r.result).replace(/^data:[^,]*,/,"")); r.onerror=()=>ko(new Error("No se pudo leer el archivo")); r.readAsDataURL(b); });
-  function modo(){ const d=dlg(), ed=!!S.edit; d.querySelector("#adjS1").hidden=ed; d.querySelector("#adjTit").textContent=ed?"Editar estudio":"Agregar a Expediente"; d.querySelector("#adjGo span").textContent=ed?"Guardar cambios":"Subir al expediente";
+  function modo(){ const d=dlg(), ed=!!S.edit; d.querySelector("#adjS1").hidden=ed; d.querySelector("#adjTit").textContent=ed?(esLink(rec(S.edit))?"Editar link":"Editar estudio"):"Agregar a Expediente"; d.querySelector("#adjGo span").textContent=ed?"Guardar cambios":"Subir al expediente";
     let n=0; d.querySelectorAll(".adj-step").forEach(x=>{ if(!x.hidden) x.querySelector(".adj-n").textContent=String(++n); }); }
   function editar(id){ const r=rec(id); if(!r) return; if(!can("editar_documentos")){ notify("Tu usuario no tiene permiso para editar documentos.","warn"); return; } if(cxOn(r)) return;
-    const d=dlg(), p=r.p; limpiaUrl(); S.tk++; S.lt++; S.pk++; S.prep=false; S.pg=[]; S.pdf=null; S.busy=false; S.edit=id; S.tx=null; S.ocrFull=null; S.dupOk=false; S.rep=""; dupCard(null); S.whoOk=false; whoCard(null); auto(""); d.querySelector("#adjFecha").classList.remove("sug","rev"); d.querySelectorAll("[data-adj-tag]").forEach(b=>b.classList.remove("sug")); S.cod=TAG[p.cod]?p.cod:"OTRO"; modo(); pv(); d.querySelector("#adjDrop").hidden=true; msg("");
+    const d=dlg(), p=r.p; limpiaUrl(); S.tk++; S.lt++; S.pk++; S.prep=false; S.pg=[]; S.pdf=null; S.busy=false; S.edit=id; S.link=""; S.tx=null; S.ocrFull=null; S.dupOk=false; S.rep=""; dupCard(null); S.whoOk=false; whoCard(null); auto(""); d.querySelector("#adjFecha").classList.remove("sug","rev"); d.querySelectorAll("[data-adj-tag]").forEach(b=>b.classList.remove("sug")); S.cod=TAG[p.cod]?p.cod:"OTRO"; modo(); pv(); d.querySelector("#adjDrop").hidden=true; msg("");
     d.querySelectorAll("[data-adj-tag]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.adjTag===S.cod)));
     d.querySelector("#adjFecha").value=p.fecha||""; d.querySelector("#adjNota").value=p.nota||""; otroUI();
     let nm=""; try{ nm=(window.__hjmPacLine&&window.__hjmPacLine(data()))||data().nombreCompleto||""; }catch(_){} d.querySelector("#adjPac").textContent=nomDe(p)+(p.fecha?" · "+p.fecha:"")+(nm?" · "+nm:"");
@@ -19094,7 +19123,7 @@ try{(function(){
      y la ventana se cierra al instante; la subida sigue en segundo plano en el mini aviso inferior (ver upEncola). Mismas llamadas de siempre: hjmAdjSubir + guardado del paciente. */
   /* 15.49 · el texto leído por autoLee solo vale si son exactamente las mismas hojas que se van a subir */
   function ocrVigente(){ const o=S.ocrFull; if(!o||!Array.isArray(o.bs)) return null; const hs=S.pdf?[S.pdf.b]:S.pg.filter(p=>!p.warn).map(p=>p.b); if(S.pg.some(p=>p.warn)||hs.length!==o.bs.length||hs.some((b,i)=>b!==o.bs[i])) return null; return {texto:o.texto,ok:o.ok}; }
-  async function subir(){ if(S.busy||S.prep) return; if(S.edit){ guardarEdit(); return; } const RR=R, d=dlg(), go=d.querySelector("#adjGo"), sp=go.querySelector("span");
+  async function subir(){ if(S.busy||S.prep) return; if(S.edit){ guardarEdit(); return; } if(S.link){ guardaLink(); return; } const RR=R, d=dlg(), go=d.querySelector("#adjGo"), sp=go.querySelector("span");
     if(RR&&!RR.o){ S.busy=true; listo(); try{ await RR.pr; }catch(e){ S.busy=false; listo(); msg("No se pudo leer el expediente del paciente: "+String(e&&e.message||e)); return; } S.busy=false; }
     const fecha=fechaOk(d.querySelector("#adjFecha").value), ex=exp(), t=TAG[S.cod];
     const nota=String(d.querySelector("#adjNota").value||"").trim().slice(0,80), nm=nomDe({cod:t&&t.c,nota});
@@ -19122,6 +19151,18 @@ try{(function(){
     S.busy=false; go.classList.remove("busy"); S.dupOk=false;
     try{ const cid=RR?RR.id:S.colaId; if(cid) dispatchEvent(new CustomEvent("hjm-adj-fin",{detail:{id:cid,k:"ok"}})); }catch(_){}
     cerrar(); R=null; listo(); }
+  /* 15.52 · guardar un link: sin Drive ni servidor para el archivo; solo el registro en el historial del paciente (local o, con «Agregar» general / panel rápido, en su JSON con guardaRemoto) */
+  async function guardaLink(){ const RR=R, d=dlg(), go=d.querySelector("#adjGo"), sp=go.querySelector("span"), fecha=fechaOk(d.querySelector("#adjFecha").value), t=TAG[S.cod], u=urlDe(S.link);
+    const nota=String(d.querySelector("#adjNota").value||"").trim().slice(0,80), nm=nomDe({cod:t&&t.c,nota});
+    if(!u||!t||!fecha||(t.c==="OTRO"&&!nota)){ listo(); return; }
+    if(RR&&!RR.o){ S.busy=true; listo(); try{ await RR.pr; }catch(e){ S.busy=false; listo(); msg("No se pudo leer el expediente del paciente: "+String(e&&e.message||e)); return; } S.busy=false; listo(); }
+    const ya=lista().find(r=>esLink(r)&&!cxOn(r)&&urlDe(r.p.link)===u); if(ya){ msg("Ese link ya está guardado: "+nomDe(ya.p)+(ya.p.fecha?" del "+ya.p.fecha:"")+"."); return; }
+    const meta={link:u,host:hostDe(u),cod:t.c,fecha,nota};
+    if(!RR){ histAdd("adjuntos",nm+" · "+fecha,meta); guarda(); ST.tag=""; ST.open=true; cerrar(); rerender(); notify("Link de "+nm+" del "+fecha+" guardado en el Archivo clínico.","ok"); return; }
+    S.busy=true; listo(); go.classList.add("busy"); sp.textContent="Guardando…"; msg("");
+    try{ await guardaRemoto(RR,nm+" · "+fecha,meta,""); S.busy=false; go.classList.remove("busy"); try{ if(S.colaId) dispatchEvent(new CustomEvent("hjm-adj-fin",{detail:{id:S.colaId,k:"ok"}})); }catch(_){} cerrar(); R=null; listo();
+      notify("Link de "+nm+" del "+fecha+" guardado en el expediente de "+(RR.nombre||("Exp. "+RR.exp))+".","ok",{ms:9000,actions:typeof window.arWinOpen==="function"?[{label:"Ver expediente",fn:()=>{ try{ window.arWinOpen(RR.id); }catch(_){} }}]:[]}); }
+    catch(e){ S.busy=false; go.classList.remove("busy"); listo(); msg("No se pudo guardar el link: "+String(e&&e.message||e)); } }
   function guarda(){ try{ const ex=($("expediente").value||"").trim(); if(STORE==="drive"&&CAN_DRIVE&&ex&&ex===LOADED_EXP) driveSaveNow({silent:true}).catch(()=>{}); else notify("Se guarda con el paciente al presionar Guardar.","info"); }catch(_){} }
   window.__adjApi={blob:r=>blobDe(r),tag:(c,p)=>p?nomDe(p):((TAG[c]||{}).n||c||"Estudio")};
   /* ---------- Ver, descargar y borrar ---------- */
@@ -19141,7 +19182,7 @@ try{(function(){
       body.innerHTML='<div class="adj-pdfp"></div>'; const w=body.querySelector(".adj-pdfp"), W=Math.min(1600,Math.max(600,(body.clientWidth||800)*Math.min(2,window.devicePixelRatio||1)));
       for(let i=1;i<=Math.min(doc.numPages,40);i++){ if(!vivo()) break; const pg=await doc.getPage(i), v0=pg.getViewport({scale:1}), vp=pg.getViewport({scale:W/v0.width}), c=document.createElement("canvas"); c.width=Math.round(vp.width); c.height=Math.round(vp.height); c.setAttribute("aria-label","Página "+i); w.appendChild(c); await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise; }
       try{ doc.destroy(); }catch(_){} return true; }catch(_){ return false; } }
-  async function ver(id,btn){ const r=rec(id); if(!r) return; const p=r.p, t=TAG[p.cod]||TAG.OTRO, v=vdlg(), body=v.querySelector("#adjVb"); if(v.dataset.url){ try{ URL.revokeObjectURL(v.dataset.url); }catch(_){} v.dataset.url=""; }
+  async function ver(id,btn){ const r=rec(id); if(!r) return; if(esLink(r)){ abreLink(r); return; } const p=r.p, t=TAG[p.cod]||TAG.OTRO, v=vdlg(), body=v.querySelector("#adjVb"); if(v.dataset.url){ try{ URL.revokeObjectURL(v.dataset.url); }catch(_){} v.dataset.url=""; }
     v.style.setProperty("--c",t.col); v.querySelector("#adjVi").innerHTML=/^image\//.test(p.mime)?IC_IMG:IC_PDF; v.querySelector("#adjVt").textContent=nomDe(p)+(p.fecha?" · "+p.fecha:""); v.querySelector("#adjVs").textContent=[esOtro(p)?"":p.nota,p.pags?p.pags+" págs":"",savedBy(r),p.size?kb(p.size):""].filter(Boolean).join(" · ");
     body.innerHTML='<div class="adj-load">Cargando desde Drive…</div>'; v.querySelector("#adjVdl").onclick=()=>descargar(id); { const pb=v.querySelector("#adjVpr"); pb.hidden=!can("imprimir_documentos"); pb.onclick=()=>imprimir(id); } if(!v.open) v.showModal();
     try{ const b=await blobDe(r); if(!v.open) return; const u=URL.createObjectURL(b); v.dataset.url=u;
@@ -19173,20 +19214,21 @@ try{(function(){
     }catch(e){ notify("No se pudo imprimir: "+String(e&&e.message||e),"warn"); fin(); } }
   async function descargar(id){ const r=rec(id); if(!r) return; try{ const b=await blobDe(r); const u=URL.createObjectURL(b), a=document.createElement("a"); a.href=u; a.download=nombreDl(r); document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),30000); }catch(e){ notify("No se pudo descargar: "+String(e&&e.message||e),"warn"); } }
   async function borrar(id){ const r=rec(id); if(!r||!can("borrar_documentos")) return; const t={n:nomDe(r.p)};
+    if(esLink(r)){ if(!confirm("¿Borrar el link de «"+t.n+(r.p.fecha?" · "+r.p.fecha:"")+"» del expediente? Solo se quita el acceso directo; la página del link no se toca.")) return; histDelete("adjuntos",id); guarda(); rerender(); notify("Se borró el link de "+t.n+".","ok"); return; }
     if(!confirm("¿Borrar «"+t.n+(r.p.fecha?" · "+r.p.fecha:"")+"» del expediente? El archivo se manda a la papelera de Drive.")) return;
     try{ await window.hjmLongCall("hjmAdjBorrar",r.p.fid); }catch(e){ if(!/no encontrado/i.test(String(e&&e.message||e))){ notify("No se pudo borrar en Drive: "+String(e&&e.message||e),"warn"); return; } }
     CACHE.delete(r.p.fid); histDelete("adjuntos",id); guarda(); rerender(); notify("Se borró "+t.n+".","ok"); }
-  document.addEventListener("click",e=>{ let x=e.target.closest&&e.target.closest("[data-adj-ver],[data-adj-pr],[data-adj-dl],[data-adj-del],[data-adj-f],[data-adj-edit],[data-adj-cx],[data-adj-rs]");
+  document.addEventListener("click",e=>{ let x=e.target.closest&&e.target.closest("[data-adj-ver],[data-adj-pr],[data-adj-dl],[data-adj-del],[data-adj-f],[data-adj-edit],[data-adj-cx],[data-adj-rs],[data-adj-cp]");
     if(!x){ const m=e.target.closest&&e.target.closest(".adj-row .av2-main"); if(m&&m.closest("#arV2")&&!e.target.closest("a,button,input")&&!String(getSelection()||"")) x=m.closest(".adj-row").querySelector("[data-adj-ver]"); }
     if(!x||!x.closest("#arV2")) return; e.preventDefault();
-    if(x.dataset.adjEdit) editar(x.dataset.adjEdit); else if(x.dataset.adjCx) cancelar(x.dataset.adjCx,true); else if(x.dataset.adjRs) cancelar(x.dataset.adjRs,false); else if(x.dataset.adjVer) ver(x.dataset.adjVer,x); else if(x.dataset.adjPr) imprimir(x.dataset.adjPr); else if(x.dataset.adjDl) descargar(x.dataset.adjDl); else if(x.dataset.adjDel) borrar(x.dataset.adjDel); else { ST.tag=x.dataset.adjF||""; rerender(); } });
+    if(x.dataset.adjCp){ const r=rec(x.dataset.adjCp); if(r) copiaLink(r); } else if(x.dataset.adjEdit) editar(x.dataset.adjEdit); else if(x.dataset.adjCx) cancelar(x.dataset.adjCx,true); else if(x.dataset.adjRs) cancelar(x.dataset.adjRs,false); else if(x.dataset.adjVer) ver(x.dataset.adjVer,x); else if(x.dataset.adjPr) imprimir(x.dataset.adjPr); else if(x.dataset.adjDl) descargar(x.dataset.adjDl); else if(x.dataset.adjDel) borrar(x.dataset.adjDel); else { ST.tag=x.dataset.adjF||""; rerender(); } });
   document.addEventListener("toggle",e=>{ const x=e.target; if(x&&x.matches&&x.matches("details.adj-sec")) ST.open=x.open; },true);
   async function guardaRemoto(RR,t,meta,quitar){
     for(let k=0;k<4;k++){ const rd=await readRemoteFull(RR.id), o=rd&&rd.obj; if(!o||!o.datos) throw new Error("no se pudo leer el expediente del paciente");
       if(expKey(o.datos.expediente)!==expKey(RR.exp)) throw new Error("el expediente en Drive ya no coincide");
       const h=o.historial=o.historial&&typeof o.historial==="object"?o.historial:{}, a=h.adjuntos=Array.isArray(h.adjuntos)?h.adjuntos:[];
       if(quitar){ const i=a.findIndex(x=>x&&x.id===quitar); if(i>=0) a.splice(i,1); }
-      if(!a.some(x=>x&&x.p&&x.p.fid===meta.fid)){ const ts=Math.max(Date.now(),a.reduce((m,x)=>Math.max(m,(x&&x.ts)||0),0)+1); const rc={id:"h"+ts.toString(36)+Math.random().toString(36).slice(2,5),t,ts,p:meta,by:currentResidentName(),byRole:currentAuthorRole()}; try{ hjmMarkCreated(rc); }catch(_){} a.unshift(rc); }
+      if(!a.some(x=>x&&x.p&&(meta.fid?x.p.fid===meta.fid:(!!meta.link&&!x.p.fid&&x.p.link===meta.link)))){ const ts=Math.max(Date.now(),a.reduce((m,x)=>Math.max(m,(x&&x.ts)||0),0)+1); const rc={id:"h"+ts.toString(36)+Math.random().toString(36).slice(2,5),t,ts,p:meta,by:currentResidentName(),byRole:currentAuthorRole()}; try{ hjmMarkCreated(rc); }catch(_){} a.unshift(rc); }
       try{ const u=String(sessionUserName()||"").toLocaleUpperCase("es-MX"); if(u) o.ultimoEditor={u,ts:Date.now(),dev:typeof HJM_DEV!=="undefined"?HJM_DEV:""}; }catch(_){}
       const f=(typeof DRIVE_FILES!=="undefined"&&DRIVE_FILES||[]).find(x=>x&&x.id===RR.id)||RR.f;
       const res=await gcall("hjmSave",FOLDER.id,f.name,JSON.stringify(o),JSON.stringify(f.meta||{}),JSON.stringify({forzar:true,base:rd.modified||""}));
@@ -19209,7 +19251,7 @@ try{(function(){
       if(v.cod&&TAG[v.cod]&&usa("cod")){ S.cod=v.cod; S.tq.tag=1; d.querySelectorAll("[data-adj-tag]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.adjTag===v.cod))); otroUI(); }
       if(fechaOk(v.fecha)&&usa("fecha")){ d.querySelector("#adjFecha").value=v.fecha; S.tq.fecha=1; }
       if(v.nota&&usa("nota")){ d.querySelector("#adjNota").value=v.nota; S.tq.nota=1; } listo(); }
-    if(o.fs&&o.fs.length) await agregar(o.fs);
+    if(o.fs&&o.fs.length) await agregar(o.fs); else if(o.link) entraLink(o.link);   /* 15.52 */
     if(o.por&&!document.getElementById("adjMsg").textContent) msg("Se abrió para revisar: "+o.por+"."); return true; }
   /* 15.33 · regla de Jaime: en la carga a varios pacientes lo SEGURO se sube directo, sin abrir esta ventana: paciente ya confirmado en la revisión por hoja, PDF, etiqueta y fecha completas,
      sin duplicado (misma huella de archivo, mismo contenido por hoja o misma etiqueta y fecha) y el paciente no está abierto en esta pantalla. Mismo servidor y mismo guardado que «Subir al expediente» (hjmAdjSubir + guardaRemoto): ninguna llamada nueva ni Gemini.
@@ -29481,7 +29523,7 @@ try{(function(){
     a=document.createElement('dialog'); a.id='dlgResAdd'; a.className='res-add';
     a.innerHTML='<div class="res-head"><b>Agregar</b><button type="button" class="res-x" id="resAddX" aria-label="Cerrar">×</button></div>'
       +'<label class="res-drop" id="resDrop">'+IC_UP+'<b class="res-dt">Arrastra aquí los PDF o las imágenes</b><b class="res-mt">Elegir PDF o imágenes</b><small>Laboratorios, estudios de imagen, patología, reportes de cirugía o interconsultas. Primero se extrae solo el texto clínico. También puedes pegar una imagen copiada (Ctrl+V).</small><input type="file" id="resFile" accept="application/pdf,image/*" multiple hidden></label>'
-      +'<div class="res-lkrow" id="resLkRow"><div class="res-lk"><input type="url" id="resLink" placeholder="…o pega un link o una imagen" title="Pega un link de Drive, o una imagen copiada (Ctrl+V)" autocomplete="off" aria-label="Link de Drive del PDF o la foto"><button type="button" class="res-btn res-sm" id="resLinkGo">Leer</button></div><div class="res-seg" id="resSeg" role="radiogroup" aria-label="Agregar a"><button type="button" role="radio" class="res-sg-res gm-undo" data-res-dest="res" aria-checked="true">'+ico()+'<span>Resumen</span></button><button type="button" role="radio" class="res-sg-arch" data-res-dest="arch" aria-checked="false">'+IC_FOLD+'<span>Archivo</span></button></div></div>'
+      +'<div class="res-lkrow" id="resLkRow"><div class="res-lk"><input type="url" id="resLink" placeholder="…o pega un link o una imagen" title="Pega un link de Drive, un link de visor de estudios (PET-CT, tomografía…) o una imagen copiada (Ctrl+V)" autocomplete="off" aria-label="Link"><button type="button" class="res-btn res-sm" id="resLinkGo"><span>Leer</span></button></div><div class="res-seg" id="resSeg" role="radiogroup" aria-label="Agregar a"><button type="button" role="radio" class="res-sg-res gm-undo" data-res-dest="res" aria-checked="true">'+ico()+'<span>Resumen</span></button><button type="button" role="radio" class="res-sg-arch" data-res-dest="arch" aria-checked="false">'+IC_FOLD+'<span>Archivo</span></button></div></div>'
       +'<ul class="res-files" id="resFiles"></ul><p class="res-msg" id="resAddMsg" role="alert"></p>'
       +'<div class="res-foot"><button type="button" class="res-btn" id="resAddNo">Cancelar</button><button type="button" class="gm-fill res-gm" id="resAddGo" disabled>'+ico()+'<span>Integrar al resumen</span></button></div>';
     $i('dlgResHJM').appendChild(a);
@@ -29495,7 +29537,7 @@ try{(function(){
       const z2=n=>String(n).padStart(2,'0'), h=new Date(), st=z2(h.getDate())+z2(h.getMonth()+1)+String(h.getFullYear()).slice(2)+'_'+z2(h.getHours())+z2(h.getMinutes())+z2(h.getSeconds());
       fs=fs.map((f,i)=>{ if(f.name&&!/^image\.(png|jpe?g|gif|webp)$/i.test(f.name)) return f; const ext=((f.type||'').split('/')[1]||'png').replace('jpeg','jpg'); try{ return new File([f],'Pegada_'+st+(fs.length>1?'_'+(i+1):'')+'.'+ext,{type:f.type||'image/png'}); }catch(_){ return f; } });
       agregar(fs); });
-    { const lk=$i('resLink'); if(lk) lk.addEventListener('paste',()=>setTimeout(()=>{ if(/drive\.google|docs\.google/.test(lk.value||'')){ const b=$i('resLinkGo'); if(b&&!b.disabled) b.click(); } },0)); }   /* 15.30 · un link de Drive pegado se lee solo */
+    { const lk=$i('resLink'); if(lk){ lk.addEventListener('paste',()=>setTimeout(()=>{ lkBtnR(); if(/drive\.google|docs\.google/.test(lk.value||'')&&!lkGuardar(lk.value)){ const b=$i('resLinkGo'); if(b&&!b.disabled) b.click(); } },0)); lk.addEventListener('input',lkBtnR); } }   /* 15.30 · un link de Drive pegado se lee solo; 15.52 · otro link cambia el botón a «Guardar link» */   /* 15.30 · un link de Drive pegado se lee solo */
     $i('resAddX').onclick=$i('resAddNo').onclick=()=>{ if(!$i('resAddGo').classList.contains('busy')) a.close(); };
     a.addEventListener('cancel',e=>{ if($i('resAddGo').classList.contains('busy')) e.preventDefault(); });
     $i('resFiles').addEventListener('click',e=>{ const x=e.target.closest('[data-rm]'); if(!x) return; S.files.splice(+x.dataset.rm,1); lista(); });
@@ -29518,14 +29560,24 @@ try{(function(){
     const t=TXT[d]; const z=$i('resDrop'); z.querySelector('.res-dt').textContent=t[0]; z.querySelector('.res-mt').textContent=t[1]; z.querySelector('small').textContent=t[2];
     titulo(); $i('resAddMsg').textContent='';
     if(d==='arch'&&S.files.length){ const fs=S.files.slice(); S.files=[]; lista(); if(gEs()) gArch(fs); else aArchivo(fs); } }
+  /* 15.52 · regla de Jaime: un link que no es archivo de Drive (visor de PET-CT o tomografía, carpeta de Drive…) se guarda como acceso directo en el Archivo clínico del paciente, con etiqueta y fecha, sin Gemini ni urlfetch */
+  const IC_LK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4l-1.1 1.1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.1-1.1"/></svg>';
+  function lkGuardar(v){ v=String(v||'').trim(); if(!v||/\s/.test(v)||/(drive|docs)\.google\.com\/(file\/d\/|open\?id=|uc\?|document\/|spreadsheets\/|presentation\/)|^[\w-]{25,}$/i.test(v)) return false; if(/^www\./i.test(v)||/^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?(\/|$)/i.test(v)) v='https://'+v; try{ const u=new URL(v); return /^https?:$/.test(u.protocol)&&/\./.test(u.hostname); }catch(_){ return false; } }
+  function lkBtnR(){ const bt=$i('resLinkGo'), inp=$i('resLink'); if(!bt||!inp||bt.disabled) return; const lk=lkGuardar(inp.value); bt.classList.toggle('res-lkgo',lk); bt.innerHTML=lk?IC_LK+'<span>Guardar link</span>':'<span>Leer</span>'; bt.title=lk?'Guardar este link como acceso directo en el Archivo clínico del paciente':'Traer el PDF o la foto desde Drive'; }
   async function traerLink(){ const inp=$i('resLink'), bt=$i('resLinkGo'), m=$i('resAddMsg'), v=String(inp.value||'').trim(); if(!v||bt.disabled) return;
-    if(!/drive\.google|docs\.google|^[\w-]{25,}$/.test(v)){ m.textContent='Pega el link de Drive del PDF o la foto.'; return; }
+    if(lkGuardar(v)){ const a=$i('dlgResAdd'), id=a&&a.dataset.quick;
+      if(!id){ m.textContent='Para guardar un link, abre «Agregar» desde el paciente (panel rápido o su Archivo clínico): el link no trae datos para identificarlo.'; return; }
+      if(!canArch()){ m.textContent='Tu usuario no tiene permiso para agregar al Archivo clínico.'; return; }
+      if(typeof window.__adjRemoto!=='function'){ m.textContent='El Archivo clínico no está disponible.'; return; }
+      const f0=gPacs().find(x=>x.id===id); try{ a.close(); }catch(_){} delete a.dataset.quick; S.files=[]; lista(); inp.value=''; lkBtnR();
+      try{ await window.__adjRemoto({id,link:v,nombre:f0?gNom(f0):''}); }catch(e){ say('No se pudo abrir «Agregar a Expediente»: '+String(e&&e.message||e),'warn'); } return; }
+    if(!/drive\.google|docs\.google|^[\w-]{25,}$/.test(v)){ m.textContent='Pega un link completo (https://…) o el link de Drive del PDF o la foto.'; return; }
     if(typeof window.hjmLongCall!=='function'){ m.textContent='Sin conexión con el servidor.'; return; }
     bt.disabled=true; bt.textContent='Leyendo…'; m.textContent='';
     try{ const fl=await window.__hjmDeLink(v,(i,n)=>{ bt.textContent=n?'Leyendo '+i+' de '+n+'…':'Leyendo…'; if(i===1) m.textContent='El archivo es grande: se trae por partes y luego se optimiza para subirlo al archivo clínico.'; }); m.textContent='';
       inp.value=''; await agregar([fl]); }
     catch(e){ m.textContent='No se pudo traer el link: '+String(e&&e.message||e); }
-    finally{ bt.disabled=false; bt.textContent='Leer'; } }
+    finally{ bt.disabled=false; bt.textContent='Leer'; lkBtnR(); } }
   /* Pasa a «Agregar a Expediente» del Archivo clínico.
      15.03 · regla de Jaime: ya NO se abre el Expediente del paciente: la misma ventana sigue como «Agregar a Expediente» de ese paciente (etiqueta, fecha, nota, subir) y reusa lo que ya leyó el OCR y el PDF ya optimizado */
   async function aArchivo(fs,o){ const a=$i('dlgResAdd'), id=a&&a.dataset.quick; fs=[...(fs||[])].filter(Boolean); if(!id||!fs.length) return;
@@ -29542,7 +29594,7 @@ try{(function(){
     say('El Archivo clínico tardó demasiado en abrir; vuelve a intentarlo desde «Agregar a Expediente».','warn'); }
   function lista(){ const u=$i('resFiles'); u.innerHTML=S.files.map((f,i)=>'<li><span>'+E(f.name)+'</span><small>'+(f.size/1048576).toFixed(1)+' MB</small><button type="button" data-rm="'+i+'" aria-label="Quitar">×</button></li>').join(''); $i('resAddGo').disabled=!S.files.length; }
   async function agregar(fs){ { const a0=$i('dlgResAdd'); if(S.dest==='arch'&&a0&&a0.dataset.quick){ aArchivo(fs); return; } if(a0&&a0.dataset.gen&&!a0.dataset.quick){ if(S.dest==='arch'){ gArch(fs); return; } G.pk++; gCard(null); } } let PGN=''; { const a0=$i('dlgResAdd'), pid=(a0&&a0.dataset.quick)||S.id||'', pac=window.__hjmPag&&pid?pgPac(pid,S.exp):null;   /* 15.29 · hojas de otro paciente */ if(pac){ const m=$i('resAddMsg'), go=$i('resAddGo'); go.disabled=true; let r=null; try{ r=await pgPaciente(fs,pac,{aviso:t=>{ m.textContent=t; }}); }catch(_){ r={fs}; } m.textContent=''; if(!r){ m.textContent='No se agregó nada.'; lista(); return; } fs=[...(r.fs||[])].filter(Boolean); if(r.msg) PGN=r.msg; else if(r.de) PGN='Se dejaron fuera '+(r.de-r.n)+' de '+r.de+' hojas: se agrega un PDF solo con '+(r.n===1?'la hoja marcada':'las '+r.n+' marcadas')+'.'; if(!fs.length){ m.textContent=PGN||'No se agregó nada.'; lista(); return; } } } if(window.__hjmScan){ try{ fs=await window.__hjmScan.lote(fs); }catch(_){} } /* 14.88 · fotos como escáner */ const m=$i('resAddMsg'); m.textContent=''; fs.forEach(f=>{ const t=f.type||(/\.pdf$/i.test(f.name)?'application/pdf':''); if(!OKT.test(t)){ m.textContent='Solo PDF o imágenes: «'+f.name+'» no se agregó.'; return; } S.files.push(f); }); if(S.files.reduce((s,f)=>s+f.size,0)>MAXB){ m.textContent='Máximo 18 MB en total.'; } if(S.files.length>10){ S.files=S.files.slice(0,10); m.textContent='Máximo 10 archivos a la vez.'; } lista(); if(PGN&&!m.textContent) m.textContent=PGN; }
-  function abrirAdd(){ if(!canGem()){ say('Tu usuario no tiene el permiso «Generar nota con Gemini».','warn'); return; } const a=addEnsure(); { const d=$i('dlgResHJM'); if(d&&a.parentNode!==d) d.appendChild(a); delete a.dataset.quick; delete a.dataset.gen; try{ G.pk++; gCard(null); }catch(_){} const h=a.querySelector('.res-head b'); if(h) h.textContent='Agregar'; } S.files=[]; lista(); destino('res'); $i('resLink').value=''; $i('resSeg').hidden=true; $i('resAddMsg').textContent=''; if(!a.open) a.showModal(); setTimeout(()=>{ try{ if(matchMedia('(pointer:fine)').matches){ const x=$i('resLink'); if(x&&!x.closest('[hidden]')) x.focus({preventScroll:true}); } }catch(_){} },60);   /* 15.30 · regla de Jaime: el campo queda listo para Ctrl+V */ }
+  function abrirAdd(){ if(!canGem()){ say('Tu usuario no tiene el permiso «Generar nota con Gemini».','warn'); return; } const a=addEnsure(); { const d=$i('dlgResHJM'); if(d&&a.parentNode!==d) d.appendChild(a); delete a.dataset.quick; delete a.dataset.gen; try{ G.pk++; gCard(null); }catch(_){} const h=a.querySelector('.res-head b'); if(h) h.textContent='Agregar'; } S.files=[]; lista(); destino('res'); $i('resLink').value=''; lkBtnR(); $i('resSeg').hidden=true; $i('resAddMsg').textContent=''; if(!a.open) a.showModal(); setTimeout(()=>{ try{ if(matchMedia('(pointer:fine)').matches){ const x=$i('resLink'); if(x&&!x.closest('[hidden]')) x.focus({preventScroll:true}); } }catch(_){} },60);   /* 15.30 · regla de Jaime: el campo queda listo para Ctrl+V */ }
   const b64=f=>new Promise((ok,ko)=>{ const r=new FileReader(); r.onload=()=>ok(String(r.result).replace(/^data:[^,]*,/,'')); r.onerror=()=>ko(new Error('No se pudo leer '+f.name)); r.readAsDataURL(f); });
   /* 15.38 · regla de Jaime: «Integrar al resumen» (dentro del Resumen) tampoco espera con la ventana abierta: se leen los archivos, la ventana se cierra y Gemini trabaja en segundo plano con el
      mini aviso inferior. Si el Resumen de ese paciente sigue abierto, las entradas se acomodan ahí (con Deshacer); si ya se cerró, se guardan directo en su resumen como el «Agregar» rápido.
@@ -29619,7 +29671,7 @@ try{(function(){
     if(typeof window.hjmLongCall!=='function'){ say('Sin conexión con el servidor.','warn'); return; }
     ensure(); const a=addEnsure(); if(a.parentNode!==document.body) document.body.appendChild(a);
     const c0=RC.get(id); Q.id=id; Q.pr=(c0&&Date.now()-c0.t<60000)?Promise.resolve(c0):leer(id); Q.pr.catch(()=>{});
-    delete a.dataset.gen; try{ G.pk++; gCard(null); }catch(_){} a.dataset.quick=id; S.files=[]; lista(); $i('resAddMsg').textContent=''; $i('resLink').value=''; $i('resSeg').hidden=!canArch(); destino('res');
+    delete a.dataset.gen; try{ G.pk++; gCard(null); }catch(_){} a.dataset.quick=id; S.files=[]; lista(); $i('resAddMsg').textContent=''; $i('resLink').value=''; lkBtnR(); $i('resSeg').hidden=!canArch(); destino('res');
     if(!a.open) a.showModal(); setTimeout(()=>{ try{ if(matchMedia('(pointer:fine)').matches){ const x=$i('resLink'); if(x&&!x.closest('[hidden]')) x.focus({preventScroll:true}); } }catch(_){} },60);   /* 15.30 · regla de Jaime: el campo queda listo para Ctrl+V */ };
   /* 15.00 · regla de Jaime: «Agregar general» (botón «+» del encabezado, permiso agregar_general). Es EXACTAMENTE la misma ventana «Agregar» (Resumen o Archivo, link de Drive, escáner, varias páginas, duplicados, etiquetas…),
      pero sin paciente: al leer el documento con el OCR propio de la app (sin IA, sin servidor) se identifica de quién es por expediente y nombre contra la lista de pacientes y se pide confirmar.
@@ -29913,7 +29965,7 @@ try{(function(){
     if(okR) ensure(); const a=addEnsure(); if(a.parentNode!==document.body) document.body.appendChild(a);
     if(!a.__gWired){ a.__gWired=1; a.addEventListener('close',()=>{ G.pk++; G.fs=null; G.res=null; gCard(null); delete a.dataset.gen; }); }
     delete a.dataset.quick; a.dataset.gen='1'; G.pk++; G.fs=null; G.res=null; G.ocr=null; G.prep=null; gCard(null);
-    S.files=[]; lista(); $i('resAddMsg').textContent=''; $i('resLink').value=''; $i('resSeg').hidden=!(okR&&okA); destino(okR?'res':'arch');
+    S.files=[]; lista(); $i('resAddMsg').textContent=''; $i('resLink').value=''; lkBtnR(); $i('resSeg').hidden=!(okR&&okA); destino(okR?'res':'arch');
     if(!a.open) a.showModal(); setTimeout(()=>{ try{ if(matchMedia('(pointer:fine)').matches){ const x=$i('resLink'); if(x&&!x.closest('[hidden]')) x.focus({preventScroll:true}); } }catch(_){} },60);   /* 15.30 · regla de Jaime: el campo queda listo para Ctrl+V */ };
   async function integrarRapido(id){
     const a=$i('dlgResAdd'), m=$i('resAddMsg'); if(!S.files.length) return;
@@ -31934,6 +31986,30 @@ dialog.adj-dlg .adj-btn.pri{border:1px solid #E9D28A;background:#FFF3CE;color:#7
 dialog.adj-dlg .adj-btn.pri:not(:disabled):hover{background:#FFEBB0;border-color:#D9B44A}
 dialog.adj-dlg .adj-btn:disabled{opacity:.55;cursor:default}
 dialog.adj-dlg .adj-f{margin:12px 0 0;gap:8px}
+/* 15.52 · links guardados como acceso directo en el Archivo clínico */
+dialog.adj-dlg .adj-btn.adj-lkgo,dialog.res-add .res-sm.res-lkgo{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;background:#E8F1FF;border-color:#9CC0F5;color:#1F5FBF}
+dialog.adj-dlg .adj-btn.adj-lkgo svg,dialog.res-add .res-sm.res-lkgo svg,dialog.adj-dlg .adj-pvb a.adj-btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+dialog.adj-dlg .adj-pv.adj-lkpv{background:#F3F8FF;border-color:#C9DBF5}
+dialog.adj-dlg .adj-lkpv .adj-pvi{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:11px;color:#1F5FBF;background:#E1ECFF}
+dialog.adj-dlg .adj-lkpv .adj-pvi svg{width:21px;height:21px}
+dialog.adj-dlg .adj-lkpv small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+dialog.adj-dlg .adj-lkpv small.adj-lknote{white-space:normal;color:#1F5FBF;font-weight:600}
+dialog.adj-dlg .adj-pvb{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+dialog.adj-dlg .adj-pvb a.adj-btn{display:inline-flex;align-items:center;gap:6px;text-decoration:none;box-sizing:border-box}
+dialog.adj-dlg .adj-btn.pri.adj-golk{border-color:#9CC0F5;background:#E8F1FF;color:#1F5FBF}
+dialog.adj-dlg .adj-btn.pri.adj-golk:not(:disabled):hover{background:#D9E8FF;border-color:#6FA2EE}
+@media (max-width:480px){dialog.adj-dlg .adj-pv.adj-lkpv{flex-wrap:wrap}dialog.adj-dlg .adj-lkpv>div:not(.adj-pvb){flex:1 1 calc(100% - 56px)}dialog.adj-dlg .adj-lkpv .adj-pvb{flex:1 1 100%;flex-direction:row}dialog.adj-dlg .adj-lkpv .adj-pvb>*{flex:1 1 0;justify-content:center}}
+html[data-theme="dark"] dialog.adj-dlg .adj-btn.adj-lkgo,html[data-theme="dark"] dialog.res-add .res-sm.res-lkgo,html[data-theme="dark"] dialog.adj-dlg .adj-btn.pri.adj-golk{background:#1E2F48;border-color:#3D5F8F;color:#A9C8F5}
+html[data-theme="dark"] dialog.adj-dlg .adj-pv.adj-lkpv{background:#1F2833;border-color:#3D5F8F}
+html[data-theme="dark"] dialog.adj-dlg .adj-lkpv .adj-pvi{background:#243A5A;color:#A9C8F5}
+html[data-theme="dark"] dialog.adj-dlg .adj-lkpv small.adj-lknote{color:#A9C8F5}
+#arV2 .adj-lkrow .av2-ic{color:#1F5FBF}
+#arV2 .adj-lkrow .adj-ext{color:#1F5FBF;border-color:#9CC0F5}
+#arV2 .adj-lkrow .adj-host{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#arV2 .av2-act .av2-pri.adj-open{background:#E8F1FF;border-color:#9CC0F5;color:#1F5FBF}
+#arV2 .av2-act .av2-pri.adj-open:hover{background:#D9E8FF}
+html[data-theme="dark"] #arV2 .av2-act .av2-pri.adj-open{background:#1E2F48;border-color:#3D5F8F;color:#A9C8F5}
+html[data-theme="dark"] #arV2 .adj-lkrow .av2-ic,html[data-theme="dark"] #arV2 .adj-lkrow .adj-ext{color:#A9C8F5;border-color:#3D5F8F}
 dialog.adj-dlg .adj-msg{font:600 12.5px system-ui,sans-serif;color:#b3261e}
 html[data-theme="dark"] dialog.adj-dlg{border-color:#535962;background:#323232;color:#CED6E0}
 html[data-theme="dark"] dialog.adj-dlg .adj-h{border-bottom-color:#4E555E;background:#323232}
