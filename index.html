@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.22">
+<meta name="application-version" content="15.26">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3133,7 +3133,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.22 · Fecha de publicación: 17.12.26</div>
+  <div class="app-footer-version">Versión 15.26 · Fecha de publicación: 18.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -27638,8 +27638,8 @@ try{(function(){
     $('idFile').onchange=()=>{ const fs=[...($('idFile').files||[])]; if(fs.length) subirArch(fs); };
     $('idGuardar').onclick=guardar;
     $('idOtra').onclick=()=>{ links1(true); setTimeout(()=>{ try{ $('idLink').focus(); }catch(_){} },30); };
-    $('idS2').addEventListener('change',e=>{ const it=e.target.closest('.id-it'); if(it) revisar(it); contar(); });
-    $('idS2').addEventListener('input',e=>{ const it=e.target.closest('.id-it'); if(it&&e.target.matches('[data-f]')) revisar(it); });
+    $('idS2').addEventListener('change',e=>{ const it=e.target.closest('.id-it'); if(it&&e.target.matches('[data-sel]')) it.dataset.toc=1; if(it) revisar(it); contar(); });
+    $('idS2').addEventListener('input',e=>{ const it=e.target.closest('.id-it'); if(!it||!e.target.matches('[data-f]')) return; if(e.target.matches('[data-f="fecha"]')&&it.dataset.nof&&!it.dataset.toc&&!it.dataset.dup&&!it.classList.contains('id-ajeno')){ const cb=it.querySelector('[data-sel]'); if(cb) cb.checked=!!dmy(e.target.value); } revisar(it); contar(); });
     return d;
   }
   const estaGuardado=exp=>{ try{ return (DRIVE_FILES||[]).some(f=>{ try{ return expKey(expOf(f))===expKey(exp); }catch(_){ return false; } }); }catch(_){ return false; } };
@@ -27711,7 +27711,7 @@ try{(function(){
     let adsR=''; try{ adsR=n.adscrito&&typeof adsClean==='function'?adsClean(n.adscrito):''; }catch(_){ adsR=''; }
     const res=ind?'':String(n.residente||'').trim(), fir=[adsR?E(adsR)+' (adscrito)':'',res?E(res)+' (residente)':''].filter(Boolean).join(' · ');
     /* 14.06 · regla de Jaime: si ya hay una nota de ese tipo o indicaciones de esa fecha, llega desmarcada */
-    return `<div class="id-it" data-k="${k}" data-ix="${n.i}" data-doc="${d}" data-dup="${n.dup?1:''}" data-ads="${E(adsR)}" data-res="${E(res)}"><input type="checkbox" data-sel aria-label="Cargar"${n.dup||n.dia?'':' checked'}>
+    return `<div class="id-it" data-k="${k}" data-ix="${n.i}" data-doc="${d}" data-dup="${n.dup?1:''}" data-nof="${fecha?'':1}" data-ads="${E(adsR)}" data-res="${E(res)}"><input type="checkbox" data-sel aria-label="Cargar"${n.dup||n.dia||!fecha?'':' checked'}>
       <div class="id-main"><div class="id-meta">${tipoSel}<input data-f="fecha" value="${E(fecha)}" placeholder="DD.MM.AA" inputmode="numeric" aria-label="Fecha"><input data-f="hora" value="${E(n.hora||'')}" placeholder="HH:MM" inputmode="numeric" aria-label="Hora"></div>
       <small class="id-pre">${pre}</small>${fir?`<small class="id-fir">Firma: ${fir}</small>`:''}<div class="id-st"></div></div></div>`;
   }
@@ -27721,10 +27721,12 @@ try{(function(){
     let h='';
     if(it.dataset.dup) h+='<em>Ya está en el expediente.</em>';
     else if(dia){ const sel=it.querySelector('[data-dec]'); const v=sel?sel.value:'agregar'; h+=`<em>Ya hay ${k==='i'?'indicaciones':'una nota de este tipo'} del ${E(f)}.</em> <select data-dec aria-label="Qué hacer"><option value="agregar"${v==='agregar'?' selected':''}>Agregar como otra</option><option value="sobrescribir"${v==='sobrescribir'?' selected':''}>Sobrescribir la existente</option></select>`; }
-    if(on&&!f) h+='<em class="bad">Escribe la fecha (DD.MM.AA).</em>';
+    /* 15.26 · regla de Jaime: si no se detectó la fecha, llega desmarcada con aviso en rojo; al escribir la fecha se marca sola (o se marca a mano) */
+    if(!f&&it.dataset.nof) h+='<em class="bad">No se detectó la fecha. '+(on?'Escríbela (DD.MM.AA) para cargarla.':'Escríbela (DD.MM.AA) y se marcará para cargar.')+'</em>';
+    else if(on&&!f) h+='<em class="bad">Escribe la fecha (DD.MM.AA).</em>';
     if(on&&k==='n'&&!t) h+='<em class="bad">Elige el tipo de nota.</em>';
     const keep=st.querySelector('[data-dec]'); st.innerHTML=h; if(keep&&st.querySelector('[data-dec]')) st.querySelector('[data-dec]').value=keep.value;
-    it.classList.toggle('off',!on); it.classList.toggle('falta',on&&(!f||(k==='n'&&!t)));
+    const nof=!f&&!!it.dataset.nof; it.classList.toggle('off',!on&&!nof); it.classList.toggle('falta',nof||(on&&(!f||(k==='n'&&!t))));
   }
   function contar(){ const n=document.querySelectorAll('#idS2 .id-it [data-sel]:checked').length; const b=$('idGuardar'); b.disabled=!n||S.busy; b.textContent=n?'Cargar '+n:'Cargar'; }
   /* 13.89 · Tipo de nota que no llegó del servidor (título «NOTA INGRESO - …», mayúsculas, acentos, abreviaturas): se busca en el tipo recibido y en los primeros renglones de la nota */
