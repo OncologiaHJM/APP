@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.69">
+<meta name="application-version" content="15.71">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3183,7 +3183,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.69 · Fecha de publicación: 21.12.26</div>
+  <div class="app-footer-version">Versión 15.71 · Fecha de publicación: 21.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -20764,13 +20764,13 @@ function statUser(u){
 }
 const rngFmt=k=>k?k.split("-").reverse().join("."):"";
 function rngLabel(){ const a=rangeA||dayKey(Date.now()), b=rangeB; return (!b||b===a)?"día "+rngFmt(a):"del "+rngFmt(a)+" al "+rngFmt(b); }
-/* 15.68 · Periodos de Estadísticas: Semana = de lunes a hoy, Mes = del día 1 a hoy, Año = del 1 de enero a hoy. Fechas con calendario puro (dKeyAdd): pasar la medianoche por dayKey recorría un día por el corte de guardia */
+/* 15.68 · Periodos de Estadísticas: Semana = últimos 7 días, Mes = últimos 30 días, Año = del 1 de enero a hoy. Fechas con calendario puro (dKeyAdd): pasar la medianoche por dayKey recorría un día por el corte de guardia */
 const dKeyAdd=(k,n)=>{ const p=String(k).split("-").map(Number); return new Date(Date.UTC(p[0],p[1]-1,p[2]+n)).toISOString().slice(0,10); };
 const dKeyOf=(y,m,d)=>new Date(Date.UTC(y,m,d)).toISOString().slice(0,10);
-const PERS=[[1,"Hoy","hoy"],[7,"7 días","últimos 7 días"],[30,"30 días","últimos 30 días"],[-7,"Semana","esta semana"],[-30,"Mes","este mes"],[-365,"Año","este año"],[0,"Todo","todo el historial"],[-1,"Día / Rango",""]];
+const PERS=[[1,"Hoy","hoy"],[7,"Semana","últimos 7 días"],[30,"Mes","últimos 30 días"],[-365,"Año","este año"],[0,"Todo","todo el historial"],[-1,"Día / Rango",""]];
 const perName=p=>p===-1?rngLabel():(PERS.find(x=>x[0]===p)||PERS[1])[2];
 function perCut(p){ const t=dayKey(Date.now()); if(p===0) return "0000-00-00"; if(p===-1) return rangeA||t; if(p>0) return dKeyAdd(t,1-p);
-  return p===-7?dKeyAdd(t,-((new Date(t+"T12:00:00Z").getUTCDay()+6)%7)):p===-30?t.slice(0,8)+"01":t.slice(0,5)+"01-01"; }
+  return t.slice(0,5)+"01-01"; }
 const perTop=p=>p===-1?(rangeB||rangeA||dayKey(Date.now())):"9999-99-99";
 function agg(remote,days){
   const cutoff=perCut(days), upper=perTop(days), users={}, fmt={}, hr=Array(24).fill(0), perDay={};
@@ -21723,9 +21723,8 @@ const perLabel=()=>perName(period);
 /* Periodo actual y el inmediato anterior de la misma duración (para comparar) */
 function curBounds(){ const b=dfnBounds(), today=dayKey(Date.now()); return {cutoff:b.cutoff,upper:b.upper.startsWith("9999")?today:b.upper}; }
 function prevBounds(){ if(period===0) return null; const b=curBounds(), len=kNum(b.upper)-kNum(b.cutoff)+1;
-  /* 15.68 · Semana, Mes y Año se comparan con el mismo corte de la semana, el mes o el año anterior */
-  if(period===-7) return {cutoff:kAdd(b.cutoff,-7),upper:kAdd(b.upper,-7),len};
-  if(period===-30||period===-365){ const [y,m,d]=b.upper.split("-").map(Number), Y=period===-30?y:y-1, M=period===-30?m-2:m-1, z=new Date(Date.UTC(Y,M+1,0)).getUTCDate(); return {cutoff:period===-30?dKeyOf(Y,M,1):dKeyOf(Y,0,1),upper:dKeyOf(Y,M,Math.min(d,z)),len}; }
+  /* Semana = últimos 7 días y Mes = últimos 30 días: se comparan con los 7 o 30 días previos; Año, con el mismo corte del año anterior */
+  if(period===-365){ const [y,m,d]=b.upper.split("-").map(Number), z=new Date(Date.UTC(y-1,m,0)).getUTCDate(); return {cutoff:dKeyOf(y-1,0,1),upper:dKeyOf(y-1,m-1,Math.min(d,z)),len}; }
   return {cutoff:kAdd(b.cutoff,-len),upper:kAdd(b.cutoff,-1),len}; }
 /* 15.68 · Leyenda con las fechas exactas que incluye el periodo elegido */
 function perLegend(){ const f=(a,z)=>a===z?kFmt(a):kFmt(a)+" al "+kFmt(z), b=curBounds(), cen=svTab==="cen"||svTab==="qx";
