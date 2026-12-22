@@ -397,7 +397,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.87">
+<meta name="application-version" content="15.88">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3184,7 +3184,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.87 · Fecha de publicación: 22.12.26</div>
+  <div class="app-footer-version">Versión 15.88 · Fecha de publicación: 22.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -4767,7 +4767,7 @@ html[data-theme="dark"] .pp-nj-dm{color:#B9C2CE}
 tr.pp-nj-rv>td{background:rgba(242,177,52,.10)}
 html[data-theme="dark"] .pp-nj-rvm{color:#F2C37A}
 @media print{#idCola{display:none!important}}
-@media (max-width:520px){#idCola{max-width:calc(100vw - 150px)}}
+
 /* 14.62 · «Cargar ingreso» en la lista «Sin nota» de Estadísticas */
 #dlgStList .st-ing{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}#dlgStList .st-ing svg{width:16px;height:16px;flex:none}
 #popHost .pop.pop-stack{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:start;gap:10px 12px;box-sizing:border-box;max-width:100%}
@@ -12505,7 +12505,7 @@ addEventListener("resize",()=>{if(current)fitPaper()});
 
 /* ---------- Guardar / abrir paciente (los datos viajan dentro del propio HTML) ---------- */
 let SAVED_FMT={};
-function toast(msg,sub,ms){const d=document.createElement("div");d.className="toast";d.setAttribute("role","status");const t=document.createElement("b");t.className="toast-t";t.textContent=msg;d.appendChild(t);if(sub){const u=document.createElement("small");u.className="toast-s";u.textContent=sub;d.appendChild(u);}document.querySelectorAll(".toast").forEach(x=>x.remove());document.body.appendChild(d);try{ if(window.__hjmAvLay) window.__hjmAvLay(); }catch(_){}setTimeout(()=>d.remove(),ms||3200);}
+function toast(msg,sub,ms){const d=document.createElement("div");d.className="toast";d.setAttribute("role","status");const t=document.createElement("b");t.className="toast-t";t.textContent=msg;d.appendChild(t);if(sub){const u=document.createElement("small");u.className="toast-s";u.textContent=sub;d.appendChild(u);}document.querySelectorAll(".toast").forEach(x=>x.remove());document.body.appendChild(d);const lay=()=>{try{ if(window.__hjmAvLay) window.__hjmAvLay(); }catch(_){}};lay();setTimeout(()=>{d.remove();lay();},ms||3200);}
 /* Avisos emergentes: ok / warn / err / info (con botón de acción opcional) */
 let _popT=0;
 function hjmCuotaTxt(msg){ try{ const t=String(msg==null?"":msg); if(!/demasiadas veces para un mismo d[ií]a|too many times for one day|urlfetch/i.test(t)) return msg;
@@ -12518,7 +12518,7 @@ function popHostTop(){ let h=$("popHost"); try{ if(!h){ h=document.createElement
 function notify(msg,kind="info",opt={}){
   msg=hjmCuotaTxt(msg);
   const h=popHostTop(); if(!h||h.querySelector("dialog[open]")) return; clearTimeout(_popT); h.replaceChildren(); h.classList.toggle("centered",!!opt.center);
-  const close=()=>{const modal=h.querySelector("dialog[open]");if(modal)modal.close();h.replaceChildren();h.classList.remove("centered");};
+  const close=()=>{const modal=h.querySelector("dialog[open]");if(modal)modal.close();h.replaceChildren();h.classList.remove("centered");try{ if(window.__hjmAvLay) window.__hjmAvLay(); }catch(_){}};
   const ic={ok:"✓",warn:"!",err:"×",info:""}[kind]||"";
   const d=document.createElement("div"); d.className="pop "+kind+(opt.loading?" loading":""); if(opt.loading)d.setAttribute("aria-busy","true"); d.setAttribute("role",kind==="info"?"status":"alert");
   d.innerHTML=`<span class="pi">${ic}</span><span class="pm">${esc(msg)}</span>`;
@@ -12538,17 +12538,20 @@ function notify(msg,kind="info",opt={}){
   }else h.appendChild(d);
   try{ if(typeof h.showPopover==="function"){ if(h.getAttribute("popover")!=="manual") h.setAttribute("popover","manual"); if(h.matches(":popover-open")) h.hidePopover(); h.showPopover(); } }catch(_){}
   try{ if(window.__hjmAvLay) window.__hjmAvLay(); }catch(_){}
-  if(!opt.persist&&!opt.modal)_popT=setTimeout(()=>{ if(h.firstChild===d) close(); },opt.ms||({ok:3200,warn:6500,err:8000,info:20000}[kind]||4000));
+  if(!opt.persist&&!opt.modal){ const va=()=>{ if(h.firstChild!==d) return; if(h.classList.contains("av-tapa")){ _popT=setTimeout(va,2500); return; } close(); }; _popT=setTimeout(va,opt.ms||({ok:3200,warn:6500,err:8000,info:20000}[kind]||4000)); }   /* 15.88 · si otro aviso lo tapa, espera su turno */
 }
-/* 14.98 · avisos abajo, apilados: el mini aviso de la cola (#idCola) va hasta abajo, encima de él los avisos (#popHost) y encima el toast. Con la barra inferior del celular (hn-compact) todos suben sobre ella. Solo acomoda; sin llamadas. */
+/* 14.98 (15.88: uno a la vez, ya no apilados) · avisos abajo: el mini aviso de la cola (#idCola) va hasta abajo, encima de él los avisos (#popHost) y encima el toast. Con la barra inferior del celular (hn-compact) todos suben sobre ella. Solo acomoda; sin llamadas. */
 (function(){ try{ if(window.__hjmAvLay) return;
   const SA="env(safe-area-inset-bottom,0px)";
   function base(){ let b=0, sa=true; try{ if(document.body&&document.body.classList.contains("hn-compact")){ const n=document.getElementById("hjmNav"); if(n&&getComputedStyle(n).display!=="none"&&getComputedStyle(n).visibility!=="hidden"){ const r=n.getBoundingClientRect(); if(r.height&&r.top>innerHeight/2&&r.top<innerHeight){ b=Math.round(innerHeight-r.top)+10; sa=false; } } } }catch(_){} return {b:b||14,sa}; }
   const pon=(el,y,sa)=>{ try{ el.style.setProperty("bottom",sa?"calc("+y+"px + "+SA+")":y+"px","important"); }catch(_){} };
   function lay(){ try{ const B=base(); let y=B.b; { const f=document.querySelector("dialog.res-add.pl-on[open] .res-foot"); if(f){ f.style.removeProperty("--avh"); let r=f.getBoundingClientRect(); if(r.height&&innerHeight-r.bottom<150){ const q=document.getElementById("idCola"), h=q&&q.classList.contains("on")?q.offsetHeight:0; if(h){ f.style.setProperty("--avh",(h+6)+"px"); r=f.getBoundingClientRect(); } y=Math.max(y,Math.round(innerHeight-r.top)+(h?3:8)); } } }   /* 15.66 · el aviso no tapa el botón de «Agregar» */
-    const ic=document.getElementById("idCola"); if(ic){ pon(ic,y,B.sa); if(ic.classList.contains("on")&&ic.offsetHeight) y+=ic.offsetHeight+8; }
-    const h=document.getElementById("popHost"); if(h){ if(h.classList.contains("centered")) h.style.removeProperty("bottom"); else { pon(h,y,B.sa); const p=h.querySelector(":scope>.pop"); if(p&&h.offsetHeight) y+=h.offsetHeight+8; } }
-    document.querySelectorAll(".toast").forEach(t=>pon(t,y,B.sa));
+    /* 15.88 · regla de Jaime: los avisos de abajo ya no se apilan. Se ve uno a la vez, en el mismo lugar: aviso corto > aviso > pregunta > cola; los demás esperan su turno (av-tapa) */
+    const G=i=>document.getElementById(i), hay=e=>!!(e&&e.offsetHeight), tapa=(e,t)=>{ if(e&&e.classList.contains("av-tapa")!==!!t) e.classList.toggle("av-tapa",!!t); };
+    const ic=G("idCola"), h=G("popHost"), ts=[...document.querySelectorAll(".toast")]; if(ic) pon(ic,y,B.sa); ts.forEach(t=>pon(t,y,B.sa));
+    const cen=!!(h&&h.classList.contains("centered")); if(h){ if(cen){ h.style.removeProperty("bottom"); tapa(h,false); } else pon(h,y,B.sa); }
+    let g=ts.length>0; [cen||!(h&&h.querySelector(":scope>.pop"))?null:h,G("dxAsk"),G("hjmMergeNote"),ic&&ic.classList.contains("on")?ic:null].forEach(e=>{ if(!hay(e)) return; tapa(e,g); g=true; });
+    let z=g&&innerWidth<=1100; ["hjmIntegra","hjmCamaMini","hjmOffMini","betaAna"].forEach(i=>{ const e=G(i); if(!hay(e)) return; tapa(e,z); z=true; });
   }catch(_){} }
   window.__hjmAvLay=lay;
   let ro=null; try{ ro=new ResizeObserver(()=>lay()); }catch(_){}
@@ -29450,7 +29453,8 @@ try{(function(){
         if(k&&!(DRIVE_FILES||[]).some(f=>{ try{ return expKey(expOf(f))===k; }catch(_){ return false; } })) qCrea(pr,ex,m.nombre); } }catch(_){}
       return pr; }; g1.__qCrea=true; window.gcall=g1; } }catch(_){}
   function qEl(){ let el=$('idCola'); if(!el){ el=document.createElement('div'); el.id='idCola'; el.setAttribute('role','status'); el.setAttribute('aria-live','polite'); el.setAttribute('popover','manual'); document.body.appendChild(el); }
-    if(!el.__tk){ el.__tk=1; el.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-ictk]'); if(!b) return; e.preventDefault(); e.stopPropagation(); const [k,i]=b.dataset.ictk.split(':'), t=Q.tareas&&Q.tareas.get(k); if(!t) return; clearTimeout(t.tm); Q.tareas.delete(k); qPintar(); const a=t.fin&&t.fin.acts[+i]; if(a&&typeof a.fn==='function') setTimeout(()=>{ try{ a.fn(); }catch(_){} },30); }); }
+    if(!el.__tk){ el.__tk=1; el.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-ictk]'); if(!b) return; e.preventDefault(); e.stopPropagation(); const [k,i]=b.dataset.ictk.split(':'); if(k==='ok*'){ [...Q.tareas.values()].forEach(t=>{ if(t.fin&&t.fin.visto) Q.tareas.delete(t.k); }); qPintar(); return; } const t=Q.tareas&&Q.tareas.get(k); if(!t) return; Q.tareas.delete(k); qPintar(); const a=t.fin&&t.fin.acts[+i]; if(a&&typeof a.fn==='function') setTimeout(()=>{ try{ a.fn(); }catch(_){} },30); }); }
+    if(!el.__vr){ el.__vr=1; el.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-icvr],[data-icsig]'); if(!b) return; e.preventDefault(); e.stopPropagation(); if(b.dataset.icsig){ const L=[...Q.tareas.values()].filter(t=>t.fin&&t.fin.kind!=='ok').concat([...Q.rev.values()]); Q.vk=L[(L.indexOf(Q.vk)+1)%L.length]; Q.vr=true; } else Q.vr=b.dataset.icvr==='1'; qPintar(); }); }
     if(!el.__rv){ el.__rv=1; el.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-icrv]'); if(!b) return; e.preventDefault(); e.stopPropagation(); const r=Q.rev.get(b.dataset.exp); Q.rev.delete(b.dataset.exp); qPintar(); if(r&&b.dataset.icrv==='r') setTimeout(()=>{ try{ r.fn(); }catch(_){} },30); if(r&&b.dataset.icrv==='o'&&r.desc) setTimeout(()=>{ try{ r.desc(); }catch(_){} },30); }); }
     return el; }
   /* 14.39 · «Crear» de censos sin archivo: los que esperan su turno salen «En fila para crear»; los que tienen una duda salen «Debe revisarse para crearse» con Omitir / Revisar */
@@ -29460,27 +29464,43 @@ try{(function(){
   window.__hjmColaOcupada=()=>!!(Q.cur||Q.jobs.length); window.__hjmColaPintar=()=>qPintar();
   /* 14.93 · tareas en segundo plano con el mismo mini aviso (p. ej. «Agregando al resumen»): renglón con giro mientras trabaja y, al terminar, el resultado con su botón en el mismo aviso */
   Q.tareas=new Map(); let TKN=0;
-  window.__hjmColaTarea=function(titulo,nombre){ const k='t'+(++TKN), t={k,titulo:String(titulo||''),nombre:String(nombre||'').trim(),fin:null}; Q.tareas.set(k,t); qPintar();
-    return {fin(msg,kind,o){ if(t.fin) return; if(!msg){ Q.tareas.delete(k); qPintar(); return; } o=o||{}; t.fin={msg:String(msg),kind:kind||'ok',acts:[].concat(o.actions||[],o.action||[])};
-      clearTimeout(t.tm); t.tm=setTimeout(()=>{ Q.tareas.delete(k); qPintar(); },o.ms||({ok:9000,warn:15000,err:15000}[kind]||9000)); qPintar(); }}; };
+  window.__hjmColaTarea=function(titulo,nombre,mudo){ const k='t'+(++TKN), t={k,titulo:String(titulo||''),nombre:String(nombre||'').trim(),fin:null}; Q.tareas.set(k,t); if(!mudo) qPintar();
+    return {fin(msg,kind,o){ if(t.fin) return; if(!msg){ Q.tareas.delete(k); qPintar(); return; } o=o||{}; t.fin={msg:String(msg),kind:kind||'ok',acts:[].concat(o.actions||[],o.action||[]),ms:o.ms||({ok:9000,warn:15000,err:15000}[kind]||9000)}; qPintar(); }}; };
   window.__hjmColaRevisar=function(exp,nombre,motivo,fn,desc){ const k=String(exp||'').trim(); Q.rev.set(k,{exp:k,nombre:String(nombre||'').trim(),motivo:String(motivo||''),fn,desc}); qPintar(); };
+  /* 15.88 · el tiempo de un aviso corre solo mientras se está viendo */
+  function qTurno(k,ms,fn){ const v=Q.vt; if(v&&v.k===k) return; if(v) clearTimeout(v.tm); Q.vt=null; if(!k) return;
+    const o=Q.vt={k,tm:0}, va=()=>{ if(Q.vt!==o) return; const el=$('idCola'); if(document.hidden||el&&el.classList.contains('av-tapa')){ o.tm=setTimeout(va,2500); return; } Q.vt=null; fn(); qPintar(); }; o.tm=setTimeout(va,ms||9000); }
+  const qFin=(j,m,k,o)=>window.__hjmColaTarea('Cargando notas',j.nombre||('Exp. '+j.exp),1).fin(m,k,o);
   function qPintar(){ try{ if(window.__hjmAdmMarcar) window.__hjmAdmMarcar(); }catch(_){} try{
     const el=qEl(), c=Q.cur, cola=Q.jobs, pend=[...Q.pend.values()];
     const BK=window.__njCola&&window.__njCola.bulk&&window.__njCola.bulk.run?window.__njCola.bulk:null;
     const TKS=[...((Q.tareas&&Q.tareas.values())||[])];
-    if(!c&&!cola.length&&!pend.length&&!Q.rev.size&&!BK&&!TKS.length){ el.classList.remove('on'); try{ if(el.matches(':popover-open')) el.hidePopover(); }catch(_){} return; }
-    const nm=j=>E(j.nombre||('Exp. '+j.exp));
+    /* 15.88 · regla de Jaime: una sola fila que va pasando paciente por paciente («2 de 9»). Lo terminado bien se junta en un resumen al final; lo que hay que revisar se ve de uno en uno (botón «N por revisar») y no caduca hasta que se muestra */
+    const nm=j=>E(j.nombre||('Exp. '+j.exp)), VT=Q.vistos||(Q.vistos=new Set()), act=[], pv=pend.filter(p=>!c||p.exp!==c.exp), bk=BK&&!BK.espera;
+    const fila=(t,n,x)=>`<b>${t}</b>${n?`<i class="ic-se"> · </i><span class="ic-n">${n}</span>`:''}${x||''}`;
+    if(!bk) pv.filter(p=>!p.espera).forEach(p=>act.push([p,fila('Creando paciente',nm(p))]));
+    TKS.filter(t=>!t.fin).forEach(t=>act.push([t,fila(E(t.titulo),E(t.nombre))]));
+    if(c) act.push([c,fila(c.creando?'Creando paciente':Q.pausa?'En pausa mientras se crea el paciente nuevo':'Cargando notas',nm(c),(c.tot>1?` <em>${c.paso}/${c.tot} links</em>`:'')+(c.reint?' <em>reintentando…</em>':''))]);
+    cola.forEach(j=>act.push([j,fila('En espera',nm(j))])); if(!bk) pv.filter(p=>p.espera).forEach(p=>act.push([p,fila('En fila para crear',nm(p))]));
+    act.forEach(x=>VT.add(x[0])); const nA=act.length, tot=VT.size; if(!nA) VT.clear();
+    let fl=nA?act[0][1]:'', cta=nA&&tot>1?(tot-nA+1)+' de '+tot:'';
+    if(BK&&(bk||!nA)){ const p=pv.find(p=>!p.espera); fl=fila(window.__njCola.stop?'Deteniendo «Crear todos»':BK.espera?'Crear todos en pausa':'Creando todos',p?nm(p):'',BK.cre?` <em>${BK.cre} creados</em>`:''); cta=BK.hecho+' de '+BK.tot; }
+    if(fl) TKS.forEach(t=>{ if(t.fin&&t.fin.visto) Q.tareas.delete(t.k); });
+    const oks=TKS.filter(t=>t.fin&&t.fin.kind==='ok'&&Q.tareas.has(t.k)), RV=TKS.filter(t=>t.fin&&t.fin.kind!=='ok').concat([...Q.rev.values()]), nR=RV.length; if(!nR) Q.vr=false;
+    if(!fl&&!oks.length&&!nR){ qTurno(''); el.classList.remove('on'); el.innerHTML=''; try{ if(el.matches(':popover-open')) el.hidePopover(); }catch(_){} try{ if(window.__hjmAvLay) window.__hjmAvLay(); }catch(_){} return; }
+    const chip=nR?`<button type="button" class="ic-ch" data-icvr="1">${nR} por revisar</button>`:'', G=`<span class="ic-g">${ico()}</span>`;
+    const cierra=k=>`<button type="button" class="ic-x" data-ictk="${E(k)}:x" aria-label="Cerrar aviso">×</button>`, bts=t=>t.fin.acts.map((a,i)=>`<button type="button" class="ic-ok" data-ictk="${E(t.k)}:${i}">${E(a.label)}</button>`).join('')+cierra(t.k);
     let h='';
-    if(BK) h+=`<div class="ic-l"><span class="ic-g">${ico()}</span><span class="ic-t"><b>${window.__njCola.stop?'Deteniendo «Crear todos»':BK.espera?'Crear todos en pausa, primero tus notas':'Creando todos'}</b> · ${BK.hecho} de ${BK.tot}${BK.cre?` <em>${BK.cre} creados</em>`:''}</span>${(c||pend.length)?'':'<span class="ic-sp" aria-hidden="true"></span>'}</div>`;
-    if(c) h+=`<div class="ic-l"><span class="ic-g">${ico()}</span><span class="ic-t"><b>${c.creando?'Creando paciente':Q.pausa?'En pausa, primero se crea el paciente nuevo':'Cargando notas'}</b> · ${nm(c)}${c.tot>1?` <em>${c.paso}/${c.tot} links</em>`:''}${c.reint?' <em>reintentando…</em>':''}</span><span class="ic-sp" aria-hidden="true"></span></div>`;
-    const pv=pend.filter(p=>!c||p.exp!==c.exp), pe=pv.filter(p=>p.espera);
-    pv.filter(p=>!p.espera).forEach(p=>{ h+=`<div class="ic-l"><span class="ic-g">${ico()}</span><span class="ic-t"><b>Creando paciente</b> · ${nm(p)}</span><span class="ic-sp" aria-hidden="true"></span></div>`; });
-    if(pe.length) h+=`<div class="ic-q">En fila para crear (${pe.length}): ${pe.map(nm).join(', ')}</div>`;
-    if(cola.length) h+=`<div class="ic-q">En espera (${cola.length}): ${cola.map(nm).join(', ')}</div>`;
-    const RV=[...Q.rev.values()]; RV.slice(0,3).forEach(r=>{ h+=`<div class="ic-l ic-rv"><span class="ic-g">${ico()}</span><span class="ic-t"><b>Debe revisarse para crearse</b> · ${nm(r)}<small title="${E(r.motivo)}">${E(r.motivo)}</small></span><span class="ic-bt"><button type="button" data-icrv="o" data-exp="${E(r.exp)}" title="Pasa al final de la lista de pendientes">Descartar</button><button type="button" class="ic-ok" data-icrv="r" data-exp="${E(r.exp)}">Revisar</button></span></div>`; });
-    if(RV.length>3) h+=`<div class="ic-q">y ${RV.length-3} más por revisar (salen al contestar estos)</div>`;
-    TKS.forEach(t=>{ if(!t.fin){ h+=`<div class="ic-l"><span class="ic-g">${ico()}</span><span class="ic-t"><b>${E(t.titulo)}</b>${t.nombre?' · '+E(t.nombre):''}</span><span class="ic-sp" aria-hidden="true"></span></div>`; return; }
-      const f=t.fin; h+=`<div class="ic-l ic-rv ic-fin ic-${E(f.kind)}"><span class="ic-g">${ico()}</span><span class="ic-t"><b>${f.kind==='ok'?'Listo':'Revisa'}</b>${t.nombre?' · '+E(t.nombre):''}<small>${E(f.msg)}</small></span><span class="ic-bt">${f.acts.map((a,i)=>`<button type="button" class="ic-ok" data-ictk="${E(t.k)}:${i}">${E(a.label)}</button>`).join('')}<button type="button" class="ic-x" data-ictk="${E(t.k)}:x" aria-label="Cerrar aviso">×</button></span></div>`; });
+    if(nR&&(Q.vr||!fl&&!oks.length)){ let i=RV.indexOf(Q.vk); if(i<0) i=0; const r=Q.vk=RV[i], f=r.fin;
+      const nav=(fl?'<button type="button" class="ic-ch" data-icvr="0">Ver en curso</button>':'')+(nR>1?`<button type="button" class="ic-ch" data-icsig="1" aria-label="Ver el siguiente aviso">${i+1} de ${nR} ›</button>`:'');
+      h=f?`<div class="ic-l ic-rv ic-fin ic-${E(f.kind)}">${G}<span class="ic-t"><b>Revisa</b>${r.nombre?' · '+E(r.nombre):''}<small title="${E(f.msg)}">${E(f.msg)}</small></span><span class="ic-bt">${nav}${bts(r)}</span></div>`
+        :`<div class="ic-l ic-rv">${G}<span class="ic-t"><b>Debe revisarse para crearse</b> · ${nm(r)}<small title="${E(r.motivo)}">${E(r.motivo)}</small></span><span class="ic-bt">${nav}<button type="button" data-icrv="o" data-exp="${E(r.exp)}" title="Pasa al final de la lista de pendientes">Descartar</button><button type="button" class="ic-ok" data-icrv="r" data-exp="${E(r.exp)}">Revisar</button></span></div>`;
+      if(f) qTurno(r.k,f.ms,()=>Q.tareas.delete(r.k)); else qTurno(''); }
+    else if(fl){ qTurno(''); h=`<div class="ic-l ic-act">${G}<span class="ic-t">${fl}</span>${cta?`<span class="ic-c">${cta}</span>`:''}${chip}<span class="ic-sp" aria-hidden="true"></span></div>`; }
+    else { const u=oks[oks.length-1], n=oks.length; oks.forEach(t=>{ t.fin.visto=1; });
+      h=n===1?`<div class="ic-l ic-rv ic-fin ic-ok">${G}<span class="ic-t"><b>Listo</b>${u.nombre?' · '+E(u.nombre):''}<small>${E(u.fin.msg)}</small></span><span class="ic-bt">${chip}${bts(u)}</span></div>`
+        :`<div class="ic-l ic-rv ic-fin ic-ok">${G}<span class="ic-t"><b>Listo</b> · ${n} terminados<small title="${E(oks.map(t=>t.fin.msg).join('\n'))}">${E([...new Set(oks.map(t=>t.nombre.split(' · ')[0]).filter(Boolean))].join(', '))}</small></span><span class="ic-bt">${chip}${cierra('ok*')}</span></div>`;
+      qTurno('ok'+u.k,n>1?9000:u.fin.ms,()=>oks.forEach(t=>Q.tareas.delete(t.k))); }
     if(el.innerHTML!==h) el.innerHTML=h; el.classList.add('on');
     try{ if(!el.matches(':popover-open')) el.showPopover(); if(window.__hjmAvisosArriba) window.__hjmAvisosArriba(); }catch(_){}
     try{ if(window.__hjmAvLay) window.__hjmAvLay(); }catch(_){}
@@ -29488,7 +29508,7 @@ try{(function(){
   async function qCorrer(){
     if(Q.run) return; Q.run=true;
     try{ while(Q.jobs.length){ const j=Q.jobs.shift(); Q.cur=j; j.paso=1; j.tot=j.envios.length; qPintar();
-      try{ await qEsperaCrear(); await qUno(j); try{ Q.ok.set(expKey(String(j.exp||'').trim()),Date.now()); }catch(_){} }catch(e){ say('No se pudieron cargar las notas de '+(j.nombre||('Exp. '+j.exp))+': '+String(e&&e.message||e),'warn',{ms:15000}); }
+      try{ await qEsperaCrear(); await qUno(j); try{ Q.ok.set(expKey(String(j.exp||'').trim()),Date.now()); }catch(_){} }catch(e){ qFin(j,'No se pudieron cargar las notas de '+(j.nombre||('Exp. '+j.exp))+': '+String(e&&e.message||e),'warn',{ms:15000}); }
       try{ Q.fin.set(expKey(String(j.exp||'').trim()),Date.now()); const ff=j.quick&&uniqueFiles(DRIVE_FILES||[]).find(x=>x.id===j.quick); if(ff&&expOf(ff)) Q.fin.set(expKey(String(expOf(ff)).trim()),Date.now()); }catch(_){}
       Q.cur=null; qPintar(); } }
     finally{ Q.run=false; Q.cur=null; qPintar();
@@ -29522,11 +29542,11 @@ try{(function(){
     try{ if(r&&r.dxia&&window.__hjmDxiaRecibe) window.__hjmDxiaRecibe(r.dxia); }catch(_){}   /* 13.86 · dx IA de aventón (por expediente, no toca a otro paciente) */
     const partes=[]; if(r.notas) partes.push(r.notas+' nota(s)'); if(r.indicaciones) partes.push(r.indicaciones+' indicación(es)');
     const noEntr=omitidas.length?' No se cargó: '+omitidas.join('; ')+'.':'';
-    if(!partes.length){ say((omitidas.length?'No se cargó nada de '+quien+'.':'Nada nuevo para '+quien+': todo lo marcado ya estaba en el expediente.')+noEntr,omitidas.length?'warn':'ok',{ms:omitidas.length?15000:8000}); return; }
+    if(!partes.length){ qFin(j,(omitidas.length?'No se cargó nada de '+quien+'.':'Nada nuevo para '+quien+': todo lo marcado ya estaba en el expediente.')+noEntr,omitidas.length?'warn':'ok',{ms:omitidas.length?15000:8000}); return; }
     const extra=(r.duplicadas&&r.duplicadas.length?' '+r.duplicadas.length+' ya estaban en el expediente.':'')+((r.fallidos||[]).length?' No se pudieron subir '+r.fallidos.length+'; vuelve a cargar para reintentar.':'');
     const ll=r.llenado||null, llTxt=ll&&ll.n>0?' Se llenaron '+ll.n+' campo(s) vacío(s) de la ficha con lo que dicen las notas; revísalos.':'';
     if(ll&&ll.error&&!(ll.n>0)) qLlenadoLuego(j,quien,!!r.dxFallo);   /* 14.73 · Gemini no respondió: se reintenta solo una vez en 2 min, sin aviso largo */   /* 14.71 · llenado de la ficha en la misma conexión (Codigo.gs 168) */
-    say('Se cargaron '+partes.join(' y ')+' a '+(r.paciente||quien)+'.'+extra+llTxt+noEntr,((r.fallidos||[]).length||omitidas.length)?'warn':'ok',{ms:omitidas.length?15000:12000});
+    qFin(j,'Se cargaron '+partes.join(' y ')+' a '+(r.paciente||quien)+'.'+extra+llTxt+noEntr,((r.fallidos||[]).length||omitidas.length)?'warn':'ok',{ms:omitidas.length?15000:12000});
     try{ if(window.__hjmIngMark) window.__hjmIngMark(r.id||j.quick,r.notas&&j.ingOk?true:null); }catch(_){}
     try{ if(r.notas&&window.__hjmAuNotas) window.__hjmAuNotas(r.id||j.quick,j.envios); }catch(_){}   /* 14.56 · sin adscrito: el que firma las notas cargadas */
     /* 15.48 · regla de Jaime: si se cargó una Nota de Ingreso o de Primera Vez, la marca nk del paciente se pone al día aquí mismo con los tipos que se mandaron (sin llamadas): Base de datos cambia «Cargar ingreso» por «Cargar notas» sin salir y volver a entrar */
@@ -30647,7 +30667,7 @@ try{(function(){
     finally{ PL.sub=false; gCard(null); }
     vs.forEach(it=>{ PL.it=PL.it.filter(y=>y!==it); it.el.remove(); }); plMarco();
     if(mal){ plMsg('Lo que sigue en la lista no se subió; lo demás ya va en camino.'); return; }
-    UI().listo(a,ok===1?'Listo, 1 documento va en camino':'Listo, '+ok+' documentos van en camino',()=>!PL.it.some(y=>y.st==='cola'||y.st==='run'||y.kind==='varios'&&y.sel)&&!plSin().length); }
+    UI().listo(a,ok===1?'Listo, 1 documento va en camino':'Listo, '+ok+' documentos van en camino',()=>!PL.it.some(y=>y.st==='cola'||y.st==='run'||y.kind==='varios'&&y.sel)); }
   /* 15.30 · regla de Jaime: la carga a varios pacientes no se pierde. La cola (con las hojas ya armadas) se guarda en este equipo (IndexedDB, sin servidor);
      si la ventana se cierra sin subir ni omitir, o la página se recarga, queda «en pausa» y se puede continuar desde el paciente donde quedó. */
   const CQ=(()=>{ let p=null; const open=()=>p||(p=new Promise((ok,ko)=>{ try{ const r=indexedDB.open('hjm-cola-arch',1); r.onupgradeneeded=()=>r.result.createObjectStore('k'); r.onsuccess=()=>ok(r.result); r.onerror=()=>ko(r.error); }catch(e){ ko(e); } }));
@@ -30869,7 +30889,7 @@ try{(function(){
     if(nS) PL.it.forEach(x=>{ if(x.kind==='notas') plPill(x); });
     ['gm-fill','res-gm'].forEach(c=>b.classList.toggle(c,!pl)); b.classList.toggle('res-btn',pl); { const g=b.querySelector('.gm-ico'); if(pl&&g) g.remove(); else if(!pl&&!g) sp.insertAdjacentHTML('beforebegin',ico()); } a.classList.toggle('pl-on',n>0); p.hidden=!n; const er=PL.it.filter(x=>x.st==='err').length, sel=plSel(), du=sel.filter(plFalta).length;
     const of=PL.it.filter(x=>x.el&&x.el.classList.contains('pl-off')).length, ok=sel.length-du, nSP=plSin().length;
-    UI().avance(p,{n,hechos:n-lee,corre:lee>0,tx:lee?'Leyendo '+(n-lee+1)+' de '+n+'… Puedes seguir agregando.':du?'Completa lo marcado en amarillo.':nSP?(ok?'Lo que no tiene paciente no se sube: elígelo o créalo.':'Elige o crea al paciente para poder '+(PL.soloN?'cargar.':arch?'subir.':'agregar.')):ok?'Todo listo. Revisa y '+(PL.soloN?'carga las marcadas.':arch?'sube.':'agrega.'):'No hay nada marcado para '+(PL.soloN?'cargar.':arch?'subir.':'agregar.'),
+    UI().avance(p,{n,hechos:n-lee,corre:lee>0,tx:lee?'Leyendo '+(n-lee+1)+' de '+n+'… Puedes seguir agregando.':du?'Completa lo marcado en amarillo.':nSP?(ok?'Lo que no tenga paciente no se sube y se descarta.':'Elige o crea al paciente para poder '+(PL.soloN?'cargar.':arch?'subir.':'agregar.')):ok?'Todo listo. Revisa y '+(PL.soloN?'carga las marcadas.':arch?'sube.':'agrega.'):'No hay nada marcado para '+(PL.soloN?'cargar.':arch?'subir.':'agregar.'),
       ch:lee?[]:[ok&&['ok',ok+(ok===1?' listo':' listos')],du&&['duda',du+' por completar','.pl-duda:not(.pl-sp)'],nSP&&['duda',nSP+' sin paciente','.pl-duda.pl-sp'],of&&['off',of+(of===1?' no se sube':' no se suben'),'.pl-off'],er&&['bad',er+' sin agregar','.pl-bad']].filter(Boolean)});
     if(PL.sub) return; const doc=sel.filter(plDoc), lk=!doc.some(x=>x.kind!=='lk')?sel.length:0, t=doc.reduce((s,it)=>s+(it.kind==='notas'?N().cuenta(it.host):1),0), solo=doc.length&&doc.every(x=>x.kind==='notas'), mix=!solo&&doc.some(x=>x.kind==='notas');
     b.disabled=!sel.length||lee>0; b.classList.toggle('pl-go',pl); sp.textContent=lee?'Leyendo…':!sel.length?(PL.soloN?'Cargar notas':arch?'Subir al expediente':'Integrar al resumen'):lk?'Guardar '+(lk===1?'link':lk+' links'):solo?'Cargar '+t+(t===1?' nota o indicación':' notas e indicaciones'):arch?'Subir '+t+' al expediente':mix?'Integrar y cargar notas':'Integrar al resumen'; }
@@ -30937,9 +30957,9 @@ try{(function(){
       const porP=new Map(); res.forEach(it=>{ if(!porP.has(it.pid)) porP.set(it.pid,[]); porP.get(it.pid).push(...it.fs); quita(it); });
       (async()=>{ for(const [id,fs] of porP){ try{ await integrarRapido(id,fs); }catch(_){} } })(); }
     if(var1.length){ plMarco(); await plVarios(var1); return; }
-    if(fallo.length){ plMsg('Lo que sigue en la lista no se subió; lo demás ya va en camino.'); plMarco(); return; }
-    { const q=plSin().length; if(q){ plMsg('Lo que ya tenía paciente va en camino. '+(q===1?'Falta 1 documento':'Faltan '+q+' documentos')+' sin paciente: elígelo o créalo, o quita la fila con ×.'); plMarco(); return; } }
-    UI().listo(a,lks.length&&!res.length&&sel.every(x=>x.kind==='lk'||!plDoc(x))?'Listo':soloN?'Listo, las notas van en camino':aRes?'Listo, ya se está agregando':nEnv===1?'Listo, 1 documento va en camino':'Listo, '+nEnv+' documentos van en camino',()=>!PL.it.some(x=>x.st==='cola'||x.st==='run')); }
+    /* 15.88 · regla de Jaime: al presionar Subir, lo que no se marcó o no tiene paciente se descarta y la ventana se cierra. Solo se queda abierta con lo que sí se pidió subir y falló */
+    if(fallo.length){ PL.it.filter(x=>!fallo.includes(x)).forEach(quita); plMsg('Lo que sigue en la lista no se subió; lo demás ya va en camino.'); plMarco(); return; }
+    plReset(); UI().listo(a,lks.length&&!res.length&&sel.every(x=>x.kind==='lk'||!plDoc(x))?'Listo':soloN?'Listo, las notas van en camino':aRes?'Listo, ya se está agregando':nEnv===1?'Listo, 1 documento va en camino':'Listo, '+nEnv+' documentos van en camino'); }
   window.__hjmResAddGen=()=>{ const okR=gResOk(), okA=canArch();
     if(!(okR||okA)){ say('Tu usuario no tiene permiso para agregar al Resumen ni al Archivo clínico.','warn'); return; }
     if(typeof window.hjmLongCall!=='function'){ say('Sin conexión con el servidor.','warn'); return; }
@@ -30981,7 +31001,7 @@ try{(function(){
       const rr=await job;
       try{ d2.resumenHJM=mdF; d2.labsHJM=lbF; if(rr&&rr.act) d2.resumenAct=rr.act; cur.t=Date.now(); RC.set(id,cur); }catch(_){}
       syncMain(cur.rid,mdF,lbF,ex);
-      say(fin(n,comp,r),'ok',{ms:12000,actions:[{label:'Ver resumen',fn:()=>{ try{ abrir(id); }catch(_){} }}]});
+      say(fin(n,comp,r),r&&r.sinId?'warn':'ok',{ms:12000,actions:[{label:'Ver resumen',fn:()=>{ try{ abrir(id); }catch(_){} }}]});
       try{ censoLabsExtra(cur.rid,p,lb,pr,ex); }catch(_){}
     }catch(e){ say('No se pudo agregar al resumen de '+nm+': '+String(e&&e.message||e),'warn',{ms:15000}); }
     finally{ if(TK){ TK.fin(); TK=null; } }
@@ -32902,6 +32922,19 @@ html[data-theme="dark"] dialog.res-add.res-arch .res-drop svg{color:#F2CF6B}
 html[data-theme="dark"] dialog.res-add.res-arch .res-drop.on{border-color:#B8973E;background:#3A3524}
 /* 14.93 · resultado de tareas en el mini aviso inferior */
 #idCola .ic-fin .ic-t{white-space:normal}
+/* 15.88 · un solo aviso a la vez y la cola en una sola fila */
+.av-tapa{visibility:hidden!important;pointer-events:none!important}.av-tapa *{visibility:hidden!important;pointer-events:none!important}
+#idCola{max-width:min(92vw,600px);box-sizing:border-box}
+#idCola .ic-act .ic-t{flex:1 1 auto}
+#idCola .ic-se{font-style:normal}
+#idCola .ic-c{flex:none;font-weight:700;font-size:11.5px;opacity:.75;font-variant-numeric:tabular-nums;white-space:nowrap}
+#idCola .ic-act .ic-sp{margin-left:0}
+#idCola .ic-ch{flex:none;pointer-events:auto;font:700 11.5px/1 "Public Sans",system-ui,sans-serif;padding:6px 10px;border-radius:999px;border:1px solid #EACB7A;background:#FFF4D6;color:#7A5200;cursor:pointer;white-space:nowrap}
+#idCola .ic-rv{max-width:420px}#idCola .ic-bt{flex:0 1 auto;min-width:0;max-width:100%;flex-wrap:wrap;justify-content:flex-end}
+html[data-theme="dark"] #idCola .ic-ch{border-color:#6B5426;background:#3A3020;color:#F2D49B}
+@media (max-width:640px){#idCola .ic-act .ic-se{display:none}#idCola .ic-act .ic-n{display:block;overflow:hidden;text-overflow:ellipsis;font-weight:500}#idCola .ic-act .ic-t b{display:block;overflow:hidden;text-overflow:ellipsis}#idCola .ic-act em{margin-left:0}}
+@media (max-width:800px){#idCola{max-width:calc(100vw - 160px)}}
+@media (max-width:520px){#idCola{left:10px;transform:none;max-width:calc(100vw - 90px)}body:has(dialog[open]) #idCola{left:50%;transform:translateX(-50%);max-width:92vw}#idCola .ic-act{flex-wrap:wrap}#idCola .ic-act .ic-t{flex:1 1 120px}#idCola .ic-act .ic-sp{order:1}#idCola .ic-act .ic-ch{order:2;margin-left:auto}}
 #idCola .ic-fin .ic-t small{display:block}
 #idCola .ic-bt button.ic-x{padding:4px 8px;font-size:14px;line-height:1;border-color:transparent;background:transparent}
 html[data-theme="dark"] #idCola .ic-bt button.ic-x{background:transparent;border-color:transparent}
@@ -33461,7 +33494,7 @@ html body .pgr-dlg .pv-hd input[type=checkbox]{flex:none;width:20px!important;he
 html body .pgr-dlg .pgr-h b{font:750 18px/1.3 system-ui,sans-serif}
 html body .pgr-dlg .pv-hd b{font-weight:750}
 /* con una lista de carga abierta, los avisos de «Listo» se reducen a un renglón para no taparla */
-body:has(:is(dialog.res-add.pl-on,.pgr-dlg)[open]) #idCola .ic-fin.ic-ok:has(~ .ic-fin.ic-ok),body:has(:is(dialog.res-add.pl-on,.pgr-dlg)[open]) #idCola .ic-fin.ic-ok :is(small,button.ic-ok){display:none}
+body:has(:is(dialog.res-add.pl-on,.pgr-dlg)[open]) #idCola .ic-fin.ic-ok :is(small,button.ic-ok){display:none}
 @media (max-width:600px){html body dialog.res-add .pl-it[data-mi]{padding-left:78px;min-height:98px}html body dialog.res-add .pl-mi{left:10px;width:58px;height:76px}}
 html body #ppPendingPanels .pp-nj .pp-nj-btns>button.pp-nj-mas{padding:0;color:#1F5FAD}
 .pp-nj-btns>.pp-nj-mas svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;flex:none}
