@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.60">
+<meta name="application-version" content="15.61">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3183,7 +3183,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.60 · Fecha de publicación: 21.12.26</div>
+  <div class="app-footer-version">Versión 15.61 · Fecha de publicación: 21.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -19370,12 +19370,21 @@ try{(function(){
   const BASE=()=>new URL("ocr/",location.href).href;
   let tP=null,pP=null,wP=null,idle=0;
   const carga=src=>new Promise((ok,ko)=>{ const s=document.createElement("script"); s.src=src; s.async=true; s.onload=()=>ok(); s.onerror=()=>{ s.remove(); ko(new Error("No se pudo descargar el lector OCR. Revisa la conexión la primera vez que lo uses.")); }; document.head.appendChild(s); });
-  const pdfjs=()=>pP||(pP=carga(BASE()+"pdf.min.js").then(()=>{ const L=window.pdfjsLib; if(!L) throw new Error("No cargó el lector de PDF."); L.GlobalWorkerOptions.workerSrc=BASE()+"pdf.worker.min.js"; return L; }).catch(e=>{ pP=null; throw e; }));
-  const worker=()=>{ clearTimeout(idle); return wP||(wP=(tP||(tP=carga(BASE()+"tesseract.min.js").catch(e=>{ tP=null; throw e; })))
+  /* 15.61 · regla de Jaime: la lectura sigue aunque la ventana esté minimizada o detrás de otra. pdf.js dibuja cada hoja con requestAnimationFrame, que el navegador detiene en segundo plano
+     (se quedaba en la hoja en curso); aquí cada paso se agenda con MessageChannel, que no se detiene y deja respirar a la pantalla. Mientras el lector está activo se toma un candado (Web Locks) para que el navegador no duerma la pestaña. */
+  const pasos=[], canal=new MessageChannel(); canal.port1.onmessage=()=>{ const f=pasos.shift(); if(f) f(); };
+  const cede=f=>{ pasos.push(f); canal.port2.postMessage(0); };
+  const hojaLibre=pg=>{ if(!pg||pg.__libre) return pg; pg.__libre=1; const dibuja=pg.render; pg.render=function(){ const t=dibuja.apply(this,arguments);
+      try{ this._intentStates.forEach(st=>(st.renderTasks||[]).forEach(k=>{ if(k._nextBound&&k._useRequestAnimationFrame) k._scheduleNext=()=>cede(()=>{ k._nextBound().catch(k._cancelBound); }); })); }catch(_){} return t; }; return pg; };
+  const sinPausa=L=>Object.create(L,{getDocument:{value:o=>{ const t=L.getDocument(o); return {destroy:()=>t.destroy(),promise:t.promise.then(d=>{ const g=d.getPage; d.getPage=function(n){ return g.call(d,n).then(hojaLibre); }; return d; })}; }}});
+  let candado=null; const despierta=()=>{ if(candado||!navigator.locks) return; candado=()=>{}; try{ navigator.locks.request("hjm-lector",{mode:"shared"},()=>new Promise(ok=>{ if(candado) candado=ok; else ok(); })).catch(()=>{}); }catch(_){} };
+  const duerme=()=>{ const f=candado; candado=null; if(f) f(); };
+  const pdfjs=()=>pP||(pP=carga(BASE()+"pdf.min.js").then(()=>{ const L=window.pdfjsLib; if(!L) throw new Error("No cargó el lector de PDF."); L.GlobalWorkerOptions.workerSrc=BASE()+"pdf.worker.min.js"; return sinPausa(L); }).catch(e=>{ pP=null; throw e; }));
+  const worker=()=>{ clearTimeout(idle); despierta(); return wP||(wP=(tP||(tP=carga(BASE()+"tesseract.min.js").catch(e=>{ tP=null; throw e; })))
     .then(()=>window.Tesseract.createWorker("spa",1,{workerPath:BASE()+"worker.min.js",corePath:BASE(),langPath:BASE(),gzip:true,workerBlobURL:false}))
     .then(async w=>{ try{ await w.setParameters({preserve_interword_spaces:"1",user_defined_dpi:"300"}); }catch(_){} return w; })
     .catch(e=>{ wP=null; throw e; })); };
-  const suelta=()=>{ clearTimeout(idle); idle=setTimeout(async()=>{ const p=wP; wP=null; if(p){ try{ (await p).terminate(); }catch(_){} } },90000); };
+  const suelta=()=>{ clearTimeout(idle); idle=setTimeout(async()=>{ duerme(); const p=wP; wP=null; if(p){ try{ (await p).terminate(); }catch(_){} } },90000); };
   /* Imagen → lienzo en grises, al tamaño en que Tesseract lee mejor (≈2400 px el lado mayor; las fotos chicas se amplían) */
   function lienzo(src,w,h){
     const M=2400, k=Math.min(2.5,M/Math.max(w,h)); const c=document.createElement("canvas"); c.width=Math.max(1,Math.round(w*k)); c.height=Math.max(1,Math.round(h*k));
@@ -29578,7 +29587,7 @@ try{(function(){
   function addEnsure(){ let a=$i('dlgResAdd'); if(a) return a;
     a=document.createElement('dialog'); a.id='dlgResAdd'; a.className='res-add';
     a.innerHTML='<div class="res-head"><b>Agregar</b><button type="button" class="res-x" id="resAddX" aria-label="Cerrar">×</button></div>'
-      +'<label class="res-drop" id="resDrop">'+IC_UP+'<b class="res-dt">Arrastra aquí los PDF o las imágenes</b><b class="res-mt">Elegir PDF o imágenes</b><small>Laboratorios, estudios de imagen, patología, reportes de cirugía o interconsultas. Primero se extrae solo el texto clínico. También puedes pegar una imagen copiada (Ctrl+V).</small><input type="file" id="resFile" accept="application/pdf,image/*" multiple hidden></label>'
+      +'<label class="res-drop" id="resDrop">'+IC_UP+'<b class="res-dt">'+TXT.res[0]+'</b><b class="res-mt">'+TXT.res[1]+'</b><small>'+TXT.res[2]+'</small><input type="file" id="resFile" accept="application/pdf,image/*" multiple hidden></label>'
       +'<div class="res-lkrow" id="resLkRow"><div class="res-lk"><input type="url" id="resLink" placeholder="…o pega un link o una imagen" title="Pega un link de Drive, un link de visor de estudios (PET-CT, tomografía…) o una imagen copiada (Ctrl+V)" autocomplete="off" aria-label="Link"><button type="button" class="res-btn res-sm" id="resLinkGo"><span>Leer</span></button></div><div class="res-seg" id="resSeg" role="radiogroup" aria-label="Agregar a"><button type="button" role="radio" class="res-sg-res gm-undo" data-res-dest="res" aria-checked="true">'+ico()+'<span>Resumen</span></button><button type="button" role="radio" class="res-sg-arch" data-res-dest="arch" aria-checked="false">'+IC_FOLD+'<span>Archivo</span></button></div></div>'
       +'<ul class="res-files" id="resFiles"></ul><p class="res-msg" id="resAddMsg" role="alert"></p>'
       +'<div class="res-foot"><button type="button" class="res-btn" id="resAddNo">Cancelar</button><button type="button" class="gm-fill res-gm" id="resAddGo" disabled>'+ico()+'<span>Integrar al resumen</span></button></div>';
@@ -29605,8 +29614,8 @@ try{(function(){
   /* 14.93 · regla de Jaime: en el «Agregar» del panel rápido, en la misma fila del link, el selector Resumen (Gemini) / Archivo (carpeta amarilla).
      Con «Archivo» la ventana se queda igual; al leer el PDF, las fotos o el link pasa a «Agregar a Expediente» del Archivo clínico (etiqueta, fecha y subir), sin Gemini. */
   const IC_FOLD='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v1M3 7v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2H3z"/></svg>';
-  const TXT={res:['Arrastra aquí los PDF o las imágenes','Elegir PDF o imágenes','Laboratorios, estudios de imagen, patología, reportes de cirugía o interconsultas. Primero se extrae solo el texto clínico.'],
-    arch:['Arrastra aquí el PDF o las fotos del estudio','Tomar foto o elegir archivos','Biopsias, tomografías, reportes o cualquier estudio. Al leerlo pasas a elegir la etiqueta y la fecha para subirlo al archivo clínico, sin Gemini.']};
+  const TXT={res:['Arrastra aquí laboratorios o estudios','Elegir laboratorios o estudios','Para la entrega de guardia: agrega laboratorios, estudios de imagen, patología o interconsultas (PDF o fotos). Gemini toma los datos importantes y los acomoda en el resumen. El PDF no se guarda aquí.'],
+    arch:['Arrastra aquí el PDF o las fotos para guardarlos','Tomar foto o elegir archivos','Para volver a ver el estudio cuando lo necesites: el PDF o las fotos se guardan en el expediente del paciente. Solo confirma qué estudio es y su fecha. No usa Gemini.']};
   const canArch=()=>{ try{ return typeof canPerm!=='function'||(canPerm('ver_archivo')&&canPerm('editar_documentos')); }catch(_){ return false; } };
   function titulo(){ const a=$i('dlgResAdd'); if(!a) return; const h=a.querySelector('.res-head b'); if(!h) return; const id=a.dataset.quick; if(!id){ h.textContent=a.dataset.gen?(S.dest==='arch'?'Agregar al archivo clínico':'Agregar al resumen')+' · paciente por identificar':'Agregar'; return; }
     let nm=''; try{ const f=(typeof DRIVE_FILES!=='undefined'&&DRIVE_FILES||[]).find(x=>x&&x.id===id); nm=String((f&&f.meta&&f.meta.nombre)||'').trim(); }catch(_){}
