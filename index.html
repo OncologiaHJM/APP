@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.68">
+<meta name="application-version" content="15.69">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3183,7 +3183,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.68 · Fecha de publicación: 21.12.26</div>
+  <div class="app-footer-version">Versión 15.69 · Fecha de publicación: 21.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -19389,13 +19389,22 @@ try{(function(){
      (se quedaba en la hoja en curso); aquí cada paso se agenda con MessageChannel, que no se detiene y deja respirar a la pantalla. Mientras el lector está activo se toma un candado (Web Locks) para que el navegador no duerma la pestaña. */
   const pasos=[], canal=new MessageChannel(); canal.port1.onmessage=()=>{ const f=pasos.shift(); if(f) f(); };
   const cede=f=>{ pasos.push(f); canal.port2.postMessage(0); };
-  const hojaLibre=pg=>{ if(!pg||pg.__libre) return pg; pg.__libre=1; const dibuja=pg.render; pg.render=function(){ const t=dibuja.apply(this,arguments);
+  const hojaLibre=pg=>{ if(!pg||pg.__libre) return pg; pg.__libre=1; const dibuja=pg.render; pg.render=function(){ toca(); const t=dibuja.apply(this,arguments);
       try{ this._intentStates.forEach(st=>(st.renderTasks||[]).forEach(k=>{ if(k._nextBound&&k._useRequestAnimationFrame) k._scheduleNext=()=>cede(()=>{ k._nextBound().catch(k._cancelBound); }); })); }catch(_){} return t; }; return pg; };
   const sinPausa=L=>Object.create(L,{getDocument:{value:o=>{ const t=L.getDocument(o); return {destroy:()=>t.destroy(),promise:t.promise.then(d=>{ const g=d.getPage; d.getPage=function(n){ return g.call(d,n).then(hojaLibre); }; return d; })}; }}});
   let candado=null; const despierta=()=>{ if(candado||!navigator.locks) return; candado=()=>{}; try{ navigator.locks.request("hjm-lector",{mode:"shared"},()=>new Promise(ok=>{ if(candado) candado=ok; else ok(); })).catch(()=>{}); }catch(_){} };
   const duerme=()=>{ const f=candado; candado=null; if(f) f(); };
+  /* 15.69 · regla de Jaime: la lectura no debe tardar más si la ventana no está al frente. Con la ventana oculta Chrome baja la prioridad de la página (núcleos lentos: medido de 2 a 20 veces más lento)
+     y retrasa toBlob. Mientras se lee algo, y solo con la ventana oculta, se deja una señal de sonido inaudible (Chrome no frena una página con sonido); se apaga al terminar o al volver a la ventana. */
+  let leyendo=0,hasta=0,tSon=0,son=null; const movil=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+  const suena=()=>{ const q=!movil&&document.hidden&&(leyendo>0||Date.now()<hasta);
+    if(q&&!son){ try{ if(navigator.userActivation&&!navigator.userActivation.hasBeenActive) return; const a=son=new AudioContext(), g=a.createGain(), o=a.createOscillator(); g.gain.value=.0005; o.frequency.value=60; o.connect(g).connect(a.destination); o.start(); a.resume().catch(()=>{}); }catch(_){ son=null; } }
+    else if(!q&&son){ const a=son; son=null; try{ a.close().catch(()=>{}); }catch(_){} } };
+  const toca=()=>{ hasta=Date.now()+5000; clearTimeout(tSon); tSon=setTimeout(suena,5200); suena(); };
+  document.addEventListener("visibilitychange",suena);
+  { const P=HTMLCanvasElement.prototype, tb=P.toBlob; P.toBlob=function(cb,t,q){ if(!document.hidden) return tb.apply(this,arguments); let b=null; try{ const u=this.toDataURL(t||"image/png",q), i=u.indexOf(","), m=u.slice(5,u.indexOf(";")), x=atob(u.slice(i+1)), y=new Uint8Array(x.length); for(let k=0;k<x.length;k++) y[k]=x.charCodeAt(k); if(x.length) b=new Blob([y],{type:m}); }catch(e){ return tb.apply(this,arguments); } cede(()=>cb(b)); }; }
   const pdfjs=()=>pP||(pP=carga(BASE()+"pdf.min.js").then(()=>{ const L=window.pdfjsLib; if(!L) throw new Error("No cargó el lector de PDF."); L.GlobalWorkerOptions.workerSrc=BASE()+"pdf.worker.min.js"; return sinPausa(L); }).catch(e=>{ pP=null; throw e; }));
-  const worker=()=>{ clearTimeout(idle); despierta(); return wP||(wP=(tP||(tP=carga(BASE()+"tesseract.min.js").catch(e=>{ tP=null; throw e; })))
+  const worker=()=>{ clearTimeout(idle); toca(); despierta(); return wP||(wP=(tP||(tP=carga(BASE()+"tesseract.min.js").catch(e=>{ tP=null; throw e; })))
     .then(()=>window.Tesseract.createWorker("spa",1,{workerPath:BASE()+"worker.min.js",corePath:BASE(),langPath:BASE(),gzip:true,workerBlobURL:false}))
     .then(async w=>{ try{ await w.setParameters({preserve_interword_spaces:"1",user_defined_dpi:"300"}); }catch(_){} return w; })
     .catch(e=>{ wP=null; throw e; })); };
@@ -19407,7 +19416,7 @@ try{(function(){
     try{ const im=x.getImageData(0,0,c.width,c.height), d=im.data; for(let i=0;i<d.length;i+=4){ const g=.299*d[i]+.587*d[i+1]+.114*d[i+2]; d[i]=d[i+1]=d[i+2]=g; } x.putImageData(im,0,0); }catch(_){}
     return c;
   }
-  async function ocrLienzo(c,av){ const w=await worker(); const r=await w.recognize(c); const d=r&&r.data||{}; const ws=(d.words||[]).map(x=>({t:x.text,c:x.confidence})); return {texto:String(d.text||""),conf:+d.confidence||0,ws}; }
+  async function ocrLienzo(c,av){ const w=await worker(); leyendo++; suena(); let r=null; try{ r=await w.recognize(c); } finally{ leyendo--; toca(); } const d=r&&r.data||{}; const ws=(d.words||[]).map(x=>({t:x.text,c:x.confidence})); return {texto:String(d.text||""),conf:+d.confidence||0,ws}; }
   const letras=t=>String(t||"").replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñÜü]/g,"").length;
   /* Revisión propia: confianza media y por palabra, proporción de palabras con forma de palabra real, y texto suficiente */
   function revisa(texto,ws,conf,fuente){
@@ -28802,7 +28811,7 @@ try{(function(){
     let adsR=''; try{ adsR=n.adscrito&&typeof adsClean==='function'?adsClean(n.adscrito):''; }catch(_){ adsR=''; }
     const res=ind?'':String(n.residente||'').trim(), fir=[adsR?E(adsR)+' (adscrito)':'',res?E(res)+' (residente)':''].filter(Boolean).join(' · ');
     /* 14.06 · regla de Jaime: si ya hay una nota de ese tipo o indicaciones de esa fecha, llega desmarcada */
-    return `<div class="id-it" data-k="${k}" data-ix="${n.i}" data-doc="${d}" data-dup="${n.dup?1:''}" data-nof="${fecha?'':1}" data-inf="${E(n.inf||'')}" data-inff="${E(n.inf?fecha:'')}" data-pista="${E(n.pista||'')}" data-dupf="${E(n.dupF||'')}" data-ads="${E(adsR)}" data-res="${E(res)}"><input type="checkbox" data-sel aria-label="Cargar"${n.dup||n.dia||!fecha||n.dudosa?'':' checked'}>
+    return `<div class="id-it" data-k="${k}" data-ix="${n.i}" data-doc="${d}" data-dup="${n.dup?1:''}" data-nof="${fecha?'':1}" data-inf="${E(n.inf||'')}" data-inff="${E(n.inf?fecha:'')}" data-pista="${E(n.pista||'')}" data-dupf="${E(n.dupF||'')}" data-igual="${n.igual?1:''}" data-ads="${E(adsR)}" data-res="${E(res)}"><input type="checkbox" data-sel aria-label="Cargar"${n.dup||n.igual||n.dia||!fecha||n.dudosa?'':' checked'}>
       <div class="id-main"><div class="id-meta">${tipoSel}<input data-f="fecha" value="${E(fecha)}" placeholder="DD.MM.AA" inputmode="numeric" aria-label="Fecha"><input data-f="hora" value="${E(n.hora||'')}" placeholder="HH:MM" inputmode="numeric" aria-label="Hora"></div>
       <small class="id-pre">${pre}</small>${fir?`<small class="id-fir">Firma: ${fir}</small>`:''}<div class="id-st"></div></div></div>`;
   }
@@ -28814,6 +28823,7 @@ try{(function(){
     if(it.dataset.dup) h+='<em>Ya está en el expediente'+(it.dataset.dupf&&it.dataset.dupf!==f?' (cargada con fecha '+E(it.dataset.dupf)+')':'')+'.</em>';
     else if(dia){ const sel=it.querySelector('[data-dec]'); const v=sel?sel.value:'agregar'; h+=`<em>Ya hay ${k==='i'?'indicaciones':'una nota de este tipo'} del ${E(f)}.</em> <select data-dec aria-label="Qué hacer"><option value="agregar"${v==='agregar'?' selected':''}>Agregar como otra</option><option value="sobrescribir"${v==='sobrescribir'?' selected':''}>Sobrescribir la existente</option></select>`; }
     /* 15.26 · regla de Jaime: si no se detectó la fecha, llega desmarcada con aviso en rojo; al escribir la fecha se marca sola (o se marca a mano) */
+    if(it.dataset.igual&&!it.dataset.dup) h+='<em>Es la misma nota que la de otro documento de esta lista.</em>';
     if(f&&it.dataset.inf&&f===it.dataset.inff) h+='<em class="warn">Fecha inferida de '+E(it.dataset.inf)+'. Verifícala.</em>';
     if(!f&&it.dataset.nof) h+='<em class="bad">No se detectó la fecha. '+(it.dataset.pista?E(it.dataset.pista)+' ':'')+(on?'Escríbela (DD.MM.AA) para cargarla.':'Escríbela (DD.MM.AA) y se marcará para cargar.')+'</em>';
     else if(on&&!f) h+='<em class="bad">Escribe la fecha (DD.MM.AA).</em>';
@@ -28849,6 +28859,8 @@ try{(function(){
   function tarjeta(o){
     const el=o.el, d=S.docs.indexOf(o), rr=o.r||{}, nt=rr.notas||[], ind=rr.indicaciones||[], ok=o.st==='ok', nom=o.nombre||String(o.link||'').replace(/^https?:\/\//,'');
     if(ok) prepNotas(nt);
+    /* 15.69 · la misma nota en dos links: solo queda marcada la primera */
+    if(ok){ const kn=n=>tNorm(n&&n.inicio).replace(/[^A-Z0-9]+/g,'')+'|'+(n&&n.largo), an=vivos().filter(x=>x!==o&&x.st==='ok'&&x.r&&!x.ajeno&&S.docs.indexOf(x)<d).flatMap(x=>(x.r.notas||[]).map(kn)); nt.forEach(n=>{ n.igual=String(n.inicio||'').length>60&&an.includes(kn(n)); }); }
     const cu=[nt.length?nt.length+(nt.length===1?' nota':' notas'):'',ind.length?ind.length+(ind.length===1?' hoja de indicaciones':' hojas de indicaciones'):''].filter(Boolean).join(' y '), sub=[ok?cu||'Sin notas ni indicaciones':'',nom,o.texto?(o.fuente==='pdf'?'PDF con texto':'OCR '+o.conf+' %'):''].filter(Boolean).join(' · ');
     let h='<div class="pl-h"><span class="pl-ic">'+IC_HOJA+'</span><div class="pl-n"><b>Notas médicas e indicaciones</b><small title="'+E(sub)+'">'+E(sub)+'</small></div><span class="pl-st"></span>'+(o.texto!=null?'<button type="button" class="pl-b" data-k="tx">Ver texto</button>':'')+'<button type="button" class="pl-x" data-k="x" aria-label="Quitar de la lista">×</button></div>';
     if(o.texto!=null) h+='<textarea data-tx hidden spellcheck="false" aria-label="Texto leído de '+E(o.nombre)+'"></textarea><div class="pl-av" data-rl hidden><span>Cambiaste el texto.</span><button type="button" class="pl-b" data-k="re">Volver a leer</button></div>';
@@ -30151,8 +30163,8 @@ try{(function(){
     plMarco(); plCorre(); }
   /* ---- lectura, una tras otra ---- */
   async function plCorre(){ if(PL.run) return; const tk=PL.tk; PL.run=true; plMarco();
-    try{ let it; while(tk===PL.tk&&(it=PL.it.find(x=>x.st==='cola'))){ it.st='run'; it.paso='Leyendo…'; plPinta(it); plMarco(); const g=it.g=(it.g||0)+1, vivo=()=>tk===PL.tk&&PL.it.includes(it)&&it.g===g;
-        try{ await plUno(it,vivo); if(vivo()&&it.st==='run') it.st='ok'; }catch(e){ if(vivo()){ it.st='err'; it.sel=false; it.err=String(e&&e.message||e).replace(/\.$/,''); } }
+    try{ let it; while(tk===PL.tk&&(it=PL.it.find(x=>x.st==='cola'))){ it.st='run'; it.paso='Leyendo…'; const ds=S.dest; plPinta(it); plMarco(); const g=it.g=(it.g||0)+1, vivo=()=>tk===PL.tk&&PL.it.includes(it)&&it.g===g;
+        try{ await plUno(it,vivo); if(vivo()&&it.st==='run'){ if(it.kind==='file'&&S.dest!==ds){ it.st='cola'; it.sel=true; } else it.st='ok'; } /* 15.69 · si se cambia de Resumen a Archivo a media lectura, se repite con el destino nuevo (sin OCR otra vez): antes quedaba sin etiqueta ni fecha */ }catch(e){ if(vivo()){ it.st='err'; it.sel=false; it.err=String(e&&e.message||e).replace(/\.$/,''); } }
         if(vivo()){ plPinta(it); plMarco(); } } }
     finally{ if(tk===PL.tk){ PL.run=false; plMarco(); const a=$i('dlgResAdd'); if(a&&a.open&&!PL.sub&&PL.it.length&&PL.it.every(x=>x.kind==='varios'&&x.st==='ok'&&!x.visto)) plVarios(PL.it.slice()); } } }
   const plPaso=(it,t)=>{ it.paso=t; const p=it.el.querySelector('.pl-st'); if(p&&it.st==='run') p.textContent=t; };
