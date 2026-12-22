@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.79">
+<meta name="application-version" content="15.80">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3183,7 +3183,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.79 · Fecha de publicación: 21.12.26</div>
+  <div class="app-footer-version">Versión 15.80 · Fecha de publicación: 21.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -15012,10 +15012,15 @@ async function ppChangeAds(id){ const f=DRIVE_FILES.find(x=>x.id===id); if(!f) r
   if(v==null) return; const nv=adsNormalize(v); if(nv===String(p.adscrito||"").trim()) return;
   const ch={medico:nv}, c=clinAuto(nv); if(c) ch.clinica=c;
   ppApply(f,ch); }
+/* 15.80 · cama de hospitalización a quien no estaba internado = ingreso de hoy (antes se quedaba vacío o con la fecha del internamiento anterior). Devuelve "" si no hay que tocar la fecha: ya estaba internado, ingresó ayer u hoy, se corrige un alta reciente o estaba en el censo de ayer */
+function hospIngNuevo(o){ try{ if(!o||o.hosp) return ""; const hoy=todayStr(), h=cenIngDay(hoy), i=cenIngDay(o.ingreso||""), e=Date.parse(o.egr||"")||0;
+  if(Number.isFinite(i)&&(h-i<=864e5||(e>=i&&Date.now()-e<864e5))) return "";
+  try{ const n=cenPeriod().next, hp=CEN.prevHP&&CEN.prevHP.get(cenFile(cenDay(n.y,n.m,n.d,-1))); if(hp&&hp.has(cenEk(o.exp))) return ""; }catch(_){}
+  return hoy; }catch(_){ return ""; } }
 async function ppChangeBed(id){ const f=DRIVE_FILES.find(x=>x.id===id); if(!f) return; const p=f.meta||{};
   const v=await ppAsk({title:"Cambiar cama",text:(p.nombre||"Paciente")+" · Exp. "+(p.exp||ppExp(f)),input:true,value:p.cama||"",ph:"Ej. 178 · UCI 3 · CE",ok:"Guardar",validate:v=>camaOk(v)?"":"Escribe 3 cifras (178), UCI y número, o CE."});
   if(v==null||v===String(p.cama||"").trim().toUpperCase()) return;
-  if(camaValida(v)) return ppApply(f,{cama:v,altaEn:"",defEn:"",hospOnco:""});
+  if(camaValida(v)){ const ch={cama:v,altaEn:"",defEn:"",hospOnco:""}, ni=hospIngNuevo({hosp:camaHosp(p.cama,p.hosp),ingreso:p.ingreso,egr:p.egr,exp:p.exp||ppExp(f)}); if(ni){ ch.fIngreso=ni; ch.fIngresoAuto=ni; try{ notify("Se puso como fecha de ingreso hoy ("+ni+"). Si ingresó otro día, corrígela en sus datos.","info",{ms:6000}); }catch(_){} } return ppApply(f,ch); }
   /* v5.28 · de una cama de hospitalización a CE (u otra que no es de hospitalización) = alta: se registra el egreso para que salga en ALTAS del censo */
   if(metaHosp(p)&&!/^RIP$/i.test(v)){ const prev=String(p.cama||"").trim().toUpperCase(), now0=Date.now(); ppApply(f,{cama:v,hospOnco:"",altaEn:new Date(now0).toISOString(),camaPrevia:prev,defEn:""}); cenFreezeRow(f,"E",now0,prev); try{ notify("Se registró como alta: sale de Hospitalizados y aparece en ALTAS del censo.","info",{ms:5000}); }catch(_){} return; }
   ppApply(f,{cama:v,hospOnco:""}); }
@@ -16427,10 +16432,13 @@ try{document.addEventListener("click",e=>{ const a=e.target&&e.target.closest&&e
 }catch(e){try{console.error(e);}catch(_){}}
 
 /* v8.01 · Revisión automática del Censo actual: errores y datos de alerta con mensajes cortos y la acción para corregirlos */
+/* 15.80 · hospitalizado con un alta posterior a su ingreso: devuelve la fecha del alta */
+function cenAltaConCama(m){ const e=Date.parse((m&&m.egr)||"")||0, i=cenIngDay((m&&m.ingreso)||""); return e&&Number.isFinite(i)&&e-i>=864e5?ingDmy(e):""; }
 function cenRevisa(per,cen){
   const out=[], add=(lv,cat,txt,act,r,qa)=>out.push({lv,cat,txt,act,r:r||null,qa:qa||""}), rows=(cen._all||cen.pac||[]).filter(r=>!r.exc), H=rows.filter(r=>r.sec==="H"), who=r=>(r.cama?r.cama+" · ":"")+(r.nombre||"Sin nombre")+(r.exp?" · Exp. "+r.exp:"");
   const hoy=cenIngDay(cenDot(per.next)), byId=new Map(uniqueFiles(DRIVE_FILES).map(f=>[f.id,f]));
   const cm=new Map(); H.forEach(r=>{ const c=String(r.cama||"").trim().toUpperCase(); if(c&&/^\d{3}$|^UCI|^URG|^CORON/i.test(c)) (cm.get(c)||cm.set(c,[]).get(c)).push(r); });
+  const altaAyer=new Set(((CEN.prevRows&&CEN.prevRows.get(cenFile(cenDay(per.next.y,per.next.m,per.next.d,-1))))||[]).filter(p=>cenEstToks(p.est).some(t=>t==="ALTA")).map(p=>cenEk(p.exp)));
   const egK=new Set(rows.filter(r=>r.sec==="E"||r.sec==="D").map(r=>r.k));
   cm.forEach((a,c)=>{ a=a.filter(r=>!egK.has(r.k)); if(a.length<2) return; a.forEach(r=>add(3,"Cama repetida",who(r)+`: también está ${a.filter(x=>x!==r).map(x=>x.nombre||x.exp).join(" y ")} en la ${c}`,"",r,"alta")); });
   const em=new Map(); rows.forEach(r=>{ const e=String(r.exp||"").trim(); if(e) (em.get(e+"|"+(r.sec||"H"))||em.set(e+"|"+(r.sec||"H"),[]).get(e+"|"+(r.sec||"H"))).push(r); });
@@ -16445,7 +16453,9 @@ function cenRevisa(per,cen){
     if(!String(r.ing||"").trim()) add(2,"Sin fecha de ingreso",who(r)+": falta la fecha de ingreso","",r);
     else if(!Number.isFinite(ing)) add(2,"Fecha de ingreso inválida",who(r)+`: «${r.ing}» no es una fecha (usa DD.MM.AA)`,"",r);
     else if(dias!=null&&dias<-1) add(3,"Fecha de ingreso futura",who(r)+`: ${r.ing} es después de este censo`,"",r);
-    if(tok.some(t=>t==="ALTA")) add(2,"Marcado ALTA",who(r)+": dice ALTA pero sigue hospitalizado","",r,"alta");
+    /* 15.80 · en la hoja, ALTA en el estatus = se va hoy: el primer día no es error; solo se avisa si ayer ya decía ALTA y sigue internado */
+    if(tok.some(t=>t==="ALTA")&&altaAyer.has(cenEk(r.exp))) add(2,"Marcado ALTA",who(r)+": dice ALTA desde el censo de ayer y sigue hospitalizado","",r,"alta");
+    if(cenAltaConCama(m)) add(3,"Alta con cama ocupada",who(r)+": tiene alta del "+cenAltaConCama(m)+" pero su cama sigue ocupada","",r,"ce");
     if(cenIngresoMarcado(r)&&!r.nu&&dias!=null&&dias>2) add(2,"INGRESO antiguo",who(r)+`: dice INGRESO pero llegó hace ${dias} días`,"",r);
   });
   rows.filter(r=>(r.sec==="E"||r.sec==="D")&&r.ok).forEach(r=>{ const f=byId.get(r.k); if(f&&metaHosp(f.meta||{})) add(3,"Egreso con cama ocupada",who(r)+`: está en ${r.sec==="D"?"defunciones":"altas"} pero su cama sigue ocupada`,"",r,r.sec==="D"?"rip":"ce"); });
@@ -16460,7 +16470,7 @@ async function cenRvClinica(id){ const f=uniqueFiles(DRIVE_FILES).find(z=>z.id==
 const cenRvKey=x=>x.cat+"|"+((x.r&&(x.r.exp||x.r.k))||x.txt);
 
 
-const CEN_RV_BTN={"Cama repetida":"Cambiar cama","Paciente repetido":"Revisar paciente","Sin cama":"Asignar cama","Defunción sin egreso":"Revisar datos","Sin expediente":"Capturar expediente","Sin clínica":"Asignar clínica","Sin adscrito":"Asignar adscrito","Sin diagnóstico":"Capturar diagnóstico","Sin fecha de ingreso":"Capturar fecha de ingreso","Fecha de ingreso inválida":"Corregir fecha de ingreso","Fecha de ingreso futura":"Corregir fecha de ingreso","Marcado ALTA":"Cambiar estatus","INGRESO antiguo":"Cambiar estatus","Egreso con cama ocupada":"Revisar datos"};
+const CEN_RV_BTN={"Cama repetida":"Cambiar cama","Paciente repetido":"Revisar paciente","Sin cama":"Asignar cama","Defunción sin egreso":"Revisar datos","Sin expediente":"Capturar expediente","Sin clínica":"Asignar clínica","Sin adscrito":"Asignar adscrito","Sin diagnóstico":"Capturar diagnóstico","Sin fecha de ingreso":"Capturar fecha de ingreso","Fecha de ingreso inválida":"Corregir fecha de ingreso","Fecha de ingreso futura":"Corregir fecha de ingreso","Marcado ALTA":"Cambiar estatus","INGRESO antiguo":"Cambiar estatus","Egreso con cama ocupada":"Revisar datos","Alta con cama ocupada":"Revisar datos"};
 function cenRevisaHTML(per,cen,extra){
   let L=[]; try{ L=cenRevisa(per,cen); }catch(_){ L=[]; } L=(extra||[]).concat(L).sort((a,b)=>b.lv-a.lv); CEN._rv=L; if(!L.length){ const np=((cen&&cen.pac)||[]).length; return `<div class="cen-rv cen-rv-okk" role="status"><i class="cen-rv-ic" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 12.5l3.6 3.6 7.4-8.2"/></svg></i><div class="cen-rv-tt"><b>Censo revisado</b><span>Sin datos por corregir${np?` · ${np} paciente${np===1?"":"s"}`:""}</span></div><em class="cen-rv-tag">Al día</em></div>`; }
   const w=accessCensusWrite(), n3=L.filter(x=>x.lv===3).length, n2=L.length-n3, show=L.filter(x=>!CENRV.lv||x.lv===CENRV.lv);
@@ -16526,7 +16536,7 @@ function cenContHTML(per,cen){
     act:"", bh:`<button type="button" class="cen-rv-btn" data-autook="${i}">Contar en ${r.sec==="D"?"DEFUNCIONES":"ALTAS"}</button>`}));
   (CEN._unif||[]).forEach(u=>extra.push({lv:2,cat:"Expediente distinto",r:{k:"unif-"+u.app,nombre:u.nombre,exp:u.app},qa:"",
     txt:`la hoja del censo lo trae con exp. ${u.hoja} y la app con exp. ${u.app}; se tomó como el mismo paciente. Corrige el expediente que esté mal en su hoja de datos.`, act:"", bh:""}));
-  const P=cenSinPrevio(per,cen); CEN._sinp=P;
+  const P=cenSinPrevio(per,cen).filter(x=>!(x.f&&cenAltaConCama(x.f.meta||{}))); CEN._sinp=P;
   P.forEach((x,i)=>extra.push({lv:2,cat:"¿Ingreso nuevo?",r:x.r,qa:"",
     txt:`no estaba en el censo de ayer (${pv})${x.r.ing?" y su ingreso es del "+x.r.ing:""}`,
     act:"",
@@ -16541,7 +16551,17 @@ try{document.addEventListener("click",e=>{ const b=e.target&&e.target.closest&&e
 try{document.addEventListener("change",e=>{ const t=e.target; if(!t||t.id!=="cama") return; try{
   const b=(typeof LOADED_BASE!=="undefined"&&LOADED_BASE&&LOADED_BASE.datos)||null; if(!b) return;
   const prev=String(b.cama||"").trim(), now=String(t.value||"").trim(), a=$("altaEn"), d=$("defEn"), cp=$("camaPrevia"); if(!a) return;
-  if(camaHosp(now,($("hospOnco")||{}).value)){ if(a.dataset.auto==="1"){ a.value=""; delete a.dataset.auto; if(cp&&cp.dataset.auto==="1"){ cp.value=""; delete cp.dataset.auto; } } return; }
+  /* 15.80 · al volver a internar desde la Hoja de datos se quita el alta anterior y el ingreso pasa a hoy (visible y editable); si se regresa la cama, todo vuelve como estaba. Solo cuando lo escribe una persona */
+  const fi=$("fIngreso"), okH=camaHosp(now,($("hospOnco")||{}).value);
+  if(e.isTrusted&&okH&&!camaHosp(prev,b.hospOnco)){
+    if(String(a.value||"").trim()&&a.value===String(b.altaEn||"")) a.value="";
+    if(d&&String(d.value||"").trim()&&d.value===String(b.defEn||"")) d.value="";
+    if(fi&&String(fi.value||"").trim()===String(b.fIngreso||"").trim()){ const ni=hospIngNuevo({ingreso:b.fIngreso,egr:b.altaEn,exp:b.expediente}); if(ni){ fi.value=ni; fi.dataset.autoIng=ni; fi.dispatchEvent(new Event("input",{bubbles:true})); try{ notify("Se puso como fecha de ingreso hoy ("+ni+"). Si ingresó otro día, corrígela.","info",{ms:6000}); }catch(_){} } }
+  } else if(e.isTrusted&&!okH&&!camaHosp(prev,b.hospOnco)){
+    if(fi&&fi.dataset.autoIng&&fi.value===fi.dataset.autoIng){ fi.value=String(b.fIngreso||""); fi.dispatchEvent(new Event("input",{bubbles:true})); } if(fi) delete fi.dataset.autoIng;
+    if(!String(a.value||"").trim()&&b.altaEn) a.value=b.altaEn; if(d&&!String(d.value||"").trim()&&b.defEn) d.value=b.defEn;
+  }
+  if(okH){ if(a.dataset.auto==="1"){ a.value=""; delete a.dataset.auto; if(cp&&cp.dataset.auto==="1"){ cp.value=""; delete cp.dataset.auto; } } return; }
   if(!camaHosp(prev,b.hospOnco)||/^RIP$/i.test(now)||String(a.value||"").trim()||(d&&String(d.value||"").trim())) return;
   a.value=new Date().toISOString(); a.dataset.auto="1"; if(cp&&!String(cp.value||"").trim()){ cp.value=prev.toUpperCase(); cp.dataset.auto="1"; }
   try{ notify("Cama "+prev.toUpperCase()+" → "+(now.toUpperCase()||"vacía")+": al guardar se registra como alta y aparece en ALTAS del censo.","info",{ms:6000}); }catch(_){}
@@ -16574,7 +16594,7 @@ async function cenReadEntry(e){ const k=e.id+"|"+e.modified; if(CEN.cache.has(k)
 /* Conjunto de expedientes del censo del día previo (para saber qué ingresos ya salieron en negritas ayer) */
 async function cenPrevSet(prevDay){ const name=cenFile(prevDay); if(CEN.prevSets.has(name)&&CEN.prevSets.get(name)!==undefined&&Date.now()-(CEN.prevSets.get(name+"@")||0)<60000) return CEN.prevSets.get(name);
   const list=await cenList(); const e=list.find(x=>x.name===name); let v="none";
-  if(e){ try{ const r=await cenReadEntry(e); if(r.obj&&Array.isArray(r.obj.pac)){ v=new Set(r.obj.pac.map(x=>cenEk(x.exp)).filter(Boolean)); CEN.prevRows=CEN.prevRows||new Map(); CEN.prevHP=CEN.prevHP||new Map(); CEN.prevHP.set(name,new Set(r.obj.pac.filter(x=>x&&x.sec!=="E"&&x.sec!=="D").map(x=>cenEk(x.exp)).filter(Boolean))); CEN.prevEg=CEN.prevEg||new Map(); CEN.prevEg.set(name,r.obj.pac.filter(x=>x&&(x.sec==="E"||x.sec==="D")&&!x.exc).map(x=>cenEk(x.exp)).filter(Boolean)); CEN.prevFull=CEN.prevFull||new Map(); r.obj.pac.forEach(x=>{ if(x&&x.exp) CEN.prevFull.set(cenEk(x.exp),x); }); CEN.prevRows.set(name,r.obj.pac.filter(x=>x&&x.sec==="H").map(x=>({exp:String(x.exp||"").trim(),cama:String(x.cama||""),nombre:String(x.nombre||"")}))); } }catch(_){ v=undefined; } }
+  if(e){ try{ const r=await cenReadEntry(e); if(r.obj&&Array.isArray(r.obj.pac)){ v=new Set(r.obj.pac.map(x=>cenEk(x.exp)).filter(Boolean)); CEN.prevRows=CEN.prevRows||new Map(); CEN.prevHP=CEN.prevHP||new Map(); CEN.prevHP.set(name,new Set(r.obj.pac.filter(x=>x&&x.sec!=="E"&&x.sec!=="D").map(x=>cenEk(x.exp)).filter(Boolean))); CEN.prevEg=CEN.prevEg||new Map(); CEN.prevEg.set(name,r.obj.pac.filter(x=>x&&(x.sec==="E"||x.sec==="D")&&!x.exc).map(x=>cenEk(x.exp)).filter(Boolean)); CEN.prevFull=CEN.prevFull||new Map(); r.obj.pac.forEach(x=>{ if(x&&x.exp) CEN.prevFull.set(cenEk(x.exp),x); }); CEN.prevRows.set(name,r.obj.pac.filter(x=>x&&x.sec==="H").map(x=>({exp:String(x.exp||"").trim(),cama:String(x.cama||""),nombre:String(x.nombre||""),est:String(x.est||"")}))); } }catch(_){ v=undefined; } }
   if(v!==undefined){ CEN.prevSets.set(name,v); CEN.prevSets.set(name+"@",Date.now()); } return v; }
 function cenSetPath(o,path,v){ const a=path.split("."); let c=o; for(let i=0;i<a.length-1;i++){ if(!c[a[i]]||typeof c[a[i]]!=="object") c[a[i]]={}; c=c[a[i]]; } c[a[a.length-1]]=v; }
 /* Cambios pequeños («operaciones») que se pueden volver a aplicar sobre una versión más nueva del archivo */
@@ -17368,7 +17388,7 @@ function cenFichaHoja(p,d,ch,mem,viejo,consv,nom){
       if(t==="app") consv.push(nom+": se conservó el diagnóstico de la app (se cambió en la app después del censo anterior); la hoja dice «"+corto(dxv)+"»");
       else if(!dxc||qv>=qc*(t==="si"?0.8:1)){ ch.diagnostico=dxv; mem.diagnostico=dxv; }
       else if(cenDxCubre(dxc,dxv)>=0.8) mem.diagnostico=dxc;
-      else { mem.diagnostico=dxc; consv.push(nom+": se conservó el diagnóstico de la app porque está más completo; revisa si la hoja trae algo nuevo: «"+corto(dxv)+"»"); } }
+      else { mem.diagnostico=dxc; consv.push(cenDxCubre(dxc,dxv)<0.2?nom+": el diagnóstico de la app y el de la hoja son DISTINTOS; se conservó el de la app, revisa que sea de este paciente. App: «"+corto(dxc)+"». Hoja: «"+corto(dxv)+"»":nom+": se conservó el diagnóstico de la app porque está más completo; revisa si la hoja trae algo nuevo: «"+corto(dxv)+"»"); } }
     mem["h:diagnostico"]=dxv; }
   /* Adscrito */
   const ar=String(p.adsRaw||p.ads||"").trim(), mc=String(d.medico||"").trim(); let adsNuevo="";
@@ -17390,6 +17410,8 @@ function cenFichaHoja(p,d,ch,mem,viejo,consv,nom){
       else consv.push(nom+": se conservó la clínica de la app ("+cc+"); la hoja dice «"+cr+"»"); }
     mem["h:clinica"]=ck; }
 }
+/* 15.80 · la hoja lo trae hospitalizado con ALTA en el estatus (se va ese día) y la app ya registró esa alta: coinciden, no se le regresa la cama */
+function cenAltaRespeta(p,m,corte){ const e=Date.parse((m&&m.egr)||"")||0, i=cenIngDay((m&&m.ingreso)||""); return e>corte-864e5&&!(Number.isFinite(i)&&e<i)&&cenEstToks(p&&p.est).some(t=>t==="ALTA"); }
 async function cenIntegrarActual(opt){
   opt=opt||{}; const say=typeof opt.say==="function"?opt.say:()=>{};
   /* 14.34 · opt.obj: censo cargado antes de su corte (no está en Censos); se integra igual, respetando lo editado en la app */
@@ -17437,12 +17459,13 @@ async function cenIntegrarActual(opt){
     Object.entries(VAC).forEach(([k,dk])=>{ let v=String(p[k]||(k==="adsRaw"?p.ads:"")||"").trim(); const cur=String(d[dk]||"").trim(); if(!v) return;
       if(k==="ing"||k==="fnac"){ v=v.replace(/([.\/-])[.\/ -]+/g,"$1"); if(!Number.isFinite(cenIngDay(v))) return; if(k==="fnac"&&Number.isFinite(cenIngDay(o.fecha))&&cenIngDay(v)>cenIngDay(o.fecha)-365*864e5) return; }   /* 15.14 · una «fecha de nacimiento» de este año (error de la hoja) no se copia */
       /* 12.36 · reingreso: si la hoja trae una fecha de ingreso MÁS RECIENTE (y no posterior al censo), manda la hoja; antes se quedaba la del internamiento anterior */
-      if(cur){ if(k!=="ing") return; const nv=cenIngDay(v), cv=cenIngDay(cur), fc=cenIngDay(o.fecha); if(!(Number.isFinite(nv)&&(!Number.isFinite(cv)||nv>cv)&&(!Number.isFinite(fc)||nv<=fc+864e5))) return; }
+      /* 15.80 · si la fecha de la app la puso sola la app al asignar la cama, manda la de la hoja aunque sea uno o dos días anterior */
+      if(cur){ if(k!=="ing") return; const nv=cenIngDay(v), cv=cenIngDay(cur), fc=cenIngDay(o.fecha), au=String(d.fIngresoAuto||"")===cur&&nv<cv&&cv-nv<=2*864e5; if(!(Number.isFinite(nv)&&(!Number.isFinite(cv)||nv>cv||au)&&(!Number.isFinite(fc)||nv<=fc+864e5))) return; }
       /* 12.36 · adscrito abreviado en la hoja: se busca el nombre completo en la lista de adscritos */
       if(k==="adsRaw"){ try{ if(typeof adsClean==="function"){ const c=adsClean(v); if(c) v=c; } }catch(_){} }
       ch[dk]=v; });
-    if(viejo&&!(Date.parse(f.meta?.egr||"")>T||Date.parse(f.meta?.def||"")>T)&&p.cama&&String(d.cama||"").trim()!==String(p.cama).trim()){
-      if(camaValida(p.cama)) ch.cama=String(p.cama).trim().toUpperCase();   /* 12.27 · una cama que no es de piso, UCI o Urgencias no hospitaliza a nadie */
+    if(viejo&&!(Date.parse(f.meta?.egr||"")>T||Date.parse(f.meta?.def||"")>T)&&!cenAltaRespeta(p,f.meta||{},T)&&p.cama&&String(d.cama||"").trim()!==String(p.cama).trim()){
+      if(camaValida(p.cama)){ ch.cama=String(p.cama).trim().toUpperCase(); if(String(f.meta?.egr||"").trim()) ch.altaEn=""; }   /* 15.80 · con cama de nuevo, el alta anterior ya no vale */   /* 12.27 · una cama que no es de piso, UCI o Urgencias no hospitaliza a nadie */
     }
     if(Object.keys(ch).length){ pacs++; campos+=Object.keys(ch).length; say("Integrando el censo "+o.fecha+" al Censo actual: paciente "+n+" de "+match.length+"…");
       await new Promise((resolve,reject)=>ppApply(f,ch,{quiet:true,auto:true,save:true,done:err=>err?reject(err):resolve()})); }
@@ -18224,7 +18247,7 @@ async function cenAddSubmit(){
   try{
     if(!edit) ["altaEn","defEn","camaPrevia"].forEach(i=>{ const e=$(i); if(e) e.value=""; });   // vuelve a estar hospitalizado
     const ing=$("cenIngProxy"), fi=$("fIngreso");
-    if(!edit&&fi&&String(fi.value||"").trim()&&String(fi.value||"").trim()===(CENADD.fi0||"")&&cenIngresoMarcado({est:($("censoEstatus")||{}).value||""})){ try{ if(!cenIngresoEnPeriodo({ing:fi.value},cenDot(cenPeriod().next))) fi.value=todayStr(); }catch(_){} }   /* v4.26 · con INGRESO / RE INGRESO marcado, el ingreso es de hoy (si no se cambió a mano) */
+    if(!edit&&fi&&String(fi.value||"").trim()&&String(fi.value||"").trim()===(CENADD.fi0||"")&&(cenIngresoMarcado({est:($("censoEstatus")||{}).value||""})||hospIngNuevo((()=>{ const m=((DRIVE_FILES||[]).find(x=>x&&x.id===CENADD.selectedId)||{}).meta||{}; return {hosp:camaHosp(m.cama,m.hosp),ingreso:fi.value,egr:m.egr,exp:($("expediente")||{}).value}; })()))){ try{ if(!cenIngresoEnPeriodo({ing:fi.value},cenDot(cenPeriod().next))) fi.value=todayStr(); }catch(_){} }   /* v4.26 · con INGRESO / RE INGRESO marcado, el ingreso es de hoy (si no se cambió a mano) */
     if(fi&&!String(fi.value||"").trim()){ try{ fi.value=($("fecha")&&$("fecha").value)||todayStr(); }catch(_){} }
     try{ cenStampMod(); }catch(_){}
     try{ refresh(); }catch(_){}
@@ -26258,6 +26281,8 @@ try{(function(){
   };
   /* 14.15 · el mismo ajuste de pacientes, reutilizable para un censo cargado antes de su corte (no se guarda en Censos) */
   async function aplicar(o,cut,fdot,nombre){
+      /* 15.80 · censo en curso (cargado antes de su corte): un alta o defunción registrada en la app después del corte ANTERIOR es posterior a la hoja y se respeta (solo si la registró una persona: las que pone la hoja no sellan modEn) */
+      const fdN=nombre?null:cenFromName("JCF"+String(fdot||"").replace(/\./g,"")+".json"), cutEg=fdN?Math.min(cut,cenCut(cenDay(fdN.y,fdN.m,fdN.d,-1))):cut;
       const cday=cenIngDay(fdot), byExp=new Map(), PRI={H:1,P:1,E:2,D:3}, secs=new Map();
       const nn=cenNomK;
       (o.pac||[]).forEach(p=>{ if(p.exc) return; const e=ek(p.exp); if(!e) return; (secs.get(e)||secs.set(e,new Set()).get(e)).add(p.sec); const q=byExp.get(e); if(!q||(PRI[p.sec]||0)>=(PRI[q.sec]||0)) byExp.set(e,p); });
@@ -26286,10 +26311,11 @@ try{(function(){
            Un alta capturada en la app después del corte se corre a este censo para que no aparezca en el siguiente como «Alta fuera de este censo». */
         if(p&&p.sec==="E"){
           if(despues) continue;
-          const okE=egr>0&&egr<=cut&&(!Number.isFinite(ing)||egr>=ing);
+          /* 15.80 · si sigue con cama, el alta guardada no surtió efecto (se le regresó la cama después): se libera la cama; antes se daba por hecho y quedaba internado para siempre */
+          const okE=!hosp&&egr>0&&egr<=cut&&(!Number.isFinite(ing)||egr>=ing);
           if(!okE&&def>0&&def<=cut) continue;
           if(!okE){ const tA=Math.min(cut,Date.now())-60000, prevC=norm(p.cama||m.cama), ch={altaEn:new Date(tA).toISOString(),defEn:"",hospOnco:""}; if(norm(m.cama)!=="CE"){ ch.cama="CE"; ch.camaPrevia=prevC; }
-            cambios.push({f,ch,t:"alta",ts:tA,cp:prevC,txt:(m.nombre||exp)+": "+(egr>cut?"alta movida al censo "+o.fecha+" (se había registrado después de su corte)":"alta registrada (viene en ALTAS del censo "+o.fecha+")")}); }
+            cambios.push({f,ch,t:"alta",ts:tA,cp:prevC,txt:(m.nombre||exp)+": "+(egr>cut?"alta movida al censo "+o.fecha+" (se había registrado después de su corte)":"alta registrada (viene en ALTAS del censo "+o.fecha+")"+(hosp?"; se liberó la cama "+norm(m.cama):""))}); }
           continue;
         }
         /* 14.20 · ya no se libera la cama de un «duplicado»: si la liga es dudosa, solo se avisa */
@@ -26299,12 +26325,14 @@ try{(function(){
         if(p&&(p.sec==="H"||p.sec==="P")){
           const cama=norm(p.cama); if(!cama) continue;
           if(egr>cut||def>cut) continue;
+          if(!hosp&&((egr>cutEg&&edit>=egr-60000&&!(Number.isFinite(ing)&&egr<ing))||cenAltaRespeta(p,m,cut))){ if(!cenEstToks(p.est).some(t=>t==="ALTA")) respeta.push((m.nombre||exp)+": se conserva su alta del "+ingDmy(egr)+" registrada en la app; la hoja del censo "+o.fecha+" lo trae en la cama "+cama); continue; }
           if(!camaValida(cama)){ notas.push((m.nombre||exp)+": la hoja trae la cama «"+cama+"», que no es de piso, UCI ni Urgencias; no se le asignó. Corrígela en la hoja o en la app."); continue; }
           const ch={}, tx=[];
           if(norm(m.cama)!==cama){ ch.cama=cama; tx.push("cama "+(m.cama||"vacía")+" → "+cama); }
           /* 14.20 · ingreso más reciente en la hoja (reingreso o ingreso de hoy) y adscrito/clínica vacíos: se ponen al día; lo que ya tiene la app no se borra */
           let iv=String(p.ing||"").trim().replace(/([.\/-])[.\/ -]+/g,"$1"); const ni=cenIngDay(iv);
           if(Number.isFinite(ni)&&(!Number.isFinite(ing)||ni>ing)&&(!Number.isFinite(cday)||ni<=cday+864e5)){ ch.fIngreso=iv; tx.push("ingreso "+(m.ingreso||"vacío")+" → "+iv); }
+          { const iE=ch.fIngreso?ni:ing; if(egr>0&&(ch.cama||!Number.isFinite(iE)||egr>=iE+864e5)){ ch.altaEn=""; if(!ch.cama) tx.push("se quitó un alta anterior ("+ingDmy(egr)+")"); } }   /* 15.80 */
           if(!String(m.adscrito||"").trim()){ let a=String(p.adsRaw||p.ads||"").trim(); try{ if(a&&typeof adsClean==="function"){ const c=adsClean(a); if(c) a=c; } }catch(_){} if(a){ ch.medico=a; tx.push("adscrito "+a); } }
           if(!String(m.clinica||"").trim()){ let c=String(p.clin||"").trim(); try{ if(c&&typeof clinClean==="function"){ const z=clinClean(c); if(z) c=z; } }catch(_){} if(c){ ch.clinica=c; tx.push("clínica "+c); } }
           if(tx.length) cambios.push({f,ch,t:ch.cama?"cama":"datos",txt:(m.nombre||exp)+": "+tx.join(", ")});
