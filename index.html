@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.59">
+<meta name="application-version" content="15.60">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3183,7 +3183,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.59 · Fecha de publicación: 19.12.26</div>
+  <div class="app-footer-version">Versión 15.60 · Fecha de publicación: 21.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -4042,6 +4042,7 @@ dialog.ing-doc .id-exc[open]>summary>b{font-size:0}
 dialog.ing-doc .id-exc[open]>summary>b::after{content:"Ocultar";font-size:12.5px}
 dialog.ing-doc .id-exc-b{max-height:120px;overflow:auto;padding:0 10px 8px;line-height:1.45;overflow-wrap:anywhere}
 dialog.ing-doc .id-exc-b>div+div{margin-top:4px}
+dialog.ing-doc .cc-fdif-b{display:flex;flex-wrap:wrap;gap:8px}dialog.ing-doc .cc-fdif-b button{flex:1 1 220px}dialog.ing-doc .cc-fdif-b button.cc-alt{background:transparent;color:inherit;border:1px solid var(--rd-line,#bbb)}
 dialog.ing-doc .id-av{font-size:12px;margin:6px 0}
 dialog.ing-doc .id-list{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow:auto}
 dialog.ing-doc .id-it{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:0;padding:6px 8px;border-radius:9px;border:1px solid var(--rd-line,#e3e8ef)}:where(html[data-theme="dark"]) dialog.ing-doc .id-it:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){border:1px solid var(--rd-line,#50565E)}
@@ -29164,7 +29165,7 @@ try{(function(){
     d=document.createElement('dialog'); d.id='dlgCarCenso'; d.className='dlg ing-doc';
     d.innerHTML=`<div class="id-head"><b>Cargar censo</b><button type="button" class="id-x" aria-label="Cerrar">×</button></div>
     <div class="id-body"><div class="id-s1"><label for="ccLink">Link de la hoja de Google Sheets del censo</label><div class="id-row"><input id="ccLink" type="url" placeholder="Link de la hoja (de Drive o del navegador)" autocomplete="off"><button type="button" class="ok" id="ccGo">Cargar</button></div>
-    <div class="id-grid" style="margin-top:10px"><div class="id-f"><label for="ccFecha">Fecha del censo (solo si la hoja no la trae)</label><input id="ccFecha" placeholder="DD.MM.AA" inputmode="numeric"></div></div>
+    <div class="id-grid" style="margin-top:10px"><div class="id-f"><label for="ccFecha">Fecha del censo (si la hoja no la trae o está mal)</label><input id="ccFecha" placeholder="DD.MM.AA" inputmode="numeric"></div></div>
     <small>Se copia exacto, celda por celda, y se verifica antes de guardar; si ese censo ya está en el Archivo de Censos no se duplica: solo se actualizan los rubros que cambiaron.<span id="ccSoloVenc" hidden> Tu usuario solo puede cargar censos cuya hora de corte ya pasó.</span> Gemini solo revisa las cirugías del reverso que no se ligan solas y no recibe nombres ni expedientes.</small></div>
     <div class="id-s2" id="ccS2" hidden></div></div>
     <small class="id-err" id="ccErr" role="alert"></small>
@@ -29172,7 +29173,7 @@ try{(function(){
     document.body.appendChild(d);
     const cerrar=()=>{ if(!S.busy) d.close(); };
     d.querySelector('.id-x').onclick=d.querySelector('[data-no]').onclick=cerrar; d.addEventListener('cancel',e=>{ e.preventDefault(); cerrar(); });
-    $('ccGo').onclick=cargar; $('ccLig').onclick=ligar; return d;
+    $('ccGo').onclick=()=>cargar(); $('ccLig').onclick=ligar; return d;
   }
   const puede=()=>{ try{ return typeof canPerm==='function'&&canPerm('cargar_censo'); }catch(_){ return false; } };
   function abrir(){ if(!puede()){ say('Tu usuario no tiene el permiso «Cargar censo».','warn'); return; } const d=dlg(); try{ $('ccSoloVenc').hidden=canPerm('ver_censo'); }catch(_){} S.r=null; $('ccS2').hidden=true; $('ccS2').innerHTML=''; $('ccErr').textContent=''; $('ccLig').hidden=true; $('ccLink').value=''; $('ccFecha').value=''; if(!d.open) d.showModal(); setTimeout(()=>$('ccLink').focus(),50); }
@@ -29203,15 +29204,25 @@ try{(function(){
     h+='</div>'+concHTML(r.conc)+`<p class="id-note">La app ya está poniendo al día a los pacientes con este censo (defunciones, altas, camas y duplicados). El detalle sale arriba del Censo actual.</p>`;
     $('ccS2').innerHTML=h; $('ccS2').hidden=false; $('ccLig').hidden=!pr.length;
   }
-  async function cargar(){
+  /* 15.60 · la fecha escrita no coincide con la de la hoja: se elige cuál usar (Codigo.gs 201 acepta fechaOk) */
+  function pideFecha(hoja,mia){
+    $('ccS2').innerHTML=`<div class="id-sec cc-fdif" role="group" aria-label="Elegir la fecha del censo"><div class="id-h">¿Cuál es la fecha correcta del censo?</div><p class="id-note">La hoja dice <b>${E(hoja)}</b> y escribiste <b>${E(mia)}</b>. El censo se guarda con la que elijas; la hoja no se modifica.</p><div class="cc-fdif-b"><button type="button" class="ok" data-f="mia">Usar ${E(mia)} (la que escribí)</button><button type="button" class="ok cc-alt" data-f="hoja">Usar ${E(hoja)} (la de la hoja)</button></div></div>`;
+    $('ccS2').hidden=false; const q=s=>$('ccS2').querySelector(s);
+    q('[data-f="mia"]').onclick=()=>{ $('ccFecha').value=mia; cargar(true); };
+    q('[data-f="hoja"]').onclick=()=>{ $('ccFecha').value=hoja; cargar(); };
+    const c=q('.cc-fdif'); try{ c.scrollIntoView({block:'nearest'}); q('[data-f="mia"]').focus({preventScroll:true}); }catch(_){}
+  }
+  async function cargar(fechaOk){
     if(S.busy) return; const v=$('ccLink').value.trim(); if(!v){ $('ccErr').textContent='Pega el link de la hoja.'; return; }
     if(typeof window.hjmLongCall!=='function'){ $('ccErr').textContent='Sin conexión con el servidor.'; return; }
     const b=$('ccGo'); S.busy=true; b.disabled=true; b.textContent='Cargando…'; $('ccErr').textContent=''; $('ccS2').hidden=true; $('ccLig').hidden=true;
-    try{ const r=await window.hjmLongCall('hjmCargarCenso',{hoja:v,fecha:$('ccFecha').value.trim()},{step:()=>{ b.textContent='Reintentando…'; }}); S.r=r;
+    try{ const r=await window.hjmLongCall('hjmCargarCenso',Object.assign({hoja:v,fecha:$('ccFecha').value.trim()},fechaOk===true?{fechaOk:true}:{}),{step:()=>{ b.textContent='Reintentando…'; }}); S.r=r;
       if(r&&r.previo){ r.n=undefined; pintar(r); alDiaFondo(r); return; }   /* 14.96 · la puesta al día corre en segundo plano: el cuadro se libera en cuanto la copia está verificada */
       pintar(r); refrescar(); ponerAlDia(); try{ if(r.actualizado&&window.CEN&&CEN.hist&&CEN.histName===r.name&&!CEN.edit&&!CEN.hist.pending()&&typeof cenOpenHist==='function') cenOpenHist(r.name); }catch(_){}
       say(r.actualizado?('Censo '+r.name+(r.cambios?': se actualizaron '+r.cambios+' rubro(s); no se duplicó.':': sin cambios, se quedó igual.')):('Censo '+r.name+' cargado y verificado ('+r.pacientes+' pacientes). Entra a las estadísticas en la siguiente actualización automática.'),'ok',{ms:12000}); }
-    catch(e){ $('ccErr').textContent=String(e&&e.message||e); if(e&&e.code==='fecha') $('ccFecha').focus();
+    catch(e){ const fd=/La hoja dice (\d{2}\.\d{2}\.\d{2}) y escribiste (\d{2}\.\d{2}\.\d{2})/.exec(String(e&&e.message||''));
+      if(fd&&fechaOk!==true){ pideFecha(fd[1],fd[2]); return; }
+      $('ccErr').textContent=fd?'El servidor todavía no acepta una fecha distinta a la de la hoja: falta implementar el Codigo.gs 201. No se guardó nada.':String(e&&e.message||e); if(e&&e.code==='fecha') $('ccFecha').focus();
       const nm=(String(e&&e.message||'').match(/JCF\d{6}\.json/)||[])[0];
       if(e&&e.code==='existe'&&nm){ try{ const c=await window.hjmLongCall('hjmCensoConcordancia',{name:nm}); $('ccS2').innerHTML=`<p class="id-note"><b>${E(nm)}</b> ya estaba cargado. Así cuadra:</p>`+concHTML(c); $('ccS2').hidden=false; ponerAlDia(); }catch(_){} } }
     finally{ S.busy=false; b.disabled=false; b.textContent='Cargar'; }
