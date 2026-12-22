@@ -397,7 +397,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.88">
+<meta name="application-version" content="15.89">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3184,7 +3184,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.88 · Fecha de publicación: 22.12.26</div>
+  <div class="app-footer-version">Versión 15.89 · Fecha de publicación: 22.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -29111,7 +29111,7 @@ try{(function(){
   function esEstudio(tx,o){ return !!(U()&&!U().esNota(tx)&&U().tipo(tx,o)); }
   /* 15.87 · un reporte de patología (o varios en el mismo PDF) llega del servidor partido en 2 o más «notas» sin tipo; el servidor solo manda la muestra cuando es una. Se junta el inicio de todas y, si parece estudio, la tarjeta pregunta Resumen o Archivo clínico. Sin llamadas extra */
   const sinTipo=r=>{ const n=r&&r.notas||[]; return n.length>0&&!(r.indicaciones||[]).length&&n.every(x=>!x.tipo&&!x.alta)&&/pdf|image/.test(String(r.archivo&&r.archivo.m||'')); };
-  function mstEst(r){ if(r&&r.muestra) return r.muestra; if(!sinTipo(r)) return ''; const t=r.notas.map(n=>String(n.inicio||'')).join('\n'); return /ANATOMIA PATOLOGICA|DESCRIPCION M[AI]CROSCOPICA|INMUNOHISTOQUIMICA|HISTOPATOLOGIC|CITOPATOLOGIC|LAMINILLA/.test(fL(t))||U()&&!/^(?:|Reporte de patología)$/.test(U().tipo(t,{nombre:''}))?t:''; }
+  function mstEst(r){ if(r&&r.muestra) return r.muestra; if(!sinTipo(r)) return ''; const t=r.notas.map(n=>String(n.inicio||'').replace(/(ANATOM[IÍ]A)\s+P[A-ZÁÉÍÓÚ]*\s*$/i,'$1 PATOLOGICA')).join('\n'); /* 15.89 · el servidor corta cada inicio a 160 letras y la palabra puede llegar a medias («ANATOMIA PATOLOGI»); el nombre del archivo «CJ_1234-25» / «BJ 123-26» también cuenta */ return /ANATOMIA P(?:AT|A?\b)|DESCRIPCION M[AI]CROS|INMUNOHISTO|HISTOPATO|CITOPATO|LAMINILLA|MATERIAL ENVIADO/.test(fL(t))||/(?:^|[^A-Z0-9])[BC]\s?J[\s_.\-#]*\d{2,6}(?!\d)/.test(fL(r.archivo&&r.archivo.n||r.titulo))||U()&&!/^(?:|Reporte de patología)$/.test(U().tipo(t,{nombre:''}))?t:''; }
   function haceEst(o){ if(!U()||!estPuede()) return false; o.fm=null; const p=estPer(), it=o.it=U().nuevo(o.file?{fs:[o.file],hs:o.hs||[],name:o.nombre||o.file.name||'Archivo'}:{v:o.link,name:nomDoc(o)||'Documento de Drive',st:'ok'});
     it.dest=p.res&&p.arch?'':p.arch?'arch':'res'; it.el=o.el; it.pid=pidDe(); it.hnos=()=>ests().map(x=>x.it); it.tras=()=>estPie(o); o.st='est'; o.ajeno=false; if(it.v&&it.dest) it.st='cola'; U().pinta(it); marco(); sigue(); return true; }
   function estPie(o){ const it=o.it, p=estPer(); if(!it||it.st==='run'||it.st==='cola') return; const d=document.createElement('div'); d.className='id-dq'; d.setAttribute('role','radiogroup'); d.setAttribute('aria-label','Dónde guardarlo'); d.innerHTML='<span>'+(it.dest?'Se guarda en:':'No parece una nota. ¿Dónde lo guardo?')+'</span>'+estBot(p,it.dest)+'<button type="button" class="dq-n" data-k="nota">Es una nota</button>'; o.el.appendChild(d); }
