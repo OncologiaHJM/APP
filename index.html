@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.67">
+<meta name="application-version" content="15.68">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3183,7 +3183,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.67 · Fecha de publicación: 21.12.26</div>
+  <div class="app-footer-version">Versión 15.68 · Fecha de publicación: 21.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -20755,11 +20755,21 @@ function statUser(u){
 }
 const rngFmt=k=>k?k.split("-").reverse().join("."):"";
 function rngLabel(){ const a=rangeA||dayKey(Date.now()), b=rangeB; return (!b||b===a)?"día "+rngFmt(a):"del "+rngFmt(a)+" al "+rngFmt(b); }
+/* 15.68 · Periodos de Estadísticas: Semana = de lunes a hoy, Mes = del día 1 a hoy, Año = del 1 de enero a hoy. Fechas con calendario puro (dKeyAdd): pasar la medianoche por dayKey recorría un día por el corte de guardia */
+const dKeyAdd=(k,n)=>{ const p=String(k).split("-").map(Number); return new Date(Date.UTC(p[0],p[1]-1,p[2]+n)).toISOString().slice(0,10); };
+const dKeyOf=(y,m,d)=>new Date(Date.UTC(y,m,d)).toISOString().slice(0,10);
+const PERS=[[1,"Hoy","hoy"],[7,"7 días","últimos 7 días"],[30,"30 días","últimos 30 días"],[-7,"Semana","esta semana"],[-30,"Mes","este mes"],[-365,"Año","este año"],[0,"Todo","todo el historial"],[-1,"Día / Rango",""]];
+const perName=p=>p===-1?rngLabel():(PERS.find(x=>x[0]===p)||PERS[1])[2];
+function perCut(p){ const t=dayKey(Date.now()); if(p===0) return "0000-00-00"; if(p===-1) return rangeA||t; if(p>0) return dKeyAdd(t,1-p);
+  return p===-7?dKeyAdd(t,-((new Date(t+"T12:00:00Z").getUTCDay()+6)%7)):p===-30?t.slice(0,8)+"01":t.slice(0,5)+"01-01"; }
+const perTop=p=>p===-1?(rangeB||rangeA||dayKey(Date.now())):"9999-99-99";
 function agg(remote,days){
-  const cutoff=days>0?dayKey(Date.now()-(days-1)*864e5):(days===-1?(rangeA||dayKey(Date.now())):"0000-00-00"), upper=days===-1?(rangeB||rangeA||dayKey(Date.now())):"9999-99-99", users={}, fmt={}, hr=Array(24).fill(0), perDay={};
+  const cutoff=perCut(days), upper=perTop(days), users={}, fmt={}, hr=Array(24).fill(0), perDay={};
   const devs=Object.assign({},(remote&&remote.dev)||{}); devs[dev]=Object.assign({},devs[dev]||{},local);
+  /* 15.68 · regla de Jaime: «Notas médicas» solo cuenta las escritas en la app. Cada una deja su renglón en lg.nts; las que entraron con Cargar notas o Cargar ingreso solo subían el contador. Antes del primer día con lista se usa el contador */
+  let lg0="9999-99-99"; Object.values(devs).forEach(dd=>Object.entries(dd||{}).forEach(([dk,us])=>{ if(dk<lg0&&Object.values(us||{}).some(r=>r&&r.lg)) lg0=dk; }));
   Object.values(devs).forEach(dd=>Object.entries(dd||{}).forEach(([dk,us])=>{ if(dk<cutoff||dk>upper) return;
-    Object.entries(us||{}).forEach(([u0,r])=>{ const u=statUser(u0); const o=users[u]=users[u]||{acc:0,sav:0,opn:0,min:0,lib:0,crt:0,nts:0,ind:0,ia:0,prt:0,pgs:0,upd:0,_u:new Set(),lg:{},pd:{}};
+    Object.entries(us||{}).forEach(([u0,r0])=>{ const r=dk<lg0?r0:Object.assign({},r0,{nts:((r0.lg&&r0.lg.nts)||[]).length}); const u=statUser(u0); const o=users[u]=users[u]||{acc:0,sav:0,opn:0,min:0,lib:0,crt:0,nts:0,ind:0,ia:0,prt:0,pgs:0,upd:0,_u:new Set(),lg:{},pd:{}};
       ["sav","opn","min","lib","crt","nts","ind","ia","prt","pgs"].forEach(k=>o[k]+=r[k]||0);
       Object.keys(r.upd||{}).forEach(x=>o._u.add(dk+"|"+x)); o.upd=o._u.size;
       ["sav","opn","crt","nts","ind","ia","prt","pgs","min"].forEach(k=>{ if(r[k]){ const m=(o.pd[k]=o.pd[k]||{}); m[dk]=(m[dk]||0)+r[k]; } }); { const nu=Object.keys(r.upd||{}).length; if(nu){ const m=(o.pd.upd=o.pd.upd||{}); m[dk]=(m[dk]||0)+nu; } }
@@ -20818,11 +20828,11 @@ async function liberar(sel,msgEl,minH,automatic=false){
 /* ---------- Panel ---------- */
 const $s=id=>document.getElementById(id)||(/(Msg|Go|All|Lib|One)$/.test(id)?{textContent:"",disabled:false,dataset:{},classList:{add(){},remove(){}}}:null);
 /* v4.28 · Defunciones del periodo: contador en Estadísticas y ventana con la lista (nombre, expediente, edad, diagnóstico, fecha y hora) */
-function dfnBounds(){ const cutoff=period>0?dayKey(Date.now()-(period-1)*864e5):(period===-1?(rangeA||dayKey(Date.now())):"0000-00-00"), upper=period===-1?(rangeB||rangeA||dayKey(Date.now())):"9999-99-99"; return {cutoff,upper}; }
+function dfnBounds(){ return {cutoff:perCut(period),upper:perTop(period)}; }
 function dfnFiles(){ const {cutoff,upper}=dfnBounds();
   return uniqueFiles(DRIVE_FILES||[]).map(f=>({f,t:Date.parse((f&&f.meta&&f.meta.def)||"")||0})).filter(x=>x.t&&dayKey(x.t)>=cutoff&&dayKey(x.t)<=upper).sort((a,b)=>b.t-a.t); }
 async function dfnOpen(){
-  const lab=[[1,"hoy"],[7,"últimos 7 días"],[30,"últimos 30 días"],[0,"todo el historial"],[-1,rngLabel()]].find(x=>x[0]===period)[1];
+  const lab=perName(period);
   let d=document.getElementById("dlgDfn"); if(d) d.remove();
   d=document.createElement("dialog"); d.id="dlgDfn"; d.className="dfn-dlg"; document.body.appendChild(d);
   const items=dfnFiles();
@@ -20842,7 +20852,6 @@ const arC=(exp,id)=>`<span class="on-arw">${arB(exp,id)}</span>`, arHd=h=>canPer
 const ONC=window.HJM_ONCO;
 /* 15.11 · Subpestañas en orden lógico y agrupadas: General · Servicio clínico (hospitalización, censos, quirófano) · Pacientes (perfil oncológico, expedientes) · Plataforma (uso de la app). «Pacientes» pasa a llamarse «Expedientes» (son los archivos en Drive, no el periodo) */
 const SV_TABS=[["res","Resumen","",1],["hos","Hospitalización","Hospital",2],["cen","Censos","",2],["qx","Quirófano","",2],["onc","Perfil oncológico","Onco",3],["pac","Expedientes","",3],["act","Uso de la app","Uso app",4]];
-const SV_DESC={res:"Lo más importante del periodo: hospitalización, cirugías, perfil oncológico y uso de la app.",hos:"Ocupación del piso, ingresos y egresos, estancia, estancias prolongadas y mortalidad.",cen:"Movimiento diario según los censos finales: pacientes por clínica, ingresos, egresos y estados.",qx:"Cirugías realizadas y suspendidas por día y por clínica, procedimientos e interconsultas.",onc:"Tipos de cáncer, estadio al llegar y edad de los pacientes atendidos.",pac:"Expedientes guardados en Drive: notas, cama, adscrito, clínica, edad y sexo. No depende del periodo.",act:"Quién usa la app, qué registra y a qué horas."};
 const ONC_FLD='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v1M3 7v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2H3z"/></svg>';
 const ONC_STAGES=[["0","Estadio 0 / in situ","#8FB8A8"],["I","Estadio I","#6FA8DC"],["II","Estadio II","#4F7FBF"],["III","Estadio III","#D9822B"],["IV","Estadio IV","#B5473A"],["","Sin estadio identificado","#B8BEC6"]];
 const ONC_REF={ing:"Fecha de ingreso",reg:"Fecha de alta en la app",mod:"Última modificación"};
@@ -21039,7 +21048,7 @@ function trendChart(rows){
   const top=gItems(A,false).slice(0,6).map(i=>i.a.replace(/.*"(\w+)"/,"$1")), cnt={};
   rows.forEach(r=>{ if(!r.rd) return; const g=top.includes(r.cls.g)?r.cls.g:"_o", k=bk.key(r.rd); (cnt[g]=cnt[g]||{})[k]=(cnt[g][k]||0)+1; });
   const ser=top.map(g=>({name:ONC.group[g].n,c:ONC.group[g].c,v:keys.map(k=>(cnt[g]||{})[k]||0)})); if(cnt._o) ser.push({name:"Otras regiones",c:"#B8BEC6",v:keys.map(k=>cnt._o[k]||0)});
-  return chartSVG(keys.map(bk.lab),ser,{stacked:true,title:"Pacientes por región en el tiempo"})+`<div class="st-msg" style="margin:0">Agrupado por ${bk.mode==="d"?"día":bk.mode==="w"?"semana (lunes)":"mes"} según la fecha de referencia.</div>`;
+  return chartSVG(keys.map(bk.lab),ser,{stacked:true,title:"Pacientes por región en el tiempo"});
 }
 
 /* ---- Apartado Oncología ---- */
@@ -21055,28 +21064,27 @@ function oncFiltersHTML(all){
    <button type="button" class="st-btn st-sm" data-on-dic>Diccionario de diagnósticos</button></div>`;
 }
 function oncBodyHTML(){
-  const {all,rows,nodate}=oncData(), A=oncAgg(rows), lab=[[1,"hoy"],[7,"últimos 7 días"],[30,"últimos 30 días"],[0,"todo el historial"],[-1,rngLabel()]].find(x=>x[0]===period)[1];
-  const prog=(!TASK.pac&&driveOK())?`<div class="st-msg on-prog">Leyendo los expedientes completos para clasificar bien cada diagnóstico… (por ahora se usa el diagnóstico abreviado de la lista; esta vista se actualiza al terminar).</div>`:"";
+  const {all,rows,nodate}=oncData(), A=oncAgg(rows), lab=perName(period);
+  const prog=(!TASK.pac&&driveOK())?`<div class="st-msg on-prog">Leyendo expedientes… las cifras se completan al terminar.</div>`:"";
   if(!all.length) return prog+'<div class="st-card"><div class="st-msg">Aún no hay pacientes cargados desde Drive para clasificar.</div></div>';
   const gs=gItems(A,true), top=Object.entries(A.t).filter(([t])=>ONC.group[ONC.leaf[t].g].cancer).sort((a,b)=>b[1]-a[1]), c0=top[0];
   const withSt=A.cancer-(A.stage[""]||0), iv=A.stage.IV||0;
-  const K=[[A.n,"Pacientes en el periodo",""],[A.cancer,"Con diagnóstico de cáncer",`${pc(A.cancer,A.n)}% del total`],[gs.length,"Regiones anatómicas con pacientes","el detalle de cada una está en la lista de abajo"],
-    [c0?c0[1]:0,"Pacientes con el tumor más frecuente",c0?leafName(c0[0]):"—",c0?`data-ot="${c0[0]}"`:""],[iv,"Estadio IV",withSt?`${pc(iv,withSt)}% de los que tienen estadio escrito · toca para ver la lista`:"",`data-ostage="IV"`],
-    [withSt?pc((A.stage.III||0)+iv,withSt)+"%":"—","Estadios avanzados (III–IV)",withSt?`${(A.stage.III||0)+iv} de ${withSt} pacientes con estadio escrito`:"sin estadios escritos"],[(()=>{ const e=rows.filter(r=>ONC.group[r.cls.g].cancer&&r.edn>=0&&r.edn<125).map(r=>r.edn); return e.length?fmtN(medOf(e))+" años":"—"; })(),"Edad mediana","pacientes oncológicos"],
-    [A.stage[""]||0,"Sin estadio escrito","el diagnóstico no menciona estadio · toca para ver la lista",`data-ostage="?"`],[A.ben,"Benignos o no oncológicos","toca para ver la lista",`data-og="bn"`],[A.unk,"Diagnóstico sin clasificar","el texto no permitió identificar el tumor · toca para revisarlos",`data-og="sc"`]];
+  const K=[[A.n,"Pacientes en el periodo",""],[A.cancer,"Con diagnóstico de cáncer",`${pc(A.cancer,A.n)}% del total`],[gs.length,"Regiones anatómicas con pacientes",""],
+    [c0?c0[1]:0,"Pacientes con el tumor más frecuente",c0?leafName(c0[0]):"—",c0?`data-ot="${c0[0]}"`:""],[iv,"Estadio IV",withSt?`${pc(iv,withSt)}% de los que tienen estadio`:"",`data-ostage="IV"`],
+    [withSt?pc((A.stage.III||0)+iv,withSt)+"%":"—","Estadios avanzados (III–IV)",withSt?`${(A.stage.III||0)+iv} de ${withSt} con estadio`:""],[(()=>{ const e=rows.filter(r=>ONC.group[r.cls.g].cancer&&r.edn>=0&&r.edn<125).map(r=>r.edn); return e.length?fmtN(medOf(e))+" años":"—"; })(),"Edad mediana",""],
+    [A.stage[""]||0,"Sin estadio escrito","",`data-ostage="?"`],[A.ben,"Benignos o no oncológicos","",`data-og="bn"`],[A.unk,"Diagnóstico sin clasificar","",`data-og="sc"`]];
   const kp=K.map(([n,l,s,a])=>`<div class="st-kpi${a?" st-click":""}"${a?` ${a} role="button" tabindex="0"`:""}><b>${n}</b><span>${l}</span>${s?`<small class="st-sub">${esc(s)}</small>`:""}</div>`).join("");
   const regCards=gs.map(i=>{ const gid=i.a.replace(/.*"(\w+)"/,"$1"), g=ONC.group[gid], ag=A.g[gid], ls=Object.entries(ag.t).sort((a,b)=>b[1]-a[1]);
     return `<div class="on-gc st-click" data-og="${gid}" role="button" tabindex="0" style="--gc:${g.c}"><div class="on-gh"><i></i><b>${esc(g.n)}</b><em>${ag.n}</em></div><small>${pc(ag.n,A.cancer)}% de los oncológicos</small>${ls.slice(0,3).map(([t,n])=>`<div class="on-gl"><span>${esc(leafName(t))}</span><b>${n}</b></div>`).join("")}${ls.length>3?`<div class="on-gm">+ ${ls.length-3} tipo(s) más</div>`:""}</div>`; }).join("");
-  const empty=ONC.groups.filter(g=>g.cancer&&!A.g[g.id]).map(g=>g.n);
   const tl=top.slice(0,12).map(([t,n])=>({n:leafName(t),v:n,c:ONC.group[ONC.leaf[t].g].c,a:`data-ot="${t}"`}));
   const cl=Object.entries(A.clin).sort((a,b)=>b[1]-a[1]).map(([k,v],i)=>({n:k,v,c:CH_COL[i%CH_COL.length]})), hs=Object.entries(A.hist).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,v],i)=>({n:k,v,c:CH_COL[i%CH_COL.length]}));
-  return `${prog}<div class="st-msg" style="margin:0 0 6px">Qué tipos de cáncer atiende el servicio, en qué estadio llegan y a quién afectan. Se calcula con el diagnóstico escrito en cada expediente${(()=>{ const n=all.filter(r=>r.cen).length; return n?` y, para ${n} pacientes que aún no tienen archivo en la app, con el diagnóstico escrito en su último censo`:""; })()}.</div><div class="on-note">${esc(lab.charAt(0).toUpperCase()+lab.slice(1))} · referencia: ${esc(ONC_REF[OF.ref].toLowerCase())} · <b>${A.n}</b> de ${all.length} pacientes${nodate&&period!==0?` · ${nodate} sin esa fecha no entran (usa «Todo» para verlos)`:""}${OF.ref==="ing"?" · un paciente con reingresos entra en cada periodo en que estuvo hospitalizado, con el diagnóstico de esa hospitalización":""}${(()=>{ const n=oncSus().length; return n?` · <button type="button" data-onc-sus style="border:0;background:none;padding:0;color:#8A5A0B;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer">${n} diagnóstico${n===1?"":"s"} por revisar</button>`:""; })()}</div>
+  return `${prog}<div class="on-note"><b>${A.n}</b> de ${all.length} pacientes${nodate&&period!==0?` · ${nodate} sin fecha`:""}${(()=>{ const n=oncSus().length; return n?` · <button type="button" data-onc-sus style="border:0;background:none;padding:0;color:#8A5A0B;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer">${n} diagnóstico${n===1?"":"s"} por revisar</button>`:""; })()}</div>
    <div class="st-kpis">${kp}</div>
-   <div class="st-card"><h3>Regiones anatómicas <small>· toca una región para ver sus tipos de cáncer y pacientes</small></h3>${gs.length?`<div class="on-gg">${regCards}</div>`:'<div class="st-msg">Sin pacientes oncológicos con estos filtros.</div>'}${empty.length?`<div class="st-msg on-emp">Sin pacientes ahora: ${esc(empty.join(" · "))}.</div>`:""}</div>
+   <div class="st-card"><h3>Regiones anatómicas</h3>${gs.length?`<div class="on-gg">${regCards}</div>`:'<div class="st-msg">Sin pacientes oncológicos con estos filtros.</div>'}</div>
    <div class="st-grid2"><div class="st-card"><h3>Distribución por región</h3><div class="on-dn">${donutSVG(gs.map(i=>Object.assign({},i)),{title:"Pacientes por región",center:"oncológicos"})}${legendHTML(gs,A.cancer)}</div></div>
     <div class="st-card"><h3>Tipos de cáncer más frecuentes <small>· top 12</small></h3>${barsHTML(tl,A.cancer)}</div></div>
    <div class="st-card"><h3>Tendencia por región</h3>${trendChart(rows.filter(r=>ONC.group[r.cls.g].cancer))}</div>
-   <div class="st-grid2"><div class="st-card"><h3>Estadio clínico <small>· según lo escrito en el diagnóstico · toca una barra para filtrar</small></h3>${barsHTML(stageItems(A,true),A.cancer)}</div>
+   <div class="st-grid2"><div class="st-card"><h3>Estadio clínico</h3>${barsHTML(stageItems(A,true),A.cancer)}</div>
     <div class="st-card"><h3>Edad y sexo <small>· oncológicos</small></h3>${ageChart(A)}</div></div>
    <div class="st-grid2"><div class="st-card"><h3>Por clínica</h3>${cl.length?donutSVG(cl,{title:"Pacientes por clínica",center:"pacientes"})+legendHTML(cl,A.n):'<div class="st-msg">Sin datos de clínica.</div>'}</div>
     <div class="st-card"><h3>Histología mencionada</h3>${barsHTML(hs,A.cancer)}</div></div>${oncReviewHTML(all)}`;
@@ -21090,7 +21098,7 @@ function oncReviewHTML(all){ if(!isTechnicalAdmin()) return ""; const B={sc:[],o
   const pendL=[...seen.values()].filter(v=>v.cls&&!v.cls.ia&&oncDudoso(v.cls)), iaHay=iaL.length||iaNo;
   const iaBox=pendL.length||iaHay||ONC_IA_MSG?`<details class="on-rv on-pend"${ONC_IA_RUN||ONC_IA_MSG?" open":""}><summary><b>${pendL.reduce((n,v)=>n+v.n,0)}</b> pendientes por revisar <small>· ${pendL.length} textos distintos · el diccionario no los clasifica con claridad</small></summary><div class="on-ia">${iaOk?`<button type="button" class="st-btn st-sm" data-on-ia="run"${ONC_IA_RUN||!iaP?" disabled":""}>${ONC_IA_RUN?"Revisando…":iaP?"Revisar con inteligencia artificial":"Sin textos nuevos por revisar"}</button>`:""}${iaOk&&iaHay&&!ONC_IA_RUN?'<button type="button" class="st-btn st-sm" data-on-ia="del">Borrar lo decidido por la inteligencia artificial</button>':""}<small>${esc(ONC_IA_MSG||(iaOk?"Solo se revisa al pulsar el botón. A Gemini va únicamente el texto del diagnóstico.":"Para usar la inteligencia artificial aquí hace falta el permiso «Funciones de inteligencia artificial»."))}${iaNo?` · ${iaNo} que la inteligencia artificial no pudo decidir`:""}</small></div>${pendL.length?detTbl(["Diagnóstico tal como está escrito","Pacientes","Clasificado como"],pendL.sort((x,y)=>y.n-x.n).slice(0,200).map(v=>detTr([esc(v.dx),v.n,esc(leafName(v.cls.t)||"—")]))):""}</details>`:"";
   const sec=(t,a,why)=>a.length?`<details class="on-rv"><summary><b>${a.reduce((n,v)=>n+v.n,0)}</b> ${esc(t)} <small>· ${a.length} textos distintos · ${esc(why)}</small></summary>${detTbl(["Diagnóstico tal como está escrito","Pacientes","Clasificado como","Otros posibles"],a.sort((x,y)=>y.n-x.n).slice(0,80).map(v=>detTr([esc(v.dx),v.n,esc(leafName(v.cls.t)||"—"),esc((v.cls.alts||[]).map(x=>leafName(x.t)).join(", ")||"—")])))}</details>`:"";
-  return `<div class="st-card"><h3>Revisión de la clasificación <small>· solo Técnico · ${tot?Math.round(100*(tot-unk)/tot):0}% de ${tot} diagnósticos clasificados</small></h3><div class="st-msg">Corrige el diagnóstico en la hoja de datos del paciente (o avisa para agregar el término al diccionario) y la estadística se recalcula sola.</div>${sec("sin clasificar",B.sc,"no se reconoce ningún órgano ni tumor")+sec("en «otros oncológicos»",B.ot,"solo menciona metástasis o un término sin órgano")+sec("en estudio",B.est,"aún sin diagnóstico definido")+sec("con más de un órgano posible",B.amb,"se tomó el más específico; revisa si es el correcto")||'<div class="st-msg">Todos los diagnósticos tienen una clasificación clara.</div>'}${iaBox}</div>`; }
+  return `<div class="st-card"><h3>Revisión de la clasificación <small>· solo Técnico · ${tot?Math.round(100*(tot-unk)/tot):0}% de ${tot} diagnósticos clasificados</small></h3>${sec("sin clasificar",B.sc,"no se reconoce ningún órgano ni tumor")+sec("en «otros oncológicos»",B.ot,"solo menciona metástasis o un término sin órgano")+sec("en estudio",B.est,"aún sin diagnóstico definido")+sec("con más de un órgano posible",B.amb,"se tomó el más específico; revisa si es el correcto")||'<div class="st-msg">Todos los diagnósticos tienen una clasificación clara.</div>'}${iaBox}</div>`; }
 function oncView(){
   try{ oncIaLoad(); }catch(_){}
   const {all}=oncData();
@@ -21116,21 +21124,21 @@ function oncMatch(r,g,t){ const c=r.cls; if(t) return c.t===t||(OW.multi&&c.alts
 function oncWinPaint(){
   const d=document.getElementById("dlgOnc"); if(!d||!d.open) return; const {rows,all}=oncData();
   const G=ONC.group[OW.g], T=OW.t?ONC.leaf[OW.t]:null, base=rows.filter(r=>oncMatch(r,OW.g,OW.t)), A=oncAgg(base), assoc=rows.filter(r=>!oncMatch(r,OW.g,OW.t)&&(()=>{ const was=OW.multi; OW.multi=true; const ok=oncMatch(r,OW.g,OW.t); OW.multi=was; return ok; })()).length;
-  const lab=[[1,"hoy"],[7,"últimos 7 días"],[30,"últimos 30 días"],[0,"todo el historial"],[-1,rngLabel()]].find(x=>x[0]===period)[1];
+  const lab=perName(period);
   const chips=[ONC_REF[OF.ref],OF.clin&&"Clínica "+OF.clin,OF.sex&&(OF.sex==="M"?"Hombres":"Mujeres"),OF.stage!==""&&("Estadio "+(OF.stage==="?"?"sin identificar":OF.stage)),OF.sit&&ONC_SIT[OF.sit],OF.q&&"«"+OF.q+"»"].filter(Boolean);
   d.querySelector(".on-h").innerHTML=`<div class="on-bc"><button type="button" data-on-close>Perfil oncológico</button><span>›</span>${T?`<button type="button" data-on-g="${G.id}">${esc(G.n)}</button><span>›</span><b>${esc(T.n)}</b>`:`<b>${esc(G.n)}</b>`}</div><span class="on-cnt"><b>${base.length}</b> paciente${base.length===1?"":"s"}</span><button type="button" class="on-x" data-on-close aria-label="Cerrar">×</button>`;
   let body=`<div class="on-note">${esc(lab.charAt(0).toUpperCase()+lab.slice(1))} · ${esc(chips.join(" · "))}${assoc||OW.multi?` <label class="on-multi"><input type="checkbox" data-on-multi${OW.multi?" checked":""}> Incluir pacientes con este diagnóstico como asociado (${assoc||"ya incluidos"})</label>`:""}</div>`;
   if(!T){
     const ls=G.t.map(x=>({id:x.id,n:x.n,v:base.filter(r=>oncMatch(r,"",x.id)).length})).sort((a,b)=>b.v-a.v), live=ls.filter(x=>x.v), none=ls.filter(x=>!x.v);
     const it=live.map((x,i)=>({n:x.n,v:x.v,c:CH_COL[i%CH_COL.length],a:`data-on-t="${x.id}"`}));
-    body+=`<div class="st-grid2"><div class="st-card"><h3>Tipos de cáncer <small>· toca uno para ver los pacientes</small></h3>${barsHTML(it,base.length)}${none.length?`<details class="on-none"><summary>Tipos sin pacientes con estos filtros (${none.length})</summary><ul>${none.map(x=>`<li>${esc(x.n)}</li>`).join("")}</ul></details>`:""}</div>
+    body+=`<div class="st-grid2"><div class="st-card"><h3>Tipos de cáncer</h3>${barsHTML(it,base.length)}${none.length?`<details class="on-none"><summary>Tipos sin pacientes con estos filtros (${none.length})</summary><ul>${none.map(x=>`<li>${esc(x.n)}</li>`).join("")}</ul></details>`:""}</div>
       <div class="st-card"><h3>Distribución</h3><div class="on-dn">${donutSVG(it.map(i=>Object.assign({},i)),{title:"Tipos de "+G.n,center:"pacientes"})}</div></div></div>`;
     if(G.cancer) body+=`<div class="st-grid2"><div class="st-card"><h3>Estadio</h3>${barsHTML(stageItems(A,false),base.length)}</div><div class="st-card"><h3>Edad y sexo</h3>${ageChart(A)}</div></div>`;
     if(OW.g==="sc") body+=`<div class="st-msg">Estos diagnósticos no coincidieron con ningún término del diccionario. Si alguno debería clasificarse, avísame con el texto y lo agrego.${(()=>{ const n=(window.__cenFilasMalas&&window.__cenFilasMalas.size)||0; return n?` Se ocultaron ${n} ${n===1?"renglón de censo que no es paciente":"renglones de censo que no son pacientes"} (labs o esquemas de QT escritos debajo de un paciente).`:""; })()}</div>`;
   } else {
     const hs=Object.entries(A.hist).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,v],i)=>({n:k,v,c:CH_COL[i%CH_COL.length]}));
     body+=`<div class="st-kpis on-k2"><div class="st-kpi"><b>${base.length}</b><span>Pacientes</span></div><div class="st-kpi"><b>${A.stage.IV||0}</b><span>Estadio IV</span></div><div class="st-kpi"><b>${base.filter(r=>r.cls.met).length}</b><span>Mencionan metástasis</span></div><div class="st-kpi"><b>${base.filter(r=>r.cls.rec).length}</b><span>Recurrencia / progresión</span></div><div class="st-kpi"><b>${base.filter(r=>r.sit==="hosp").length}</b><span>Hospitalizados ahora</span></div></div>
-      <div class="st-grid2"><div class="st-card"><h3>Estadio <small>· toca para filtrar la lista</small></h3>${barsHTML(ONC_STAGES.map(([k,n,c])=>({n,v:A.stage[k]||0,c,a:`data-on-stage="${k===""?"?":k}"`})),base.length)}</div><div class="st-card"><h3>Edad y sexo</h3>${ageChart(A)}</div></div>
+      <div class="st-grid2"><div class="st-card"><h3>Estadio</h3>${barsHTML(ONC_STAGES.map(([k,n,c])=>({n,v:A.stage[k]||0,c,a:`data-on-stage="${k===""?"?":k}"`})),base.length)}</div><div class="st-card"><h3>Edad y sexo</h3>${ageChart(A)}</div></div>
       ${hs.length?`<div class="st-card"><h3>Histología mencionada</h3>${barsHTML(hs,base.length)}</div>`:""}`;
   }
   body+=`<div class="st-card"><h3>Pacientes${T?"":" de esta región"} <small>· ${esc(T?T.n:G.n)}</small></h3><div class="on-tb"><input type="search" class="st-in" data-on-q value="${esc(OW.q)}" placeholder="Buscar en esta lista…" autocomplete="off"><select data-on-stg class="st-in"><option value="">Todos los estadios</option>${ONC_STAGES.map(([k,n])=>`<option value="${k===""?"?":k}"${OW.stage===(k===""?"?":k)?" selected":""}>${esc(n)}</option>`).join("")}</select></div><div id="onTbl">${oncTable(base,!T)}</div></div>`;
@@ -21152,7 +21160,7 @@ function oncTable(base,showType){
   const l=oncList(base), shown=l.slice(0,OW.lim), ar=canPerm("ver_archivo");
   const th=(k,t,cls)=>`<th${cls?` class="${cls}"`:""}><button type="button" class="on-sort${OW.sort===k?" on":""}" data-on-sort="${k}">${t}${OW.sort===k?(OW.dir>0?" ▲":" ▼"):""}</button></th>`;
   if(!l.length) return '<div class="st-msg">Sin pacientes con estos filtros.</div>';
-  return `<div class="st-scroll on-ts"><table class="st-act det-t on-t"><thead><tr>${ar?"<th></th>":""}${th("exp","Expediente")}${th("nom","Paciente")}${th("ed","Edad","n")}<th>Diagnóstico</th>${th("st","Estadio")}${showType?th("ty","Tipo"):""}${th("rd",ONC_REF[OF.ref].replace("Fecha de ","").replace("Fecha de alta en la app","Alta app"))}</tr></thead><tbody>${shown.map(r=>`<tr>${ar?`<td class="on-arc">${arB(r.exp,r.id)}</td>`:""}<td class="nm">${esc(r.exp)}</td><td>${esc(r.nom)}</td><td class="n">${r.ed===""?"—":esc(r.ed)}</td><td class="on-dx">${esc(r.dx||"—")}${r.full||r.dxSrc?"":' <small title="Diagnóstico abreviado de la lista">…</small>'}${r.dxSrc?`<br><small>Tomado del ${esc(r.dxSrc)}</small>`:""}${r.prev&&r.prev.length?`<br><small>Otro primario en hospitalización previa: ${esc(r.prev.map(x=>leafName(x.t)).join(", "))}</small>`:""}</td><td>${r.cls.stageFull?`<b>${esc(r.cls.stageFull)}</b>`:"—"}${r.cls.tnm?`<br><small>${esc(r.cls.tnm)}</small>`:""}</td>${showType?`<td>${esc(leafName(r.cls.t))}</td>`:""}<td>${r.rd?esc(r.rd.split("-").reverse().join(".")):"—"}</td></tr>`).join("")}</tbody></table></div>${l.length>shown.length?`<div class="on-more"><button type="button" class="st-btn st-sm" data-on-more>Mostrar más (${l.length-shown.length} restantes)</button></div>`:""}<div class="st-msg" style="margin-top:6px">${l.length} paciente(s). La clasificación sale del texto del diagnóstico; revisa el diagnóstico original si algo no coincide.</div>`;
+  return `<div class="st-scroll on-ts"><table class="st-act det-t on-t"><thead><tr>${ar?"<th></th>":""}${th("exp","Expediente")}${th("nom","Paciente")}${th("ed","Edad","n")}<th>Diagnóstico</th>${th("st","Estadio")}${showType?th("ty","Tipo"):""}${th("rd",ONC_REF[OF.ref].replace("Fecha de ","").replace("Fecha de alta en la app","Alta app"))}</tr></thead><tbody>${shown.map(r=>`<tr>${ar?`<td class="on-arc">${arB(r.exp,r.id)}</td>`:""}<td class="nm">${esc(r.exp)}</td><td>${esc(r.nom)}</td><td class="n">${r.ed===""?"—":esc(r.ed)}</td><td class="on-dx">${esc(r.dx||"—")}${r.full||r.dxSrc?"":' <small title="Diagnóstico abreviado de la lista">…</small>'}${r.dxSrc?`<br><small>Tomado del ${esc(r.dxSrc)}</small>`:""}${r.prev&&r.prev.length?`<br><small>Otro primario en hospitalización previa: ${esc(r.prev.map(x=>leafName(x.t)).join(", "))}</small>`:""}</td><td>${r.cls.stageFull?`<b>${esc(r.cls.stageFull)}</b>`:"—"}${r.cls.tnm?`<br><small>${esc(r.cls.tnm)}</small>`:""}</td>${showType?`<td>${esc(leafName(r.cls.t))}</td>`:""}<td>${r.rd?esc(r.rd.split("-").reverse().join(".")):"—"}</td></tr>`).join("")}</tbody></table></div>${l.length>shown.length?`<div class="on-more"><button type="button" class="st-btn st-sm" data-on-more>Mostrar más (${l.length-shown.length} restantes)</button></div>`:""}<div class="st-msg" style="margin-top:6px">${l.length} paciente${l.length===1?"":"s"}</div>`;
 }
 function oncTblWire(d,base,showType){
   d.querySelectorAll("[data-on-sort]").forEach(b=>b.onclick=()=>{ const k=b.dataset.onSort; if(OW.sort===k) OW.dir*=-1; else { OW.sort=k; OW.dir=(k==="rd"||k==="ed"||k==="st")?-1:1; } const h=d.querySelector("#onTbl"); h.innerHTML=oncTable(base,showType); oncTblWire(d,base,showType); });
@@ -21180,12 +21188,12 @@ function dailyActivity(A,days){
 
 function resumenView(P){
   const {rows}=oncData(), A=oncAgg(rows), gs=gItems(A,true), {rs}=censoRs(remoteCache), asc=rs.slice().sort((a,b)=>a.k.localeCompare(b.k)).slice(-30), L=asc.map(r=>r.k.slice(8)+"."+r.k.slice(5,7)), sv=(o,r)=>SRVL.reduce((n,s)=>n+(((r||{})[o]||{})[s]||0),0);
-  return keyIndicators(P.A)+`<div class="st-card"><h3>Uso de la app <small>· ${esc(perLabel())}</small></h3>${P.kpis}<div class="on-go"><button type="button" class="st-btn st-sm" data-sv="act">Ver uso de la app →</button></div></div><div class="st-grid2">
-   <div class="st-card"><h3>Pacientes oncológicos por región <small>· ${A.cancer} en el periodo</small></h3><div class="on-dn">${donutSVG(gs.map(i=>Object.assign({},i)),{title:"Pacientes por región",center:"oncológicos"})}${legendHTML(gs,A.cancer)}</div><div class="on-go"><button type="button" class="st-btn st-sm" data-sv="onc">Ver perfil oncológico →</button></div></div>
-   <div class="st-card"><h3>Ingresos y egresos <small>· según los censos finales</small></h3>${rs.length?chartSVG(L,[{name:"Ingresos",v:asc.map(r=>sv("ing",r)),c:"#2F6FA7"},{name:"Egresos",v:asc.map(r=>sv("egr",r)),c:"#D9822B"}],{line:true,title:"Ingresos contra egresos",xName:"Censo"}):'<div class="st-msg">Aún no hay censos finales en este periodo.</div>'}<div class="on-go"><button type="button" class="st-btn st-sm" data-sv="cen">Ver censos →</button></div></div></div>
-   <div class="st-card"><h3>Actividad diaria <small>· últimos 14 días</small></h3>${dailyActivity(P.A,14)}<div class="on-go"><button type="button" class="st-btn st-sm" data-sv="act">Ver uso de la app →</button></div></div>`;
+  return keyIndicators(P.A)+`<div class="st-card"><h3>Uso de la app</h3>${P.kpis}<div class="on-go"><button type="button" class="st-btn st-sm" data-sv="act">Ver uso de la app →</button></div></div><div class="st-grid2">
+   <div class="st-card"><h3>Pacientes oncológicos por región</h3><div class="on-dn">${donutSVG(gs.map(i=>Object.assign({},i)),{title:"Pacientes por región",center:"oncológicos"})}${legendHTML(gs,A.cancer)}</div><div class="on-go"><button type="button" class="st-btn st-sm" data-sv="onc">Ver perfil oncológico →</button></div></div>
+   <div class="st-card"><h3>Ingresos y egresos${cenLast(rs.length,30)}</h3>${rs.length?chartSVG(L,[{name:"Ingresos",v:asc.map(r=>sv("ing",r)),c:"#2F6FA7"},{name:"Egresos",v:asc.map(r=>sv("egr",r)),c:"#D9822B"}],{line:true,title:"Ingresos contra egresos",xName:"Censo"}):'<div class="st-msg">Sin censos finales en este periodo.</div>'}<div class="on-go"><button type="button" class="st-btn st-sm" data-sv="cen">Ver censos →</button></div></div></div>
+   <div class="st-card"><h3>Actividad diaria <small>· últimos 14 días</small></h3>${dailyActivity(agg(remoteCache,14),14)}<div class="on-go"><button type="button" class="st-btn st-sm" data-sv="act">Ver uso de la app →</button></div></div>`;
 }
-function svNav(){ return `<div class="sv-nav" role="tablist" aria-label="Apartados de estadísticas">${SV_TABS.map(([k,l,sh,g],i)=>(i&&SV_TABS[i-1][3]!==g?'<i class="sv-sep" aria-hidden="true"></i>':'')+`<button type="button" role="tab" data-sv="${k}" aria-selected="${svTab===k}"${sh?` title="${l}"`:""}>${sh?`<span class="sv-l">${l}</span><span class="sv-s" aria-hidden="true">${sh}</span>`:l}</button>`).join("")}</div><div class="sv-desc">${SV_DESC[svTab]||""}</div>`; }
+function svNav(){ return `<div class="sv-nav" role="tablist" aria-label="Apartados de estadísticas">${SV_TABS.map(([k,l,sh,g],i)=>(i&&SV_TABS[i-1][3]!==g?'<i class="sv-sep" aria-hidden="true"></i>':'')+`<button type="button" role="tab" data-sv="${k}" aria-selected="${svTab===k}"${sh?` title="${l}"`:""}>${sh?`<span class="sv-l">${l}</span><span class="sv-s" aria-hidden="true">${sh}</span>`:l}</button>`).join("")}</div>`; }
 
 async function renderStats(body){
  if(!accessRequire("ver_estadisticas"))return;
@@ -21194,23 +21202,24 @@ async function renderStats(body){
   const tu=Object.values(T.users), tot=k=>tu.reduce((s,u)=>s+u[k],0);
   const COLS=[["opn","Expedientes consultados"],["crt","Pacientes nuevos registrados"],["upd","Expedientes actualizados"],["nts","Notas médicas"],["ia","Notas generadas con inteligencia artificial"],["ind","Indicaciones médicas"],["prt","Documentos impresos"]];
   const rows=Object.entries(A.users).map(([u,o])=>({u,o,t:COLS.reduce((n,[k])=>n+(o[k]||0),0)})).filter(r=>r.t>0||r.o.sav>0).sort((a,b)=>b.t-a.t||a.u.localeCompare(b.u,"es"));
-  const sum=k=>rows.reduce((n,r)=>n+(r.o[k]||0),0); const NDIAS=period>1?period:(period===-1?(()=>{ const b=curBounds(); return kNum(b.upper)-kNum(b.cutoff)+1; })():0); const PB=prevBounds(), AP=PB?aggRange(PB):null, psum=k=>AP?Object.values(AP.users).reduce((n,u)=>n+(u[k]||0),0):null;
+  const sum=k=>rows.reduce((n,r)=>n+(r.o[k]||0),0); const NDIAS=period===0?0:(()=>{ const b=curBounds(); return kNum(b.upper)-kNum(b.cutoff)+1; })(); const PB=prevBounds(), AP0=PB?aggRange(PB):null, AP=AP0&&Object.keys(AP0.users).length?AP0:null, psum=k=>AP?Object.values(AP.users).reduce((n,u)=>n+(u[k]||0),0):null;
   const fm=Object.entries(A.fmt).sort((a,b)=>b[1]-a[1]).slice(0,8), fmax=fm.length?fm[0][1]:1;
   const hmax=Math.max(1,...A.hr);
-  const days=[...Array(14)].map((_,i)=>dayKey(Date.now()-(13-i)*864e5)), dmax=Math.max(1,...days.map(d=>A.perDay[d]||0));
+  const days=[...Array(14)].map((_,i)=>dayKey(Date.now()-(13-i)*864e5)), PD=agg(remote,14).perDay, dmax=Math.max(1,...days.map(d=>PD[d]||0));
   const cands=candidates(), conCama=uniqueFiles(DRIVE_FILES).filter(f=>f.meta&&String(f.meta.cama||"").trim()&&!isCE(f.meta.cama)).length;
   const camasLog=((remote&&remote.camas)||[]).slice(-6).reverse(), med=medios();
-  const PER=`<div class="st-per">${[[1,"Hoy"],[7,"7 días"],[30,"30 días"],[0,"Todo"],[-1,"Día / Rango"]].map(([d,l])=>`<button type="button" data-per="${d}" aria-pressed="${period===d}">${l}</button>`).join("")}${period===-1?`<span class="st-rng"><label>Desde <input type="date" id="stRA" value="${rangeA||dayKey(Date.now())}" max="${dayKey(Date.now())}"></label><label>Hasta <input type="date" id="stRB" value="${rangeB||""}" min="${rangeA||""}" max="${dayKey(Date.now())}"></label><small>Sin «Hasta» = solo ese día</small></span>`:""}<span class="st-note">${esc(syncMsg||(remote?"Datos de todos los equipos sincronizados":""))}</span></div>`, KPIS=`<div class="st-kpis">${COLS.map(([k,l])=>`<div class="st-kpi st-click" role="button" tabindex="0" data-plist="${k}" title="Ver gráfica y lista"><b>${sum(k)}</b><span>${l}</span>${k==="prt"?`<small class="st-sub">${sum("pgs")} páginas</small>`:(NDIAS>1&&sum(k)?`<small class="st-sub">≈ ${fmtN(sum(k)/NDIAS,1)} por día</small>`:"")}${AP?dlt(sum(k),psum(k)):""}</div>`).join("")}</div>`;   /* v6.00 · Defunciones sale en Hospitalización (mortalidad) y en Censo; aquí solo uso de la app, con promedio por día */
-  const ACT=`<div class="st-card"><h3>Actividad por usuario <small style="font-weight:500;color:#7B7E81">· ${[[1,"hoy"],[7,"últimos 7 días"],[30,"últimos 30 días"],[0,"todo el historial"],[-1,rngLabel()]].find(x=>x[0]===period)[1]} · ${rows.length} usuario(s) con actividad</small></h3>
-   ${rows.length?`<div class="st-scroll"><table class="st-act"><thead><tr><th>Usuario <small>(de mayor a menor uso)</small></th>${COLS.map(([k,l])=>`<th>${l}${k==="prt"?`<br><small class="st-sub">(páginas)</small>`:""}</th>`).join("")}<th>Total</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td class="nm">${i+1}. ${esc(r.u)}</td>${COLS.map(([k])=>`<td class="st-click" data-plist="${k}" data-pu="${esc(r.u)}" title="Ver lista de ${esc(r.u)}">${r.o[k]||0}${k==="prt"?` <span class="st-sub">(${r.o.pgs||0})</span>`:""}</td>`).join("")}<td><b>${r.t}</b></td></tr>`).join("")}</tbody><tfoot><tr><td class="nm">Total</td>${COLS.map(([k])=>`<td>${sum(k)}${k==="prt"?` <span class="st-sub">(${sum("pgs")})</span>`:""}</td>`).join("")}<td>${rows.reduce((n,r)=>n+r.t,0)}</td></tr></tfoot></table></div><div class="st-msg" style="margin-top:8px">El total cuenta las acciones realizadas. En Documentos impresos, el número entre paréntesis son las páginas impresas (alta con copia, receta y hojas adicionales, solicitudes, etc.; se registran desde la versión 3.44). «Expedientes actualizados» cuenta cada paciente distinto con ediciones guardadas por día. Notas e indicaciones cuentan registros nuevos guardados. Los datos de creados, actualizados, notas e indicaciones se registran desde la versión 2.149.</div>`:'<div class="st-msg">Aún no hay actividad registrada en este periodo.</div>'}</div>`;
+  const TIP={upd:"Pacientes distintos con cambios guardados, por día",nts:"Notas nuevas escritas en la app; no incluye las que entran con Cargar notas o Cargar ingreso"};
+  const PER=`<div class="st-per">${PERS.map(([d,l])=>`<button type="button" data-per="${d}" aria-pressed="${period===d}">${l}</button>`).join("")}${period===-1?`<span class="st-rng"><label>Desde <input type="date" id="stRA" value="${rangeA||dayKey(Date.now())}" max="${dayKey(Date.now())}"></label><label title="Vacío = solo el día de «Desde»">Hasta <input type="date" id="stRB" value="${rangeB||""}" min="${rangeA||""}" max="${dayKey(Date.now())}"></label></span>`:""}<span class="st-note st-pl" title="Cada día empieza con el cambio de guardia: 05:30 de lunes a viernes y 07:30 en fin de semana">${esc(perLegend())}${syncMsg?" · "+esc(syncMsg):""}</span></div>`, KPIS=`<div class="st-kpis">${COLS.map(([k,l])=>`<div class="st-kpi st-click" role="button" tabindex="0" data-plist="${k}" title="${esc((TIP[k]?TIP[k]+" · ":"")+(NDIAS>1&&sum(k)?"≈ "+fmtN(sum(k)/NDIAS,1)+" por día · ":"")+"Ver gráfica y lista")}"><b>${sum(k)}</b><span>${l}</span>${k==="prt"?`<small class="st-sub">${sum("pgs")} páginas</small>`:""}${AP?dlt(sum(k),psum(k)):""}</div>`).join("")}</div>`;   /* v6.00 · Defunciones sale en Hospitalización (mortalidad) y en Censo; aquí solo uso de la app, con promedio por día */
+  const ACT=`<div class="st-card"><h3>Actividad por usuario <small style="font-weight:500;color:#7B7E81">· ${rows.length} usuario${rows.length===1?"":"s"}</small></h3>
+   ${rows.length?`<div class="st-scroll"><table class="st-act"><thead><tr><th>Usuario</th>${COLS.map(([k,l])=>`<th>${l}${k==="prt"?`<br><small class="st-sub">(páginas)</small>`:""}</th>`).join("")}<th>Total</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td class="nm">${i+1}. ${esc(r.u)}</td>${COLS.map(([k])=>`<td class="st-click" data-plist="${k}" data-pu="${esc(r.u)}" title="Ver lista de ${esc(r.u)}">${r.o[k]||0}${k==="prt"?` <span class="st-sub">(${r.o.pgs||0})</span>`:""}</td>`).join("")}<td><b>${r.t}</b></td></tr>`).join("")}</tbody><tfoot><tr><td class="nm">Total</td>${COLS.map(([k])=>`<td>${sum(k)}${k==="prt"?` <span class="st-sub">(${sum("pgs")})</span>`:""}</td>`).join("")}<td>${rows.reduce((n,r)=>n+r.t,0)}</td></tr></tfoot></table></div>`:'<div class="st-msg">Aún no hay actividad registrada en este periodo.</div>'}</div>`;
   const GRID=`<div class="st-grid2">
    <div class="st-card"><h3>Formatos más usados</h3>${fm.length?fm.map(([k,n])=>`<div class="frow"><span>${esc(fmtLabel(k))}</span><div class="bar"><i style="width:${Math.round(n/fmax*100)}%"></i></div><b>${n}</b></div>`).join(""):'<div class="st-msg">Sin datos.</div>'}</div>
    <div class="st-card"><h3>Horas de mayor actividad</h3><div class="hrs">${A.hr.map((n,h)=>`<i title="${h}:00 · ${n} min" style="height:${Math.max(2,Math.round(n/hmax*100))}%"></i>`).join("")}</div><div class="hrl">${A.hr.map((_,h)=>`<span>${h%3===0?h:""}</span>`).join("")}</div></div>
   </div>`;
-  const D14=`<div class="st-card"><h3>Actividad de los últimos 14 días <small style="font-weight:500;color:#7B7E81">· accesos + guardados</small></h3><div class="hrs">${days.map(d=>`<i title="${d} · ${A.perDay[d]||0}" style="height:${Math.max(2,Math.round((A.perDay[d]||0)/dmax*100))}%"></i>`).join("").replace(/grid-template-columns:repeat\(24/,"")}</div></div>`;
+  const D14=`<div class="st-card"><h3>Consultas y guardados <small style="font-weight:500;color:#7B7E81">· últimos 14 días</small></h3><div class="hrs">${days.map(d=>`<i title="${kFmt(d)} · ${PD[d]||0}" style="height:${Math.max(2,Math.round((PD[d]||0)/dmax*100))}%"></i>`).join("").replace(/grid-template-columns:repeat\(24/,"")}</div></div>`;
   if(!SV_TABS.some(x=>x[0]===svTab)) svTab="res"; let main="";
   if(svTab==="res") main=resumenView({kpis:KPIS,A});
-  else if(svTab==="act") main=KPIS+ACT+`<div class="st-card"><h3>Actividad diaria <small style="font-weight:500;color:#7B7E81">· últimos 30 días, apilada por tipo</small></h3>${dailyActivity(A,30)}</div>`+GRID+D14;
+  else if(svTab==="act") main=KPIS+ACT+`<div class="st-card"><h3>Actividad diaria <small style="font-weight:500;color:#7B7E81">· últimos 30 días</small></h3>${dailyActivity(agg(remote,30),30)}</div>`+GRID+D14;
   else if(svTab==="cen") main=movView(remote);
   else if(svTab==="qx") main=qxView(remote);
   else if(svTab==="hos") main=hosView();
@@ -21277,7 +21286,9 @@ const cenCnt=t=>String(t||"").split(/\n|;/).map(x=>x.trim()).filter(x=>!cenVacio
 let MOVF={clin:"",q:""}; const MOV_OPEN=new Set(); const MES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 const CENAUTO={on:false,last:0,msg:"",done:0,t0:0,wait:0};
 const icTot=r=>Object.values(r.ic||{}).reduce((a,b)=>a+(+b||0),0);
-function cenSrcNote(lab){ return `<div class="on-note">${esc(lab.charAt(0).toUpperCase()+lab.slice(1))} · fuente: censos finales del servicio${CENAUTO.msg?` · <span class="st-auto${CENAUTO.on?" st-busy":""}">${esc(CENAUTO.msg)}</span>`:""}</div>`; }
+/* 15.68 · solo se avisa mientras se actualizan los censos o si algo falló */
+const cenAutoTxt=()=>{ const m=String(CENAUTO.msg||""); return /^Censos al día/.test(m)&&!/Revisar/.test(m)?"":m; };
+function cenSrcNote(){ return `<div class="on-note cen-auto"><span class="st-auto${CENAUTO.on?" st-busy":""}">${esc(cenAutoTxt())}</span></div>`; }
 /* v10.35 · Comparador de periodos (pestaña Censos): A contra B con las mismas cifras de las tarjetas */
 let CMPF={on:false,a1:"",a2:"",b1:"",b2:""};
 function cmpRs(remote,a,b){ const all=(remote&&remote.censos&&typeof remote.censos==="object")?Object.values(remote.censos):[]; if(!a) return []; const hi=b||a; return all.filter(r=>r&&r.k&&r.k>=a&&r.k<=hi).sort((x,y)=>y.k.localeCompare(x.k)); }
@@ -21291,10 +21302,10 @@ function cmpMet(rs,C,a,b){ const S=C?[C]:SRVL, sv=(o,r)=>S.reduce((n,s)=>n+(((r|
 function cmpDefaults(){ if(CMPF.a1) return; let a1,a2; try{ const cb=curBounds(); a1=cb.cutoff; a2=cb.upper; }catch(_){ a2=dayKey(Date.now()); a1=kAdd(a2,-6); } if(!a1||a1<"2000") a1=kAdd(a2,-6); const len=kNum(a2)-kNum(a1)+1; CMPF.a1=a1; CMPF.a2=a2; CMPF.b2=kAdd(a1,-1); CMPF.b1=kAdd(a1,-len); }
 function cmpPreset(k){ const t=dayKey(Date.now()); if(k==="dia"){ CMPF.a1=CMPF.a2=t; CMPF.b1=CMPF.b2=kAdd(t,-1); }
   else if(k==="sem"){ CMPF.a2=t; CMPF.a1=kAdd(t,-6); CMPF.b2=kAdd(t,-7); CMPF.b1=kAdd(t,-13); }
-  else if(k==="mes"){ const d=new Date(), m0=new Date(d.getFullYear(),d.getMonth(),1), p0=new Date(d.getFullYear(),d.getMonth()-1,1), p1=new Date(d.getFullYear(),d.getMonth(),0); CMPF.a1=dayKey(m0.getTime()); CMPF.a2=t; CMPF.b1=dayKey(p0.getTime()); CMPF.b2=dayKey(p1.getTime()); }
-  else if(k==="anio"){ const d=new Date(); CMPF.a1=dayKey(new Date(d.getFullYear(),d.getMonth(),1).getTime()); CMPF.a2=t; CMPF.b1=dayKey(new Date(d.getFullYear()-1,d.getMonth(),1).getTime()); CMPF.b2=dayKey(new Date(d.getFullYear()-1,d.getMonth()+1,0).getTime()); }
+  else if(k==="mes"){ const [Y,M]=t.split("-").map(Number); CMPF.a1=dKeyOf(Y,M-1,1); CMPF.a2=t; CMPF.b1=dKeyOf(Y,M-2,1); CMPF.b2=dKeyOf(Y,M-1,0); }
+  else if(k==="anio"){ const [Y,M]=t.split("-").map(Number); CMPF.a1=dKeyOf(Y,M-1,1); CMPF.a2=t; CMPF.b1=dKeyOf(Y-1,M-1,1); CMPF.b2=dKeyOf(Y-1,M,0); }
   /* v10.49 · «este … vs anterior»: del inicio del periodo a hoy contra el mismo corte del periodo anterior */
-  else{ const d=new Date(), Y=d.getFullYear(), M=d.getMonth(), D=d.getDate(), K=(y,m,dd)=>dayKey(new Date(y,m,dd).getTime()), cut=(y,m,dd)=>K(y,m,Math.min(dd,new Date(y,m+1,0).getDate()));
+  else{ const d=new Date(t+"T12:00:00"), Y=d.getFullYear(), M=d.getMonth(), D=d.getDate(), K=dKeyOf, cut=(y,m,dd)=>K(y,m,Math.min(dd,new Date(y,m+1,0).getDate()));
     if(k==="esem"){ const dw=(d.getDay()+6)%7; CMPF.a1=kAdd(t,-dw); CMPF.a2=t; CMPF.b1=kAdd(t,-dw-7); CMPF.b2=kAdd(t,-7); }
     else if(k==="emes"){ CMPF.a1=K(Y,M,1); CMPF.a2=t; CMPF.b1=K(Y,M-1,1); CMPF.b2=cut(Y,M-1,D); }
     else if(k==="eano"){ CMPF.a1=K(Y,0,1); CMPF.a2=t; CMPF.b1=K(Y-1,0,1); CMPF.b2=cut(Y-1,M,D); }
@@ -21335,16 +21346,16 @@ function cmpView(remote,C){ cmpDefaults(); const A=cmpRs(remote,CMPF.a1,CMPF.a2)
   const asc=rs=>rs.slice().sort((x,y)=>x.k.localeCompare(y.k)), Aa=asc(A), Ba=asc(B), n=Math.min(60,Math.max(Aa.length,Ba.length)), lab=Array.from({length:n},(_,i)=>"Día "+(i+1));
   const S=C?[C]:SRVL, pd=r=>r?(C?(+((r.ps||{})[C])||0):cenPacDia(r)):null, ing=r=>r?S.reduce((t,s)=>t+(((r.ing||{})[s])||0),0):null, ser=(rs,f)=>Array.from({length:n},(_,i)=>rs[i]?f(rs[i]):null);
   let charts=""; if(n>1){ try{ charts=`<div class="cx-charts"><div class="cx-ch"><h4>Hospitalizados por día <small>· día 1 = primer censo de cada periodo</small></h4>${chartSVG(lab,[{name:"A "+cmpLbl(CMPF.a1,CMPF.a2),v:ser(Aa,pd),c:"#2F6FA7"},{name:"B "+cmpLbl(CMPF.b1,CMPF.b2),v:ser(Ba,pd),c:"#D9822B"}],{line:true,title:"Hospitalizados por día: A contra B",xName:"Día"})}</div><div class="cx-ch"><h4>Ingresos por día</h4>${chartSVG(lab,[{name:"A",v:ser(Aa,ing),c:"#2F6FA7"},{name:"B",v:ser(Ba,ing),c:"#D9822B"}],{title:"Ingresos por día: A contra B",xName:"Día"})}</div></div>`; }catch(_){ charts=""; } }
-  return `<details class="st-card cx"${CMPF.on?" open":""} data-cmpbox><summary><span class="cx-sic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></span><span class="cx-st"><b>Comparar periodos</b><small>Una fecha o un rango contra otro${C?" · "+esc(SRVN[C]):""}</small></span></summary>
+  return `<details class="st-card cx"${CMPF.on?" open":""} data-cmpbox><summary><span class="cx-sic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></span><span class="cx-st"><b>Comparar periodos</b>${C?`<small>${esc(SRVN[C])}</small>`:""}</span></summary>
    <div class="cx-bar1"><div class="cx-grp"><span>Atajos</span><div class="cx-segs">${pre}</div></div></div>
    <div class="cx-ps">${per("a","A",CMPF.a1,CMPF.a2,A)}<span class="cx-vs">vs</span>${per("b","B",CMPF.b1,CMPF.b2,B)}</div>${warn}
-   <div class="cx-bar1"><div class="cx-grp"><span>Ordenar</span><div class="cx-segs">${srt}</div></div><small class="cx-leg"><i class="ok"></i>mejor <i class="bad"></i>peor <i class="nt"></i>neutro · para un solo día usa la misma fecha en Desde y Hasta</small></div>
+   <div class="cx-bar1"><div class="cx-grp"><span>Ordenar</span><div class="cx-segs">${srt}</div></div><small class="cx-leg"><i class="ok"></i>mejor <i class="bad"></i>peor <i class="nt"></i>neutro</small></div>
    <div class="cx-grid">${L.map(card).join("")}</div>${charts}</details>`; }
 function cmpWire(root){ const box=root.querySelector("[data-cmpbox]"); if(!box) return;
   if(CMPF._focus){ const f=box.querySelector('[data-cmp="'+CMPF._focus+'"]'); CMPF._focus=""; if(f) setTimeout(()=>{ try{ f.focus({preventScroll:true}); f.select(); }catch(_){} },0); } box.addEventListener("toggle",e=>{ if(e.target===box) CMPF.on=box.open; });
   box.querySelectorAll("details[data-cmpk]").forEach(d=>d.addEventListener("toggle",()=>{ CMPF.open=CMPF.open||new Set(); const k=d.dataset.cmpk; if(d.open){ if(!CMPF.open.has(k)){ CMPF.open.add(k); CMPF.on=true; render(); } } else CMPF.open.delete(k); }));
   /* v10.47 · fechas DD.MM.AA con escritura rápida: los puntos se ponen solos y al completar 6 dígitos se aplica */
-  const toKey=v=>{ const m=/^(\d{2})\.(\d{2})\.(\d{2})$/.exec(v); if(!m) return ""; const d=+m[1], mo=+m[2], y=2000+ +m[3], dt=new Date(y,mo-1,d); return dt.getFullYear()===y&&dt.getMonth()===mo-1&&dt.getDate()===d?dayKey(dt.getTime()):""; };
+  const toKey=v=>{ const m=/^(\d{2})\.(\d{2})\.(\d{2})$/.exec(v); if(!m) return ""; const d=+m[1], mo=+m[2], y=2000+ +m[3], dt=new Date(y,mo-1,d); return dt.getFullYear()===y&&dt.getMonth()===mo-1&&dt.getDate()===d?dKeyOf(y,mo-1,d):""; };
   box.querySelectorAll("[data-cmp]").forEach(i=>{ i.oninput=()=>{ let d0=i.value.replace(/\D/g,""); if(d0.length===8&&/^20/.test(d0.slice(4))) d0=d0.slice(0,4)+d0.slice(6); const dg=d0.slice(0,6); const v=dg.replace(/^(\d{2})(\d)/,"$1.$2").replace(/^(\d{2}\.\d{2})(\d)/,"$1.$2"); if(i.value!==v){ i.value=v; try{ i.setSelectionRange(v.length,v.length); }catch(_){} } i.classList.toggle("bad",dg.length===6&&!toKey(v)); if(dg.length===6&&toKey(v)) i.dispatchEvent(new Event("change")); };
     i.onfocus=()=>{ try{ i.select(); }catch(_){} }; });
   box.querySelectorAll("[data-cmp]").forEach(i=>i.onchange=()=>{ const key=toKey(i.value); if(!key) return; const k=i.dataset.cmp; if(CMPF[k]===key) return; CMPF[k]=key; CMPF.pre="";
@@ -21358,41 +21369,39 @@ function movView(remote){
   const ing=rs.reduce((n,r)=>n+sv("ing",r),0), egr=rs.reduce((n,r)=>n+sv("egr",r),0), dfn=rs.reduce((n,r)=>n+dfnN(r),0), pds=rs.map(pd).filter(x=>x>0), rein0=rs.reduce((n,r)=>n+es(r,"RE INGRESO"),0), reinL=(()=>{ if(!rs.length) return []; const lo=ingKeyMs(asc[0].k), hi=ingKeyMs(asc[asc.length-1].k)+864e5-1; try{ return ingAllAdmissions().filter(a=>a.i>=2&&a.ms>=lo&&a.ms<=hi&&(!C||a.s===C)); }catch(_){ return []; } })(), rein=reinL.length, grv=rs.map(r=>es(r,"GRAVE"));
   const noEc=C&&rs.some(r=>!r.estc);
   const sel=`<div class="on-fl mv-fl"><label>Clínica<select data-mv="clin"><option value="">Todas las clínicas</option>${SRVL.map(s=>`<option value="${s}"${C===s?" selected":""}>${esc(SRVN[s])}</option>`).join("")}</select></label></div>`;
-  if(!rs.length) return cenSrcNote(lab)+sel+'<div class="st-card"><div class="st-msg">Aún no hay censos finales en este periodo. Se registran al guardar el censo final y se actualizan solos en segundo plano.</div></div>'+cmpView(remote,C)+movAdmin();
+  if(!rs.length) return cenSrcNote(lab)+sel+'<div class="st-card"><div class="st-msg">Sin censos finales en este periodo.</div></div>'+cmpView(remote,C)+movAdmin();
   const dc=C?`data-dclin="${C}"`:"";
   const cxN=r=>(r.cr||[]).filter(x=>x&&(!C||x.s===C)).length, cxT=rs.reduce((t,r)=>t+cxN(r),0), icT=rs.reduce((t,r)=>t+icTot(r),0), ingMax=Math.max(0,...rs.map(r=>sv("ing",r)));
-  const K=kpi(fmtN(avgOf(pds),1),"Hospitalizados por día",pds.length?`promedio · ${kFmt(asc[0].k)} al ${kFmt(asc[asc.length-1].k)}`:"",'data-det="ps" '+dc)
-   +kpi(pds.length?Math.max(...pds):"—","Máximo en un día",pds.length?`hospitalizados · mín. ${Math.min(...pds)}`:"",'data-det="ps" '+dc)
-   +kpi(ing,"Ingresos","total",'data-det="ing" '+dc)
-   +kpi(fmtN(ing/rs.length,1),"Ingresos por día","promedio",'data-det="ing" '+dc)
-   +kpi(ingMax,"Mayor número de ingresos en un día","máximo",'data-det="ing" '+dc)
-   +kpi(egr,"Egresos","total",'data-det="egr" '+dc)
-   +kpi(fmtN(egr/rs.length,1),"Egresos por día","promedio",'data-det="egr" '+dc)
-   +kpi(dfn,"Defunciones",C?"con detalle por clínica":"total",'data-det="dfn" '+dc,"",dfn?"st-warn":"")
-   +kpi(rein,"Reingresos",`${ing?pc(rein,ing)+"% de los ingresos · ":""}${new Set(reinL.map(a=>a.e)).size} pacientes`,'data-det="rein" '+dc)
-   +kpi(fmtN(avgOf(grv),1),"Graves por día",`promedio · máx. ${Math.max(0,...grv)}`,'data-det="est:GRAVE" '+dc)
-   +kpi(cxT,"Cirugías realizadas","total"+(C?" de la clínica":""))
-   +kpi(fmtN(cxT/rs.length,1),"Cirugías por día","promedio")
-   +kpi(icT,"Interconsultas realizadas",C?"total · todas las clínicas":"total")
-   +kpi(fmtN(icT/rs.length,1),"Interconsultas por día","promedio");
+  const K=kpi(fmtN(avgOf(pds),1),"Hospitalizados por día",pds.length?"promedio":"",'data-det="ps" '+dc)
+   +kpi(pds.length?Math.max(...pds):"—","Máximo en un día",pds.length?`mínimo ${Math.min(...pds)}`:"",'data-det="ps" '+dc)
+   +kpi(ing,"Ingresos","",'data-det="ing" '+dc)
+   +kpi(fmtN(ing/rs.length,1),"Ingresos por día","",'data-det="ing" '+dc)
+   +kpi(ingMax,"Máximo de ingresos en un día","",'data-det="ing" '+dc)
+   +kpi(egr,"Egresos","",'data-det="egr" '+dc)
+   +kpi(fmtN(egr/rs.length,1),"Egresos por día","",'data-det="egr" '+dc)
+   +kpi(dfn,"Defunciones","",'data-det="dfn" '+dc,"",dfn?"st-warn":"")
+   +kpi(rein,"Reingresos",ing?pc(rein,ing)+"% de los ingresos":"",'data-det="rein" '+dc)
+   +kpi(fmtN(avgOf(grv),1),"Graves por día",`máximo ${Math.max(0,...grv)}`,'data-det="est:GRAVE" '+dc)
+   +kpi(cxT,"Cirugías realizadas","")
+   +kpi(fmtN(cxT/rs.length,1),"Cirugías por día","")
+   +kpi(icT,"Interconsultas realizadas",C?"todas las clínicas":"")
+   +kpi(fmtN(icT/rs.length,1),"Interconsultas por día","");
   const serP=C?[{name:SRVN[C],v:A45.map(pd),c:CH_COL[SRVL.indexOf(C)]}]:SRVL.map((s,i)=>({name:SRVN[s],c:CH_COL[i%CH_COL.length],v:A45.map(r=>+((r.ps||{})[s])||0)}));
   if(!C){ const ot=A45.map(r=>Math.max(0,cenPacDia(r)-SRVL.reduce((n,s)=>n+(+((r.ps||{})[s])||0),0))); if(ot.some(x=>x)) serP.push({name:"Otras clínicas",c:"#9AA3AD",v:ot}); }
   const grp=CEN_EST_GRP.map(([g,ks])=>`<tr class="mv-g"><td colspan="4">${esc(g)}</td></tr>`+ks.map(k=>{ const v=rs.map(r=>es(r,k)); const last=es(rs[0],k);
      return `<tr class="st-click" data-det="est:${esc(k)}" ${dc} tabindex="0" title="Ver por censo"><td class="nm">${esc(k.charAt(0)+k.slice(1).toLowerCase())}</td><td>${last}</td><td>${fmtN(avgOf(v),1)}</td><td>${Math.max(0,...v)}</td></tr>`; }).join("")).join("")
    +(()=>{ const v=rs.map(r=>es(r,"OTROS")); return v.some(Boolean)?`<tr class="mv-g"><td colspan="4">Otros</td></tr><tr class="st-click" data-det="est:OTROS" ${dc} tabindex="0"><td class="nm">Escrito a mano</td><td>${es(rs[0],"OTROS")}</td><td>${fmtN(avgOf(v),1)}</td><td>${Math.max(0,...v)}</td></tr>`:""; })();
-  const byClin=C?"":`<div class="st-card"><h3>Ingresos y egresos por clínica <small>· toca una fila para el detalle</small></h3><div class="st-scroll"><table class="st-act"><thead><tr><th>Clínica</th><th>Ingresos</th><th>Egresos</th><th>Balance</th><th>Pacientes por día</th></tr></thead><tbody>${SRVL.map(s=>{ const i=rs.reduce((n,r)=>n+(((r.ing||{})[s])||0),0), e=rs.reduce((n,r)=>n+(((r.egr||{})[s])||0),0), p=avgOf(rs.map(r=>+((r.ps||{})[s])||0)); return `<tr class="st-click" data-det="ing" data-dclin="${s}" tabindex="0"><td class="nm">${esc(SRVN[s])}</td><td>${i}</td><td>${e}</td><td>${i-e>0?"+":""}${i-e}</td><td>${fmtN(p,1)}</td></tr>`; }).join("")}</tbody></table></div></div>`;
-  return cenSrcNote(lab)+sel+`<div class="st-msg" style="margin:0 0 6px">Cómo se mueve el servicio día a día: cuántos pacientes hay, cuántos entran y salen y en qué estado están${C?` · <b>${esc(SRVN[C])}</b>`:""}. Toca cualquier tarjeta para ver gráficas y pacientes.</div>
-   <div class="st-kpis">${K}</div>${cmpView(remote,C)}
-   <div class="st-grid2"><div class="st-card"><h3>Ingresos contra egresos <small>· por día de censo</small></h3>${chartSVG(L,[{name:"Ingresos",v:A45.map(r=>sv("ing",r)),c:"#2F6FA7"},{name:"Egresos",v:A45.map(r=>sv("egr",r)),c:"#D9822B"}],{line:true,title:"Ingresos contra egresos",xName:"Censo"})}</div>
-    <div class="st-card"><h3>Pacientes hospitalizados por día <small>· ${C?"de la clínica":"por clínica"}</small> <button type="button" class="st-btn st-sm mv-amp" data-mvps>Ampliar</button></h3>${chartSVG(L,serP,{stacked:true,title:"Pacientes por censo",avg:avgOf(A45.map(pd).filter(x=>x>0)),avgLabel:"Promedio",xName:"Censo"})}</div></div>
-   ${byClin}${movLists(rs,C)}${icView(remote,true)}${isTechnicalAdmin()?`<details class="st-card st-tech"><summary><h3>Herramientas del Técnico <small>· estado de los pacientes, cifras en cadena, historial, auditoría y mantenimiento</small></h3></summary><div class="st-tech-b">${`<div class="st-card"><h3>Estado de los pacientes <small>· según el estatus escrito en el censo · toca una fila para verlo por día</small></h3>${noEc?'<div class="st-msg">Algunos censos aún no traen el estado separado por clínica; se completan solos en la próxima actualización automática.</div>':""}<div class="st-scroll"><table class="st-act mv-est"><thead><tr><th>Estado</th><th>Último censo<br><small>${esc(rs[0].f||rs[0].k)}</small></th><th>Promedio por día</th><th>Máximo en un día</th></tr></thead><tbody>${grp}</tbody></table></div><div class="st-msg" style="margin-top:6px">Un paciente cuenta una vez por cada censo en que tuvo ese estado; por eso se muestra el promedio diario y no la suma.</div></div>`}${movChk(rs)}${movHist(rs,S,C,pd,dfnN)}${dataAuditHTML(remote)}${movAdmin()}</div></details>`:""}`;
+  const byClin=C?"":`<div class="st-card"><h3>Ingresos y egresos por clínica</h3><div class="st-scroll"><table class="st-act"><thead><tr><th>Clínica</th><th>Ingresos</th><th>Egresos</th><th>Balance</th><th>Pacientes por día</th></tr></thead><tbody>${SRVL.map(s=>{ const i=rs.reduce((n,r)=>n+(((r.ing||{})[s])||0),0), e=rs.reduce((n,r)=>n+(((r.egr||{})[s])||0),0), p=avgOf(rs.map(r=>+((r.ps||{})[s])||0)); return `<tr class="st-click" data-det="ing" data-dclin="${s}" tabindex="0"><td class="nm">${esc(SRVN[s])}</td><td>${i}</td><td>${e}</td><td>${i-e>0?"+":""}${i-e}</td><td>${fmtN(p,1)}</td></tr>`; }).join("")}</tbody></table></div></div>`;
+  return cenSrcNote(lab)+sel+`<div class="st-kpis">${K}</div>${cmpView(remote,C)}
+   <div class="st-grid2"><div class="st-card"><h3>Ingresos contra egresos${cenLast(rs.length,45)}</h3>${chartSVG(L,[{name:"Ingresos",v:A45.map(r=>sv("ing",r)),c:"#2F6FA7"},{name:"Egresos",v:A45.map(r=>sv("egr",r)),c:"#D9822B"}],{line:true,title:"Ingresos contra egresos",xName:"Censo"})}</div>
+    <div class="st-card"><h3>Pacientes hospitalizados por día${cenLast(rs.length,45)} <button type="button" class="st-btn st-sm mv-amp" data-mvps>Ampliar</button></h3>${chartSVG(L,serP,{stacked:true,title:"Pacientes por censo",avg:avgOf(A45.map(pd).filter(x=>x>0)),avgLabel:"Promedio",xName:"Censo"})}</div></div>
+   ${byClin}${movLists(rs,C)}${icView(remote,true)}${isTechnicalAdmin()?`<details class="st-card st-tech"><summary><h3>Herramientas del Técnico</h3></summary><div class="st-tech-b">${`<div class="st-card"><h3>Estado de los pacientes</h3>${noEc?'<div class="st-msg">Algunos censos aún no traen el estado separado por clínica; se completan solos en la próxima actualización automática.</div>':""}<div class="st-scroll"><table class="st-act mv-est"><thead><tr><th>Estado</th><th>Último censo<br><small>${esc(rs[0].f||rs[0].k)}</small></th><th>Promedio por día</th><th>Máximo en un día</th></tr></thead><tbody>${grp}</tbody></table></div></div>`}${movChk(rs)}${movHist(rs,S,C,pd,dfnN)}${dataAuditHTML(remote)}${movAdmin()}</div></details>`:""}`;
 }
 function movChk(rs){
   const L=rs.filter(r=>r.chk&&(r.chk.ingR!==r.chk.ingC||r.chk.egrR!==r.chk.egrC||r.chk.dfnR!==r.chk.dfnC||r.chk.sinReg.length||r.chk.faltan.length)); const sinCadena=rs.filter(r=>!r.chk).length;
-  if(!L.length&&!sinCadena) return `<div class="st-msg" style="margin:0 0 8px">✓ Cifras verificadas en cadena: los ingresos, egresos y defunciones de todos los censos del periodo coinciden con el conteo de pacientes.</div>`;
+  if(!L.length&&!sinCadena) return `<div class="st-msg" style="margin:0 0 8px">✓ Los ingresos, egresos y defunciones coinciden con el conteo de pacientes.</div>`;
   const d=(a,b)=>a===b?`${b}`:`<b>${b}</b> <small class="st-sub">(reverso ${a})</small>`;
   return `<div class="st-card mv-chk"><h3>Cifras corregidas en cadena <small>· ${L.length} censo(s) con diferencias${sinCadena?` · ${sinCadena} sin censo del día anterior (se usa el reverso)`:""}</small></h3>
-   <div class="st-msg" style="margin:0 0 6px">Las estadísticas usan el conteo de pacientes de cada censo comparado con el anterior y el siguiente, no la suma escrita en el reverso. Toca un censo para abrirlo.</div>
    ${L.length?`<div class="mv-lim">${detTbl(["Censo","Ingresos","Egresos","Defunciones","Egresos sin registrar","Faltan un día"],L.map(r=>`<tr class="st-click" data-cenview="JCF${esc(String(r.f||"").replace(/\D/g,""))}.json" tabindex="0"><td class="nm">${esc(r.f||r.k)}</td><td>${d(r.chk.ingR,r.chk.ingC)}</td><td>${d(r.chk.egrR,r.chk.egrC)}</td><td>${d(r.chk.dfnR,r.chk.dfnC)}</td><td>${r.chk.sinReg.map(x=>esc((x.c?x.c+" · ":"")+(x.n||x.e))).join("<br>")||"—"}</td><td>${r.chk.faltan.map(x=>esc(x.n||x.e)).join("<br>")||"—"}</td></tr>`))}</div>`:""}</div>`;
 }
 function movLists(rs,C){
@@ -21437,7 +21446,7 @@ function movHist(rs,S,C,pd,dfnN){
   const sec=ms.map(m=>{ const a=byM[m].filter(r=>!q||String(r.f||"").toLowerCase().includes(q.toLowerCase())); if(!a.length) return "";
     const tI=a.reduce((n,r)=>n+sv("ing",r),0), tE=a.reduce((n,r)=>n+sv("egr",r),0), tC=a.reduce((n,r)=>n+(r.cr||[]).length,0);
     return `<details class="mv-m" data-mvm="${m}"${MOV_OPEN.has(m)||q?" open":""}><summary><b>${MES[+m.slice(5)-1].replace(/^./,c=>c.toUpperCase())} ${m.slice(0,4)}</b><span>${a.length} censo(s) · ${tI} ingresos · ${tE} egresos · ${tC} cirugías</span></summary><div class="st-scroll"><table class="st-act"><thead><tr><th>Censo</th><th>Pacientes</th><th>Ingresos</th><th>Egresos</th><th>Defunciones</th><th>Cx realizadas</th><th>Cx suspendidas</th><th>Interconsultas</th></tr></thead><tbody>${a.map(row).join("")}</tbody></table></div></details>`; }).join("");
-  return `<div class="st-card"><h3>Historial de censos finales <small>· ${rs.length} censo(s) del periodo, agrupados por mes${C?" · columnas de pacientes, ingresos, egresos y defunciones de "+esc(SRVN[C]):""}</small></h3><div class="on-tb mv-tb"><input type="search" class="st-in" data-mv="q" value="${esc(MOVF.q)}" placeholder="Buscar fecha del censo (ej. 05.11)…" autocomplete="off"><button type="button" class="st-btn st-sm" data-mvall="1">Abrir todos</button><button type="button" class="st-btn st-sm" data-mvall="0">Cerrar todos</button></div><div id="mvHist">${sec||'<div class="st-msg">Ningún censo coincide con la búsqueda.</div>'}</div><div class="st-msg" style="margin-top:6px">Usa «Todo» o «Día / Rango» arriba para ver meses anteriores.</div></div>`;
+  return `<div class="st-card"><h3>Historial de censos finales <small>· ${rs.length}${C?" · "+esc(SRVN[C]):""}</small></h3><div class="on-tb mv-tb"><input type="search" class="st-in" data-mv="q" value="${esc(MOVF.q)}" placeholder="Buscar fecha del censo (ej. 05.11)…" autocomplete="off"><button type="button" class="st-btn st-sm" data-mvall="1">Abrir todos</button><button type="button" class="st-btn st-sm" data-mvall="0">Cerrar todos</button></div><div id="mvHist">${sec||'<div class="st-msg">Ningún censo coincide con la búsqueda.</div>'}</div></div>`;
 }
 /* v8.47 · Auditoría de datos (administración): los expedientes JSON deben reflejar los censos. Mide cobertura, campos faltantes, diferencias y calidad de los censos */
 /* ===== v10.38 · Auditoría completa de censos (solo Técnico): analiza y corrige para que las estadísticas sean exactas =====
@@ -21554,9 +21563,8 @@ function dataAuditHTML(remote){ if(!isTechnicalAdmin()) return ""; try{
   const kp=(n,l,sub,warn)=>`<div class="st-kpi${warn?" st-warn":""}"><b>${n}</b><span>${esc(l)}</span>${sub?`<small class="st-sub">${esc(sub)}</small>`:""}</div>`;
   const tbl=(h,rows,max)=>rows.length?detTbl(h,rows.slice(0,max||60).map(c=>detTr(c)))+(rows.length>(max||60)?`<div class="st-msg">… y ${rows.length-(max||60)} más.</div>`:""):'<div class="st-msg">Sin casos.</div>';
   const dt=(t,n,body)=>`<details class="on-rv"><summary><b>${n}</b> ${esc(t)}</summary>${body}</details>`;
-  return `<div class="st-card"><h3>Auditoría de datos <small>· solo Técnico · expedientes JSON contra censos (todo el historial)</small></h3>
+  return `<div class="st-card"><h3>Auditoría de datos <small>· expedientes contra censos, todo el historial</small></h3>
    ${audPanelHTML()}
-   <div class="st-msg">Los indicadores de abajo son consulta. Sirve para ver, paciente por paciente, qué falta o no coincide entre los archivos y los censos (los cargados de años anteriores incluidos); cada corrección la haces tú al abrir al paciente. El diagnóstico del archivo siempre es el que manda: el del censo es solo referencia (un reingreso puede traer otro primario).</div>
    <div class="st-kpis">${kp(CEN.size,"Pacientes distintos en censos",ks.length+" censos · "+kf(ks[0])+" a "+kf(ks[ks.length-1]))}${kp(pc0(inBoth.length,CEN.size)+"%","De los pacientes de censos tienen archivo",inBoth.length+" de "+CEN.size,pc0(inBoth.length,CEN.size)<80)}${kp(cenOnlyL.length,"En censos sin archivo","créalos desde Pacientes › Todos",cenOnlyL.length>0)}${kp(hospNowNo.length,"Hospitalizados hoy sin archivo","del último censo ("+kf(lastK)+")",hospNowNo.length>0)}${kp(jsonOnly.length,"Archivos que no aparecen en censos","consulta externa, interconsultas o anteriores a los censos")}${kp(files.length,"Archivos de pacientes","con expediente")}</div>
    ${dt("hospitalizados en el último censo sin archivo en la app",hospNowNo.length,tbl(["Paciente","Expediente","Clínica","Desde",""],hospNowNo.map(x=>[esc(x.nom||"—"),esc(x.e),esc(x.srv||"—"),kf(x.first),`<button type="button" class="st-btn st-sm" data-njcrear="${esc(x.e)}" data-njk="${x.last}">Crear</button>`])))}
    ${dt("campos vacíos en los archivos de pacientes",fRows.reduce((n,r)=>n+r[2],0),detTbl(["Campo","Con dato","Vacíos","% completo"],fRows.map(r=>detTr([esc(r[0]),r[1],r[2],pc0(r[1],files.length)+"%"])))+fRows.filter(r=>r[2]).map(r=>dt(r[0]+" vacío",r[2],tbl(arHd(["Paciente","Expediente"]),r[3].map(f=>arCl(f.meta.exp,[esc(f.meta.nombre||"—"),esc(f.meta.exp)])),40))).join(""))}
@@ -21569,7 +21577,7 @@ function dataAuditHTML(remote){ if(!isTechnicalAdmin()) return ""; try{
    ${dt("fechas de censo faltantes",gaps,tbl(["Fecha del censo faltante"],mis.flatMap(([inicio,fin,n])=>Array.from({length:n},(_,i)=>[kf(new Date(Date.parse(inicio+"T00:00:00Z")+(i+1)*864e5).toISOString().slice(0,10))])),gaps))}
    ${dt("censos con reverso distinto de la tabla",revDif.length,tbl(["Censo","Ingresos reverso / tabla","Egresos reverso / tabla"],revDif.slice().reverse().map(k=>{ const c=C[k].chk; return [kf(k),c.ingR+" / "+c.ingC,c.egrR+" / "+c.egrC]; })))}
   </div>`; }catch(e){ return `<div class="st-card"><div class="st-msg">No se pudo calcular la auditoría: ${esc(e&&e.message||e)}</div></div>`; } }
-function movAdmin(){ return isAdmin()&&isTechnicalAdmin()?`<div class="st-card"><h3>Mantenimiento <small>· solo Técnico</small></h3><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="st-btn st-sm" data-cenbf>Importar censos ya guardados</button><span class="st-msg" id="stCenMsg" style="margin:0" aria-live="polite">Los censos nuevos o modificados se integran solos en segundo plano. Este botón además pasa el último censo cargado desde fuera al Censo actual.</span></div></div>`:""; }
+function movAdmin(){ return isAdmin()&&isTechnicalAdmin()?`<div class="st-card"><h3>Mantenimiento <small>· solo Técnico</small></h3><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="st-btn st-sm" data-cenbf>Importar censos ya guardados</button><span class="st-msg" id="stCenMsg" style="margin:0" aria-live="polite"></span></div></div>`:""; }
 function movWire(root){
   try{ cmpWire(root); }catch(_){}
   root.querySelectorAll("[data-mv]").forEach(el=>{ const k=el.dataset.mv; if(el.tagName==="INPUT"){ let tm=0; el.oninput=()=>{ clearTimeout(tm); tm=setTimeout(()=>{ MOVF.q=el.value; const pos=el.selectionStart; render().then(()=>{ const n=document.querySelector('[data-mv="q"]'); if(n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(_){} } }); },300); }; } else el.onchange=()=>{ MOVF[k]=el.value; render(); }; });
@@ -21579,41 +21587,40 @@ function movWire(root){
   root.querySelectorAll("[data-mvall]").forEach(b=>b.onclick=()=>{ const on=b.dataset.mvall==="1"; root.querySelectorAll("details[data-mvm]").forEach(d=>{ d.open=on; if(on) MOV_OPEN.add(d.dataset.mvm); else MOV_OPEN.delete(d.dataset.mvm); }); });
 }
 function qxView(remote){
-  const {rs,lab}=censoRs(remote); if(!rs.length) return cenSrcNote(lab)+'<div class="st-card"><div class="st-msg">Aún no hay censos finales en este periodo.</div></div>';
+  const {rs,lab}=censoRs(remote); if(!rs.length) return cenSrcNote(lab)+'<div class="st-card"><div class="st-msg">Sin censos finales en este periodo.</div></div>';
   const asc=rs.slice().sort((a,b)=>a.k.localeCompare(b.k)), A45=asc.slice(-45), L=A45.map(r=>r.k.slice(8)+"."+r.k.slice(5,7)), len=k=>rs.reduce((n,r)=>n+cxItems(r,k).length,0);
   const cr=len("cr"), cp=len("cp"), cs=len("cs"), pr=rs.reduce((n,r)=>n+stCnt(r.pr),0), tr=rs.reduce((n,r)=>n+stCnt(r.tr),0), sus=cr+cs?cs/(cr+cs)*100:null, n=rs.length;
-  const pb=prevBounds(), csP=pb?censosEn(pb):null, lenP=k=>csP?csP.reduce((t,r)=>t+cxItems(r,k).length,0):null, susP=csP&&(lenP("cr")+lenP("cs"))?lenP("cs")/(lenP("cr")+lenP("cs"))*100:null;
-  const K=kpi(cr,"Cirugías realizadas",`≈ ${fmtN(cr/n,1)} por día`,'data-det="cr"',csP?dlt(cr,lenP("cr"),{neutral:true}):"")
-   +kpi(cp,"Cirugías programadas",`≈ ${fmtN(cp/n,1)} por día`,'data-det="cp"')
+  const pb=period===1?null:prevBounds(), csP0=pb?censosEn(pb):[], csP=csP0.length?csP0:null, lenP=k=>csP?csP.reduce((t,r)=>t+cxItems(r,k).length,0):null, susP=csP&&(lenP("cr")+lenP("cs"))?lenP("cs")/(lenP("cr")+lenP("cs"))*100:null;
+  const K=kpi(cr,"Cirugías realizadas","",`data-det="cr" title="≈ ${fmtN(cr/n,1)} por día"`,csP?dlt(cr,lenP("cr"),{neutral:true}):"")
+   +kpi(cp,"Cirugías programadas","",`data-det="cp" title="≈ ${fmtN(cp/n,1)} por día"`)
    +kpi(cs,"Cirugías suspendidas o diferidas","",'data-det="cs"',csP?dlt(cs,lenP("cs"),{inv:true}):"")
-   +kpi(sus==null?"—":fmtN(sus,1)+"%","Tasa de suspensión",`${cs} de ${cr+cs} (realizadas + suspendidas)`,'data-det="cs"',susP!=null&&sus!=null?dlt(sus,susP,{dec:1,inv:true,u:" pts"}):"",sus>=20?"st-warn":"")
-   +kpi(pr,"Procedimientos fuera de quirófano",`≈ ${fmtN(pr/n,1)} por día`,'data-det="pr"')
-   +kpi(tr,"Transfusiones",`≈ ${fmtN(tr/n,1)} por día`,'data-det="tr"');
+   +kpi(sus==null?"—":fmtN(sus,1)+"%","Tasa de suspensión",`${cs} de ${cr+cs}`,'data-det="cs"',susP!=null&&sus!=null?dlt(sus,susP,{dec:1,inv:true,u:" pts"}):"",sus>=20?"st-warn":"")
+   +kpi(pr,"Procedimientos fuera de quirófano","",`data-det="pr" title="≈ ${fmtN(pr/n,1)} por día"`)
+   +kpi(tr,"Transfusiones","",`data-det="tr" title="≈ ${fmtN(tr/n,1)} por día"`);
   const wc=Array(7).fill(0), wn=Array(7).fill(0); rs.forEach(r=>{ const w=wdOf(r.k); wn[w]++; wc[w]+=cxItems(r,"cr").length; });
-  return cenSrcNote(lab)+`<div class="st-msg" style="margin:0 0 6px">Productividad quirúrgica del servicio según lo anotado en cada censo final. Toca una tarjeta para ver el texto de cada cirugía.</div><div class="st-kpis">${K}</div>
-   <div class="st-card"><h3>Cirugías por día de censo</h3>${chartSVG(L,[{name:"Realizadas",v:A45.map(r=>cxItems(r,"cr").length),c:"#3C8D5A"},{name:"Programadas",v:A45.map(r=>cxItems(r,"cp").length),c:"#7A5AA6"},{name:"Suspendidas",v:A45.map(r=>cxItems(r,"cs").length),c:"#B5473A"}],{title:"Cirugías por censo",xName:"Censo"})}</div>
+  return cenSrcNote(lab)+`<div class="st-kpis">${K}</div>
+   <div class="st-card"><h3>Cirugías por día${cenLast(rs.length,45)}</h3>${chartSVG(L,[{name:"Realizadas",v:A45.map(r=>cxItems(r,"cr").length),c:"#3C8D5A"},{name:"Programadas",v:A45.map(r=>cxItems(r,"cp").length),c:"#7A5AA6"},{name:"Suspendidas",v:A45.map(r=>cxItems(r,"cs").length),c:"#B5473A"}],{title:"Cirugías por censo",xName:"Censo"})}</div>
    ${(()=>{ const by={}, nol=[]; rs.forEach(r=>cxItems(r,"cr").forEach(x=>{ if(x.s) by[x.s]=(by[x.s]||0)+1; else nol.push(x); })); const it=SRVL.concat(["OTRO"]).filter(k=>by[k]).map((k,i)=>({n:k==="OTRO"?"Otras clínicas":SRVN[k],v:by[k],c:CH_COL[i%CH_COL.length]})); const tl=it.reduce((a,b)=>a+b.v,0);
-     return `<div class="st-card"><h3>Cirugías realizadas por clínica <small>· ${tl} de ${cr} ligadas a un paciente del censo</small></h3>${it.length?`<div class="on-dn">${donutSVG(it,{title:"Cirugías por clínica",center:"cirugías"})}${legendHTML(it,tl)}</div>`:'<div class="st-msg">Aún no hay cirugías ligadas a un paciente; se ligan solas por cama, expediente o apellidos en el texto del censo.</div>'}</div>`; })()}
+     return `<div class="st-card"><h3>Cirugías realizadas por clínica ${tl<cr?`<small>· ${tl} de ${cr} con paciente ligado</small>`:""}</h3>${it.length?`<div class="on-dn">${donutSVG(it,{title:"Cirugías por clínica",center:"cirugías"})}${legendHTML(it,tl)}</div>`:'<div class="st-msg">Sin cirugías con paciente ligado.</div>'}</div>`; })()}
    ${(()=>{ const pend=[]; rs.forEach(r=>["cr","cp","cs"].forEach(key=>cxItems(r,key).forEach(x=>{ if(!x.x) pend.push({r,x,key}); }))); if(!pend.length) return "";
-     return `<div class="st-card cx-pend"><h3>Cirugías sin paciente ligado <small>· ${pend.length} · no cuentan por clínica hasta ligarlas</small></h3><div class="mv-lim">${detTbl(["Censo","Tipo","Texto del censo","Dato","Paciente"],pend.map(({r,x,key})=>detTr([esc(r.f||r.k),{cr:"Realizada",cp:"Programada",cs:"Suspendida"}[key],esc(String(x.t||"").trim()||"Procedimiento sin especificar"),esc(String(x.e||"").trim()||"Sin dato adicional"),cxCell(x)])))}</div><div class="st-msg" style="margin-top:6px">Se ligan solas cuando el texto trae la cama, el expediente o los dos apellidos de un paciente de ese mismo censo. ${cxCanLink()?"Usa «Ligar paciente» para las demás.":""}</div></div>`; })()}
+     return `<div class="st-card cx-pend"><h3>Cirugías sin paciente ligado <small>· ${pend.length}</small></h3><div class="mv-lim">${detTbl(["Censo","Tipo","Texto del censo","Dato","Paciente"],pend.map(({r,x,key})=>detTr([esc(r.f||r.k),{cr:"Realizada",cp:"Programada",cs:"Suspendida"}[key],esc(String(x.t||"").trim()||"Procedimiento sin especificar"),esc(String(x.e||"").trim()||"Sin dato adicional"),cxCell(x)])))}</div></div>`; })()}
    <div class="st-grid2"><div class="st-card"><h3>Cirugías realizadas por día de la semana <small>· promedio</small></h3>${chartSVG(WD,[{name:"Realizadas",v:wc.map((v,i)=>wn[i]?+(v/wn[i]).toFixed(1):0),c:"#3C8D5A"}],{title:"Por día de la semana",dec:1})}</div>
-    <div class="st-card"><h3>Procedimientos y transfusiones <small>· por día de censo</small></h3>${chartSVG(L,[{name:"Procedimientos",v:A45.map(r=>stCnt(r.pr)),c:"#2A9D9D"},{name:"Transfusiones",v:A45.map(r=>stCnt(r.tr)),c:"#D9822B"}],{title:"Procedimientos y transfusiones",xName:"Censo"})}</div></div>
-   <div class="mv-stack">${[["cr","Cirugías realizadas"],["cs","Cirugías suspendidas o diferidas"]].map(([k,t])=>{ const rows=[]; rs.forEach(r=>cxItems(r,k).forEach(x=>{ const P=cxPac(x); rows.push(detTr(arCl(x.x||"",[esc(r.f||r.k),esc(String(x.t||"").trim()||"Procedimiento sin especificar"),esc(String(x.e||"").trim()||"Sin dato adicional"),esc(P.n||"—"),`<span class="cx-dx">${esc(P.d||"—")}</span>`,esc(x.s?(x.s==="OTRO"?"Otra":x.s):"—"),cxCell(x)]))); })); return `<div class="st-card"><h3>${t} <small>· ${rows.length} · tal como se escribieron en el censo</small></h3>${rows.length?`<div class="mv-lim">${detTbl(arHd(["Censo","Cirugía (texto del censo)","Dato","Paciente","Diagnóstico","Clínica","Expediente"]),rows.slice(0,12))}</div><div class="on-go"><button type="button" class="st-btn st-sm" data-det="${k}">Ver todas y buscar →</button></div>`:'<div class="st-msg">Sin registros.</div>'}</div>`; }).join("")}</div>
-   <div class="st-msg">Tasa de suspensión = suspendidas entre (realizadas + suspendidas); se marca en ámbar desde 20 %. La clínica de cada cirugía se toma del paciente del censo que coincide con la cama, el expediente o los dos apellidos escritos.</div>`;
+    <div class="st-card"><h3>Procedimientos y transfusiones${cenLast(rs.length,45)}</h3>${chartSVG(L,[{name:"Procedimientos",v:A45.map(r=>stCnt(r.pr)),c:"#2A9D9D"},{name:"Transfusiones",v:A45.map(r=>stCnt(r.tr)),c:"#D9822B"}],{title:"Procedimientos y transfusiones",xName:"Censo"})}</div></div>
+   <div class="mv-stack">${[["cr","Cirugías realizadas"],["cs","Cirugías suspendidas o diferidas"]].map(([k,t])=>{ const rows=[]; rs.forEach(r=>cxItems(r,k).forEach(x=>{ const P=cxPac(x); rows.push(detTr(arCl(x.x||"",[esc(r.f||r.k),esc(String(x.t||"").trim()||"Procedimiento sin especificar"),esc(String(x.e||"").trim()||"Sin dato adicional"),esc(P.n||"—"),`<span class="cx-dx">${esc(P.d||"—")}</span>`,esc(x.s?(x.s==="OTRO"?"Otra":x.s):"—"),cxCell(x)]))); })); return `<div class="st-card"><h3>${t} <small>· ${rows.length}</small></h3>${rows.length?`<div class="mv-lim">${detTbl(arHd(["Censo","Cirugía (texto del censo)","Dato","Paciente","Diagnóstico","Clínica","Expediente"]),rows.slice(0,12))}</div><div class="on-go"><button type="button" class="st-btn st-sm" data-det="${k}">Ver todas y buscar →</button></div>`:'<div class="st-msg">Sin registros.</div>'}</div>`; }).join("")}</div>`;
 }
 function icView(remote,inCen){
-  const {rs,lab}=censoRs(remote); if(!rs.length) return inCen?"":cenSrcNote(lab)+'<div class="st-card"><div class="st-msg">Aún no hay censos finales en este periodo.</div></div>';
+  const {rs,lab}=censoRs(remote); if(!rs.length) return inCen?"":cenSrcNote(lab)+'<div class="st-card"><div class="st-msg">Sin censos finales en este periodo.</div></div>';
   const asc=rs.slice().sort((a,b)=>a.k.localeCompare(b.k)), A45=asc.slice(-45), L=A45.map(r=>r.k.slice(8)+"."+r.k.slice(5,7)), n=rs.length;
   const N=[["ce","Consulta externa"],["ho","Hospitalización"],["ur","Urgencias"],["te","Terapia"],["qx","Quirófano"]], it=N.map(([k,l],i)=>({n:l,v:rs.reduce((s,r)=>s+((r.ic||{})[k]||0),0),c:CH_COL[i]}));
   const at=rs.reduce((s,r)=>s+icTot(r),0), so=rs.reduce((s,r)=>s+cenCnt(r.iso),0), top=it.slice().sort((a,b)=>b.v-a.v)[0];
-  const pb=prevBounds(), csP=pb?censosEn(pb):null;
-  const K=kpi(at,"Interconsultas atendidas","que otros servicios pidieron a Oncología",'data-det="ic"',csP?dlt(at,csP.reduce((s,r)=>s+icTot(r),0),{neutral:true}):"")
-   +kpi(fmtN(at/n,1),"Atendidas por día",`${n} censo(s)`,'data-det="ic"')
+  const pb=period===1?null:prevBounds(), csP0=pb?censosEn(pb):[], csP=csP0.length?csP0:null;
+  const K=kpi(at,"Interconsultas atendidas","",'data-det="ic" title="Las que otros servicios pidieron a Oncología"',csP?dlt(at,csP.reduce((s,r)=>s+icTot(r),0),{neutral:true}):"")
+   +kpi(fmtN(at/n,1),"Atendidas por día","",'data-det="ic"')
    +kpi(top&&top.v?top.n:"—","Origen más frecuente",top&&top.v?`${top.v} (${pc(top.v,at)}%)`:"",'data-det="ic"')
-   +kpi(so,"Solicitadas a otros servicios","que Oncología pidió",'data-det="iso"');
-  return (inCen?`<h3 class="mv-sec">Interconsultas <small>· ${esc(lab)}${MOVF.clin?" · el censo no las separa por clínica":""}</small></h3>`:cenSrcNote(lab))+`<div class="st-msg" style="margin:0 0 6px">Trabajo de interconsulta según el censo final: las que Oncología atendió (por dónde estaba el paciente) y las que pidió a otros servicios.</div><div class="st-kpis">${K}</div>
+   +kpi(so,"Solicitadas a otros servicios","",'data-det="iso"');
+  return (inCen?`<h3 class="mv-sec">Interconsultas${MOVF.clin?" <small>· todas las clínicas</small>":""}</h3>`:cenSrcNote(lab))+`<div class="st-kpis">${K}</div>
    <div class="st-grid2"><div class="st-card"><h3>Atendidas por origen</h3><div class="on-dn">${donutSVG(it,{title:"Interconsultas por origen",center:"atendidas"})}${legendHTML(it,at)}</div></div>
-    <div class="st-card"><h3>Atendidas por día de censo</h3>${chartSVG(L,N.map(([k,l],i)=>({name:l,c:CH_COL[i],v:A45.map(r=>(r.ic||{})[k]||0)})),{stacked:true,title:"Interconsultas por censo",xName:"Censo"})}</div></div>
+    <div class="st-card"><h3>Atendidas por día${cenLast(rs.length,45)}</h3>${chartSVG(L,N.map(([k,l],i)=>({name:l,c:CH_COL[i],v:A45.map(r=>(r.ic||{})[k]||0)})),{stacked:true,title:"Interconsultas por censo",xName:"Censo"})}</div></div>
 `;
 }
 
@@ -21672,7 +21679,7 @@ async function cenAutoImport(force){
   if(CENAUTO.on&&Date.now()-CENAUTO.t0>12*60000) CENAUTO.on=false;   /* v10.34 · una importación colgada ya no bloquea para siempre */
   if(window.__hjmChildFormat||CENAUTO.on||CENIMP.on) return; if(!driveOK()||!userName()||typeof window.__statSync!=="function") return;
   if(!force&&Date.now()-CENAUTO.last<30*60000) return; if(force&&Date.now()-CENAUTO.last<90000) return;
-  CENAUTO.on=true; CENAUTO.t0=Date.now(); CENAUTO.last=Date.now(); const paint=()=>{ try{ const d=$s("dlgStats"); if(d&&d.open&&tab==="stats"&&!DETV&&["cen","qx","ic","res","hos"].includes(svTab)){ document.querySelectorAll(".st-auto").forEach(e=>{ e.textContent=CENAUTO.msg; e.classList.toggle("st-busy",CENAUTO.on); }); } }catch(_){} };
+  CENAUTO.on=true; CENAUTO.t0=Date.now(); CENAUTO.last=Date.now(); const paint=()=>{ try{ const d=$s("dlgStats"); if(d&&d.open&&tab==="stats"&&!DETV&&["cen","qx","ic","res","hos"].includes(svTab)){ document.querySelectorAll(".st-auto").forEach(e=>{ e.textContent=cenAutoTxt(); e.classList.toggle("st-busy",CENAUTO.on); }); } }catch(_){} };
   CENAUTO.msg="Buscando censos nuevos…"; paint(); let lk=false;
   try{ try{ const c=await statsWait(G("hjmCandado","censos-auto",600),30000); if(c===false){
         /* v10.34 · otro equipo tiene el candado: cada minuto se vuelven a leer las estadísticas y se repinta; si en 11 min no termina (candado vencido), este equipo lo toma */
@@ -21698,20 +21705,32 @@ const SRVL=["TM","OM","CYC","GINE","MAMA"], SRVN={TM:"Tumores mixtos (TM)",OM:"O
 const DAYMS=864e5, BEDS_PISO=48, LONG_STAY=14;
 const isoKey=v=>{ const t=Date.parse(v||""); return t?dayKey(t):""; };
 const kNum=k=>{ const p=String(k).split("-").map(Number); return Math.round(Date.UTC(p[0],p[1]-1,p[2])/DAYMS); };
-const kAdd=(k,n)=>{ const p=String(k).split("-").map(Number); return dayKey(new Date(p[0],p[1]-1,p[2]+n).getTime()); };
+const kAdd=dKeyAdd;
 const kFmt=k=>k?k.slice(8)+"."+k.slice(5,7)+"."+k.slice(2,4):"—";
 const fmtN=(n,dec)=>{ if(n==null||!isFinite(n)) return "—"; const f=dec?Math.pow(10,dec):1; return (Math.round(n*f)/f).toLocaleString("es-MX",{maximumFractionDigits:dec||0}); };
 const avgOf=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
 const medOf=a=>{ if(!a.length) return null; const b=a.slice().sort((x,y)=>x-y), m=b.length>>1; return b.length%2?b[m]:(b[m-1]+b[m])/2; };
-const perLabel=()=>[[1,"hoy"],[7,"últimos 7 días"],[30,"últimos 30 días"],[0,"todo el historial"],[-1,rngLabel()]].find(x=>x[0]===period)[1];
+const perLabel=()=>perName(period);
 /* Periodo actual y el inmediato anterior de la misma duración (para comparar) */
 function curBounds(){ const b=dfnBounds(), today=dayKey(Date.now()); return {cutoff:b.cutoff,upper:b.upper.startsWith("9999")?today:b.upper}; }
-function prevBounds(){ if(period===0) return null; const b=curBounds(), len=kNum(b.upper)-kNum(b.cutoff)+1; return {cutoff:kAdd(b.cutoff,-len),upper:kAdd(b.cutoff,-1),len}; }
+function prevBounds(){ if(period===0) return null; const b=curBounds(), len=kNum(b.upper)-kNum(b.cutoff)+1;
+  /* 15.68 · Semana, Mes y Año se comparan con el mismo corte de la semana, el mes o el año anterior */
+  if(period===-7) return {cutoff:kAdd(b.cutoff,-7),upper:kAdd(b.upper,-7),len};
+  if(period===-30||period===-365){ const [y,m,d]=b.upper.split("-").map(Number), Y=period===-30?y:y-1, M=period===-30?m-2:m-1, z=new Date(Date.UTC(Y,M+1,0)).getUTCDate(); return {cutoff:period===-30?dKeyOf(Y,M,1):dKeyOf(Y,0,1),upper:dKeyOf(Y,M,Math.min(d,z)),len}; }
+  return {cutoff:kAdd(b.cutoff,-len),upper:kAdd(b.cutoff,-1),len}; }
+/* 15.68 · Leyenda con las fechas exactas que incluye el periodo elegido */
+function perLegend(){ const f=(a,z)=>a===z?kFmt(a):kFmt(a)+" al "+kFmt(z), b=curBounds(), cen=svTab==="cen"||svTab==="qx";
+  if(period===0){ const ks=cen?Object.keys((remoteCache&&remoteCache.censos)||{}).filter(k=>/^\d{4}-\d\d-\d\d$/.test(k)).sort():[]; return ks.length?"Incluye "+f(ks[0],ks[ks.length-1]):"Incluye todo el historial hasta el "+kFmt(b.upper); }
+  if(cen&&period===1) return "Incluye "+f(cenCut(),b.upper)+" (últimos 3 días)";
+  const pb=svTab==="onc"?null:prevBounds(), C=Object.keys((remoteCache&&remoteCache.censos)||{}), D=Object.values((remoteCache&&remoteCache.dev)||{}).flatMap(d=>Object.keys(d||{})), hay=pb&&C.concat(D).some(k=>/^\d{4}-/.test(k)&&k<=pb.upper);
+  return "Incluye "+f(b.cutoff,b.upper)+(hay?" · comparado con "+f(pb.cutoff,pb.upper):""); }
+const cenCut=()=>period===1?kAdd(dayKey(Date.now()),-2):perCut(period);   /* «Hoy» en censos abarca 3 días: el censo final de hoy puede no existir todavía */
+const cenLast=(n,max)=>n>max?` <small>· últimos ${max} censos</small>`:"";
 /* Flecha de cambio contra el periodo anterior. inv=true: bajar es bueno (estancia, mortalidad, suspensiones). */
-function dlt(cur,prev,o){ o=o||{}; if(prev==null||cur==null||!isFinite(prev)||!isFinite(cur)) return "";
-  const d=cur-prev, u=o.u||""; if(Math.abs(d)<(o.dec?Math.pow(10,-o.dec)/2:.5)) return `<small class="st-dl eq" title="Periodo anterior: ${fmtN(prev,o.dec)}${u}">= sin cambio vs anterior</small>`;
+function dlt(cur,prev,o){ o=o||{}; if(prev==null||cur==null||!isFinite(prev)||!isFinite(cur)||(!prev&&!cur)) return "";
+  const d=cur-prev, u=o.u||""; if(Math.abs(d)<(o.dec?Math.pow(10,-o.dec)/2:.5)) return `<small class="st-dl eq" title="Periodo anterior: ${fmtN(prev,o.dec)}${u}">= igual</small>`;
   const good=o.inv?d<0:d>0, pct0=(!u&&prev)?Math.round(Math.abs(d)/prev*100):null, pct=pct0!=null&&pct0<=999?pct0:null;
-  return `<small class="st-dl ${d>0?"up":"dn"} ${o.neutral?"nt":good?"ok":"bad"}" title="Periodo anterior: ${fmtN(prev,o.dec)}${u}">${d>0?"▲":"▼"} ${fmtN(Math.abs(d),o.dec)}${u}${pct!=null?` (${pct}%)`:""} vs anterior</small>`; }
+  return `<small class="st-dl ${d>0?"up":"dn"} ${o.neutral?"nt":good?"ok":"bad"}" title="Periodo anterior: ${fmtN(prev,o.dec)}${u}">${d>0?"▲":"▼"} ${fmtN(Math.abs(d),o.dec)}${u}${pct!=null?` (${pct}%)`:""}</small>`; }
 function kpi(n,label,sub,attrs,delta,cls){ return `<div class="st-kpi${attrs?" st-click":""}${cls?" "+cls:""}"${attrs?` ${attrs} role="button" tabindex="0"`:""}><b>${n}</b><span>${label}</span>${sub?`<small class="st-sub">${sub}</small>`:""}${delta||""}</div>`; }
 
 /* ---- Datos de hospitalización (expedientes de Drive) ---- */
@@ -21792,7 +21811,7 @@ function historicalLongStays(P){
   P.forEach(p=>add({...p,fin:p.hosp?dayKey(Date.now()):p.dk||p.ek}));
   return [...episodes.values()].sort((a,b)=>b.diasHoy-a.diasHoy);
 }
-function hosAll(){ const P=hosPeople(), b=curBounds(), pb=prevBounds(); HOS_CACHE={P,b,pb,cur:hosAgg(P,b),prev:hosAgg(P,pb)}; return HOS_CACHE; }
+function hosAll(){ const P=hosPeople(), b=curBounds(), pb=prevBounds(); const pv=hosAgg(P,pb); HOS_CACHE={P,b,pb,cur:hosAgg(P,b),prev:pv&&(pv.ing.length||pv.egr.length)?pv:null}; return HOS_CACHE; }
 
 /* Lista de pacientes en ventana (desde los contadores de Hospitalización) */
 function hosList(key){
@@ -21804,7 +21823,7 @@ function hosList(key){
   const hd=eg?["Paciente","Expediente","Clínica","Ingreso","Egreso","Tipo","Días","Origen"]:["Cama","Paciente","Expediente","Clínica","Ingreso","Días"];
   const trs=rows.map(p=>detTr(arCl(p.exp,eg?[esc(p.nom||"—"),esc(p.exp||"—"),esc(p.clin),kFmt(p.ik),kFmt(p.fin),esc(p.tipo),p.los==null?"—":p.los,esc(p.src||"")]:[esc(p.cama||"—"),esc(p.nom||"—"),esc(p.exp||"—"),esc(p.clin),kFmt(p.ik),p.diasHoy==null?"—":p.diasHoy])));
   const d=dlgList(); d.querySelector("#stlT").textContent=ttl+" · "+rows.length;
-  d.querySelector("#stlB").innerHTML=(trs.length?detTbl(arHd(hd),trs):'<div class="st-msg">Ningún paciente.</div>')+`<div class="st-msg">${key==="long"?"Días transcurridos según el historial completo de censos y expedientes.":eg?"Cada hospitalización termina el día del primer censo en que el paciente ya no aparece, o en la fecha de alta o defunción del expediente si está cerca. Días = desde la fecha de ingreso hasta el egreso.":"Días = desde la fecha de ingreso registrada en el expediente hasta hoy."}</div>`;
+  d.querySelector("#stlB").innerHTML=(trs.length?detTbl(arHd(hd),trs):'<div class="st-msg">Ningún paciente.</div>');
   if(!d.open) d.showModal(); 
 }
 function hosWire(root){ root.querySelectorAll("[data-hl]").forEach(el=>{ const go=()=>hosList(el.dataset.hl); el.onclick=go; el.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); go(); } }; }); }
@@ -21816,16 +21835,16 @@ function hosView(){
   const cs=censosEn(b), csP=pb?censosEn(pb):[], avgCen=avgOf(cs.map(cenPacDia).filter(x=>x>0)), avgCenP=avgOf(csP.map(cenPacDia).filter(x=>x>0));
   const lab=perLabel();
   const K=kpi(hosp.length,"Hospitalizados ahora",`Piso ${piso.length} · periféricos ${peri}`,'data-hl="hosp"')
-   +kpi(fmtN(occ)+"%","Ocupación del piso",`${piso.length} de ${BEDS_PISO} camas (150–197)`,'data-hl="piso"',"",occ>=90?"st-warn":"")
-   +kpi(fmtN(avgCen,1),"Promedio de pacientes por censo",`${cs.length} censo(s) final(es) del periodo`,'data-sv="cen"',dlt(avgCen,avgCenP,{dec:1,neutral:true}))
-   +kpi(cur.ing.length,"Ingresos",`según fecha de ingreso`,'data-hl="ing"',dlt(cur.ing.length,prev&&prev.ing.length,{neutral:true}))
-   +kpi(cur.egr.length,"Egresos",`${cur.alt} altas · ${cur.def.length} defunciones${cs.length?` · los censos del periodo cuentan ${cs.reduce((n,r)=>n+(r.chk&&r.chk.egrC!=null?+r.chk.egrC:(Array.isArray(r.el)?r.el.length:0)),0)}`:""}`,'data-hl="egr"',dlt(cur.egr.length,prev&&prev.egr.length,{neutral:true}))
-   +kpi(cur.ing.length-cur.egr.length>0?"+"+(cur.ing.length-cur.egr.length):cur.ing.length-cur.egr.length,"Balance ingresos − egresos",cur.ing.length-cur.egr.length>0?"el servicio está creciendo":cur.ing.length-cur.egr.length<0?"el servicio está disminuyendo":"estable",'data-hl="ing"')
-   +kpi(cur.losAvg==null?"—":fmtN(cur.losAvg,1)+" d","Estancia media al egreso",cur.losMed==null?"sin egresos con fecha de ingreso":`mediana ${fmtN(cur.losMed,1)} días · ${cur.los.length} egreso(s)`,'data-hl="egr"',dlt(cur.losAvg,prev&&prev.losAvg,{dec:1,inv:true,u:" d"}))
-   +kpi(now.length?fmtN(avgOf(now),1)+" d":"—","Días de estancia actual (promedio)",now.length?`mediana ${fmtN(medOf(now),1)} días`:"sin fecha de ingreso",'data-hl="hosp"')
-   +kpi(long.length,`Estancias de ${LONG_STAY} días o más`,"Episodios de todo el historial",'data-hl="long"',"",long.length?"st-warn":"")
+   +kpi(fmtN(occ)+"%","Ocupación del piso",`${piso.length} de ${BEDS_PISO} camas`,'data-hl="piso" title="Camas 150 a 197"',"",occ>=90?"st-warn":"")
+   +kpi(fmtN(avgCen,1),"Promedio de pacientes por censo","",'data-sv="cen"',dlt(avgCen,avgCenP,{dec:1,neutral:true}))
+   +kpi(cur.ing.length,"Ingresos","",'data-hl="ing" title="Cada reingreso cuenta como un ingreso nuevo en su fecha"',dlt(cur.ing.length,prev&&prev.ing.length,{neutral:true}))
+   +kpi(cur.egr.length,"Egresos",`${cur.alt} altas · ${cur.def.length} defunciones`,'data-hl="egr"',dlt(cur.egr.length,prev&&prev.egr.length,{neutral:true}))
+   +kpi(cur.ing.length-cur.egr.length>0?"+"+(cur.ing.length-cur.egr.length):cur.ing.length-cur.egr.length,"Balance ingresos − egresos","",'data-hl="ing"')
+   +kpi(cur.losAvg==null?"—":fmtN(cur.losAvg,1)+" d","Estancia media al egreso",cur.losMed==null?"sin egresos con fecha de ingreso":`mediana ${fmtN(cur.losMed,1)} d`,'data-hl="egr" title="Desde la fecha de ingreso hasta el primer censo en que ya no aparece, o la fecha de alta o defunción"',dlt(cur.losAvg,prev&&prev.losAvg,{dec:1,inv:true,u:" d"}))
+   +kpi(now.length?fmtN(avgOf(now),1)+" d":"—","Estancia de los hospitalizados ahora",now.length?`mediana ${fmtN(medOf(now),1)} d`:"sin fecha de ingreso",'data-hl="hosp"')
+   +kpi(long.length,`Estancias de ${LONG_STAY} días o más`,"todo el historial",'data-hl="long"',"",long.length?"st-warn":"")
    +kpi(cur.mort==null?"—":fmtN(cur.mort,1)+"%","Mortalidad hospitalaria",`${cur.def.length} de ${cur.egr.length} egresos`,'data-hl="def"',dlt(cur.mort,prev&&prev.mort,{dec:1,inv:true,u:" pts"}))
-   +kpi(fmtN(cur.egr.length/BEDS_PISO,2),"Rotación de camas",`egresos por cama del piso (${BEDS_PISO}) en el periodo`,'data-hl="egr"',dlt(cur.egr.length/BEDS_PISO,prev&&prev.egr.length/BEDS_PISO,{dec:2,neutral:true}));
+   +kpi(fmtN(cur.egr.length/BEDS_PISO,2),"Rotación de camas","egresos por cama",'data-hl="egr"',dlt(cur.egr.length/BEDS_PISO,prev&&prev.egr.length/BEDS_PISO,{dec:2,neutral:true}));
   /* Hospitalizados por clínica ahora */
   const byC={}; hosp.forEach(p=>byC[p.clin]=(byC[p.clin]||0)+1); const cl=Object.entries(byC).sort((a,c)=>c[1]-a[1]).map(([n,v],i)=>({n,v,c:CH_COL[i%CH_COL.length]}));
   /* Estancia: distribución y media por clínica */
@@ -21837,31 +21856,29 @@ function hosView(){
   /* Día de la semana (promedio por censo) */
   const wdI=Array(7).fill(0), wdE=Array(7).fill(0), wdN=Array(7).fill(0); cs.forEach(r=>{ const w=wdOf(r.k); wdN[w]++; wdI[w]+=svSum("ing",r); wdE[w]+=svSum("egr",r); });
   
-  return `<div class="on-note">${esc(lab.charAt(0).toUpperCase()+lab.slice(1))}${pb?` · comparado con el periodo anterior (${kFmt(pb.cutoff)} al ${kFmt(pb.upper)})`:""} · los números de «ahora» son en tiempo real. Toca cualquier tarjeta para ver los pacientes.</div>
-   <div class="st-kpis">${K}</div>
-   <div class="st-card"><h3>Pacientes en el censo por día <small>· por clínica, según cada censo final</small></h3>${cs.length?chartSVG(L,serC,{stacked:true,title:"Pacientes por censo",avg:avgCen,avgLabel:"Promedio"}):'<div class="st-msg">Aún no hay censos finales en este periodo. Se registran al guardar el censo final y se actualizan solos en segundo plano.</div>'}</div>
+  return `<div class="st-kpis">${K}</div>
+   <div class="st-card"><h3>Pacientes en el censo por día</h3>${cs.length?chartSVG(L,serC,{stacked:true,title:"Pacientes por censo",avg:avgCen,avgLabel:"Promedio"}):'<div class="st-msg">Sin censos finales en este periodo.</div>'}</div>
    <div class="st-grid2"><div class="st-card"><h3>Hospitalizados ahora por clínica</h3>${cl.length?`<div class="on-dn">${donutSVG(cl,{title:"Hospitalizados por clínica",center:"hospitalizados"})}${legendHTML(cl,hosp.length)}</div>`:'<div class="st-msg">No hay pacientes hospitalizados.</div>'}</div>
-    <div class="st-card"><h3>Duración de la estancia <small>· hospitalizados ahora y egresos del periodo</small></h3>${chartSVG(LOS_BK.map(x=>x[0]),[{name:"Hospitalizados ahora",v:losBk(now),c:"#2F6FA7"},{name:"Egresos del periodo",v:losBk(cur.los),c:"#D9822B"}],{title:"Días de estancia"})}</div></div>
+    <div class="st-card"><h3>Duración de la estancia</h3>${chartSVG(LOS_BK.map(x=>x[0]),[{name:"Hospitalizados ahora",v:losBk(now),c:"#2F6FA7"},{name:"Egresos del periodo",v:losBk(cur.los),c:"#D9822B"}],{title:"Días de estancia"})}</div></div>
    <div class="st-grid2"><div class="st-card"><h3>Ingresos y egresos por día de la semana <small>· promedio por censo</small></h3>${cs.length?chartSVG(WD,[{name:"Ingresos",v:wdI.map((v,i)=>wdN[i]?+(v/wdN[i]).toFixed(1):0),c:"#2F6FA7"},{name:"Egresos",v:wdE.map((v,i)=>wdN[i]?+(v/wdN[i]).toFixed(1):0),c:"#D9822B"}],{title:"Por día de la semana",dec:1}):'<div class="st-msg">Sin censos en este periodo.</div>'}</div>
     <div class="st-card"><h3>Estancia media al egreso por clínica <small>· días</small></h3>${losCl.length?barsHTML(losCl.map((x,i)=>({n:x.n+" ("+x.k+")",v:x.v,c:CH_COL[i%CH_COL.length]})),0).replace(/<small>\d+%<\/small>/g,"<small>días</small>"):'<div class="st-msg">Sin egresos con fecha de ingreso en este periodo.</div>'}</div></div>
-   <div class="st-card"><h3>Estancias prolongadas <small>· historial completo · ${long.length} episodios de ${LONG_STAY} días o más</small></h3><p class="st-msg">Días transcurridos entre ingreso y egreso o última presencia documentada. Si falta el ingreso, se usa la primera aparición en el censo. Para hospitalizados actuales con ingreso conocido, el corte es hoy.</p><div class="st-scroll">${long.length?detTbl(arHd(["Paciente","Expediente","Clínica","Ingreso o primera aparición","Corte","Días"]),long.map(p=>detTr(arCl(p.exp,[esc(p.nom||"Sin nombre registrado"),esc(p.exp),esc(p.clin),kFmt(p.ik),kFmt(p.fin),p.diasHoy])))):'Sin episodios que alcancen el umbral.'}</div></div>
-   <div class="st-msg">Ocupación = camas 150–197 ocupadas entre ${BEDS_PISO}. Ingresos, egresos y estancia se calculan por hospitalización: empieza con la fecha de ingreso y termina el día del primer censo en que el paciente ya no aparece (o en la fecha de alta o defunción del expediente). Cada reingreso cuenta como un ingreso nuevo en su propia fecha (se toma de los censos y de las fechas de ingreso guardadas en el expediente). Mortalidad hospitalaria = defunciones entre egresos (altas + defunciones) del periodo.</div>`;
+   <div class="st-card"><h3>Estancias prolongadas <small>· ${long.length} de ${LONG_STAY} días o más en todo el historial</small></h3><div class="st-scroll">${long.length?detTbl(arHd(["Paciente","Expediente","Clínica","Ingreso o primera aparición","Corte","Días"]),long.map(p=>detTr(arCl(p.exp,[esc(p.nom||"Sin nombre registrado"),esc(p.exp),esc(p.clin),kFmt(p.ik),kFmt(p.fin),p.diasHoy])))):'Sin episodios que alcancen el umbral.'}</div></div>`;
 }
 
 /* ---- Resumen: indicadores clave ---- */
 function keyIndicators(A){
   const {P,cur,prev}=hosAll(), hosp=P.filter(p=>p.hosp), piso=hosp.filter(p=>p.piso).length, occ=piso/BEDS_PISO*100;
-  const b=curBounds(), pb=prevBounds(), cs=censosEn(b), csP=pb?censosEn(pb):null, cx=r=>(r.cr||[]).length, sum=(a,f)=>a.reduce((s,r)=>s+(f(r)||0),0);
+  const b=curBounds(), pb=prevBounds(), cs=censosEn(b), csP0=pb?censosEn(pb):[], csP=csP0.length?csP0:null, cx=r=>(r.cr||[]).length, sum=(a,f)=>a.reduce((s,r)=>s+(f(r)||0),0);
 
-  return `<div class="st-card st-key"><h3>Indicadores clave <small>· ${esc(perLabel())}${pb?" · comparado con el periodo anterior":""}</small></h3><div class="st-kpis">`
+  return `<div class="st-card st-key"><h3>Indicadores clave</h3><div class="st-kpis">`
    +kpi(hosp.length,"Hospitalizados ahora",`ocupación del piso ${fmtN(occ)}%`,'data-sv="hos"')
    +kpi(cur.ing.length,"Ingresos","",'data-sv="hos"',dlt(cur.ing.length,prev&&prev.ing.length,{neutral:true}))
    +kpi(cur.egr.length,"Egresos",`${cur.def.length} defunción(es)`,'data-sv="hos"',dlt(cur.egr.length,prev&&prev.egr.length,{neutral:true}))
-   +kpi(cur.losAvg==null?"—":fmtN(cur.losAvg,1)+" d","Estancia media","al egreso",'data-sv="hos"',dlt(cur.losAvg,prev&&prev.losAvg,{dec:1,inv:true,u:" d"}))
-   +kpi(sum(cs,cx),"Cirugías realizadas","según censo final",'data-sv="qx"',csP?dlt(sum(cs,cx),sum(csP,cx),{neutral:true}):"")
+   +kpi(cur.losAvg==null?"—":fmtN(cur.losAvg,1)+" d","Estancia media","",'data-sv="hos" title="Días de hospitalización de los pacientes que egresaron en el periodo"',dlt(cur.losAvg,prev&&prev.losAvg,{dec:1,inv:true,u:" d"}))
+   +kpi(sum(cs,cx),"Cirugías realizadas","",'data-sv="qx"',csP?dlt(sum(cs,cx),sum(csP,cx),{neutral:true}):"")
    +kpi(sum(cs,r=>Object.values(r.ic||{}).reduce((a,v)=>a+(+v||0),0)),"Interconsultas atendidas","",'data-sv="cen"',csP?dlt(sum(cs,r=>Object.values(r.ic||{}).reduce((a,v)=>a+(+v||0),0)),sum(csP,r=>Object.values(r.ic||{}).reduce((a,v)=>a+(+v||0),0)),{neutral:true}):"")
    +kpi(cur.mort==null?"—":fmtN(cur.mort,1)+"%","Mortalidad hospitalaria",`${cur.def.length} de ${cur.egr.length} egresos`,'data-sv="hos"',dlt(cur.mort,prev&&prev.mort,{dec:1,inv:true,u:" pts"}))
-   +kpi(cur.ing.length-cur.egr.length>0?"+"+(cur.ing.length-cur.egr.length):cur.ing.length-cur.egr.length,"Balance ingresos − egresos",cur.ing.length-cur.egr.length>0?"el servicio crece":cur.ing.length-cur.egr.length<0?"el servicio disminuye":"estable",'data-sv="hos"')
+   +kpi(cur.ing.length-cur.egr.length>0?"+"+(cur.ing.length-cur.egr.length):cur.ing.length-cur.egr.length,"Balance ingresos − egresos","",'data-sv="hos"')
    +`</div></div>`;
 }
 /* Uso de la app en un rango arbitrario (para comparar) */
@@ -21919,9 +21936,9 @@ const DETT={rein:"Reingresos (pacientes con hospitalización previa)",cen:"Censo
 let DETV=null, DETSC=0;
 function censoRs(remote){
   const all=(remote&&remote.censos&&typeof remote.censos==="object")?Object.values(remote.censos):[];
-  const cut=period>0?dayKey(Date.now()-Math.max(period,3)*864e5):(period===-1?(rangeA||dayKey(Date.now())):""), hi=period===-1?(rangeB||rangeA||dayKey(Date.now())):"9999-99-99";
+  const cut=cenCut(), hi=perTop(period);
   const rs=all.filter(r=>r&&r.k&&(!cut||r.k>=cut)&&r.k<=hi).sort((a,b)=>b.k.localeCompare(a.k));
-  return {rs,lab:[[1,"últimos 3 días"],[7,"últimos 7 días"],[30,"últimos 30 días"],[0,"todo el historial"],[-1,rngLabel()]].find(x=>x[0]===period)[1]};
+  return {rs,lab:period===1?"últimos 3 días":perName(period)};
 }
 function scroller(el){ for(let p=el;p;p=p.parentElement){ if(p.scrollHeight>p.clientHeight+4&&/auto|scroll/.test(getComputedStyle(p).overflowY)) return p; } return document.scrollingElement; }
 const splitTxt=t=>String(t||"").split(/\n|;/).map(x=>x.trim()).filter(x=>!cenVacio(x));
@@ -21950,7 +21967,7 @@ function renderDet(host){
     const dk=ms=>{ const d=new Date(ms); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
     body=chartSVG(L,[{name:"Reingresos",v:asc.map(r=>L2.filter(a=>dk(a.ms)===r.k).length),c:"#7A5AA6"}],{title:"Reingresos por día"});
     const tot=new Set(A.map(a=>a.e)).size, multi=[...byE.values()].filter(v=>v.length>1).length;
-    body+=`<div class="st-msg">Un reingreso es cada hospitalización a partir de la segunda de un mismo expediente: con 7 ingresos hay 6 reingresos. Las fechas salen de la hoja de datos (fecha de ingreso e historial) y de los censos (el paciente reaparece tras faltar en 2 o más censos o tras un egreso registrado). En todo el historial: ${tot} pacientes, ${multi} con más de un ingreso.</div>`;
+    body+=`<div class="st-msg">En todo el historial: ${tot} pacientes, ${multi} con más de un ingreso.</div>`;
     body+=`<h4 class="det-h">Detalle (${L2.length})</h4>`+(L2.length?detTbl(arHd(["Fecha de ingreso","Paciente","Clínica","Expediente","Nº de ingreso","Ingresos previos","Fuente"]),L2.map(a=>detTr(arCl(a.e,[esc(a.f),esc(a.n||"—"),esc(a.s&&a.s!=="OTRO"?a.s:"—"),esc(a.e),a.i+".º",esc(byE.get(a.e).filter(x=>x.i<a.i).map(x=>x.f).join(", ")),a.src==="censo"?"Censos":a.src==="json"?"Hoja de datos":"Ambos"])))):'<div class="st-msg">Sin reingresos en este periodo.</div>');
   } else if(D.k==="dfn"){
     ctl=clinSel;
@@ -21987,7 +22004,7 @@ function renderDet(host){
     const ser=[{name:title,v:asc.map(r=>two?get(r).length:stCnt(get(r))),c:D.k==="gr"?"#B5473A":undefined}]; if(D.k==="gr") ser.push({name:"Estatus GRAVE",v:asc.map(r=>(r.est||{}).GRAVE||0),c:"#D9822B"});
     body=chartSVG(L,ser,{title});
     const rows=[]; rs.forEach(r=>(two?cxItems(r,D.k):get(r)).forEach(x=>{ if(!two){ rows.push(detTr([esc(r.f||r.k),esc(x)])); return; } const P=cxPac(x); rows.push(detTr(arCl(x.x||"",[esc(r.f||r.k),esc(String(x.t||"").trim()||"Procedimiento sin especificar"),esc(String(x.e||"").trim()||"Sin dato adicional"),esc(P.n||"—"),`<span class="cx-dx">${esc(P.d||"—")}</span>`,esc(x.s?(x.s==="OTRO"?"Otra":x.s):"—"),cxCell(x)]))); }));
-    body+=`<h4 class="det-h">Detalle (${rows.length}) · texto tal como se capturó en el censo</h4>`+(rows.length?detTbl(two?arHd(["Censo","Cirugía (texto del censo)","Dato","Paciente","Diagnóstico","Clínica","Expediente"]):["Censo","Texto del censo"],rows):'<div class="st-msg">Sin registros en este periodo.</div>');
+    body+=`<h4 class="det-h">Detalle (${rows.length})</h4>`+(rows.length?detTbl(two?arHd(["Censo","Cirugía (texto del censo)","Dato","Paciente","Diagnóstico","Clínica","Expediente"]):["Censo","Texto del censo"],rows):'<div class="st-msg">Sin registros en este periodo.</div>');
   }
   host.innerHTML=`<div class="st-card"><div class="det-top"><button type="button" class="st-btn" data-detback>← Volver a estadísticas</button><h3 style="margin:0">${esc(title)} <small style="font-weight:500;color:#7B7E81">· ${esc(lab)}</small></h3></div>${ctl?`<div class="det-ctl">${ctl}</div>`:""}${body}</div>`;
   const sc=scroller(host), top=sc?sc.scrollTop:0;
@@ -22007,12 +22024,12 @@ function openList(metric,uKey,days){if(!canPerm("ver_estadisticas"))uKey=statUse
   const A=agg(remoteCache,days), us=uKey?[uKey]:Object.keys(A.users), per={}, per2={}, rows=[]; let total=0;
   us.forEach(u=>{ const o=A.users[u]; if(!o) return; Object.entries((o.pd&&o.pd[metric])||{}).forEach(([d,n])=>{ per[d]=(per[d]||0)+n; total+=n; }); if(metric==="prt") Object.entries((o.pd&&o.pd.pgs)||{}).forEach(([d,n])=>per2[d]=(per2[d]||0)+n); ((o.lg&&o.lg[metric])||[]).forEach(x=>rows.push(Object.assign({u},x))); });
   rows.sort((a,b)=>b.ts-a.ts);
-  const ds=Object.keys(per).sort().slice(-45), lab=[[1,"hoy"],[7,"últimos 7 días"],[30,"últimos 30 días"],[0,"todo el historial"],[-1,rngLabel()]].find(x=>x[0]===days)[1];
+  const ds=Object.keys(per).sort().slice(-45), lab=perName(days);
   const ser=[{name:LIST_LBL[metric],v:ds.map(d=>per[d])}]; if(metric==="prt") ser.push({name:"Páginas",v:ds.map(d=>per2[d]||0),c:"#D9822B"});
   const adm=!uKey, hd=["Fecha y hora"].concat(adm?["Usuario"]:[],metric==="prt"?["Expediente","Paciente","Formato","Páginas"]:["Expediente","Paciente"]);
   const trs=rows.map(x=>detTr(arCl(x.e,[new Date(x.ts).toLocaleString("es-MX",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).replace(/\//g,".").replace(",","")].concat(adm?[esc(x.u)]:[],[esc(x.e||"—"),esc(x.n||"—")],metric==="prt"?[esc(x.f||"—"),x.p||1]:[]))));
   const d=dlgList(); d.querySelector("#stlT").textContent=LIST_LBL[metric]+" · "+(uKey?uKey+" · ":"")+lab+" · "+total;
-  d.querySelector("#stlB").innerHTML=chartSVG(ds.map(k=>k.slice(8)+"."+k.slice(5,7)),ser,{title:LIST_LBL[metric]})+(metric==="acc"?'<div class="st-msg">Los accesos solo se cuentan; no tienen lista.</div>':(trs.length?detTbl(arHd(hd),trs):'<div class="st-msg">Aún no hay detalle guardado para este periodo.</div>')+(rows.length<total&&metric!=="acc"?'<div class="st-msg">La lista se guarda desde la versión 3.61; lo anterior solo aparece en la gráfica.</div>':""));
+  d.querySelector("#stlB").innerHTML=chartSVG(ds.map(k=>k.slice(8)+"."+k.slice(5,7)),ser,{title:LIST_LBL[metric]})+(metric==="acc"?'<div class="st-msg">Los accesos solo se cuentan; no tienen lista.</div>':(trs.length?detTbl(arHd(hd),trs):'<div class="st-msg">Aún no hay detalle guardado para este periodo.</div>')+"");
   if(!d.open) d.showModal();
 }
 function wireList(root,days,uKey){
@@ -22231,13 +22248,12 @@ function drawPacStats(){
     kpi(count("admNote"),"Con Nota de Ingreso",pct("admNote"),attr("admNote","Con Nota de Ingreso"))+
     kpi(count("anyNote"),"Con cualquier nota",pct("anyNote"),attr("anyNote","Con cualquier nota"))+
     kpi(count("noNote"),"Sin nota",pct("noNote"),attr("noNote","Sin nota"))+
-    '</div>'+(count("noMark")?`<p class="st-msg">${count("noMark")} archivo(s) aún sin marca de notas del servidor: no cuentan como «con Nota de Ingreso o Primera Vez» (en «cualquier nota» cuentan si ya se leyeron con notas).</p>`:"")+'<div class="st-kpis">'+
-    tile("bed","Con cama asignada")+tile("day","Editados en 24 h")+tile("week","Editados en 7 días")+tile("old","Sin editar +30 días")+tile("withDocs","Con notas en Drive",count("withDocs"),"Ingreso, evolución, comité, indicaciones u otro documento","Con notas en Drive (ingreso, evolución, comité, indicaciones u otro documento)")+tile("noDocs","Sin ninguna nota ni documento")+(count("unread")?tile("unread",ANA_RUN?"Expedientes leyéndose…":"Expedientes sin leer",count("unread"),ANA_RUN?"Las cifras se completan al terminar":"",ANA_RUN?"Expedientes leyéndose… (las cifras se completan al terminar)":"Expedientes sin leer"):"")+
+    '</div>'+(count("noMark")?`<p class="st-msg">${count("noMark")} expediente(s) aún sin revisar.</p>`:"")+'<div class="st-kpis">'+
+    tile("bed","Con cama asignada")+tile("day","Editados en 24 h")+tile("week","Editados en 7 días")+tile("old","Sin editar +30 días")+tile("withDocs","Con notas en Drive",count("withDocs"),"","Con notas en Drive (ingreso, evolución, comité, indicaciones u otro documento)")+tile("noDocs","Sin ninguna nota ni documento")+(count("unread")?tile("unread",ANA_RUN?"Expedientes leyéndose…":"Expedientes sin leer",count("unread"),ANA_RUN?"Las cifras se completan al terminar":"",ANA_RUN?"Expedientes leyéndose… (las cifras se completan al terminar)":"Expedientes sin leer"):"")+
     tile("size","Tamaño promedio por expediente",count("size")?kb((totalBytes+adjBytes)/count("size")):"—","Total "+kb(totalBytes+adjBytes)+(adjBytes?" · Archivo clínico "+kb(adjBytes):""),"Tamaño promedio por expediente (notas y datos + Archivo clínico) · total "+kb(totalBytes+adjBytes)+" = expedientes "+kb(totalBytes)+" + Archivo clínico "+kb(adjBytes)+" ("+adjFiles+" PDF o imágenes)")+'</div><div class="st-grid2">'+
     chart("staff","Pacientes por adscrito")+chart("clinic","Pacientes por clínica")+chart("age","Por grupo etario")+chart("resident","Residentes con más pacientes (top 6)",6)+chart("gender","Por género")+chart("admission","Ingresos por mes (últimos 6)")+'</div><div class="st-kpis">'+
     tile("noStaff","Sin médico asignado")+tile("notes","Notas guardadas",totalNotes)+tile("orders","Indicaciones guardadas",totalOrders)+tile("month","Editados en 30 días")+'</div>'+
-    (count("size")<files.length?`<p class="st-msg">Datos de contenido disponibles para ${count("size")} de ${files.length} expedientes.</p>`:"")+
-    (count("size")&&adjKnown<count("size")?`<p class="st-msg">Archivo clínico (PDF e imágenes) sumado en ${adjKnown} de ${count("size")} expedientes; los demás se están leyendo y se suman al terminar.</p>`:"");
+    (count("size")<files.length?`<p class="st-msg">Leídos ${count("size")} de ${files.length} expedientes.</p>`:"");
   /* 14.62 · regla de Jaime: «Sin nota» abre la lista de esos pacientes con «Cargar ingreso» en cada uno, para cualquier usuario que vea Estadísticas (sin el permiso «Cargar ingreso»). Misma ventana y mismas llamadas de «Cargar ingreso» */
   function showSinNota(records,dialog){
     let ic=""; try{ ic=window.__gmIco?window.__gmIco():""; }catch(_){}
@@ -28185,7 +28201,7 @@ html:root body #dlgStats .pm-hero .pm-steps>li>b{width:20px!important;height:20p
 }
 @media screen and (min-width:901px){
 html:root body #dlgStats #stTab>.st-per{position:sticky;top:0;z-index:4;background:var(--hj-wash,#F5F8FC);box-shadow:0 -20px 0 var(--hj-wash,#F5F8FC);padding:2px 0 6px;margin:0}html:where([data-theme="dark"]):root body #dlgStats #stTab>.st-per:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){background:var(--hj-wash,#2C333E)}
-html:root body #dlgStats #stTab>.sv-nav{top:38px!important;margin-top:0!important}
+html:root body #dlgStats #stTab>.sv-nav{position:static!important;margin-top:0!important}
 }
 /* 15.11 · Celular (≤430 px): título corto en la barra (Comité, Censo, Hospital, Archivo) en lugar de cortarse con «…» */
 @media screen and (max-width:430px){html:root body.pp-browse .band #ppBandTitle[data-short]{font-size:0!important;text-overflow:clip!important}html:root body.pp-browse .band #ppBandTitle[data-short]::after{content:attr(data-short);font-size:19px;letter-spacing:-.012em}}
@@ -28195,13 +28211,12 @@ html:root body #dlgStats #stTab>.sv-nav{top:38px!important;margin-top:0!importan
 html:root body #dlgStats #stBody #stTab .sv-nav{margin:0 0 4px!important;align-items:center}
 html:root body #dlgStats #stBody #stTab .sv-nav>.sv-sep{flex:0 0 1px;width:1px;height:24px;margin:0 3px;background:#C9CDD2;border-radius:1px}
 html[data-theme="dark"]:root body #dlgStats #stBody #stTab .sv-nav>.sv-sep{background:#5C5F62}
-html:root body #dlgStats #stBody #stTab .sv-desc{margin:2px 6px 10px;font-size:12.5px;line-height:1.35;color:#6A6D70}
-html[data-theme="dark"]:root body #dlgStats #stBody #stTab .sv-desc{color:#A9ACAF}
-html:root body #dlgStats #stBody #stTab .sv-desc:empty{display:none}
 html:root body #dlgStats #stBody #stTab .st-per>.st-note:empty{display:none!important}
 html[data-theme="dark"]:root body #dlgStats #stBody #stTab .sv-nav>button[aria-selected=true]{background:#2F4A66!important;color:#E3EEF9!important;box-shadow:0 1px 4px rgba(0,0,0,.35)!important}
 html:root body #dlgStats #stBody #stTab>.sv-main{margin-top:0!important}
-html:root body #dlgStats #stBody #stTab .sv-nav+.sv-desc+.st-per{margin-top:0}
+html:root body #dlgStats #stBody #stTab .st-per>.st-pl{flex:1 1 100%!important;margin:0 4px!important;font-size:12px;line-height:1.35;white-space:normal!important;text-align:left}
+html:root body #dlgStats #stBody #stTab #onBody{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+html:root body #dlgStats #stBody #stTab .cen-auto:has(.st-auto:empty){display:none}
 html:root body #dlgStats #stBody #stTab .sv-main>#stPacStats{margin-top:4px}
 @media (min-width:641px){html:root body #dlgStats #stBody #stTab .sv-nav{flex-wrap:nowrap!important}html:root body #dlgStats #stBody #stTab .sv-nav>button{flex:1 1 auto!important;min-width:0!important;padding:7px 10px!important}html:root body #dlgStats #stBody #stTab .st-per>button{flex:0 0 auto!important;padding:7px 16px!important}html:root body #dlgStats #stBody #stTab .st-per{margin-bottom:8px!important}}
 @media (min-width:641px) and (max-width:900px){html:root body #dlgStats #stBody #stTab .sv-nav>button{font-size:12px!important;padding:6px 4px!important}}
@@ -28210,7 +28225,6 @@ html:root body #dlgStats #stBody #stTab .sv-main>#stPacStats{margin-top:4px}
  html:root body #dlgStats #stBody #stTab .sv-nav>.sv-sep{display:none}
  html:root body #dlgStats #stBody #stTab .sv-nav>button{flex:none!important;min-height:40px;padding:6px 2px!important;font-size:12px!important;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal!important}
  html:root body #dlgStats #stBody #stTab .sv-nav>button[data-sv="pac"]{grid-column:span 2}
- html:root body #dlgStats #stBody #stTab .sv-desc{font-size:12px;margin:0 4px 8px}
  html:root body #dlgStats #stBody #stTab .st-per{display:flex!important;flex-wrap:wrap!important;overflow:visible!important;gap:4px!important;margin:0 0 8px!important;-webkit-mask-image:none!important;mask-image:none!important}
  html:root body #dlgStats #stBody #stTab .st-per>button{flex:1 1 auto!important;min-width:0!important;min-height:38px;padding:4px 6px!important;font-size:12px!important;white-space:nowrap!important;overflow-wrap:normal!important}
  html:root body #dlgStats #stBody #stTab .st-per>.st-rng,html:root body #dlgStats #stBody #stTab .st-per>.st-note{flex:1 1 100%!important;white-space:normal!important}
