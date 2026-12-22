@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.81">
+<meta name="application-version" content="15.82">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3183,7 +3183,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.81 · Fecha de publicación: 21.12.26</div>
+  <div class="app-footer-version">Versión 15.82 · Fecha de publicación: 21.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -9651,7 +9651,7 @@ const ACCESS_BASE_GROUPS=[
  ['Pacientes','',[['ver_expedientes','Pestaña Archivo','Buscar entre todos los expedientes.'],['ver_datos','Abrir la hoja de datos','Entrar al paciente y ver su hoja de datos.'],['crear_pacientes','Crear pacientes','Botón «Nuevo Paciente».'],['editar_pacientes','Editar la hoja de datos','Guardar cambios de un paciente.']]],
  ['Censo','',[['ver_censo','Ver censo actual','La pestaña Censo abre el censo en curso.'],['editar_censo','Editar el Censo actual y el reverso',''],['agregar_censo','Agregar pacientes al censo',''],['guardar_censo','Guardar el Censo final',''],['imprimir_censo','Imprimir el censo',''],['cargar_censo','Cargar censo','Botón «Cargar censo»: copia un censo desde su hoja de Google Sheets. Si ese censo ya está en el Archivo de Censos no se duplica: solo se actualiza lo que cambió. Sin «Ver censo actual» solo se cargan censos con la hora de corte vencida. También se da a una sola persona en «Editar usuario».']]],
  ['Censos anteriores','',[['ver_censos_archivados','Ver censos anteriores','Ventana de censos guardados. Sin «Ver censo actual», la pestaña Censo muestra el último censo guardado como si fuera el actual (imprimible); la ventana se abre con el botón «Archivo Censos».'],['editar_censos_archivados','Editar censos anteriores','']]],
- ['Archivo clínico','',[['ver_archivo','Ver el Archivo clínico','Documentos guardados.'],['subir_expediente','Subir a expediente','Guardar PDF, fotos y links en el Archivo clínico: «Agregar a Expediente» y la opción «Archivo» del botón «+».'],['editar_documentos','Editar documentos guardados','Corregir notas, formatos y la etiqueta o fecha de los estudios ya guardados.'],['cancelar_documentos','Cancelar documentos','']]],
+ ['Archivo clínico','',[['ver_archivo','Ver el Archivo clínico','Documentos guardados.'],['subir_expediente','Subir a expediente','Guardar PDF, fotos y links en el Archivo clínico: el botón «+» del expediente y la opción «Archivo» de «Agregar».'],['editar_documentos','Editar documentos guardados','Corregir notas, formatos y la etiqueta o fecha de los estudios ya guardados.'],['cancelar_documentos','Cancelar documentos','']]],
  ['Documentos clínicos','',[['crear_formatos','Crear solicitudes y formatos oficiales',''],['crear_notas','Crear notas, indicaciones, reportes y altas','']]],
  ['Impresión','',[['imprimir_documentos','Imprimir documentos',''],['imprimir_listas','Imprimir listas','']]],
  ['Resumen','',[['ver_resumen','Ver resumen','Botón «Resumen» en Hospitalizados y en Archivo.'],['editar_resumen','Editar resumen','Escribir a mano en el resumen y los laboratorios. Con «Funciones de inteligencia artificial» da además «Actualizar resumen» y la opción «Resumen» del botón «+».']]],
@@ -18834,7 +18834,8 @@ try{(function(){
   function rerender(){ try{ renderArchive(); }catch(_){} }
   /* ---------- Botón del encabezado ---------- */
   window.__adjBtnSync=function(){ const h=document.querySelector("#arV2 .av2-head"); if(!h) return; let b=document.getElementById("arAdjAdd");
-    if(!b){ b=document.createElement("button"); b.type="button"; b.id="arAdjAdd"; b.className="adj-add"; b.innerHTML=IC_ADD+'<span>Agregar a Expediente</span>'; b.title="Subir el PDF o la foto de un estudio o reporte (histopatológico, PET-CT, tomografía…)"; b.onclick=abrir; const by=document.getElementById("arBy"); h.insertBefore(b,by||null); }
+    /* 15.82 · regla de Jaime: el mismo «+» del inicio; abre la ventana «Agregar» de este paciente, en «Archivo» y encima del expediente */
+    if(!b){ b=document.createElement("button"); b.type="button"; b.id="arAdjAdd"; b.className="adj-add adj-mas"; b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'; b.title="Agregar"; b.setAttribute("aria-label","Agregar al expediente de este paciente"); b.onclick=()=>{ let ok=false; try{ ok=topW().__adjMas(exp()); }catch(_){} if(!ok) abrir(); }; const by=document.getElementById("arBy"); h.insertBefore(b,by||null); }
     const off=!can("subir_expediente")||!exp(); if(b.hidden!==off) b.hidden=off; };
   /* ---------- Ventana para agregar ---------- */
   /* 14.91 · regla de Jaime: un estudio puede llevar varias páginas (reportes de BJ o tomografía de 2–3 hojas). Se agregan fotos, se ordenan en la vista previa (arrastrar o flechas ‹ ›) y se guardan como un solo PDF. Antes de subir se revisa si ya está en el expediente (huella del archivo calculada en el teléfono y lista ya cargada: sin servidor ni Gemini) y se pregunta con una tarjeta pequeña: Descartar, Reemplazar o Cargar también. */
@@ -19332,11 +19333,13 @@ try{(function(){
     const job={id:"u"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:Date.now(),by,ex,pid:o.id,pnom:String(o.nombre||""),c:t.c,cod:codArch({cod:t.c,nota}),nm,fecha,nota,mime:ar.mime,b64:await b64(ar.b),size:ar.b.size,pags:ar.pags,hs:ar.hs,tx:(o.tx||[]).slice(0,40),nombre:ar.nombre,rep:o.rep||"",oldFid:o.rep?o.oldFid||"":"",fid:"",st:"cola",err:"",ocr:o.ocr||null};
     UP.mios.set(job.id,ar.b); const T=topW(); let ok=false; try{ ok=!!T.__adjUpEncola(job); }catch(_){ ok=false; } if(!ok) upEncola(job); return true; };
   /* 15.79 · uno o varios links del mismo paciente: una sola lectura y un solo guardado. Devuelve cuántos se agregaron (el que ya estaba no se repite) */
+  window.__adjLinksAqui=function(ex,L){ try{ if(!(typeof hasSelectedPatient==="function"&&hasSelectedPatient())||expKey(String(data().expediente||""))!==expKey(ex)) return -1; }catch(_){ return -1; }
+    const nv=L.filter(x=>!(HIST.adjuntos||[]).some(r=>esLink(r)&&!cxOn(r)&&urlDe(r.p.link)===x.meta.link)); nv.forEach(x=>histAdd("adjuntos",x.t,x.meta)); if(nv.length){ guarda(); rerender(); } return nv.length; };
   window.__adjLinkDirecto=async function(pid,ls){ const {f,ex}=pacDe(pid), L=[]; ls.forEach(o=>{ const t=TAG[o.cod], fecha=fechaOk(o.fecha), nota=String(o.nota||"").trim().slice(0,80), u=urlDe(o.link); if(!u||!t||!fecha||(t.c==="OTRO"&&!nota)) throw new Error("falta el nombre, la etiqueta o la fecha del link"); if(!L.some(x=>x.meta.link===u)) L.push({t:nomDe({cod:t.c,nota})+" · "+fecha,meta:{link:u,host:hostDe(u),cod:t.c,fecha,nota}}); });
     if(!can("subir_expediente")) throw new Error("tu usuario no tiene el permiso «Subir a expediente»");
-    let loc=false; try{ loc=typeof hasSelectedPatient==="function"&&hasSelectedPatient()&&expKey(data().expediente)===expKey(ex); }catch(_){}
-    if(loc){ const nv=L.filter(x=>!(HIST.adjuntos||[]).some(r=>esLink(r)&&!cxOn(r)&&urlDe(r.p.link)===x.meta.link)); nv.forEach(x=>histAdd("adjuntos",x.t,x.meta)); if(nv.length){ guarda(); rerender(); } return nv.length; }
+    for(const w of ventanas()){ let n=-1; try{ if(typeof w.__adjLinksAqui==="function") n=w.__adjLinksAqui(ex,L.map(x=>({t:x.t,meta:Object.assign({},x.meta)}))); }catch(_){ n=-1; } if(n>=0) return n; }
     return guardaRemoto({id:f.id,f,exp:ex,nombre:""},"",L,""); };
+  window.__adjMas=function(ex){ const f=(typeof DRIVE_FILES!=="undefined"&&DRIVE_FILES||[]).find(x=>{ try{ return x&&expKey(expOf(x))===expKey(ex); }catch(_){ return false; } }); if(!f||typeof window.__hjmResAdd!=="function") return false; window.__hjmResAdd(f.id,{dest:"arch"}); return true; };
   window.__adjRemoto=abrirRemoto; window.__adjOcupado=()=>!!(S.busy||S.prep);
   /* 15.38 · subidas al expediente en segundo plano. Corren en la ventana principal (aunque se pidan desde el Expediente, que es un marco aparte que se puede cerrar), una a la vez, con su
      renglón en el mini aviso inferior («Subiendo al expediente · paciente · estudio»). Cada subida se guarda primero en este equipo (IndexedDB hjm-up-arch, con el archivo) y se borra al
@@ -33168,6 +33171,17 @@ dialog.res-add .aj-pide{display:flex;align-items:center;gap:8px;flex-wrap:wrap;m
 dialog.res-add .aj-pide span{flex:1 1 200px;min-width:0;font:600 12.5px/1.35 system-ui,sans-serif;color:#8A1C14}
 html[data-theme="dark"] dialog.res-add .aj-pide span{color:#F4B7AE}
 dialog.res-add .fm-it.fm-sol{padding-left:27px;opacity:.85}
+/* 15.82 · Archivo clínico: el mismo «+» del inicio y fondo a todo el alto */
+#arV2 .av2-head>#arAdjAdd.adj-mas{flex:none;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;margin-left:auto;border-radius:12px;background:var(--surface,#fff);border:1px solid #C9D4E2;color:#3F5069;box-shadow:none;cursor:pointer}
+#arV2 .av2-head>#arAdjAdd.adj-mas[hidden]{display:none}
+#arV2 .av2-head>#arAdjAdd.adj-mas svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#arV2 .av2-head>#arAdjAdd.adj-mas:hover{background:#E8F0FB;color:#1F5FAD;transform:none}
+#arV2 .av2-head>#arAdjAdd.adj-mas:focus-visible{outline:2px solid #1F5FAD;outline-offset:2px}
+html[data-theme="dark"] #arV2 .av2-head>#arAdjAdd.adj-mas{background:#383C42;border-color:#575D65;color:#DCE6F2}
+html[data-theme="dark"] #arV2 .av2-head>#arAdjAdd.adj-mas:hover{background:#44505F;color:#A3C7F0}
+@media (max-width:1023px){#arV2 .av2-head>#arAdjAdd.adj-mas{border-radius:50%}}
+@media (max-width:600px){#arV2 .av2-head>#arAdjAdd.adj-mas{order:3;margin-left:auto}#arV2 .av2-head>.av2-by{order:2}#arV2 .av2-head>.av2-pt{order:1}}
+body.hjm-child.child-archive.showing-archive #view-archive{min-height:100vh;min-height:100dvh}
 /* 15.79 · «Guardar link» */
 dialog.res-add .pl-gl{display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap}
 dialog.res-add .pl-gl label{display:inline-flex;align-items:center;gap:6px;min-height:30px;font-size:12.5px;font-weight:600;color:#1F5FAD;cursor:pointer;white-space:nowrap}
