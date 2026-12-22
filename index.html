@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.77">
+<meta name="application-version" content="15.78">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3183,7 +3183,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.77 · Fecha de publicación: 21.12.26</div>
+  <div class="app-footer-version">Versión 15.78 · Fecha de publicación: 21.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -23280,7 +23280,7 @@ const OFF_IC={
 function offTile(id,ic,title,sub,bk){ return `<button type="button" class="db-tile" id="${id}"><span class="db-ic">${OFF_IC[ic]}</span><span class="db-t"><b>${title}</b><small class="dl-s">${sub}</small>${bk?`<small class="dl-b" data-bak="${bk}">Consultando copia en línea…</small>`:""}</span><span class="db-go">${OFF_IC.dl}</span></button>`; }
 function offDbHTML(){
  const search='';   /* 15.13 · el buscador por diagnóstico pasó a la tabla de «Base de datos» */
- const bases=canPerm('descargar_bases')?offTile('btnDbDownload','pac','Pacientes','Solo los archivos JSON · .zip','PACIENTES')+offTile('btnDbExp','exp','Archivo clínico','PDF e imágenes por paciente · .zip','EXPFIS')+offTile('btnDbCensos','cen','Censos','Todos los censos · .zip','CENSOS')+offTile('btnDbAgenda','cen','Comité y Quirófano','Agenda completa · .zip','AGENDA')+offTile('btnDbStats','est','Estadísticas','Archivo de uso · .json','ESTADISTICAS')+(bakTec()?offTile('btnDbSis','sis','Usuarios y avisos','Permisos, comentarios, chats y pendientes · .zip','SISTEMA'):''):'';
+ const bases=canPerm('descargar_bases')?offTile('btnDbDownload','pac','Pacientes','Solo los archivos JSON · .zip','PACIENTES')+offTile('btnDbExp','exp','Archivo clínico','PDF e imágenes por paciente · .zip','EXPFIS')+offTile('btnDbCensos','cen','Censos','Todos los censos · .zip','CENSOS')+offTile('btnDbAgenda','cen','Comité y Quirófano','Agenda completa · .zip','AGENDA')+offTile('btnDbStats','est','Estadísticas','Uso y censos, todos los meses · .zip','ESTADISTICAS')+(bakTec()?offTile('btnDbSis','sis','Usuarios y avisos','Permisos, comentarios, chats y pendientes · .zip','SISTEMA'):''):'';
  const full=canPerm('descargar_todo')?offTile('hjmFullDownload','all','Descargar todo','Todo lo anterior y las copias semanales · .zip',''):'';
  const backup=canPerm('descargar_bases')?'<div class="db-bak"><button type="button" class="st-btn st-sm" id="btnBakNow">Hacer copia en línea ahora</button><small>Incluye expedientes, archivo clínico, censos, Comité/Quirófano, estadísticas, usuarios y avisos en RespaldosJCF.</small></div><div class="db-baktn" id="bakTurnoTxt" role="status"></div>':'';
  return '<div class="st-card"><h3>Descargar bases completas</h3>'+search+(bases||full?'<div class="db-grid" style="margin-top:14px">'+bases+full+'</div>':'')+backup+''+'<div class="db-msg" id="dbMsg" role="status"></div></div>';
@@ -23328,11 +23328,16 @@ document.addEventListener("click",e=>{
     offSaveBlob("Censos_HJM_"+offStamp()+".zip",window.__zipStore(ok)); say(ok.length+" censos descargados",true);
   });
   if(t) offTileRun(t,async say=>{
-    say("Leyendo…"); await ensureFolder(); const l=await gcall("hjmList",FOLDER.id); const f=(Array.isArray(l)?l:[]).find(x=>x&&String(x.name||"").trim()==="_ESTADISTICAS_USO.json");
-    if(!f) throw new Error("aún no hay archivo de estadísticas");
-    let txt; try{ const r=await gcall("hjmReadFull",f.id); txt=r&&r.content; }catch(_){ txt=await gcall("hjmRead",f.id); }
-    if(typeof txt!=="string") throw new Error("no se pudo leer");
-    offSaveBlob("Estadisticas_HJM_"+offStamp()+".json",new Blob([txt],{type:"application/json"})); say("Estadísticas descargadas",true);
+    /* Principal (censos + actividad del mes en curso y el anterior) y un archivo por cada mes archivado (_ESTADISTICAS_USO_AAAAMM.json); las copias diarias ESTADISTICAS_DDMMAA.json no se bajan porque repiten lo mismo */
+    say("Leyendo…"); await ensureFolder(); const l=await gcall("hjmList",FOLDER.id), MAIN="_ESTADISTICAS_USO.json", nom=x=>String(x&&x.name||"").trim();
+    const L=(Array.isArray(l)?l:[]).filter(x=>nom(x)===MAIN||/^_ESTADISTICAS_USO_\d{6}\.json$/.test(nom(x))).sort((a,b)=>nom(a)===MAIN?-1:nom(b)===MAIN?1:nom(a).localeCompare(nom(b)));
+    if(!L.length||nom(L[0])!==MAIN) throw new Error("aún no hay archivo de estadísticas");
+    const out=[], fallo=[];
+    for(let i=0;i<L.length;i++){ say("Leyendo "+(i+1)+" de "+L.length+"…"); let txt=null; try{ const r=await gcall("hjmReadFull",L[i].id); txt=r&&r.content; }catch(_){ try{ txt=await gcall("hjmRead",L[i].id); }catch(_){} }
+      if(typeof txt==="string"&&txt.length>2) out.push({name:nom(L[i]),text:txt}); else if(!i) throw new Error("no se pudo leer"); else fallo.push(nom(L[i])); }
+    const m=out.length-1; if(fallo.length) out.push({name:"NO_SE_PUDIERON_LEER.txt",text:fallo.join("\r\n")});
+    offSaveBlob("Estadisticas_HJM_"+offStamp()+".zip",window.__zipStore(out));
+    say("Estadísticas descargadas"+(m?" · "+m+(m===1?" mes archivado":" meses archivados"):"")+(fallo.length?" · "+fallo.length+" no se pudieron leer (la lista va dentro del .zip): vuelve a intentarlo":""),!fallo.length);
   });
 });
 /* 15.13 · Panel › «Base de datos» (antes «Descargas»): lista de pacientes con buscador dinámico (al escribir «colon» aparece un multiselector con los tipos de cáncer: colon, colorrectal, recto…), filtros (notas, situación, clínica, adscrito, etapa, sexo, edad, fecha de ingreso), columnas a elegir, versión anónima para tesis, vista previa ordenable, imprimir y descargar en Excel o CSV.
