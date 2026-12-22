@@ -396,7 +396,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.72">
+<meta name="application-version" content="15.73">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3183,7 +3183,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.72 · Fecha de publicación: 21.12.26</div>
+  <div class="app-footer-version">Versión 15.73 · Fecha de publicación: 21.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -23048,8 +23048,10 @@ async function bakExpFis(key,say){ let r=null, c=0; say("Respaldo semanal: revis
   for(let n=0;n<40;n++){ for(let w=0;w<100&&ocup();w++) await new Promise(ok=>setTimeout(ok,3000)); try{ r=await G("hjmRespaldoExpFisico",key); }catch(_){ return null; } if(!r) return null; c+=r.copiados||0; if(!r.pendientes) break;
     say("Respaldo semanal: copiando Expediente físico… ("+c+" archivos)"); if(r.ocupado) await new Promise(ok=>setTimeout(ok,20000)); }
   BAKEXPPEND=!!(r&&r.pendientes); return r; }
+/* 15.73 · «Archivo clínico» de cada copia: el espejo del servidor anota qué semanas terminó (Codigo.gs 205; antes solo guardaba la última) */
+function bakExpSem(k){ const x=BAKINFO&&BAKINFO.EXPFIS; if(!x) return null; const s=x.semanas&&x.semanas[k]; if(s) return {n:s.n||0,t:s.t||0}; return x.semana&&x.semana===k?{n:x.n||0,t:x.tam||0}:null; }
 function bakExpLine(){ const x=BAKINFO&&BAKINFO.EXPFIS; if(!x) return ""; const f=x.fin?new Date(x.fin).toLocaleDateString("es-MX",{timeZone:"America/Mexico_City",day:"2-digit",month:"2-digit",year:"2-digit"}).replace(/\//g,"."):"";
-  return `<div class="st-msg">Expediente físico: ${x.n?x.n+" archivo"+(x.n===1?"":"s")+" respaldado"+(x.n===1?"":"s")+(x.tam?" ("+(x.tam>=1073741824?(x.tam/1073741824).toFixed(2)+" GB":(x.tam/1048576).toFixed(1)+" MB")+")":"")+(f?" · al día el "+f:""):"aún sin copia"} (RespaldosJCF › ExpedienteFisico; solo se copia lo nuevo y lo borrado se conserva).</div>`; }
+  return `<div class="st-msg">Archivo clínico (PDF e imágenes): ${x.n?x.n+" archivo"+(x.n===1?"":"s")+" respaldado"+(x.n===1?"":"s")+(x.tam?" ("+(x.tam>=1073741824?(x.tam/1073741824).toFixed(2)+" GB":(x.tam/1048576).toFixed(1)+" MB")+")":"")+(f?" · al día el "+f:""):"aún sin copia"} (RespaldosJCF › ExpedienteFisico; solo se copia lo nuevo y lo borrado se conserva).</div>`; }
 /* 15.57 · regla de Jaime (19.12.26): un solo equipo a la vez hace la copia semanal. Antes cada pestaña con permiso que veía la copia sin hacer leía TODOS los
    expedientes por su cuenta (2 conexiones por expediente) y solo al subir se daba cuenta de que otro ya la había guardado. Ahora el equipo pide un turno al
    servidor (Codigo.gs 200, hjmRespaldoTurno: Propiedades del script, sin urlfetch ni Drive): si otro lo tiene y sigue vivo (latido cada 2 min) espera; si ese
@@ -23085,11 +23087,13 @@ async function bakRun(force,say){
     if(ok&&!BAKEXPPEND) BAKHECHO=key; return ok;
   }finally{ if(lat) clearInterval(lat); BAKRUN=false; }
 }
+/* 15.73 · lo que faltaba en la copia semanal: usuarios y permisos, comentarios, chats, avisos y pendientes; lo arma el servidor en una sola llamada (sin urlfetch) */
+async function bakSistema(key,say){ try{ say("Respaldo semanal: guardando usuarios y avisos…"); return await window.hjmLongCall("hjmRespaldoSistema",key); }catch(_){ return null; } }
 async function bakRunCore(force,say){
   const release=holdTransfer(true); const key=bakKey(); say=say||(()=>{});
   try{
     await ensureFolder();
-    if(!force){ const inf=await bakInfo(); if(!inf) return false; const ok=k=>inf[k]&&inf[k].name===k+"_"+key+".zip"; if(ok("PACIENTES")&&ok("CENSOS")&&(ok("AGENDA")||!("AGENDA" in inf))){ if(inf.EXPFIS&&inf.EXPFIS.semana!==key) await bakExpFis(key,say); return true; } }
+    if(!force){ const inf=await bakInfo(); if(!inf) return false; const ok=k=>inf[k]&&inf[k].name===k+"_"+key+".zip"; if(ok("PACIENTES")&&ok("CENSOS")&&(ok("AGENDA")||!("AGENDA" in inf))){ if(inf.EXPFIS&&inf.EXPFIS.semana!==key) await bakExpFis(key,say); if("SISTEMA" in inf&&!(inf.SISTEMA&&inf.SISTEMA.name==="SISTEMA_"+key+".zip")) await bakSistema(key,say); return true; } }
     let r1,r2;
     say("Respaldo semanal: leyendo expedientes…");
     const pl=onlyJsonFiles(await G("hjmList",FOLDER.id));
@@ -23101,7 +23105,7 @@ async function bakRunCore(force,say){
     const cf=await bakReadAll(cl,async f=>{ const r=await G("hjmCensoRead",f.id); return r&&r.content; },(d,t)=>say("Respaldo semanal: censos "+d+" de "+t+"…"));
     if(cf.length){ say("Respaldo semanal: guardando censos…"); r2=await bakUpload("CENSOS_"+key+".zip",await bakZip(cf),force); }
     let af=[]; try{ say("Respaldo semanal: leyendo Comité y Quirófano…"); af=await bakReadAgenda(); if(af.length){ say("Respaldo semanal: guardando Comité y Quirófano…"); await bakUpload("AGENDA_"+key+".zip",await bakZip(af),force); } }catch(_){}
-    await bakExpFis(key,say);
+    await bakExpFis(key,say); await bakSistema(key,say);
     try{ let need=true; try{ need=dirty||!remoteCache||Date.now()-lastSync>60000; }catch(_){} if(need) await syncRemote(); const o=remoteCache||await loadRemote(); if(o){ const wire=Object.assign({},o,{app:"solicitudes-hjm",tipo:"hjm-stats",datos:{expediente:"_ESTADISTICAS",nombres:"Estadísticas de uso"}}); await G("hjmEstadisticasRespaldo","ESTADISTICAS_"+key+".json",JSON.stringify(wire),JSON.stringify({})); } }catch(_){}
     if(!(r1&&r1.existe)) await bakReviewAfter({pac:pf,cen:cf,est:remoteCache,ag:af},key,say);
     await bakInfo(); BAKERR="";
@@ -23141,7 +23145,7 @@ async function bakReadCurrent(say){ await ensureFolder(); const pl=onlyJsonFiles
 let BAKLIST=null, BAKREV=null, BAKVIEW=null;
 /* v8.21 · una copia = una fecha: PACIENTES_, CENSOS_ y ESTADISTICAS_ del mismo DDMMAA se revisan, ven y restauran juntos */
 const bakDKey=n=>{ const m=/_(\d{6})\.(zip|json)$/i.exec(String(n||"")); return m?m[1]:""; }, bakDLbl=k=>k.slice(0,2)+"."+k.slice(2,4)+"."+k.slice(4,6), bakDSort=k=>k.slice(4,6)+k.slice(2,4)+k.slice(0,2);
-function bakGroups(){ const g={}; (BAKLIST||[]).forEach(x=>{ const k=bakDKey(x.name), t=/^PACIENTES_/.test(x.name)?"pac":/^CENSOS_/.test(x.name)?"cen":/^AGENDA_/.test(x.name)?"ag":/^ESTADISTICAS_/.test(x.name)?"est":""; if(!k||!t) return; (g[k]=g[k]||{k})[t]=x; });
+function bakGroups(){ const g={}; (BAKLIST||[]).forEach(x=>{ const k=bakDKey(x.name), t=/^PACIENTES_/.test(x.name)?"pac":/^CENSOS_/.test(x.name)?"cen":/^AGENDA_/.test(x.name)?"ag":/^ESTADISTICAS_/.test(x.name)?"est":/^SISTEMA_/.test(x.name)?"sis":""; if(!k||!t) return; (g[k]=g[k]||{k})[t]=x; });
   return Object.values(g).filter(x=>x.pac||x.cen).sort((a,b)=>bakDSort(b.k).localeCompare(bakDSort(a.k))); }
 async function bakListLoad(){ try{ const l=await G("hjmRespaldoLista"); BAKLIST=Array.isArray(l)?l:[]; }catch(e){ BAKLIST=null; } try{ const r=await G("hjmRespaldoRevision"); BAKREV=r&&r.content?JSON.parse(r.content):null; }catch(_){ BAKREV=null; } }
 /* 15.62 · _CENSO_ACTUAL es el borrador del día (fecha, guardia y marcas): nunca lleva lista «pac», la lista sale de los expedientes; solo está dañado si no se puede leer o perdió su fecha.
@@ -23196,10 +23200,12 @@ function bakCardHTML(){
   const warn=n?`<div class="bk-warn"><b>⚠ Posible pérdida de archivos</b> entre la copia del ${esc(R.previo)} y la del ${esc(R.nuevo)} (revisado ${new Date(R.fecha).toLocaleString("es-MX",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).replace(/\//g,".").replace(",","")}).${bakDifTable(d,pendingTechnicalSession())}</div>`
     :(R?`<div class="st-msg">✓ Última revisión (copia del ${esc(R.previo)} → ${esc(R.nuevo)}): sin alertas pendientes.</div>`:"");
   const G0=bakGroups(), part=(x,t)=>x?`<span class="bk-pt" title="${esc(x.name)} · ${(x.size/1048576).toFixed(1)} MB">✓ ${t}</span>`:`<span class="bk-pt bk-no">— ${t}</span>`;
-  const tbl=BAKLIST===null?`<div class="st-msg">Cargando copias…</div>`:G0.length?`<div class="st-scroll"><table class="st-act"><thead><tr><th>Copia</th><th>Contiene</th><th></th></tr></thead><tbody>${G0.map(g=>`<tr><td class="nm">${bakDLbl(g.k)}</td><td>${part(g.pac,"Pacientes")} ${part(g.cen,"Censos")} ${part(g.ag,"Comité y Quirófano")} ${part(g.est,"Estadísticas")}</td><td style="white-space:nowrap"><button type="button" class="st-btn st-sm" data-bkv="${g.k}">Ver</button> <button type="button" class="st-btn st-sm" data-bkd="${g.k}" title="Descargar esta copia completa (un .zip)">Descargar</button>${adm?` <button type="button" class="st-btn st-sm" data-bkr="${g.k}">Restaurar</button>`:""}</td></tr>`).join("")}</tbody></table></div>`:`<div class="st-msg">Aún no hay copias semanales.</div>`;
+  const xp=k=>{ if(!BAKINFO) return ""; const e=bakExpSem(k); return part(e?{name:e.n+" archivo"+(e.n===1?"":"s"),size:e.t}:null,"Archivo clínico")+" "; };
+  const tbl=BAKLIST===null?`<div class="st-msg">Cargando copias…</div>`:G0.length?`<div class="st-scroll"><table class="st-act"><thead><tr><th>Copia</th><th>Contiene</th><th></th></tr></thead><tbody>${G0.map(g=>`<tr><td class="nm">${bakDLbl(g.k)}</td><td>${part(g.pac,"Pacientes")} ${xp(g.k)}${part(g.cen,"Censos")} ${part(g.ag,"Comité y Quirófano")} ${part(g.est,"Estadísticas")} ${part(g.sis,"Usuarios y avisos")}</td><td style="white-space:nowrap"><button type="button" class="st-btn st-sm" data-bkv="${g.k}">Ver</button> <button type="button" class="st-btn st-sm" data-bkd="${g.k}" title="Descargar esta copia completa con su archivo clínico (un .zip)">Descargar</button>${adm?` <button type="button" class="st-btn st-sm" data-bkr="${g.k}">Restaurar</button>`:""}</td></tr>`).join("")}</tbody></table></div>`:`<div class="st-msg">Aún no hay copias semanales.</div>`;
   const V=BAKVIEW, view=V?`<div class="bk-view"><b>Copia del ${esc(bakDLbl(V.k))} contra lo guardado hoy</b> ${V.msg?`<span class="st-sub">${esc(V.msg)}</span>`:""}${V.dif?(bakNLost(V.dif)?bakDifTable(V.dif):`<div class="st-msg">✓ Nada de esa copia se ha perdido: pacientes, censos y estadísticas siguen completos.</div>`):""}</div>`:"";
   return `<div class="st-card bk-card" id="bkCard"><h3>Copias de seguridad semanales</h3>${warn}${bakExpLine()}${tbl}${view}<div class="st-msg" id="bkMsg" aria-live="polite"></div></div>`;
 }
+function bakRedraw(host){ const c=host&&host.querySelector("#bkCard"); if(c&&!c.querySelector("button:disabled")){ c.outerHTML=bakCardHTML(); bakCardWire(host); } }
 async function bakCurrent(say){ const cur={pac:await bakReadCurrent(say),cen:await bakReadCens(say),est:null,ag:[]}; try{ cur.ag=await bakReadAgenda(); }catch(_){} try{ cur.est=remoteCache||await loadRemote(); }catch(_){} return cur; }
 function bakCardWire(host){
   const box=host.querySelector("#bkCard"); if(!box) return; const msg=t=>{ const m=host.querySelector("#bkMsg"); if(m) m.textContent=t||""; }, redraw=()=>{ const c=host.querySelector("#bkCard"); if(c){ c.outerHTML=bakCardHTML(); bakCardWire(host); } };
@@ -23218,10 +23224,12 @@ function bakCardWire(host){
     try{ const r=await bg(async()=>{ const old=await bakLoadSet(g,say), cur=await bakCurrent(say); return bakCompare(old,cur); }); BAKVIEW={k:g.k,dif:r}; }catch(e){ BAKVIEW={k:g.k,msg:"No se pudo comparar: "+friendly(e)}; } redraw(); });
   /* v10.73 · Descargar una copia semanal completa en un solo .zip (pacientes, censos, agenda y estadísticas) */
   box.querySelectorAll("[data-bkd]").forEach(b=>b.onclick=async()=>{ if(typeof accessRequire==="function"&&!accessRequire("descargar_bases")) return; const g=grp(b.dataset.bkd); if(!g) return; const lb=b.textContent; b.disabled=true;
-    try{ const files=[]; for(const [t,x] of [["pac",g.pac],["cen",g.cen],["ag",g.ag],["est",g.est]]){ if(!x) continue; b.textContent="Descargando "+(files.length+1)+"…"; msg("Descargando "+x.name+"…"); const u=await bg(()=>bakDownload(x.id,msg)); files.push({name:x.name,bytes:u}); }
+    try{ const files=[], raiz="Copia_HJM_"+g.k; let fx=0;
+      for(const x of [g.pac,g.cen,g.ag,g.est,bakTec()?g.sis:null]){ if(!x) continue; b.textContent="Descargando "+(files.length+1)+"…"; msg("Descargando "+x.name+"…"); const u=await bg(()=>bakDownload(x.id,msg)); files.push(bakEnt(x.name,u,x.modified)); }
       if(!files.length){ msg("Esa copia no tiene archivos."); return; }
-      const blob=window.__zipStore(files), a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="Copia_HJM_"+String(bakDLbl(g.k)).replace(/\D/g,"")+".zip"; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },4000);
-      msg("✓ Copia del "+bakDLbl(g.k)+" descargada ("+files.length+" archivo(s)).");
+      let nx=0, ex=""; if(bakExpSem(g.k)){ b.textContent="Archivo clínico…"; try{ const r=await bg(()=>expEntradas(g.k,"ARCHIVO_CLINICO/",msg)); files.push(...r.out); nx=r.n; fx=r.fallo.length; }catch(e){ ex="sin Archivo clínico: "+(typeof friendly==="function"?friendly(e):e.message); } }
+      offSaveBlob(raiz+".zip",hjmExportZip(files));
+      msg((ex||fx?"⚠ ":"✓ ")+"Copia del "+bakDLbl(g.k)+" descargada"+(nx?" con "+nx+" archivos de Archivo clínico":"")+(fx?" · "+fx+" no se pudieron leer (la lista va dentro del .zip)":"")+(ex?" · "+ex:"")+".");
     }catch(e){ msg("No se pudo descargar: "+(typeof friendly==="function"?friendly(e):e.message)); } finally{ b.disabled=false; b.textContent=lb; } });
   box.querySelectorAll("[data-bkr]").forEach(b=>b.onclick=async()=>{ if(!isAdmin()) return; if(!b.dataset.ok){ b.dataset.ok="1"; b.textContent="¿Seguro? toca otra vez"; b.classList.add("st-danger"); setTimeout(()=>{ if(b.isConnected){ delete b.dataset.ok; b.textContent="Restaurar"; b.classList.remove("st-danger"); } },6000); return; }
     const g=grp(b.dataset.bkr); if(!g) return; b.disabled=true;
@@ -23246,7 +23254,7 @@ async function bakAuto(){
 }
 wrap("applyGateUser",()=>{ [90000,180000,300000].forEach(t=>setTimeout(()=>{ try{ bakAuto(); }catch(_){} },t)); });
 setInterval(()=>{ try{ bakAuto(); }catch(_){} },120000);
-function bakStamp(x){ if(!x||!x.modified) return "Sin copia en línea todavía"; const d=new Date(x.modified); return "Última copia en línea: "+d.toLocaleDateString("es-MX",{timeZone:"America/Mexico_City",day:"2-digit",month:"2-digit",year:"2-digit"}).replace(/\//g,".")+" "+d.toLocaleTimeString("es-MX",{timeZone:"America/Mexico_City",hour:"2-digit",minute:"2-digit",hour12:false}); }
+function bakStamp(x){ const f=x&&(x.modified||x.fin); if(!f) return "Sin copia en línea todavía"; const d=new Date(f); return "Última copia en línea: "+d.toLocaleDateString("es-MX",{timeZone:"America/Mexico_City",day:"2-digit",month:"2-digit",year:"2-digit"}).replace(/\//g,".")+" "+d.toLocaleTimeString("es-MX",{timeZone:"America/Mexico_City",hour:"2-digit",minute:"2-digit",hour12:false}); }
 /* 15.57 · quién hizo o está haciendo la copia de esta semana (una lectura ligera al abrir; sin Drive ni urlfetch) */
 async function bakTurnoPaint(root){ const el=root&&root.querySelector("#bakTurnoTxt"); if(!el) return; let t=null; try{ t=await bakTurno("estado"); }catch(_){ t=null; }
   const yo="La hace el primer equipo con permiso que esté disponible después del corte del sábado (07:30); si se apaga a medias, otro la retoma a los 10 minutos.";
@@ -23261,18 +23269,36 @@ const OFF_IC={
   pac:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.2 3-4.8 6-4.8s5.4 1.6 6 4.8"/><circle cx="17.5" cy="9" r="2.4"/><path d="M16.5 14.4c2.6.1 4.1 1.4 4.5 3.8"/></svg>',
   cen:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
   est:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+  exp:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M8.5 17l2.5-3 2 2 1.5-1.5L16 17"/></svg>',
+  sis:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><path d="M8 9.5h8M8 13h5"/></svg>',
   dl:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10m0 0-4-4m4 4 4-4M5 19h14"/></svg>',
   upd:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></svg>'
 };
 function offTile(id,ic,title,sub,bk){ return `<button type="button" class="db-tile" id="${id}"><span class="db-ic">${OFF_IC[ic]}</span><span class="db-t"><b>${title}</b><small class="dl-s">${sub}</small>${bk?`<small class="dl-b" data-bak="${bk}">Consultando copia en línea…</small>`:""}</span><span class="db-go">${OFF_IC.dl}</span></button>`; }
 function offDbHTML(){
  const search='';   /* 15.13 · el buscador por diagnóstico pasó a la tabla de «Base de datos» */
- const bases=canPerm('descargar_bases')?offTile('btnDbDownload','pac','Pacientes','Todos los expedientes · .zip','PACIENTES')+offTile('btnDbCensos','cen','Censos','Todos los censos · .zip','CENSOS')+offTile('btnDbAgenda','cen','Comité y Quirófano','Agenda completa · .zip','AGENDA')+offTile('btnDbStats','est','Estadísticas','Archivo de uso · .json','ESTADISTICAS'):'';
- const full=canPerm('descargar_todo')?offTile('hjmFullDownload','all','Descargar todo','Carpeta completa y subcarpetas · .zip',''):'';
- const backup=canPerm('descargar_bases')?'<div class="db-bak"><button type="button" class="st-btn st-sm" id="btnBakNow">Hacer copia en línea ahora</button><small>Incluye expedientes, censos, Comité/Quirófano y estadísticas en RespaldosJCF.</small></div><div class="db-baktn" id="bakTurnoTxt" role="status"></div>':'';
+ const bases=canPerm('descargar_bases')?offTile('btnDbDownload','pac','Pacientes','Solo los archivos JSON · .zip','PACIENTES')+offTile('btnDbExp','exp','Archivo clínico','PDF e imágenes por paciente · .zip','EXPFIS')+offTile('btnDbCensos','cen','Censos','Todos los censos · .zip','CENSOS')+offTile('btnDbAgenda','cen','Comité y Quirófano','Agenda completa · .zip','AGENDA')+offTile('btnDbStats','est','Estadísticas','Archivo de uso · .json','ESTADISTICAS')+(bakTec()?offTile('btnDbSis','sis','Usuarios y avisos','Permisos, comentarios, chats y pendientes · .zip','SISTEMA'):''):'';
+ const full=canPerm('descargar_todo')?offTile('hjmFullDownload','all','Descargar todo','Todo lo anterior y las copias semanales · .zip',''):'';
+ const backup=canPerm('descargar_bases')?'<div class="db-bak"><button type="button" class="st-btn st-sm" id="btnBakNow">Hacer copia en línea ahora</button><small>Incluye expedientes, archivo clínico, censos, Comité/Quirófano, estadísticas, usuarios y avisos en RespaldosJCF.</small></div><div class="db-baktn" id="bakTurnoTxt" role="status"></div>':'';
  return '<div class="st-card"><h3>Descargar bases completas</h3>'+search+(bases||full?'<div class="db-grid" style="margin-top:14px">'+bases+full+'</div>':'')+backup+''+'<div class="db-msg" id="dbMsg" role="status"></div></div>';
 }
 function offSaveBlob(name,blob){ const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },4000); }
+/* 15.73 · regla de Jaime: «Pacientes» baja solo los JSON y «Archivo clínico» baja aparte los PDF e imágenes, en una carpeta por expediente. Con semana (DDMMAA) salen de esa copia. Un archivo por llamada, 4 a la vez; el servidor (Codigo.gs 205) los lee con DriveApp, sin urlfetch ni Gemini. */
+function bakTec(){ try{ return isTechAdminRecord(userRecord(sessionUserName())); }catch(_){ return false; } }
+function bakSrvErr(e){ return e&&(e.code==="accion"||/Acción no permitida/i.test(String(e.message)))?new Error("falta implementar Codigo.gs 205"):e; }
+const bakU8=b=>{ const n=atob(String(b||"")), u=new Uint8Array(n.length); for(let i=0;i<n.length;i++) u[i]=n.charCodeAt(i); return u; };
+const bakEnt=(path,u,modified)=>({path,blob:new Blob([u]),size:u.length,crc:(hjmExportCRC(u)^0xFFFFFFFF)>>>0,modified:modified||new Date().toISOString()});
+async function expEntradas(semana,pre,say){
+  let l=null; try{ l=await window.hjmLongCall("hjmRespaldoExpLista",semana||""); }catch(e){ throw bakSrvErr(e); }
+  const L=(l&&l.files)||[], out=[], fallo=[], vis=new Set(); let next=0,done=0;
+  const w=async()=>{ while(next<L.length){ const f=L[next++]; let r=null; for(let k=0;k<2&&!r;k++){ try{ r=await window.hjmLongCall("hjmRespaldoExpLeer",f.id); }catch(_){ r=null; } }
+    if(r&&typeof r.b64==="string"){ const u=bakU8(r.b64); let n=String(f.name||f.id).replace(/[\\\/:*?"<>|]+/g,"_"); const x=/\.(pdf|jpe?g|png|webp|heic|heif)$/i.exec(n); if(x) n=n.slice(0,-x[0].length); const ext=x?x[0]:r.ext?"."+r.ext:"", m=/^(JCF[^_]+)_/i.exec(n), dir=(pre||"")+(m?m[1]:"Sin expediente")+"/";
+      let p=dir+n+ext; for(let i=2;vis.has(p.toLowerCase());i++) p=dir+n+" ("+i+")"+ext; vis.add(p.toLowerCase()); out.push(bakEnt(p,u,f.modified)); }
+    else fallo.push(f.name||f.id);
+    done++; say&&say("Archivo clínico: "+done+" de "+L.length+"…"); } };
+  await Promise.all([w(),w(),w(),w()]); out.sort((a,b)=>a.path.localeCompare(b.path));
+  if(fallo.length) out.push(bakEnt((pre||"")+"NO_SE_PUDIERON_LEER.txt",new TextEncoder().encode(fallo.join("\r\n"))));
+  return {out,n:L.length-fallo.length,fallo}; }
 function offStamp(){ const d=new Date(),p=n=>String(n).padStart(2,"0"); return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate()); }
 async function offTileRun(btn,fn){
   if(!btn||btn.disabled||!accessRequire('descargar_bases')) return; const s=btn.querySelector(".dl-s"), orig=s?s.textContent:"", m=document.getElementById("dbMsg"); btn.disabled=true;
@@ -23283,6 +23309,11 @@ async function offTileRun(btn,fn){
 document.addEventListener("click",e=>{
   const ag=e.target.closest&&e.target.closest("#btnDbAgenda");
   if(ag){ offTileRun(ag,async say=>{ say("Leyendo Comité y Quirófano…"); const f=await bakReadAgenda(); if(!f.length) throw new Error("no se pudo leer la agenda"); offSaveBlob("Comite_Quirofano_HJM_"+offStamp()+".zip",window.__zipStore(f)); say("Comité y Quirófano descargados ("+f.map(x=>x.name).join(", ")+").",true); }); return; }
+  const xp=e.target.closest&&e.target.closest("#btnDbExp"), si=e.target.closest&&e.target.closest("#btnDbSis");
+  if(xp){ offTileRun(xp,async say=>{ say("Leyendo lista…"); const r=await expEntradas("","",say); if(!r.n&&!r.fallo.length){ say("Todavía no hay archivos en Archivo clínico.",true); return; } if(!r.n) throw new Error("no se pudo leer ningún archivo");
+    offSaveBlob("Archivo_clinico_HJM_"+offStamp()+".zip",hjmExportZip(r.out)); say(r.n+" archivos descargados"+(r.fallo.length?" · "+r.fallo.length+" no se pudieron leer (la lista va dentro del .zip)":""),!r.fallo.length); }); return; }
+  if(si){ if(bakTec()) offTileRun(si,async say=>{ say("Preparando…"); let r=null; try{ r=await window.hjmLongCall("hjmRespaldoSistemaBajar",""); }catch(e){ throw bakSrvErr(e); }
+    offSaveBlob("Usuarios_y_avisos_HJM_"+offStamp()+".zip",new Blob([bakU8(r.b64)],{type:"application/zip"})); const o=(r.omitidos||[]).length; say(r.n+" archivos descargados"+(o?" · "+o+" quedaron fuera por tamaño: "+r.omitidos.join(", "):""),!o); }); return; }
   const c=e.target.closest&&e.target.closest("#btnDbCensos"), t=e.target.closest&&e.target.closest("#btnDbStats");
   if(c) offTileRun(c,async say=>{
     say("Leyendo lista…"); await ensureFolder(); const l=await gcall("hjmCensoList"); const list=(Array.isArray(l)?l:[]).filter(x=>x&&/\.json$/i.test(x.name||""));
@@ -23478,7 +23509,7 @@ function bdColsHTML(){ const on=bdColsOn(), ia=canPerm("ver_dx_ia");
    <label class="bd-anon"><input type="checkbox" data-bd-anon${BD.anon?" checked":""}><span>Anónima: sin nombre, expediente ni fecha de nacimiento</span></label>
    <div class="bd-cl">${BD_COLS.filter(c=>!(c[5]==="dxia"&&!ia)).map(c=>`<label${c[5]==="pii"&&BD.anon?' class="off"':""}><input type="checkbox" data-bd-col="${c[0]}"${on.has(c[0])?" checked":""}${c[5]==="pii"&&BD.anon?" disabled":""}><span>${esc(c[1])}</span></label>`).join("")}</div>`; }
 function bdBasesHTML(){ if(!canPerm('descargar_bases')&&!canPerm('descargar_todo')) return "";
-  return `<div class="bd-lock"><span>${OFF_IC.dl}</span><div><b>Bases completas y copias de seguridad</b><small>Requiere permiso especial · todos los expedientes, censos, Comité/Quirófano y estadísticas</small></div></div>`+offDbHTML()+(canPerm('descargar_bases')?bakCardHTML():"")+hjmExportCard(); }
+  return `<div class="bd-lock"><span>${OFF_IC.dl}</span><div><b>Bases completas y copias de seguridad</b><small>Requiere permiso especial · todos los expedientes, archivo clínico, censos, Comité/Quirófano y estadísticas</small></div></div>`+offDbHTML()+(canPerm('descargar_bases')?bakCardHTML():"")+hjmExportCard(); }
 function renderIdx(host){
   if(!accessPanelTab("idx")) return;
   host.style.gridTemplateColumns="minmax(0,1fr)"; host.style.minWidth="0"; host.style.maxWidth="100%";   /* la tabla ancha se desplaza dentro de su recuadro, no ensancha el panel */
@@ -23499,9 +23530,9 @@ function renderIdx(host){
   if(!host.innerHTML.trim()) host.innerHTML='<section class="st-card"><p class="st-msg">Tu tipo de usuario no permite consultar ni descargar la base de datos de pacientes.</p></section>';
   if(can) bdWire(host);
   if(canPerm('descargar_bases')||canPerm('descargar_todo')){ hjmExportPaint(); }
-  if(canPerm('descargar_bases')){ bakCardWire(host); bakListLoad().then(async()=>{ try{ if((BAKREV&&BAKREV.dif&&BAKREV.dif.cen||[]).some(x=>x&&!x.resuelto&&x.tipo==="Censo perdido")) await cenList(); }catch(_){} const c=host.querySelector("#bkCard"); if(c){ c.outerHTML=bakCardHTML(); bakCardWire(host); } }); bakPaint(host); bakInfo().then(()=>bakPaint(host)); }
+  if(canPerm('descargar_bases')){ bakCardWire(host); bakListLoad().then(async()=>{ try{ if((BAKREV&&BAKREV.dif&&BAKREV.dif.cen||[]).some(x=>x&&!x.resuelto&&x.tipo==="Censo perdido")) await cenList(); }catch(_){} const c=host.querySelector("#bkCard"); if(c){ c.outerHTML=bakCardHTML(); bakCardWire(host); } }); bakPaint(host); bakInfo().then(()=>{ bakPaint(host); bakRedraw(host); }); }
   bakTurnoPaint(host);
-  { const nb=host.querySelector("#btnBakNow"); if(nb) nb.onclick=async()=>{ if(!canPerm('descargar_bases')||BAKRUN) return; nb.disabled=true; const m=host.querySelector("#dbMsg"); const ok=await bg(()=>bakRun(true,t=>{ if(m){ m.textContent=t||""; m.style.color=""; } })); if(m){ m.textContent=ok?"Copia en línea guardada.":(BAKERR||"No se pudo hacer la copia."); m.style.color=ok?"#2E8B57":""; } bakPaint(host); nb.disabled=false; }; }
+  { const nb=host.querySelector("#btnBakNow"); if(nb) nb.onclick=async()=>{ if(!canPerm('descargar_bases')||BAKRUN) return; nb.disabled=true; const m=host.querySelector("#dbMsg"); const ok=await bg(()=>bakRun(true,t=>{ if(m){ m.textContent=t||""; m.style.color=""; } })); if(m){ m.textContent=ok?"Copia en línea guardada.":(BAKERR||"No se pudo hacer la copia."); m.style.color=ok?"#2E8B57":""; } bakPaint(host); nb.disabled=false; try{ await bakListLoad(); bakRedraw(host); }catch(_){} bakTurnoPaint(host); }; }
 }
 function bdSay(t,ok){ const m=document.getElementById("bdMsg"); if(m){ m.textContent=t||""; m.classList.toggle("ok",!!ok); } }
 function bdChips(){ const el=document.getElementById("bdChips"); if(!el) return;
@@ -25887,7 +25918,7 @@ try{(()=>{
 /* hjm411-full-export */
 /* ZIP íntegro: datos binarios, subcarpetas, carpetas vacías y ZIP64 cuando corresponde. */
 const HJM_FULL_EXPORT={busy:false,cancel:false,message:'',files:0,folders:0};
-function hjmExportCard(){return canPerm('descargar_todo')?'<section class="st-card full-export-card"><p>Descargar todo conserva la estructura completa de Pacientes HJM, usuarios, estadísticas, censos, pendientes y respaldos. Requiere el acceso de Técnico.</p><div class="full-export-actions"><button type="button" class="st-btn" id="hjmFullCancel" hidden>Cancelar descarga</button></div><div id="hjmFullStatus" class="st-msg" role="status"></div></section>':'';}
+function hjmExportCard(){return canPerm('descargar_todo')?'<section class="st-card full-export-card"><p>Descargar todo conserva la estructura completa: expedientes, archivo clínico (PDF e imágenes), usuarios, estadísticas, censos, pendientes y copias semanales. Requiere el acceso de Técnico.</p><div class="full-export-actions"><button type="button" class="st-btn" id="hjmFullCancel" hidden>Cancelar descarga</button></div><div id="hjmFullStatus" class="st-msg" role="status"></div></section>':'';}
 function hjmExportPaint(){const s=HJM_FULL_EXPORT,b=document.getElementById('hjmFullDownload'),c=document.getElementById('hjmFullCancel'),m=document.getElementById('hjmFullStatus');if(b)b.disabled=s.busy;if(c)c.hidden=!s.busy;if(m)m.textContent=s.message;}
 const HJM_EXPORT_CRC=Array.from({length:256},(_,n)=>{let c=n;for(let i=0;i<8;i++)c=c&1?0xEDB88320^(c>>>1):c>>>1;return c>>>0;});
 function hjmExportCRC(bytes,initial=0xFFFFFFFF){let c=initial;for(const v of bytes)c=HJM_EXPORT_CRC[(c^v)&255]^(c>>>8);return c>>>0;}
@@ -25914,16 +25945,22 @@ async function hjmExportAll(){
  const request=async(fn,...args)=>{check();let err;for(let i=0;i<2;i++){try{const v=await gcall(fn,...args);check();return v;}catch(e){err=e;if(e.cancelled||/cambió|no permitida|no existe|not found/i.test(e.message||''))break;}}throw err;};
  const clean=n=>String(n||'Sin nombre').replace(/[\\/\0]/g,'_').replace(/^\.+$/,'_'),all=[],seen=new Set(),paths=new Set();
  const unique=(parent,name,folder)=>{const base=parent+clean(name);let path=base,n=1;while(paths.has(path+(folder?'/':'')))path=base+' ('+(++n)+')';paths.add(path+(folder?'/':''));return path+(folder?'/':'');};
+ const bajar=async(item,folder,esperado)=>{
+  const chunks=[];let offset=0,total=null,crc=0xFFFFFFFF,actualName=item.name,mod=esperado;
+  do{const part=await request('hjmExportLeer',item.id,offset,mod);if(part.offset!==offset||!Number.isSafeInteger(part.total)||part.total<0||(total!==null&&part.total!==total))throw Error('Respuesta incompleta al leer '+item.name);total=part.total;mod=part.modified||mod;actualName=part.name||actualName;const bytes=Uint8Array.from(atob(part.base64),c=>c.charCodeAt(0));if(part.next!==offset+bytes.length||part.next>total||(!part.done&&!bytes.length))throw Error('Un archivo llegó incompleto: '+item.name);chunks.push(bytes);crc=hjmExportCRC(bytes,crc);offset=part.next;s.message='Descargando '+item.name+' · '+s.files+' archivos completos · '+s.folders+' carpetas';hjmExportPaint();if(part.done){if(offset!==total)throw Error('Tamaño incorrecto: '+item.name);break;}}while(true);
+  all.push({path:unique(folder.path,actualName,false),blob:new Blob(chunks),size:total,crc:(crc^0xFFFFFFFF)>>>0,modified:mod||item.modified});s.files++;
+ };
  try{
   const start=await request('hjmExportInicio');if(!start?.root?.id)throw Error('El servidor no devolvió la carpeta principal. Actualiza Codigo.gs a v19.');
   const root=unique('',start.root.name,true),queue=[{id:start.root.id,path:root}];for(const f of start.extra||[])queue.push({id:f.id,path:unique(root,f.name,true)});
   while(queue.length){check();const folder=queue.shift();if(seen.has(folder.id))continue;seen.add(folder.id);s.folders++;all.push({path:folder.path,folder:true,size:0,crc:0});let cursor='';
    do{const page=await request('hjmExportLista',folder.id,cursor);if(!Array.isArray(page?.entries))throw Error('No se pudo leer íntegramente una carpeta.');
-    for(const item of page.entries){check();if(item.kind==='folder'){queue.push({id:item.id,path:unique(folder.path,item.name,true)});continue;}
-     const chunks=[];let offset=0,total=null,crc=0xFFFFFFFF,actualName=item.name;
-     do{const part=await request('hjmExportLeer',item.id,offset,item.modified);if(part.offset!==offset||!Number.isSafeInteger(part.total)||part.total<0||(total!==null&&part.total!==total))throw Error('Respuesta incompleta al leer '+item.name);total=part.total;actualName=part.name||actualName;const bytes=Uint8Array.from(atob(part.base64),c=>c.charCodeAt(0));if(part.next!==offset+bytes.length||part.next>total||(!part.done&&!bytes.length))throw Error('Un archivo llegó incompleto: '+item.name);chunks.push(bytes);crc=hjmExportCRC(bytes,crc);offset=part.next;s.message='Descargando '+item.name+' · '+s.files+' archivos completos · '+s.folders+' carpetas';hjmExportPaint();if(part.done){if(offset!==total)throw Error('Tamaño incorrecto: '+item.name);break;}}while(true);
-     const path=unique(folder.path,actualName,false);all.push({path,blob:new Blob(chunks),size:total,crc:(crc^0xFFFFFFFF)>>>0,modified:item.modified});s.files++;
+    const lote=[];for(const item of page.entries){check();if(item.kind==='folder'){queue.push({id:item.id,path:unique(folder.path,item.name,true)});continue;}
+     lote.push(item);
     }
+    /* 15.73 · 4 archivos a la vez (antes de uno en uno) y, si alguien guarda un archivo a media descarga, se vuelve a leer ese archivo en lugar de cancelar todo */
+    let ix=0,alto=null;const trabaja=async()=>{while(ix<lote.length&&!alto){const item=lote[ix++];try{for(let k=0;;k++){try{await bajar(item,folder,k?'':item.modified);break;}catch(e){if(e.cancelled||k>=3||!/cambió|Respuesta incompleta|Tamaño incorrecto|llegó incompleto/i.test(e.message||''))throw e;}}}catch(e){alto=alto||e;}}};
+    await Promise.all([trabaja(),trabaja(),trabaja(),trabaja()]);if(alto)throw alto;
     cursor=page.next||'';
    }while(cursor);
   }
