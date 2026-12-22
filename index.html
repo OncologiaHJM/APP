@@ -397,7 +397,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.86">
+<meta name="application-version" content="15.87">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3184,7 +3184,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.86 · Fecha de publicación: 22.12.26</div>
+  <div class="app-footer-version">Versión 15.87 · Fecha de publicación: 22.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -19814,13 +19814,13 @@ try{(function(){
         else if(dp.st==="err") h+='<div class="pv-dup ld">No se pudo revisar si ya está en su expediente.</div>'; }
       return h+'</div></section>'; }
     const clave=x=>x&&x.exp?"E"+String(x.exp).replace(/\D/g,""):x&&x.nom?"N"+String(x.nom).normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/[^A-Z]+/g," ").trim():"";
-    function fila(i){ const a=A[i], p=P[i], dc=a.dice||{}, en=ids(), prev=i>0&&A[i-1].v?A[i-1].v:"";
-      const cand=[]; (a.cand||[]).forEach(c=>{ if(!cand.some(x=>x.id===c.id)) cand.push(Object.assign({por:"parecido"},c)); }); en.forEach(id=>{ if(!cand.some(x=>x.id===id)) cand.push(Object.assign({por:"en este archivo"},pac(id))); });
+    function fila(i){ const a=A[i], p=P[i], dc=a.dice||{}, prev=i>0&&A[i-1].v?A[i-1].v:"";
+      const cand=[]; (a.cand||[]).forEach(c=>{ if(!cand.some(x=>x.id===c.id)) cand.push(Object.assign({por:"parecido"},c)); }); if(a.v0&&!cand.some(x=>x.id===a.v0)) cand.push(Object.assign({por:"lo leyó la app"},pac(a.v0)));   /* 15.87 · ya no se sugieren los demás pacientes del archivo */
       let h='<div class="pv-u" data-u="'+i+'">'+thumb(i)+'<div class="pv-m"><div class="pgr-s '+E(a.est||'duda')+'">'+E(a.txt||'')+'</div>';
       if(cand.length) h+='<div class="pv-cands"><small>¿Es de alguno de estos?</small>'+cand.slice(0,5).map(c=>'<button type="button" class="pv-cand" data-asg="'+i+'" data-pid="'+E(c.id)+'"><b>'+E(c.nom)+'</b><small>'+E([c.exp?"Exp. "+c.exp:"",c.por].filter(Boolean).join(" · "))+'</small></button>').join("")+'</div>';
       h+='<div class="pv-qw"><input type="search" data-q="'+i+'" placeholder="Buscar por nombre o expediente" autocomplete="off" aria-label="Buscar paciente para la hoja '+p.n+'"><div class="pv-ql" data-ql="'+i+'"></div></div>';
       h+='<div class="pv-acts">'+(o.nuevo?'<button type="button" class="pv-lk pv-new" data-nuevo="'+i+'">+ Crear paciente nuevo'+(dc.exp&&dc.exp.length>=6?' con Exp. '+E(dc.exp):'')+'</button>':'')
-        +(prev?'<button type="button" class="pv-lk" data-asg="'+i+'" data-pid="'+E(prev)+'">Va con la hoja '+P[i-1].n+' ('+E(String(pac(prev).nom||"").split(" ")[0])+')</button>':'')+'<span>Mientras tanto no se sube</span></div>';
+        +(prev&&!dc.nom&&!dc.exp?'<button type="button" class="pv-lk" data-asg="'+i+'" data-pid="'+E(prev)+'">Va con la hoja '+P[i-1].n+' ('+E(String(pac(prev).nom||"").split(" ")[0])+')</button>':'')+'<span>Mientras tanto no se sube</span></div>';
       return h+'</div></div>'; }
     d.innerHTML='<div class="pgr-h"><div><b>'+E(o.titulo||'Revisa las hojas')+'</b><small>'+E(o.sub||'')+'</small></div><button type="button" class="pgr-x" data-k="no" aria-label="Cerrar">×</button></div>'
       +'<div class="pgr-tools"></div><div class="pv-body"></div>'
@@ -29106,6 +29106,9 @@ try{(function(){
   const ests=()=>vivos().filter(o=>o.it), sinDest=()=>ests().filter(o=>!o.it.dest&&o.it.st==='ok'&&o.it.sel);
   const nomDoc=o=>{ const r=o.r||{}, a=r.archivo&&r.archivo.n||r.titulo||''; return o.nombre||(/^tmp-/.test(a)?'':a); };
   function esEstudio(tx,o){ return !!(U()&&!U().esNota(tx)&&U().tipo(tx,o)); }
+  /* 15.87 · un reporte de patología (o varios en el mismo PDF) llega del servidor partido en 2 o más «notas» sin tipo; el servidor solo manda la muestra cuando es una. Se junta el inicio de todas y, si parece estudio, la tarjeta pregunta Resumen o Archivo clínico. Sin llamadas extra */
+  const sinTipo=r=>{ const n=r&&r.notas||[]; return n.length>0&&!(r.indicaciones||[]).length&&n.every(x=>!x.tipo&&!x.alta)&&/pdf|image/.test(String(r.archivo&&r.archivo.m||'')); };
+  function mstEst(r){ if(r&&r.muestra) return r.muestra; if(!sinTipo(r)) return ''; const t=r.notas.map(n=>String(n.inicio||'')).join('\n'); return /ANATOMIA PATOLOGICA|DESCRIPCION M[AI]CROSCOPICA|INMUNOHISTOQUIMICA|HISTOPATOLOGIC|CITOPATOLOGIC|LAMINILLA/.test(fL(t))||U()&&!/^(?:|Reporte de patología)$/.test(U().tipo(t,{nombre:''}))?t:''; }
   function haceEst(o){ if(!U()||!estPuede()) return false; o.fm=null; const p=estPer(), it=o.it=U().nuevo(o.file?{fs:[o.file],hs:o.hs||[],name:o.nombre||o.file.name||'Archivo'}:{v:o.link,name:nomDoc(o)||'Documento de Drive',st:'ok'});
     it.dest=p.res&&p.arch?'':p.arch?'arch':'res'; it.el=o.el; it.pid=pidDe(); it.hnos=()=>ests().map(x=>x.it); it.tras=()=>estPie(o); o.st='est'; o.ajeno=false; if(it.v&&it.dest) it.st='cola'; U().pinta(it); marco(); sigue(); return true; }
   function estPie(o){ const it=o.it, p=estPer(); if(!it||it.st==='run'||it.st==='cola') return; const d=document.createElement('div'); d.className='id-dq'; d.setAttribute('role','radiogroup'); d.setAttribute('aria-label','Dónde guardarlo'); d.innerHTML='<span>'+(it.dest?'Se guarda en:':'No parece una nota. ¿Dónde lo guardo?')+'</span>'+estBot(p,it.dest)+'<button type="button" class="dq-n" data-k="nota">Es una nota</button>'; o.el.appendChild(d); }
@@ -29369,7 +29372,7 @@ try{(function(){
     let h='<div class="pl-h"><span class="pl-ic">'+IC_HOJA+'</span><div class="pl-n" title="'+E(nom)+'"><b>'+E(nom)+'</b><small>'+E(sub)+'</small></div><span class="pl-st"></span>'+(o.texto!=null?'<button type="button" class="pl-b" data-k="tx">Ver texto</button>':'')+'<button type="button" class="pl-x" data-k="x" aria-label="Quitar de la lista">×</button></div>';
     if(o.texto!=null) h+='<textarea data-tx hidden spellcheck="false" aria-label="Texto leído de '+E(o.nombre)+'"></textarea><div class="pl-av" data-rl hidden><span>Cambiaste el texto.</span><button type="button" class="pl-b" data-k="re">Volver a leer</button></div>';
     if(o.st==='err') h+='<div class="pl-av bad"><span>'+E(String(o.err||'').replace(/\.$/,''))+'.</span>'+(o.vacio&&estPuede()?'<button type="button" class="pl-b" data-k="est">Guardar como estudio</button>':'')+'<button type="button" class="pl-b" data-k="re">Reintentar</button></div>';
-    if(ok&&!o.ajeno&&nt.length===1&&!ind.length&&!nt[0].tipo&&estPuede()&&(o.file||rr.archivo&&/pdf|image/.test(rr.archivo.m))) h+='<div class="pl-av"><span>No se reconoció el tipo de nota.</span><button type="button" class="pl-b" data-k="est">No es una nota</button></div>';
+    if(ok&&!o.ajeno&&estPuede()&&(nt.length===1&&!ind.length&&!nt[0].tipo&&o.file||sinTipo(rr))) h+='<div class="pl-av"><span>No se reconoció el tipo de nota.</span><button type="button" class="pl-b" data-k="est">No es una nota</button></div>';
     if(ok&&o.avF) h+='<div class="pl-av"><span>'+E(o.avF)+'</span></div>';
     if(ok&&(o.fm||o.sol)) h+='<div class="fm-list">'+(o.fm||[]).map(fmH).join('')+solH(o.sol)+'</div>'+fmPie(o);
     if(ok&&(!o.fm||o.r&&nt.length+ind.length)){ const av=[], exc=[];
@@ -29397,7 +29400,7 @@ try{(function(){
           o.r=r; o.st='ok'; fmDeR(o); { const vv=()=>vale()&&!c.quitado, nn=r.notas||[]; /* 15.81 · el servidor pudo partir el formato en varias notas sin tipo: si el archivo es PDF y trae señas del formato, se lee aquí por posición */
             const pd=/pdf/.test(String(r.archivo&&r.archivo.m||'')), mk=nn.some(n=>MK_FM.test(fL(n.inicio)))||MK_FM.test(fL(r.muestra));
             if(!o.fm&&!o.noest&&!o.file&&mk&&(pd||nn.length===1&&!(r.indicaciones||[]).length)){ o.st='run'; if(await fmLink(o,vv)){ marco(); continue; } o.st='ok'; if(pd) fmSinPdf(o); } }
-          if(!o.quitado&&!o.noest&&!o.fm&&r.muestra&&esEstudio(r.muestra,{nombre:nomDoc(o)})&&haceEst(o)){ marco(); continue; } if(!S.r){ S.r=r; S.link=o.link; } }
+          if(!o.quitado&&!o.noest&&!o.fm&&mstEst(r)&&esEstudio(mstEst(r),{nombre:nomDoc(o)})&&haceEst(o)){ marco(); continue; } if(!S.r){ S.r=r; S.link=o.link; } }
         catch(e){ if(!vale()) return; if(!o.quitado&&/^(?:vacio|multi|ajeno)$/.test(String(e&&e.code||''))&&await fmLink(o,()=>vale()&&!c.quitado)){ marco(); continue; } if(!vale()) return; o.st='err'; o.err=String(e&&e.message||e); o.vacio=!!(e&&e.code==='vacio')&&!/docs\.google\.com/.test(o.link); if(o.vacio&&!o.quitado&&!o.noest&&o.file&&haceEst(o)){ marco(); continue; } }
         if(!o.quitado) tarjeta(o); marco(); } }
     catch(e){ if(!vale()) return; const m=String(e&&e.message||e); vivos().forEach(o=>{ if(o.st==='cola'||o.st==='run'){ o.st='err'; o.err=m; tarjeta(o); } }); }
@@ -30598,7 +30601,7 @@ try{(function(){
       if(gFuerte(top)&&(!r[1]||r[1].sc<=top.sc-15)){ pacs.set(top.f.id,top.f); return {v:top.f.id,est:'ok',txt:'Es de '+gNom(top.f)+' · '+gPor(top),fuerte:1,dice:d}; }
       { const m=MEM[gMemK(d)], fm=m&&gPacs().find(f=>f.id===m.id); if(fm){ pacs.set(fm.id,fm); return {v:fm.id,est:'ok',txt:'Es de '+gNom(fm)+' · lo elegiste antes para «'+(d.nom||'Exp. '+d.exp)+'»',fuerte:1,dice:d}; } }   /* 15.44 */
       if(r.length){ r.slice(0,3).forEach(x=>pacs.set(x.f.id,x.f)); return {v:'',est:'duda',txt:'Puede ser de '+r.slice(0,2).map(x=>gNom(x.f)).join(' o ')+': elige',ajeno:1,dice:d,cand:r.slice(0,3).map(x=>Object.assign(cc(x.f),{por:gPor(x)}))}; }
-      if(d.nom||d.exp){ const cd=d.nom?gBuscaPac(d.nom,3).map(x=>Object.assign(cc(x.f),{por:'nombre parecido'})):[];
+      if(d.nom||d.exp){ const cd=(r.otroExp||[]).map(x=>Object.assign(cc(x.f),{por:'mismo nombre, otro expediente'}));
         return {v:'',est:'otro',txt:'Dice: '+[d.nom,d.exp?'Exp. '+d.exp:''].filter(Boolean).join(' · ')+' · no está registrado en la app',ajeno:1,dice:d,cand:cd}; }
       return {v:'',est:'duda',txt:'Sin nombre ni expediente · ¿sigue a la hoja anterior?',nada:1,dice:d}; });
     const ids=new Set(A.filter(a=>a.fuerte).map(a=>a.v));
@@ -30644,7 +30647,7 @@ try{(function(){
     finally{ PL.sub=false; gCard(null); }
     vs.forEach(it=>{ PL.it=PL.it.filter(y=>y!==it); it.el.remove(); }); plMarco();
     if(mal){ plMsg('Lo que sigue en la lista no se subió; lo demás ya va en camino.'); return; }
-    UI().listo(a,ok===1?'Listo, 1 documento va en camino':'Listo, '+ok+' documentos van en camino',()=>!PL.it.some(y=>y.st==='cola'||y.st==='run'||y.kind==='varios'&&y.sel)); }
+    UI().listo(a,ok===1?'Listo, 1 documento va en camino':'Listo, '+ok+' documentos van en camino',()=>!PL.it.some(y=>y.st==='cola'||y.st==='run'||y.kind==='varios'&&y.sel)&&!plSin().length); }
   /* 15.30 · regla de Jaime: la carga a varios pacientes no se pierde. La cola (con las hojas ya armadas) se guarda en este equipo (IndexedDB, sin servidor);
      si la ventana se cierra sin subir ni omitir, o la página se recarga, queda «en pausa» y se puede continuar desde el paciente donde quedó. */
   const CQ=(()=>{ let p=null; const open=()=>p||(p=new Promise((ok,ko)=>{ try{ const r=indexedDB.open('hjm-cola-arch',1); r.onupgradeneeded=()=>r.result.createObjectStore('k'); r.onsuccess=()=>ok(r.result); r.onerror=()=>ko(r.error); }catch(e){ ko(e); } }));
@@ -30761,8 +30764,8 @@ try{(function(){
     if(!it.pid){ const ids=new Map(), otros=[]; let lis=false;
       tx.forEach(t=>{ const r=gIdentifica(t); if(gLista(t,r)){ lis=true; return; } const m=r[0]; if(gFuerte(m)&&(!r[1]||r[1].sc<=m.sc-15)){ ids.set(m.f.id,m); return; } const d=gDice(t); if((d.nom||d.exp)&&!otros.some(b=>gMismo(d,b))) otros.push(d); });
       if(!it.part&&pg.length>1&&(ids.size>=2||(ids.size&&otros.length)||otros.length>=2||lis)){ if(!it.solo){ try{ if(await plParte(it,L,vivo)) return; }catch(_){ if(!vivo()) return; } } it.kind='varios'; return; }
-      const r=gIdentHojas(tx), m=r[0]; it.cand=r.slice(0,3).concat(r.otroExp||[]).map(x=>x.f); it.docExp=r.docExp||'';
-      if(it.sinTx){ it.sel=false; it.av.push('No se leyó texto en esta hoja: no se sube a menos que la marques.'); }
+      const r=gIdentHojas(tx), m=r[0]; it.cand=r.slice(0,3).map(x=>x.f); it.otro=(r.otroExp||[]).map(x=>x.f); it.docExp=r.docExp||'';
+      if(it.sinTx){ it.sel=false; it.av.push('No se leyó texto en esta hoja: no se sube a menos que elijas al paciente.'); }
       if(lis){ if(it.part) it.sel=false; it.av.push('Es una lista de varios pacientes: revisa antes de elegir a uno.'); }
       else if(gFuerte(m)&&(!r[1]||r[1].sc<=m.sc-15)){ it.pid=m.f.id; it.por=gPor(m); }
       else { const mem=gMem()[gMemK(it.dice)], fm=mem&&plF(mem.id); if(fm){ it.pid=fm.id; it.por='lo elegiste antes'; } } }
@@ -30821,6 +30824,8 @@ try{(function(){
     if(!d&&it.kind==='file'){ const FX=window.__hjmFirma, LL=it.solo?it.hnos():PL.it, y=LL.slice(0,LL.indexOf(it)).find(x=>x.kind==='file'&&x.st==='ok'&&x.pid===it.pid&&((x.hs||[]).some(h=>(it.hs||[]).includes(h))||(FX&&FX.dist&&(it.fx||[]).some(a=>(x.fx||[]).some(b=>FX.dist(a,b)<=5))))); if(y) d={how:'lista',txt:y.name}; }
     if(d) d.k=d.how+'|'+d.txt; it.dup=d; if((d&&d.k)!==antes){ it.rep=''; if(d) it.sel=false; else if(antes) it.sel=true; } }
   /* ---- pintado: cada renglón se pinta solo ---- */
+  /* 15.87 · regla de Jaime: sin paciente no se sube. La fila queda sin palomita, fuera de «Subir N», hasta elegirlo o crearlo */
+  const plSP=it=>it.st==='ok'&&!it.solo&&!it.pid&&it.kind!=='varios', plNR=it=>{ const d=it.dice||{}; return !(it.cand||[]).length&&!!(it.docExp||(d.nom&&!d.exp)); };
   function plFalta(it){ if(it.st!=='ok') return ''; if(plGl(it)){ if(!it.pid) return 'elige al paciente'; if(!plGlN(it)) return 'escribe el nombre del link'; if(!plDoc(it)) return ''; } if(it.solo&&it.dest!=='arch') return it.dest?'':'elige dónde guardarlo'; if(!it.pid&&it.kind!=='varios') return 'elige al paciente'; if(it.kind==='notas') return it.host&&N().falta(it.host)?'completa la fecha y el tipo de las notas marcadas':''; if(it.kind==='varios'||(S.dest==='res'&&it.kind==='file')) return '';
     if(!it.cod) return 'falta la etiqueta'; if(it.cod==='OTRO'&&!String(it.nota||'').trim()) return 'falta decir qué es'; if(!plFecha(it.fecha)) return it.fecha?'revisa la fecha':'falta la fecha'; return ''; }
   function plEst(it){ if(it.st==='cola') return ['wait','En espera']; if(it.st==='run') return ['run',it.paso||'Leyendo…']; if(it.st==='err') return ['bad',it.ajeno?'No se agrega':'No se pudo leer']; if(it.st==='sub') return ['run','Preparando…'];
@@ -30828,13 +30833,14 @@ try{(function(){
     if(plGl(it)&&!plDoc(it)){ const f=plFalta(it); return f?['duda',f.charAt(0).toUpperCase()+f.slice(1)]:['ok','Solo el link']; }
     if(it.kind==='notas'){ if(it.host&&!N().cuenta(it.host)) return N().sinFecha(it.host)?['duda','Completa la fecha']:['off','Nada marcado']; }
     else if(!it.sel) return ['off',plAjN(it)?'Otro paciente':it.dup?'Ya está · no se sube':'No se sube'];
+    if(plSP(it)&&plNR(it)) return ['duda','No está registrado'];
     const f=plFalta(it); return f?['duda',f.charAt(0).toUpperCase()+f.slice(1)]:['ok',it.rep?'Reemplaza al anterior':'Listo']; }
-  function plPinta(it){ const el=it.el; if(!el||it.fuera) return; if(plAjN(it)) it.sel=false; const e=plEst(it), ae=document.activeElement, fk=el.contains(ae)&&ae.dataset?ae.dataset.k:''; el.className='pl-it pl-'+e[0]; if(it.kind==='notas'&&it.host&&el.contains(it.host)){ plPill(it); return; }
+  function plPinta(it){ const el=it.el; if(!el||it.fuera) return; if(plAjN(it)) it.sel=false; const e=plEst(it), ae=document.activeElement, fk=el.contains(ae)&&ae.dataset?ae.dataset.k:''; el.className='pl-it pl-'+e[0]+(plSP(it)?' pl-sp':''); if(it.kind==='notas'&&it.host&&el.contains(it.host)){ plPill(it); return; }
     const f=it.pid&&plF(it.pid), arch=(it.solo?it.dest:S.dest)==='arch', lk=it.kind==='lk', fijo=it.solo||!!plPid(), ok=it.st==='ok'||it.st==='sub', nts=it.kind==='notas', tam=it.fs?it.fs.reduce((s,x)=>s+x.size,0):0;
     const tit=nts?'Notas médicas e indicaciones':lk?'Link · '+it.name:ok&&(arch||it.solo)&&it.kind==='file'&&it.cod&&it.cod!=='OTRO'?plTag(it.cod):it.name;
     const sub=[nts?[it.nn?it.nn+(it.nn===1?' nota':' notas'):'',it.ni?it.ni+(it.ni===1?' hoja de indicaciones':' hojas de indicaciones'):''].filter(Boolean).join(' y '):'',tit!==it.name&&!lk?it.name:'',lk||!it.fs&&!nts&&!it.solo?it.v||'':'',it.npg>1?it.npg+' hojas':'',tam&&!nts?(tam>=1048576?(tam/1048576).toFixed(1)+' MB':Math.max(1,Math.round(tam/1024))+' KB'):''].filter(Boolean).join(' · ');
     const mi=!!(it.fs&&it.fs.length===1); el.toggleAttribute('data-mi',mi);
-    let h=(mi?'<button type="button" class="pl-mi" data-k="ver" title="Ver el documento" aria-label="Ver '+E(tit)+'"><img alt=""'+(it.mini?' src="'+it.mini+'"':' hidden')+'><span>Ver</span></button>':'')+'<div class="pl-h">'+(nts?'<span class="pl-ic">'+IC_NOTA+'</span>':'<input type="checkbox" data-k="sel" aria-label="Subir '+E(tit)+'"'+(it.sel&&ok?' checked':'')+(ok?'':' disabled')+'>')+'<div class="pl-n"><b>'+E(tit)+'</b><small title="'+E(sub)+'">'+E(sub)+'</small></div><span class="pl-st">'+E(e[1])+'</span>'+'<button type="button" class="pl-x" data-k="x" aria-label="Quitar de la lista">×</button></div>';
+    let h=(mi?'<button type="button" class="pl-mi" data-k="ver" title="Ver el documento" aria-label="Ver '+E(tit)+'"><img alt=""'+(it.mini?' src="'+it.mini+'"':' hidden')+'><span>Ver</span></button>':'')+'<div class="pl-h">'+(nts?'<span class="pl-ic">'+IC_NOTA+'</span>':'<input type="checkbox" data-k="sel" aria-label="Subir '+E(tit)+'"'+(it.sel&&ok&&!plSP(it)?' checked':'')+(ok&&!plSP(it)?'':' disabled')+(plSP(it)?' title="Primero elige o crea al paciente"':'')+'>')+'<div class="pl-n"><b>'+E(tit)+'</b><small title="'+E(sub)+'">'+E(sub)+'</small></div><span class="pl-st">'+E(e[1])+'</span>'+'<button type="button" class="pl-x" data-k="x" aria-label="Quitar de la lista">×</button></div>';
     if(it.st==='err') h+='<div class="pl-av bad"><span>'+E(it.err)+'.</span><button type="button" class="pl-b" data-k="'+(it.ajeno?'forz':'re')+'">'+(it.ajeno?'Sí es de este paciente':'Reintentar')+'</button>'+(!it.ajeno&&plGlOk(it)?'<button type="button" class="pl-b pl-glb" data-k="lkg">'+IC_LK+'Guardar link</button>':'')+'</div>';
     if(ok&&it.aj&&it.kind!=='notas') h+='<div class="pl-av bad"><span>'+E(it.aj)+(plAjN(it)?'':' Confirmaste que se agregue a este paciente.')+'</span></div>'+(it.ajP?'<div class="aj-pide"><span>¿Agregarla de todos modos al expediente de '+E(f?gNom(f):'este paciente')+'?</span><button type="button" class="pl-b" data-k="ajsi">Sí, agregarla</button><button type="button" class="pl-b" data-k="ajno">No</button></div>':'');
     if(ok&&!fijo&&it.kind!=='varios') h+=it.pid?'<div class="pl-p"><span>Paciente: <b>'+E(f?gNom(f):'')+'</b>'+(f&&gExp(f)?' · Exp. '+E(gExp(f)):'')+(it.por?' <i>'+E(it.por)+'</i>':'')+'</span><button type="button" class="pl-b" data-k="cp">Cambiar</button></div>':plPacH(it);
@@ -30852,21 +30858,22 @@ try{(function(){
       if(!it.word){ const p=document.createElement('div'); p.className='pl-av'; p.innerHTML='<button type="button" class="pl-b" data-k="arch">'+(arch?'Mejor guardarlo como archivo PDF':'Mejor integrarlo al resumen')+'</button>'; el.appendChild(p); } }
     if(it.tras) it.tras(it); if(ok) plPill(it);
     if(fk&&fk!=='sel'){ const x=el.querySelector('[data-k="'+fk+'"]'); if(x) try{ x.focus({preventScroll:true}); }catch(_){} } }
-  function plPill(it){ const e=plEst(it), p=it.el.querySelector('.pl-st'); it.el.className='pl-it pl-'+e[0]; if(p) p.textContent=e[1]; if(it.kind==='notas'){ const g=it.el.querySelector('[data-k="arch"]'); if(g) g.textContent=S.dest==='arch'?'Mejor guardarlo como archivo PDF':'Mejor integrarlo al resumen'; } const v=(k,m)=>{ const x=it.el.querySelector('.pl-f [data-k="'+k+'"]'); if(x) x.classList.toggle('vac',!!(it.sel&&m)); }; v('cod',!it.cod); v('fecha',!plFecha(it.fecha)); v('nota',it.cod==='OTRO'&&!String(it.nota||'').trim()); }
+  function plPill(it){ const e=plEst(it), p=it.el.querySelector('.pl-st'); it.el.className='pl-it pl-'+e[0]+(plSP(it)?' pl-sp':''); if(p) p.textContent=e[1]; if(it.kind==='notas'){ const g=it.el.querySelector('[data-k="arch"]'); if(g) g.textContent=S.dest==='arch'?'Mejor guardarlo como archivo PDF':'Mejor integrarlo al resumen'; } const v=(k,m)=>{ const x=it.el.querySelector('.pl-f [data-k="'+k+'"]'); if(x) x.classList.toggle('vac',!!(it.sel&&m)); }; v('cod',!it.cod); v('fecha',!plFecha(it.fecha)); v('nota',it.cod==='OTRO'&&!String(it.nota||'').trim()); }
   const plPB=f=>'<button type="button" class="pl-pac" data-k="pac" data-pid="'+E(f.id)+'"><b>'+E(gNom(f))+'</b><small>'+E(gExp(f)?'Exp. '+gExp(f):'')+'</small></button>';
-  function plPacH(it){ const c=[], put=f=>{ if(f&&!c.some(x=>x.id===f.id)) c.push(f); }; (it.cand||[]).forEach(put); PL.it.forEach(x=>{ if(x.pid) put(plF(x.pid)); }); const d=it.dice||{};
-    return '<div class="pl-q">'+(d.nom||d.exp?'<small>El documento dice: '+E([d.nom,d.exp?'Exp. '+d.exp:''].filter(Boolean).join(' · '))+(it.docExp?' (no está registrado)':'')+'</small>':'')+(c.length?'<div class="pl-c">'+c.slice(0,5).map(plPB).join('')+'</div>':'')+'<input type="search" data-k="q" placeholder="Buscar paciente por nombre o expediente" autocomplete="off" aria-label="Buscar paciente"><div class="pl-c" data-ql></div>'+(gPuedeCrear()?'<button type="button" class="pl-b" data-k="np">+ Crear paciente nuevo'+(d.exp&&d.exp.length>=6?' con Exp. '+E(d.exp):'')+'</button>':'')+'</div>'; }
-  const plSel=()=>PL.it.filter(it=>it.st==='ok'&&!plAjN(it)&&(plDoc(it)||plGl(it)));
+  function plPacH(it){ const c=[], put=f=>{ if(f&&!c.some(x=>x.id===f.id)) c.push(f); }; (it.cand||[]).forEach(put);   /* 15.87 · regla de Jaime: solo se sugiere a quien coincide con el documento, nunca a los pacientes de las otras filas */
+    const d=it.dice||{}, nr=plNR(it), ot=(it.otro||[]).filter(f=>!c.some(x=>x.id===f.id));
+    return '<div class="pl-q">'+(d.nom||d.exp?'<small>El documento dice: '+E([d.nom,d.exp?'Exp. '+d.exp:''].filter(Boolean).join(' · '))+(it.docExp||nr?' (no está registrado)':'')+'</small>':'')+(c.length?'<div class="pl-c">'+c.slice(0,5).map(plPB).join('')+'</div>':'')+(ot.length?'<small>Mismo nombre completo, pero con otro expediente. Revisa antes de elegir:</small><div class="pl-c">'+ot.map(plPB).join('')+'</div>':'')+'<input type="search" data-k="q" placeholder="Buscar paciente por nombre o expediente" autocomplete="off" aria-label="Buscar paciente"><div class="pl-c" data-ql></div>'+(gPuedeCrear()?'<button type="button" class="pl-b" data-k="np">+ Crear paciente nuevo'+(d.exp&&d.exp.length>=6?' con Exp. '+E(d.exp):'')+'</button>':'')+'</div>'; }
+  const plSel=()=>PL.it.filter(it=>it.st==='ok'&&!plSP(it)&&!plAjN(it)&&(plDoc(it)||plGl(it))), plSin=()=>PL.it.filter(it=>plSP(it)&&(plDoc(it)||plGl(it)));
   /* encabezado, avance y botón */
   function plMarco(){ const a=$i('dlgResAdd'); if(!a||!$i('plList')) return; const n=PL.it.length, lee=PL.it.filter(x=>x.st==='cola'||x.st==='run').length, p=$i('plPro'), b=$i('resAddGo'), sp=b.querySelector('span'), arch=S.dest==='arch', nS=plSegP(), pl=arch||nS&&PL.soloN;
     if(nS) PL.it.forEach(x=>{ if(x.kind==='notas') plPill(x); });
     ['gm-fill','res-gm'].forEach(c=>b.classList.toggle(c,!pl)); b.classList.toggle('res-btn',pl); { const g=b.querySelector('.gm-ico'); if(pl&&g) g.remove(); else if(!pl&&!g) sp.insertAdjacentHTML('beforebegin',ico()); } a.classList.toggle('pl-on',n>0); p.hidden=!n; const er=PL.it.filter(x=>x.st==='err').length, sel=plSel(), du=sel.filter(plFalta).length;
-    const of=PL.it.filter(x=>x.el&&x.el.classList.contains('pl-off')).length, ok=sel.length-du;
-    UI().avance(p,{n,hechos:n-lee,corre:lee>0,tx:lee?'Leyendo '+(n-lee+1)+' de '+n+'… Puedes seguir agregando.':du?'Completa lo marcado en amarillo.':ok?'Todo listo. Revisa y '+(PL.soloN?'carga las marcadas.':arch?'sube.':'agrega.'):'No hay nada marcado para '+(PL.soloN?'cargar.':arch?'subir.':'agregar.'),
-      ch:lee?[]:[ok&&['ok',ok+(ok===1?' listo':' listos')],du&&['duda',du+' por completar','.pl-duda'],of&&['off',of+(of===1?' no se sube':' no se suben'),'.pl-off'],er&&['bad',er+' sin agregar','.pl-bad']].filter(Boolean)});
+    const of=PL.it.filter(x=>x.el&&x.el.classList.contains('pl-off')).length, ok=sel.length-du, nSP=plSin().length;
+    UI().avance(p,{n,hechos:n-lee,corre:lee>0,tx:lee?'Leyendo '+(n-lee+1)+' de '+n+'… Puedes seguir agregando.':du?'Completa lo marcado en amarillo.':nSP?(ok?'Lo que no tiene paciente no se sube: elígelo o créalo.':'Elige o crea al paciente para poder '+(PL.soloN?'cargar.':arch?'subir.':'agregar.')):ok?'Todo listo. Revisa y '+(PL.soloN?'carga las marcadas.':arch?'sube.':'agrega.'):'No hay nada marcado para '+(PL.soloN?'cargar.':arch?'subir.':'agregar.'),
+      ch:lee?[]:[ok&&['ok',ok+(ok===1?' listo':' listos')],du&&['duda',du+' por completar','.pl-duda:not(.pl-sp)'],nSP&&['duda',nSP+' sin paciente','.pl-duda.pl-sp'],of&&['off',of+(of===1?' no se sube':' no se suben'),'.pl-off'],er&&['bad',er+' sin agregar','.pl-bad']].filter(Boolean)});
     if(PL.sub) return; const doc=sel.filter(plDoc), lk=!doc.some(x=>x.kind!=='lk')?sel.length:0, t=doc.reduce((s,it)=>s+(it.kind==='notas'?N().cuenta(it.host):1),0), solo=doc.length&&doc.every(x=>x.kind==='notas'), mix=!solo&&doc.some(x=>x.kind==='notas');
     b.disabled=!sel.length||lee>0; b.classList.toggle('pl-go',pl); sp.textContent=lee?'Leyendo…':!sel.length?(PL.soloN?'Cargar notas':arch?'Subir al expediente':'Integrar al resumen'):lk?'Guardar '+(lk===1?'link':lk+' links'):solo?'Cargar '+t+(t===1?' nota o indicación':' notas e indicaciones'):arch?'Subir '+t+' al expediente':mix?'Integrar y cargar notas':'Integrar al resumen'; }
-  function plPone(it,id){ const d=it.dice||{}, k=gMemK(d), L=[it]; try{ gMemPut(d,id); }catch(_){} if(k) PL.it.forEach(x=>{ if(x!==it&&!x.pid&&x.st==='ok'&&x.kind!=='varios'&&x.dice&&gMemK(x.dice)===k) L.push(x); });
+  function plPone(it,id){ plMsg(''); const d=it.dice||{}, k=gMemK(d), L=[it]; try{ gMemPut(d,id); }catch(_){} if(k) PL.it.forEach(x=>{ if(x!==it&&!x.pid&&x.st==='ok'&&x.kind!=='varios'&&x.dice&&gMemK(x.dice)===k) L.push(x); });
     L.forEach(x=>{ x.pid=id; x.por='elegido a mano'; x.eleg=1; x.obj=null; x.dup=null; if(x.kind==='notas'){ x.kind=x.v&&!x.fs?'link':'file'; x.host=null; x.r=null; } x.st='cola'; x.sel=true; plPinta(x); }); plMarco(); plCorre(); }
   /* 15.74 · «Cargar notas e indicaciones» usa estas mismas piezas (hoja, etiqueta, fecha, duplicados y subida) para un archivo que no es nota */
   window.__hjmEstudioUI={permisos:()=>window.__hjmPuedeAdd(),ico:{res:ico,arch:IC_FOLD},
@@ -30931,6 +30938,7 @@ try{(function(){
       (async()=>{ for(const [id,fs] of porP){ try{ await integrarRapido(id,fs); }catch(_){} } })(); }
     if(var1.length){ plMarco(); await plVarios(var1); return; }
     if(fallo.length){ plMsg('Lo que sigue en la lista no se subió; lo demás ya va en camino.'); plMarco(); return; }
+    { const q=plSin().length; if(q){ plMsg('Lo que ya tenía paciente va en camino. '+(q===1?'Falta 1 documento':'Faltan '+q+' documentos')+' sin paciente: elígelo o créalo, o quita la fila con ×.'); plMarco(); return; } }
     UI().listo(a,lks.length&&!res.length&&sel.every(x=>x.kind==='lk'||!plDoc(x))?'Listo':soloN?'Listo, las notas van en camino':aRes?'Listo, ya se está agregando':nEnv===1?'Listo, 1 documento va en camino':'Listo, '+nEnv+' documentos van en camino',()=>!PL.it.some(x=>x.st==='cola'||x.st==='run')); }
   window.__hjmResAddGen=()=>{ const okR=gResOk(), okA=canArch();
     if(!(okR||okA)){ say('Tu usuario no tiene permiso para agregar al Resumen ni al Archivo clínico.','warn'); return; }
