@@ -124,7 +124,7 @@ B.authError=function(e){if(child()||B.entering||B.blocked)return;if(e.code==='no
 function inject(s){return (s.usuarios||[]).map(u=>Object.assign({},u));}
 B.apply=function(s,ident){const previous=B.ses;B.ses=s;const us=inject(s);if(!applyUsers(us)){HJM_USERS=[];}
  if(ident){const rec=userRecord(s.usuario);applyGateUser(rec?rec.usuario:s.usuario);TECH_ADMIN_SESSION=s.tecnico&&rec?ukey(rec.usuario):'';}
- try{syncAdminClass();}catch(_){}try{admvSync();}catch(_){}try{usersStateDraw();}catch(_){}if(previous?.ts!==s.ts&&document.querySelector("#stUsrList .usr-item")){try{window.__usrDraw&&window.__usrDraw();}catch(_){}}};
+ try{window.__hjmSyncAdmin&&window.__hjmSyncAdmin();}catch(_){}try{admvSync();}catch(_){}try{usersStateDraw();}catch(_){}if(previous?.ts!==s.ts&&document.querySelector("#stUsrList .usr-item")){try{window.__usrDraw&&window.__usrDraw();}catch(_){}}};
 B.enter=async function(){if(B.entering)return;if(!B.token()){B.gate({});return;}if(!B.ses&&!B.fastOn)B.fast();const fast=!!B.fastOn;B.fastOn=false;B.entering=true;if(!fast)status('Verificando acceso…','info');const prev=B.ses&&B.ses.email;
  try{const s=await call('hjmSesion');if(s&&s.pase)B.setPase(s.pase,s.paseExp);B.saveC(s);
   if(fast&&B.ses&&!s.compartida&&s.email===B.ses.email&&ukey(s.usuario)===ukey(B.ses.usuario)&&!!s.tecnico===!!B.ses.tecnico&&!!s.admin===!!B.ses.admin){B.apply(s,false);CONNECT_FAIL=false;if(!USER)initDrive();try{flushOutbox({quiet:true});}catch(_){}B.wake();const np=s.tecnico?Object.keys(s.solicitudes||{}).length:0;if(np)setTimeout(()=>{try{notify(np===1?'1 solicitud de acceso por autorizar (Panel → Usuarios).':np+' solicitudes de acceso por autorizar (Panel → Usuarios).','warn');}catch(_){}},1500);return;}if(prev&&prev!==s.email){try{if(typeof driveSaveNow==='function'&&typeof DIRTY!=='undefined'&&DIRTY)await Promise.race([driveSaveNow({silent:true}),new Promise(r=>setTimeout(r,4000))]);}catch(_){}try{await Promise.race([flushOutbox({quiet:true}),new Promise(r=>setTimeout(r,4000))]);}catch(_){}try{sessionStorage.removeItem('hjm-beta-u');}catch(_){}location.reload();return;}
@@ -397,7 +397,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.85">
+<meta name="application-version" content="15.86">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3184,7 +3184,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.85 · Fecha de publicación: 22.12.26</div>
+  <div class="app-footer-version">Versión 15.86 · Fecha de publicación: 22.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -5255,6 +5255,21 @@ html[data-theme="dark"]:root body .rich-tools .dic-b:not(#_):not(.dic-graba):not
 html[data-theme="dark"] body .rich-tools .dic-c em{color:#D5DBE5}html[data-theme="dark"]:root body .rich-tools .dic-x:not(#_){color:#AEB6C2!important}
 @media (pointer:coarse){html:root body .rich-tools .dic-g>button:not(#_){min-height:36px}html:root body .rich-tools .dic-b:not(#_){width:44px}html:root body .rich-tools .dic-x:not(#_){width:40px;min-height:36px}}
 @media (prefers-reduced-motion:reduce){html body .rich-tools :is(.dic-lee,.dic-pide) svg{animation-duration:3s}}
+/* 15.86 · Barra de la nota: «Generar nota», micrófono, «Copiar última nota» y «Borrar todo» en filas parejas. En ventana angosta ocupan todo el ancho; en ancha, lo que baje de renglón queda alineado a la derecha */
+html body .rich-tools:has(>:is(.dic-g,.rich-copy-last)){container:hjmrt/inline-size;justify-content:flex-end}
+html body .rich-tools:has(>:is(.dic-g,.rich-copy-last))>button[data-rich-case]{margin-right:auto}
+@container hjmrt (min-width:640.02px){
+html body .rich-tools:has(>.dic-g>.gm-gen:not([hidden])):has(>.dic-g>.gm-undo:not([hidden]),>.rich-base-note:not([hidden]))::after{content:"";order:1;flex:0 0 100%;height:0}
+html body .rich-tools:has(>.dic-g>.gm-gen:not([hidden])):has(>.dic-g>.gm-undo:not([hidden]),>.rich-base-note:not([hidden]))>:is(.rich-copy-last,.rich-base-note,.rich-clear-content){order:2;margin-top:-5px}
+}
+@container hjmrt (max-width:640px){
+html body .rich-tools>.dic-g{flex:1 1 100%!important;margin-left:0!important;flex-wrap:wrap;justify-content:flex-start;min-width:0}
+html:root body .rich-tools>.dic-g>:is(.gm-gen,.gm-undo):not(#_){flex:1 0 auto;justify-content:center;min-height:36px}
+html:root body .rich-tools>.dic-g>.dic-b:not(#_){flex:0 0 44px;width:44px;min-width:44px;min-height:36px}
+html:root body .rich-tools>.dic-g>.dic-c:not(#_){flex:none}
+html:root body .rich-tools>:is(.rich-copy-last,.rich-base-note,.rich-clear-content):not(#_){flex:1 1 40%!important;min-width:0!important;min-height:36px;margin-left:0!important;text-align:center}
+html:root body .rich-tools:has(>.rich-base-note:not([hidden]))>.rich-copy-last:not(#_){flex-basis:100%!important}
+}
 /* Agenda (Quirófano y Comité): mismos colores de acción */
 html body .qx-c-act .qx-btn.bad{color:#B42318;border-color:#F4C7C2;background:#FEF3F2}html:where([data-theme="dark"]) body .qx-c-act .qx-btn.bad:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){color:#E28E88;border-color:#7B423C;background:#4C221E}
 html body .qx-c-act .qx-btn.bad:hover{background:#FDE4E1}html:where([data-theme="dark"]) body .qx-c-act .qx-btn.bad:hover:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){background:#522520}
@@ -11739,7 +11754,7 @@ function onSheetKey(e){
       e.preventDefault();const next=index<0?(e.key==="ArrowDown"?0:options.length-1):(index+(e.key==="ArrowDown"?1:-1)+options.length)%options.length;
       options.forEach((b,i)=>b.setAttribute("aria-selected",String(i===next)));options[next].scrollIntoView({block:"nearest"});return;
     }
-    if(e.key==="Enter"){e.preventDefault();if(index>=0)options[index].click();else{options[0].setAttribute("aria-selected","true");input.setAttribute("aria-activedescendant",options[0].id);}return;}
+    if(e.key==="Enter"){e.preventDefault();if(index>=0)options[index].click();else if(options[0]){options[0].setAttribute("aria-selected","true");sp.setAttribute("aria-activedescendant",options[0].id);}return;}
   }
   if(e.key==="Enter"&&!sp.parentElement.classList.contains("w")){e.preventDefault();sp.blur();}
 }
@@ -13252,7 +13267,7 @@ $("infoClose").onclick=$("infoOk").onclick=()=>$("dlgInfo").close();
 /* v2.52 · Conexión inicial en UNA llamada (hjmInit = carpeta + lista de pacientes). Con el Codigo.gs anterior usa las llamadas de antes. */
 function applyInit(r){
   USER=(r&&r.user)||{shared:true}; FOLDER=(r&&r.folder)||FOLDER;
-  if(r&&Array.isArray(r.files)){ DRIVE_FILES=onlyJsonFiles(r.files); PP_LAST=Date.now(); LIST_FULL=Date.now(); LIST_STAMP=r.stamp==null?null:r.stamp; LC_OLD=false; setTimeout(lcSave,1500); try{ const uf=r.files.find(x=>x&&String(x.name||"").trim()===HJM_USERS_FILE); if(HJM_OPS_DIRTY||(uf&&(uf.modified!==HJM_OPS_LMOD||opsPrunable(HJM_OPS)))) usersSync(); }catch(_){} }
+  if(r&&Array.isArray(r.files)){ DRIVE_FILES=onlyJsonFiles(r.files); PP_LAST=Date.now(); LIST_FULL=Date.now(); LIST_STAMP=r.stamp==null?null:r.stamp; LC_OLD=false; setTimeout(lcSave,1500); try{ const uf=r.files.find(x=>x&&String(x.name||"").trim()===HJM_USERS_FILE); if(HJM_OPS_DIRTY||(uf&&(uf.modified!==HJM_OPS_LMOD||(typeof opsPrunable==="function"&&opsPrunable(HJM_OPS))))) usersSync(); }catch(_){} }
 }
 /* 13.38 · Lista al instante: la última lista de pacientes que entregó el servidor se guarda en este equipo (IndexedDB, solo cuentas personales)
    y se pinta en cuanto la sesión está confirmada, mientras «Conectando…» trae la lista al día, que la reemplaza. Se borra al cerrar sesión o si entra otra cuenta. */
@@ -13637,7 +13652,7 @@ async function driveSaveRun(opt={}){
   }catch(e){
     if(String(e&&e.message)==="cancelado"){ $("popHost").replaceChildren(); return false; }
     if(isTransient(e)){
-      const kept=outboxAdd(name,payload||(bgm()?window.__bgSnap.data:opt.__c),meta,baseSnap);
+      const kept=outboxAdd(name,payload||((window.__bgSnap&&window.__bgSnap.k===key)?window.__bgSnap.data:opt.__c),meta,baseSnap);
       notify(kept?"Sin conexión estable con Google Drive. El paciente quedó guardado en este navegador como «pendiente» y se subirá solo en cuanto vuelva la conexión."
                  :"Sin conexión con Google Drive. El paciente quedó pendiente solo mientras esta pestaña siga abierta: no la cierres hasta que se suba.","warn",{ms:10000});
       return false;
@@ -13773,7 +13788,7 @@ function dupProbables(){
   try{ const ya=new Set(out.flatMap(g=>g.files.map(f=>f.id))), ix=new Map(), F=(DRIVE_FILES||[]).filter(f=>f&&f.meta&&!/^_/.test(String(f.name||""))&&!ya.has(f.id)&&hjmNomValido(f.meta.nombre)&&dupKey(expOf(f)).length>=5);
     const put=(k,f)=>{ const a=ix.get(k)||ix.set(k,[]).get(k); if(!a.includes(f)) a.push(f); };
     F.forEach(f=>{ const d=dupKey(expOf(f)); put(d,f); for(let i=0;i<d.length;i++) put(d.slice(0,i)+d.slice(i+1),f); });
-    const par=new Map(), raiz=f=>{ while(par.has(f.id)&&par.get(f.id)!==f) f=par.get(f.id); return f; }, dxOk=(a,b)=>{ const x=String((a.meta||{}).dx||""), y=String((b.meta||{}).dx||""); if(!x||!y) return true; try{ const p=oncClass(x), q=oncClass(y); return oncCompat(p,q)||oncDxSim(x,y); }catch(_){ return true; } };
+    const par=new Map(), raiz=f=>{ while(par.has(f.id)&&par.get(f.id)!==f) f=par.get(f.id); return f; }, dxOk=(a,b)=>{ const x=String((a.meta||{}).dx||""), y=String((b.meta||{}).dx||""); if(!x||!y) return true; try{ return typeof window.__oncDxOk==="function"?!!window.__oncDxOk(x,y):true; }catch(_){ return true; } };
     ix.forEach(a=>{ if(a.length<2) return; for(let i=0;i<a.length;i++) for(let j=i+1;j<a.length;j++){ const p=a[i], q=a[j]; if(dupKey(expOf(p))===dupKey(expOf(q))||!cenExpCerca(dupKey(expOf(p)),dupKey(expOf(q)))||!cenNomSim(p.meta.nombre,q.meta.nombre)||!dxOk(p,q)) continue; const rp=raiz(p), rq=raiz(q); if(rp!==rq) par.set(rq.id,rp); } });
     const G=new Map(); F.forEach(f=>{ if(!par.has(f.id)&&![...par.values()].includes(f)) return; const r=raiz(f); (G.get(r.id)||G.set(r.id,[]).get(r.id)).push(f); });
     const ign=(()=>{ try{ return JSON.parse(localStorage.getItem("hjm-dup-no")||"[]"); }catch(_){ return []; } })();
@@ -13857,14 +13872,16 @@ function pendFecha(v){ const t=String(v==null?"":v).trim(); let m=/^(\d{1,2})[.\
 function pendNormalizar(o){
   try{ ["notas","indicaciones"].forEach(k=>Array.isArray(o&&o[k])&&o[k].forEach(r=>r&&r.p&&typeof r.p==="object"&&tagsDesescapar(r.p))); }catch(_){}
   if(o&&o.datos&&typeof o.datos==="object"&&!Array.isArray(o.datos)) for(const k of Object.keys(o.datos)){ const v=o.datos[k]; if(v==null) delete o.datos[k]; else if(typeof v==="number"||typeof v==="boolean") o.datos[k]=String(v); }
-  for(const k of ["notas","indicaciones"]){ if(!Array.isArray(o&&o[k])) continue; o[k]=o[k].filter(r=>r&&r.p&&typeof r.p==="object"); o[k].forEach(r=>{ if(typeof r.p.fecha==="string"||typeof r.p.fecha==="number") r.p.fecha=pendFecha(r.p.fecha); const h=pendHora(r.p.hora); if(h!==null) r.p.hora=h; if(!r.p.tipo) r.p.tipo=k==="indicaciones"?"Indicaciones":(r.p.tipo||""); }); }
+  for(const k of ["notas","indicaciones"]){ if(!Array.isArray(o&&o[k])) continue; o[k]=o[k].filter(r=>r&&r.p&&typeof r.p==="object"); o[k].forEach(r=>{ if(typeof r.p.fecha==="string"||typeof r.p.fecha==="number") r.p.fecha=pendFecha(r.p.fecha); const h=pendHora(r.p.hora); if(h!==null) r.p.hora=h; if(!r.p.tipo) r.p.tipo=k==="indicaciones"?"Indicaciones":(r.p.tipo||""); if(k==="notas"&&typeof r.p.tipo==="string"&&r.p.tipo){ try{ const c=normalizedNoteType(r.p.tipo); if(c&&typeof c==="string"&&c!==r.p.tipo){ if(typeof r.t==="string"&&r.t.endsWith(" · "+r.p.tipo)) r.t=r.t.slice(0,r.t.length-r.p.tipo.length)+c; r.p.tipo=c; } }catch(_){} } }); }
   return o;
 }
 function pendTexto(p){ const q=Object.assign({},p||{}); ["enc","by","byRole","createdBy","ts","id","t"].forEach(k=>delete q[k]); const vals=[]; const walk=v=>{ if(v==null) return; if(typeof v==="object") Object.keys(v).sort().forEach(k=>walk(v[k])); else vals.push(String(v)); }; walk(q);
   return vals.join(" ").replace(/&lt;/gi,"<").replace(/&gt;/gi,">").replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/&quot;/gi,'"').replace(/&#39;/g,"'").replace(/<[^>]*>/g," ").normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/[^A-Z0-9]+/g," ").trim(); }
 /* 13.17 · duplicados por contenido: el mismo registro con otra hora (o sin hora) no se agrega dos veces */
 function pendCuerpo(p){ const q=p||{}; const parts=("contenido" in q||"resumen" in q||"dictamen" in q)?[q.contenido,q.resumen,q.dictamen]:[q.dieta,q.soluciones,q.medicamentos,q.cuidados]; return pendTexto({x:parts.map(v=>v==null?"":String(v)).join(" \n ")}); }
-function pendGemelo(lista,r,k){ const p=(r&&r.p)||{}, tn=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().trim(), b=pendCuerpo(p); if(b.length<20) return null; const ing=k==="notas"&&/INGRESO/.test(tn(p.tipo));
+/* 15.86 · el tipo se compara ya normalizado: «Consulta Externa» y «Nota Subsecuente» (o Prequirúrgica y Preoperatoria) son la misma nota y no se duplican */
+function pendTipoK(t){ let s=String(t||"").trim(); if(!s) return ""; try{ s=String(normalizedNoteType(s)||s); }catch(_){} return s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().trim(); }
+function pendGemelo(lista,r,k){ const p=(r&&r.p)||{}, tn=pendTipoK, b=pendCuerpo(p); if(b.length<20) return null; const ing=k==="notas"&&/INGRESO/.test(tn(p.tipo));
   for(const x of (Array.isArray(lista)?lista:[])){ const q=x&&x.p; if(!q||q.fecha!==p.fecha||(k==="notas"&&tn(q.tipo)!==tn(p.tipo))) continue; const a=pendCuerpo(q); if(a===b||(Math.min(a.length,b.length)>=40&&(a.includes(b)||b.includes(a)))||pendParecido(a,b)>=(ing?0.8:0.97)) return x; }
   return null; }
 function pendParecido(a,b){ if(a===b) return 1; const A=a.split(" ").filter(Boolean), B=b.split(" ").filter(Boolean); if(!A.length||!B.length) return 0; const m=new Map(); A.forEach(w=>m.set(w,(m.get(w)||0)+1)); let c=0; B.forEach(w=>{ const n=m.get(w)||0; if(n){ c++; m.set(w,n-1); } }); return 2*c/(A.length+B.length); }
@@ -13881,7 +13898,7 @@ async function integrarPendientes(id,obj){
   const h=base.historial=base.historial||{};
   const ids=new Set(); Object.values(h).forEach(l=>Array.isArray(l)&&l.forEach(r=>r&&r.id&&ids.add(r.id)));
   Object.entries(base.borrados||{}).forEach(([k,v])=>{ ids.add(k); if(Array.isArray(v)) v.forEach(x=>ids.add(x)); else if(v&&typeof v==="object") Object.keys(v).forEach(x=>ids.add(x)); });
-  const clave=n=>{ const p=(n&&n.p)||{}; return [p.fecha,p.hora,p.tipo].join("|"); };
+  const clave=n=>{ const p=(n&&n.p)||{}; return [p.fecha,p.hora,pendTipoK(p.tipo)||p.tipo].join("|"); };
   const listos=[], altasPend=[], contar=[]; let n=0, nd=0, descartados=0;
   pend.sort((a,b)=>String(a.name).localeCompare(String(b.name)));    // en orden de fecha
   for(const f of pend){
@@ -13948,7 +13965,7 @@ async function integrarPendientes(id,obj){
       if(nb.includes(na)||(ca.length>=40&&cb.length>ca.length&&cb.includes(ca))){ if(!vs.some(v=>pendTexto(v&&v.p)===a)) vs.push({p:JSON.parse(JSON.stringify(x.p)),archivo:"(versión anterior)",ts:Date.now()}); x.p=JSON.parse(JSON.stringify(r.p)); nd++; }
       else if(!vs.some(v=>pendTexto(v&&v.p)===b)){ vs.push({p:JSON.parse(JSON.stringify(r.p)),archivo:f.name||"",ts:Date.now(),conflicto:true}); alternas++; nd++; }
       if(vs.length>5) vs.splice(0,vs.length-5); }
-    if(alternas) try{ mini("Se guardó "+alternas+" versión(es) alterna(s) de "+conflictos.filter(c=>c.r).map(c=>c.lbl).slice(0,2).join(", ")+" (no se perdió nada).","",0); }catch(_){}
+    if(alternas) try{ notify("Se guardó "+alternas+" versión(es) alterna(s) de "+conflictos.filter(c=>c.r).map(c=>c.lbl).slice(0,2).join(", ")+" (no se perdió nada)."); }catch(_){}
     /* versiones casi iguales: se queda la del expediente y la otra se guarda en el mismo registro (no se imprime) */
     for(const {x,r} of variantes){ if(!x||!x.id) continue; const vs=x.variantes=Array.isArray(x.variantes)?x.variantes:[]; const sig=pendTexto(r.p); if(!vs.some(v=>pendTexto(v&&v.p)===sig)){ vs.push({p:JSON.parse(JSON.stringify(r.p)),archivo:f.name||"",ts:Date.now()}); if(vs.length>5) vs.splice(0,vs.length-5); nd++; } }
     /* v2.54 · datos de la hoja de datos que cambiaron (Ingreso/Solicitud con archivo grande): se aplican campo por campo */
@@ -13979,7 +13996,7 @@ async function integrarPendientes(id,obj){
     try{ let q=window.HJM_QX; try{ if(!q&&parent!==window) q=parent.HJM_QX; }catch(_){} if(q&&q.noteSaved) contar.forEach(r=>{ const p=r&&r.p||{}; try{ if(normalizedNoteType(p.tipo)==="Nota de Primera Vez"){ if(q.rsSaved) q.rsSaved({exp:String(exp||"").trim(),id:r.id,autor:savedBy(r),fecha:p.fecha}); return; } }catch(_){} let isC=false; try{ isC=normalizedNoteType(p.tipo)==="Comité Multidisciplinario"; }catch(_){ isC=/comit|sesi[oó]n multi/i.test(String(p.tipo||"")); } if(!isC) return; const tx=String(p.dictamen||p.contenido||p.texto||"").replace(/<[^>]+>|\*\*/g,"").replace(/&(?:amp;)*nbsp;/gi," ").replace(/&(?:amp;)+/gi,"&").replace(/\s+/g," ").trim(), sinDic=window.hjmComiteSinDictamen(p); q.noteSaved({exp:String(exp||"").trim(),id:r.id,autor:savedBy(r),fecha:p.fecha,hora:p.hora,parcial:sinDic,dic:sinDic?"":tx.slice(0,240),nombre:(p.enc&&p.enc.nombreCompleto)||""}); }); }catch(_){}
   }
   const borr=await Promise.all(listos.map(pid=>gcall("hjmBorrarPendiente",pid).then(()=>pid).catch(()=>null)));   /* 13.08 · en paralelo */   // solo después de guardar bien
-  if(descartados) try{ mini("Se descartaron "+descartados+" pendiente(s) dañados o vacíos del Exp. "+exp+".","",0); }catch(_){}
+  if(descartados) try{ notify("Se descartaron "+descartados+" pendiente(s) dañados o vacíos del Exp. "+exp+"."); }catch(_){}
   /* 13.89 · lo que queda en Pendientes ya se sabe aquí: el Panel no vuelve a consultar al servidor */
   const quitados=new Set(borr.filter(Boolean)), quedan=pend.filter(f=>!quitados.has(f.id)).map(f=>({id:f.id,name:f.name,modified:f.modified,content:f.content}));
   return { obj:base, n, altasPend, quedan };
@@ -15460,7 +15477,11 @@ function resetClinicalCare(id){
   editor.dispatchEvent(new Event("input",{bubbles:true}));editor.focus();
 }
 function normalizedNoteType(value){
-  return ({"Sesión Multidisciplinaria":"Comité Multidisciplinario","Sesion Multidisciplinaria":"Comité Multidisciplinario","SESIÓN MULTIDISCIPLINARIA":"Comité Multidisciplinario","Nota de Sesión":"Comité Multidisciplinario","Comité":"Comité Multidisciplinario","Nota de Comité Multidisciplinario":"Comité Multidisciplinario","Resumen Sesión":"Nota de Primera Vez","Historia Clínica":"Nota de Primera Vez","Primera Vez":"Nota de Primera Vez","Primera vez":"Nota de Primera Vez","Nota de Primera vez":"Nota de Primera Vez","Nota de primera vez":"Nota de Primera Vez","NOTA DE PRIMERA VEZ":"Nota de Primera Vez","PRIMERA VEZ":"Nota de Primera Vez","Historia Clinica":"Nota de Primera Vez","HISTORIA CLÍNICA":"Nota de Primera Vez","HISTORIA CLINICA":"Nota de Primera Vez","Resumen Clínico Oficial":"Resumen Clínico","Resumen de Sesión":"Nota de Primera Vez","Resumen de sesión":"Nota de Primera Vez","Resumen Sesion":"Nota de Primera Vez","Resumen de Sesion":"Nota de Primera Vez","RESUMEN SESIÓN":"Nota de Primera Vez","RESUMEN DE SESIÓN":"Nota de Primera Vez","Nota de Resumen de Sesión":"Nota de Primera Vez","Evolución":"Nota de Evolución","Agregada":"Nota Agregada","Gravedad":"Nota de Gravedad","Prequirúrgica":"Nota Preoperatoria","Nota Prequirúrgica":"Nota Preoperatoria","Postquirúrgica":"Nota Postoperatoria","Interconsulta":"Nota de Interconsulta","Valoración":"Nota de Interconsulta","Consulta Externa":"Nota Subsecuente","Consulta externa":"Nota Subsecuente","CONSULTA EXTERNA":"Nota Subsecuente","Nota de Consulta Externa":"Nota Subsecuente","Nota de consulta externa":"Nota Subsecuente","Nota de Consulta":"Nota Subsecuente","Nota de consulta":"Nota Subsecuente","Subsecuente":"Nota Subsecuente","Nota subsecuente":"Nota Subsecuente","NOTA SUBSECUENTE":"Nota Subsecuente","SUBSECUENTE":"Nota Subsecuente","Nota de Subsecuente":"Nota Subsecuente"})[value]||value||"Nota de Evolución";
+  const M={"Sesión Multidisciplinaria":"Comité Multidisciplinario","Sesion Multidisciplinaria":"Comité Multidisciplinario","SESIÓN MULTIDISCIPLINARIA":"Comité Multidisciplinario","Nota de Sesión":"Comité Multidisciplinario","Comité":"Comité Multidisciplinario","Nota de Comité Multidisciplinario":"Comité Multidisciplinario","Resumen Sesión":"Nota de Primera Vez","Historia Clínica":"Nota de Primera Vez","Primera Vez":"Nota de Primera Vez","Primera vez":"Nota de Primera Vez","Nota de Primera vez":"Nota de Primera Vez","Nota de primera vez":"Nota de Primera Vez","NOTA DE PRIMERA VEZ":"Nota de Primera Vez","PRIMERA VEZ":"Nota de Primera Vez","Historia Clinica":"Nota de Primera Vez","HISTORIA CLÍNICA":"Nota de Primera Vez","HISTORIA CLINICA":"Nota de Primera Vez","Resumen Clínico Oficial":"Resumen Clínico","Resumen de Sesión":"Nota de Primera Vez","Resumen de sesión":"Nota de Primera Vez","Resumen Sesion":"Nota de Primera Vez","Resumen de Sesion":"Nota de Primera Vez","RESUMEN SESIÓN":"Nota de Primera Vez","RESUMEN DE SESIÓN":"Nota de Primera Vez","Nota de Resumen de Sesión":"Nota de Primera Vez","Evolución":"Nota de Evolución","Agregada":"Nota Agregada","Gravedad":"Nota de Gravedad","Prequirúrgica":"Nota Preoperatoria","Nota Prequirúrgica":"Nota Preoperatoria","Postquirúrgica":"Nota Postoperatoria","Interconsulta":"Nota de Interconsulta","Valoración":"Nota de Interconsulta","Consulta Externa":"Nota Subsecuente","Consulta externa":"Nota Subsecuente","CONSULTA EXTERNA":"Nota Subsecuente","Nota de Consulta Externa":"Nota Subsecuente","Nota de consulta externa":"Nota Subsecuente","Nota de Consulta":"Nota Subsecuente","Nota de consulta":"Nota Subsecuente","Subsecuente":"Nota Subsecuente","Nota subsecuente":"Nota Subsecuente","NOTA SUBSECUENTE":"Nota Subsecuente","SUBSECUENTE":"Nota Subsecuente","Nota de Subsecuente":"Nota Subsecuente"};
+  if(typeof value==="string"&&Object.prototype.hasOwnProperty.call(M,value)) return M[value];
+  /* 15.86 · el mismo tipo escrito con otras mayúsculas, acentos o espacios se reconoce igual (antes solo coincidencia exacta) */
+  if(typeof value==="string"&&value){ const nk=x=>String(x).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/\s+/g," ").trim(), k=nk(value); if(k){ const X=normalizedNoteType.__x||(normalizedNoteType.__x=(()=>{ const x={}; Object.keys(M).forEach(a=>{ x[nk(a)]=M[a]; }); ["Nota de Primera Vez","Nota Subsecuente","Nota de Ingreso","Nota de Evolución","Nota Agregada","Nota de Gravedad","Reingreso a piso","Nota de Defunción","Nota Preoperatoria","Nota Postoperatoria","Nota de Diferimiento","Nota de Interconsulta","Comité Multidisciplinario","Resumen Clínico"].forEach(c=>{ x[nk(c)]=c; }); return x; })()); if(Object.prototype.hasOwnProperty.call(X,k)) return X[k]; } }
+  return value||"Nota de Evolución";
 }
 /* v2.87 · Plantillas editables en el mismo cuadro; el espacio tras cada subtítulo no lleva negritas. */
 const CLINICAL_NOTE_TEMPLATES={"Nota Preoperatoria": "<div><strong>Diagnostico Preoperatorio:</strong> </div><div><strong>Procedimiento Planeado:</strong> </div><div><strong>Cirujano:</strong> </div><div><strong>Ayudantes:</strong> </div><div><strong>Anestesiologo:</strong> </div><div><strong>Antibiotico Profilactico:</strong> </div><div><strong>Tiempo Quirurgico Estimado:</strong> </div><div><strong>Tipo de Anestesia Planeada:</strong> </div><div><strong>Tipo de Procedimiento:</strong> Urgencia</div><div><strong>Sangrado Estimado:</strong> </div><div><br></div><div><strong>Riesgo Quirúrgico</strong> </div><div>Paciente no exento de complicaciones generales como: hemorragia, infección de sitio quirúrgico, sepsis, trombosis venosa profunda, tromboembolia pulmonar, complicaciones anestésicas, paro cardiorrespiratorio y muerte.</div><div><br></div><div><strong>Plan Preoperatorio</strong> </div><div>Consentimiento informado firmado y agregado al expediente clínico, ayuno, profilaxis antibiótica intravenosa, marcaje de sitio quirúrgico , tromboprofilaxis mecánica y farmacológica según escala de Caprini, valoración preanestésica, colocación de sonda nasogástrica a derivación para descompresión gastrointestinal y sonda vesical para monitorización estricta de uresis.</div>", "Nota Postoperatoria": "<div><strong>Diagnóstico de Ingreso:</strong> </div><div><strong>Diagnóstico de Egreso:</strong> </div><div><strong>Cirugía programada:</strong> </div><div><strong>Cirugía realizada:</strong> </div><div><strong>Cirujano:</strong> </div><div><strong>Ayudantes:</strong> </div><div><strong>Anestesiología:</strong> </div><div><strong>Anestesia:</strong> </div><div><strong>Instrumentista:</strong> </div><div><strong>Circulante:</strong> </div><div><strong>Tiempo Quirúrgico:</strong> </div><div><strong>Tiempo Anestésico:</strong> </div><div><strong>Antibiótico profiláctico:</strong> </div><div><strong>Sangrado estimado:</strong> </div><div><strong>Tipo de cirugía:</strong> Limpia-contaminada</div><div><strong>Cuenta textil:</strong> </div><div><strong>Envío de muestras a patología:</strong> </div><div><strong>HALLAZGOS TRANSOPERATORIOS:</strong> </div><div><strong>TÉCNICA QUIRÚRGICA:</strong> </div><div><strong>INCIDENTES Y ACCIDENTES:</strong> </div><div>Ninguno</div><div><strong>PLAN DE MANEJO, TRATAMIENTO POSTOPERATORIO Y PRONÓSTICO:</strong> </div><div>Ayuno hasta nueva orden, con inicio de vía oral progresiva según tolerancia y presencia de peristalsis.</div><div>Líquidos parenterales a requerimiento basal.</div><div>Antibioticoterapia: Continuar esquema.</div><div>Analgesia Multimodal.</div><div>Profilaxis Antitrombótica (según Score de Caprini).</div><div>Vigilancia estrecha: Monitorización de signos vitales, diuresis horaria</div><div>Protocolo ERAS: Movilización temprana asistida y fisioterapia pulmonar incentiva.</div><div>Pronóstico reservado a evolución postquirúrgica inmediata.</div>"};
@@ -15759,7 +15780,7 @@ function editClinical(tp,id){
  if(!accessRequire("editar_documentos"))return;
 const r=(HIST[tp]||[]).find(x=>x.id===id);if(!r||!r.p)return;indicationsDouble=false;clinicalEditing[tp]=id;clinicalEditingSecond[tp]=null;renderClinicalForm(tp,r.p);clinicalSnap[tp]=JSON.stringify(clinicalPayload(tp,1));}
 function notePrintTitle(tipo){
- try{ const __t=window.HJM_EXT&&window.HJM_EXT.notaTitle&&window.HJM_EXT.notaTitle(arguments[0]); if(__t) return __t; }catch(_){}const t=String(tipo||"Nota de Evolución").trim();if(/^nota\b/i.test(t))return t.toUpperCase();return t==="Agregada"?"NOTA AGREGADA":"NOTA DE "+t.toUpperCase();}
+ try{ const __t=window.HJM_EXT&&window.HJM_EXT.notaTitle&&window.HJM_EXT.notaTitle(arguments[0]); if(__t) return __t; }catch(_){}let t=String(tipo||"Nota de Evolución").trim();try{t=String(normalizedNoteType(t)||t);}catch(_){}if(/^nota\b/i.test(t))return t.toUpperCase();return t==="Agregada"?"NOTA AGREGADA":"NOTA DE "+t.toUpperCase();}
 function patientPrintHeader(d,o){ o=o||{};
   const hjm=document.querySelector(".home-logo .seal")?.src||document.querySelector(".top .seal")?.src||"", crab=document.querySelector(".top > .seal.crab")?.src||"";
   return `<div class="cp-head"><img class="cp-logo" src="${hjm}"><div class="cp-hospital">HOSPITAL JUÁREZ DE MÉXICO<br>${o.ic?"VALORACIÓN<br>":""}ONCOLOGÍA</div><img class="cp-logo" src="${crab}"></div><div class="cp-patient cp-patient-v88"><div class="cp-name"><span>NOMBRE DEL PACIENTE:</span><strong>${esc(d.nombreCompleto||"")}</strong>${o.ic?`<div class="cp-allergies"><span>SERVICIO:</span> <strong>${esc(d.servicio||"")}</strong></div>`:`<div class="cp-allergies"><span>ALERGIAS:</span> <strong>${esc(d.alergias||"")}</strong></div>`}</div><div class="cp-identifiers"><div><span>No. de Expediente:</span><strong>${esc(d.expediente||"")}</strong></div><div><span>Cama:</span><strong>${esc(d.cama||"")}</strong></div><div><span>Fecha de Nacimiento:</span><strong>${esc(d.fnac||"")}</strong></div></div></div>`;
@@ -20675,6 +20696,7 @@ wrap("openClinical",a=>bump("fmt",a[0]));
 wrap("notify",a=>{ if(a[1]==="err"||a[1]==="warn") logErr(a[1],a[0]); });
 (function(){ const o=window.driveSaveNow; if(typeof o!=="function") return; window.driveSaveNow=async function(...a){ let k=""; try{ k=expKey(data().expediente); }catch(_){} window.__saveNew=null; const r=await o.apply(this,a); if(r===true){ bump("sav"); try{ if(window.__saveNew===true){ bump("crt"); bumpLog("crt",{e:k||expKey(data().expediente),n:ptNm()}); } else { bump("upd",k||"?"); bumpLog("upd",{e:k||"?",n:ptNm()},true); } }catch(_){} } return r; }; })();
 function syncAdminClass(){ const a=isAdmin(); try{ cmDrawBadges(); }catch(_){} document.body.classList.toggle("hjm-admin",a); try{ const b=document.getElementById("bandPanel"); if(b){ b.title=accessHasPanel()?"Panel de Control":"Configuración"; b.setAttribute("aria-label",accessHasPanel()?"Abrir Panel de Control":"Abrir Configuración"); } }catch(_){} }
+window.__hjmSyncAdmin=syncAdminClass;
 setInterval(()=>{ try{ syncAdminClass(); if(document.visibilityState==="visible"&&Date.now()-LAST_ACTIVITY<60000&&userName()){ bump("min"); bump("hr",new Date().getHours()); }
   if(dirty&&Date.now()-lastSync>5*60000&&(!window.__hjmArranqueListo||window.__hjmArranqueListo())&&(!window.__hjmQuieto||window.__hjmQuieto())) syncRemote(); }catch(_){} },60000);
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden"&&dirty) syncRemote(); });
@@ -21037,6 +21059,7 @@ window.hjmNomValido=hjmNomValido;
 function oncNomModa(arr){ const m=new Map(); (arr||[]).forEach(v=>{ v=String(v||"").replace(/\(\s*R\s*\)/gi," ").replace(/\s+/g," ").trim(); if(!hjmNomValido(v)) return; const k=cenNomK(v)||v.toUpperCase(), o=m.get(k)||{v,n:0}; o.n++; o.v=v; m.set(k,o); }); let b=null; m.forEach(o=>{ if(!b||o.n>b.n) b=o; }); return b?b.v:""; }
 function oncDxSim(a,b){ a=String(a||"").trim(); b=String(b||"").trim(); if(!a||!b) return false; const w=x=>new Set(ONC.nz(x).split(" ").filter(z=>z.length>=4)), A=w(a), B=w(b); if(!A.size||!B.size) return false; let c=0; A.forEach(z=>{ if(B.has(z)) c++; }); if(c<2||c<Math.ceil(Math.min(A.size,B.size)*0.5)) return false;
   try{ const x=oncClass(a), y=oncClass(b); if(x.t&&y.t&&x.t!==y.t&&!oncCompat(x,y)) return false; }catch(_){} return true; }
+window.__oncDxOk=(x,y)=>{ const p=oncClass(x), q=oncClass(y); return oncCompat(p,q)||oncDxSim(x,y); };   /* 15.86 · para dupProbables */
 window.__oncDxSim=oncDxSim;   /* 15.46 · para cenMismoNombreArch */
 function oncRows00(){
   /* v8.29 · conteo afinado: un paciente por expediente (0123 = 123), diagnósticos de relleno no cuentan como diagnóstico, edades imposibles se descartan */
