@@ -397,7 +397,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.89">
+<meta name="application-version" content="15.90">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3184,7 +3184,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.89 · Fecha de publicación: 22.12.26</div>
+  <div class="app-footer-version">Versión 15.90 · Fecha de publicación: 22.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -12564,7 +12564,7 @@ function notify(msg,kind="info",opt={}){
 (function(){ try{
   if(!window.HTMLDialogElement||window.__hjmAvArriba) return; window.__hjmAvArriba=1;
   const SEL=".toast,#popHost,#dxAsk,#hjmMergeNote,#betaAna,#hjmIntegra,#hjmCamaMini,#hjmOffMini,#idCola";
-  const NATIVO=new Set(["popHost","hjmCamaMini","hjmOffMini","idCola"]), DENTRO=new Set(["popHost","dxAsk","hjmMergeNote"]);
+  const NATIVO=new Set(["popHost","hjmCamaMini","hjmOffMini","idCola"]), DENTRO=new Set(["popHost","dxAsk","hjmMergeNote","idCola"]);   /* 15.90 · #idCola también: fuera de la ventana modal su × no recibía el clic */
   let pila=[];
   const esModal=d=>{ try{ return d.isConnected&&d.open&&d.matches(":modal"); }catch(_){ return false; } };
   function arriba(){ pila=pila.filter(esModal); if(pila.length) return pila[pila.length-1]; const ms=[...document.querySelectorAll("dialog[open]")].filter(esModal); return ms[ms.length-1]||null; }
@@ -12575,7 +12575,7 @@ function notify(msg,kind="info",opt={}){
     if(top&&el.contains(top)) return;
     const nat=NATIVO.has(el.id), dest=(top&&DENTRO.has(el.id))?top:document.body;
     if(!top){ if(el.parentNode!==document.body&&!(el.parentNode&&el.parentNode.closest&&el.parentNode.closest("dialog"))&&el.parentNode) return;
-      if(el.parentNode!==document.body){ const ab=el.matches(":popover-open"); try{ if(ab) el.hidePopover(); }catch(_){} document.body.appendChild(el); if(ab&&nat) el.showPopover(); }
+      if(el.parentNode!==document.body){ const ab=el.matches(":popover-open")||(el.id==="idCola"&&el.classList.contains("on")); try{ el.hidePopover(); }catch(_){} document.body.appendChild(el); if(ab&&nat) el.showPopover(); }
       if(!nat&&el.hasAttribute("popover")){ try{ if(el.matches(":popover-open")) el.hidePopover(); }catch(_){} el.removeAttribute("popover"); el.removeAttribute("data-hjm-av"); }
       el.__hjmAvTop=null; return; }
     if(!visible(el)) return;
@@ -12591,6 +12591,7 @@ function notify(msg,kind="info",opt={}){
   P.showModal=function(){ const r=sm.apply(this,arguments); pila=pila.filter(d=>d!==this); pila.push(this);
     if(!this.__hjmAvC){ this.__hjmAvC=1; this.addEventListener("close",()=>{ pila=pila.filter(d=>d!==this); todos(true); setTimeout(()=>todos(false),60); }); }
     if(!(this.parentNode&&this.parentNode.id==="popHost")) todos(true); return r; };
+  const cl=P.close; P.close=function(){ const r=cl.apply(this,arguments); try{ const q=document.getElementById("idCola"); if(q&&this.contains(q)) subir(q,arriba(),true); }catch(_){} return r; };   /* 15.90 · al cerrar la ventana, el mini aviso sigue a la vista */
   const obsAttr=new MutationObserver(()=>pronto());
   const vigilar=()=>{ document.querySelectorAll(SEL).forEach(el=>{ if(!el.__hjmAvObs){ el.__hjmAvObs=1; obsAttr.observe(el,{attributes:true,attributeFilter:["hidden","class","style"]}); } }); };
   const ini=()=>{ try{ new MutationObserver(()=>{ if(!arriba()) return; vigilar(); pronto(); }).observe(document.body,{childList:true}); }catch(_){} };
@@ -29303,9 +29304,9 @@ try{(function(){
     const pre=ind?`${n.renglones} renglón(es)`:E(n.inicio)+(n.largo>160?'…':'');
     /* 14.06 · firma leída del Doc: el adscrito solo si está registrado (adsClean); si no, se usa el del paciente */
     let adsR=''; try{ adsR=n.adscrito&&typeof adsClean==='function'?adsClean(n.adscrito):''; }catch(_){ adsR=''; }
-    const res=ind?'':String(n.residente||'').trim(), fir=[adsR?E(adsR)+' (adscrito)':'',res?E(res)+' (residente)':''].filter(Boolean).join(' · ');
+    const res=String(n.residente||'').trim(), fir=[adsR?E(adsR)+' (adscrito)':'',res?E(res)+' (residente)':''].filter(Boolean).join(' · ');
     /* 14.06 · regla de Jaime: si ya hay una nota de ese tipo o indicaciones de esa fecha, llega desmarcada */
-    return `<div class="id-it" data-k="${k}" data-ix="${n.i}" data-doc="${d}" data-dup="${n.dup?1:''}" data-nof="${fecha?'':1}" data-inf="${E(n.inf||'')}" data-inft="${E(n.infT||'')}" data-infh="${E(n.infT?n.hora||'':'')}" data-infd="${E(n.infT?fecha:'')}" data-inff="${E(n.inf?fecha:'')}" data-pista="${E(n.pista||'')}" data-dupf="${E(n.dupF||'')}" data-igual="${n.igual?1:''}" data-aj="${E(n.ajena||'')}" data-rev="${E(n.rev||'')}" data-ads="${E(adsR)}" data-res="${E(res)}"><input type="checkbox" data-sel aria-label="Cargar"${n.dup||n.igual||n.dia||!fecha||n.dudosa||n.ajena||n.revF?'':' checked'}>
+    return `<div class="id-it" data-k="${k}" data-ix="${n.i}" data-doc="${d}" data-dup="${n.dup?1:''}" data-nof="${fecha?'':1}" data-inf="${E(n.inf||'')}" data-inft="${E(n.infT||'')}" data-infh="${E(n.infT?n.hora||'':'')}" data-infd="${E(n.infT?fecha:'')}" data-inff="${E(n.inf?fecha:'')}" data-pista="${E(n.pista||'')}" data-dupf="${E(n.dupF||'')}" data-igual="${n.igual||''}" data-igualn="${E(n.igualN||'')}" data-aj="${E(n.ajena||'')}" data-rev="${E(n.rev||'')}" data-ads="${E(adsR)}" data-res="${E(res)}"><input type="checkbox" data-sel aria-label="Cargar"${n.dup||n.igual||n.dia||!fecha||n.dudosa||n.ajena||n.revF?'':' checked'}>
       <div class="id-main"><div class="id-meta">${tipoSel}<input data-f="fecha" value="${E(fecha)}" placeholder="DD.MM.AA" inputmode="numeric" aria-label="Fecha"><input data-f="hora" value="${E(n.hora||'')}" placeholder="HH:MM" inputmode="numeric" aria-label="Hora"></div>
       <small class="id-pre">${pre}</small>${fir?`<small class="id-fir">Firma: ${fir}</small>`:''}<div class="id-st"></div></div></div>`;
   }
@@ -29318,7 +29319,7 @@ try{(function(){
     if(it.dataset.dup) h+='<em>Ya está en el expediente'+(it.dataset.dupf&&it.dataset.dupf!==f?' (cargada con fecha '+E(it.dataset.dupf)+')':'')+'.</em>';
     else if(dia){ const sel=it.querySelector('[data-dec]'); const v=sel?sel.value:'agregar'; h+=`<em>Ya hay ${k==='i'?'indicaciones':'una nota de este tipo'} del ${E(f)}.</em> <select data-dec aria-label="Qué hacer"><option value="agregar"${v==='agregar'?' selected':''}>Agregar como otra</option><option value="sobrescribir"${v==='sobrescribir'?' selected':''}>Sobrescribir la existente</option></select>`; }
     /* 15.26 · regla de Jaime: si no se detectó la fecha, llega desmarcada con aviso en rojo; al escribir la fecha se marca sola (o se marca a mano) */
-    if(it.dataset.igual&&!it.dataset.dup) h+='<em>Es la misma nota que la de otro documento de esta lista.</em>';
+    if(it.dataset.igual&&!it.dataset.dup) h+='<em>'+(k==='i'?'Son las mismas indicaciones que las de ':'Es la misma nota que la de ')+(it.dataset.igualn?'«'+E(it.dataset.igualn)+'»':'otro documento')+(k==='i'?'. Se cargan una sola vez.</em>':'. Se carga solo una.</em>');
     if(it.dataset.inft){ if(f===it.dataset.infd&&String(it.querySelector('[data-f="hora"]').value||'')===it.dataset.infh) h+='<em class="warn">'+E(it.dataset.inft)+'</em>'; }
     else if(f&&it.dataset.inf&&f===it.dataset.inff) h+='<em class="warn">Fecha inferida de '+E(it.dataset.inf)+'. Verifícala.</em>';
     if(!f&&it.dataset.nof) h+='<em class="bad">No se detectó la fecha. '+(it.dataset.pista?E(it.dataset.pista)+' ':'')+(on?'Escríbela (DD.MM.AA) para cargarla.':'Escríbela (DD.MM.AA) y se marcará para cargar.')+'</em>';
@@ -29348,7 +29349,7 @@ try{(function(){
     A.avance($('idPro'),{n:S.paso&&!lee?0:n,hechos:n-lee,corre:!!S.paso||lee>0,tx:S.paso?S.paso:lee?'Leyendo '+(n-lee+1)+' de '+n+'… Puedes seguir agregando.':sinDest().length?'Elige dónde guardar lo que no es nota.':du?'Completa lo marcado en amarillo.':ok?'Todo listo. Revisa y carga las marcadas.':aj&&aj===n-er?(aj===1?'Este documento no coincide':'Estos documentos no coinciden')+' con el paciente. Revisa que abriste el correcto.':'No hay notas marcadas para cargar.',
       ch:lee||S.paso?[]:[ok&&['ok',ok+(ok===1?' listo':' listos')],du&&['duda',du+(sinDest().length===du?' por elegir':' por completar'),'.pl-duda'],aj&&['aj',aj+(aj===1?' no coincide':' no coinciden'),'.pl-off'],of&&['off',of+' sin marcar','.pl-off'],er&&['bad',er+' sin leer','.pl-bad']].filter(Boolean)}); }
   function marco(){ const d=$('dlgIngDoc'); if(!d) return; const L=vivos(), n=L.length, lee=L.filter(leyendo).length, p=$('idPro'), a=$('idAv');
-    d.classList.toggle('pl-on',n>0); $('idS2').hidden=!n; p.hidden=!n&&!S.paso;
+    d.classList.toggle('pl-on',n>0); sueltaIg(); $('idS2').hidden=!n; p.hidden=!n&&!S.paso;
     /* 15.07 · regla de Jaime: si los documentos no traen Nota de Ingreso (ni Primera Vez), se dice claro qué sí traen, para no pensar que no se leyó (solo evolución + indicaciones). Sin llamadas nuevas */
     let av=''; if(!lee&&!S.paso){ const ok=L.filter(o=>o.r&&!o.ajeno&&!o.it&&!o.fm&&!o.sol&&!o.avF), todas=ok.flatMap(o=>o.r.notas||[]); if(ok.length&&!todas.some(x=>/^(?:Nota de Ingreso|Reingreso a piso|Nota de Primera Vez)$/.test(tNormal(x.tipo)))){ const qu=[], cnt={}; todas.forEach(x=>{ const t=tNormal(x.tipo)||'Nota sin tipo'; cnt[t]=(cnt[t]||[]).concat(x.fecha?[x.fecha]:[]); }); Object.keys(cnt).forEach(t=>qu.push(t+(cnt[t].length?' del '+[...new Set(cnt[t])].join(', '):''))); const ni=ok.reduce((s,o)=>s+(o.r.indicaciones||[]).length,0); if(ni) qu.push(ni===1?'indicaciones':ni+' indicaciones');
       av=(ok.length>1?'Estos documentos no traen':'Este documento no trae')+' Nota de Ingreso'+(qu.length?': solo '+qu.join(' y ')+'.':'.')+' Para el ingreso pega el Doc del día en que ingresó.'; } }
@@ -29366,11 +29367,20 @@ try{(function(){
   }
   /* 15.66 · regla de Jaime: los avisos no tapan la lista. Un documento que no coincide con el paciente sale en un renglón, con sus notas guardadas en «Revisar» (sin marcar) */
   const avisoAj=(L,lista)=>{ const m=[...new Set(L.map(x=>x.ajena).filter(Boolean))]; return '<details class="id-aj"'+(L.length<4?' open':'')+'><summary><span>'+E(m.length===1?m[0]:m.length?'Son de otros pacientes.':'No se leyó el paciente en este documento.')+' '+L.length+' por revisar</span><b>Revisar</b></summary>'+lista+'</details>'; };
+  /* 15.90 · la misma nota aunque una copia tenga la ortografía corregida: mismo tipo, misma fecha y un inicio muy parecido. Las de evolución empiezan casi igual todos los días: sin la misma fecha no se dan por repetidas */
+  const parecido=(a,b)=>{ const P=s=>{ const t=tNorm(s).replace(/[^A-Z0-9]+/g,''), r=[]; for(let i=0;i<t.length-1;i++) r.push(t.slice(i,i+2)); return r; }, x=P(a), y=P(b), n=x.length+y.length; if(x.length<50||y.length<50) return 0; let c=0; x.forEach(g=>{ const i=y.indexOf(g); if(i>=0){ y.splice(i,1); c++; } }); return 2*c/n; };
+  const hIg=(a,b)=>!a.hora||!b.hora||a.hora===b.hora;
+  function mismaNota(a,b){ if(!a||!b) return false; const k=n=>tNorm(n.inicio).replace(/[^A-Z0-9]+/g,''); if(k(a).length>60&&k(a)===k(b)&&a.largo===b.largo) return true;
+    const t=tNormal(a.tipo); if(!t||t!==tNormal(b.tipo)) return false; const p=parecido(a.inicio,b.inicio), l=Math.min(a.largo,b.largo)/(Math.max(a.largo,b.largo)||1), fa=dmy(a.fecha), fb=dmy(b.fecha);
+    if(fa&&fa===fb&&hIg(a,b)) return p>=.7; return /^(?:Nota de Ingreso|Nota de Primera Vez)$/.test(t)&&p>=.85&&l>=.85; }
+  function mismaInd(a,b){ const f=dmy(a&&a.fecha); return !!f&&f===dmy(b&&b.fecha)&&(a.hora&&b.hora?a.hora===b.hora:a.renglones===b.renglones); }
+  /* si se quita de la lista el documento que tenía la primera copia, la otra se vuelve a marcar */
+  function sueltaIg(){ $('idS2').querySelectorAll('.id-it[data-igual]:not([data-igual=""])').forEach(it=>{ const x=S.docs[+it.dataset.igual-1]; if(x&&!x.quitado) return; it.dataset.igual=''; if(!it.dataset.dup&&!it.dataset.aj&&!it.closest('.id-aj')&&dmy(it.querySelector('[data-f="fecha"]').value)) it.querySelector('[data-sel]').checked=true; revisar(it); }); }
   function tarjeta(o){
     const el=o.el, d=S.docs.indexOf(o), rr=o.r||{}, nt=rr.notas||[], ind=rr.indicaciones||[], ok=o.st==='ok', nom=nomDoc(o)||'Documento de Drive';
     if(ok){ prepNotas(nt); marcaAj(nt,o.texto,S,rr.coincide); marcaAj(ind,o.texto,S,rr.coincide); }
     /* 15.69 · la misma nota en dos links: solo queda marcada la primera */
-    if(ok){ const kn=n=>tNorm(n&&n.inicio).replace(/[^A-Z0-9]+/g,'')+'|'+(n&&n.largo), an=vivos().filter(x=>x!==o&&x.st==='ok'&&x.r&&!x.ajeno&&S.docs.indexOf(x)<d).flatMap(x=>(x.r.notas||[]).map(kn)); nt.forEach(n=>{ n.igual=String(n.inicio||'').length>60&&an.includes(kn(n)); }); }
+    if(ok){ const an=vivos().filter(x=>x!==o&&x.st==='ok'&&x.r&&!x.ajeno&&S.docs.indexOf(x)<d), busca=(n,c,f)=>{ const x=an.find(x=>(x.r[c]||[]).some(m=>f(n,m))); n.igual=x?S.docs.indexOf(x)+1:0; n.igualN=x?nomDoc(x)||'otro documento':''; }; nt.forEach(n=>busca(n,'notas',mismaNota)); ind.forEach(n=>busca(n,'indicaciones',mismaInd)); }
     const cu=[...(o.fm||[]).map(x=>FMN[x.tp]),...(o.sol||[]).slice(0,1).map(()=>'Solicitud de Cirugía'),nt.length?nt.length+(nt.length===1?' nota':' notas'):'',ind.length?ind.length+(ind.length===1?' hoja de indicaciones':' hojas de indicaciones'):''].filter(Boolean).join(' y '), sub=[ok?cu||'Sin notas ni indicaciones':o.texto!=null||o.nombre?'':'Link',o.texto?(o.fuente==='pdf'?'PDF con texto':'OCR '+o.conf+' %'):''].filter(Boolean).join(' · ');
     let h='<div class="pl-h"><span class="pl-ic">'+IC_HOJA+'</span><div class="pl-n" title="'+E(nom)+'"><b>'+E(nom)+'</b><small>'+E(sub)+'</small></div><span class="pl-st"></span>'+(o.texto!=null?'<button type="button" class="pl-b" data-k="tx">Ver texto</button>':'')+'<button type="button" class="pl-x" data-k="x" aria-label="Quitar de la lista">×</button></div>';
     if(o.texto!=null) h+='<textarea data-tx hidden spellcheck="false" aria-label="Texto leído de '+E(o.nombre)+'"></textarea><div class="pl-av" data-rl hidden><span>Cambiaste el texto.</span><button type="button" class="pl-b" data-k="re">Volver a leer</button></div>';
@@ -32936,6 +32946,8 @@ html[data-theme="dark"] #idCola .ic-ch{border-color:#6B5426;background:#3A3020;c
 @media (max-width:800px){#idCola{max-width:calc(100vw - 160px)}}
 @media (max-width:520px){#idCola{left:10px;transform:none;max-width:calc(100vw - 90px)}body:has(dialog[open]) #idCola{left:50%;transform:translateX(-50%);max-width:92vw}#idCola .ic-act{flex-wrap:wrap}#idCola .ic-act .ic-t{flex:1 1 120px}#idCola .ic-act .ic-sp{order:1}#idCola .ic-act .ic-ch{order:2;margin-left:auto}}
 #idCola .ic-fin .ic-t small{display:block}
+/* 15.90 · «Listo» en un solo renglón: icono, texto y × */
+#idCola .ic-fin.ic-ok{flex-wrap:nowrap}#idCola .ic-fin.ic-ok .ic-t{flex:0 1 auto}#idCola .ic-fin.ic-ok .ic-bt{flex:none;flex-wrap:nowrap}
 #idCola .ic-bt button.ic-x{padding:4px 8px;font-size:14px;line-height:1;border-color:transparent;background:transparent}
 html[data-theme="dark"] #idCola .ic-bt button.ic-x{background:transparent;border-color:transparent}
 /* 14.98 · regla de Jaime: TODOS los avisos (notify y toast) salen abajo, con el diseño del mini aviso de «Cargar ingreso» (tarjeta compacta blanca, marco de color, sombra suave). El color del marco dice el tipo: verde listo, ámbar revisa, rojo error, azul en curso; los de Gemini llevan el marco de colores de Gemini. Se apilan sobre el mini aviso de la cola y sobre la barra inferior del celular (window.__hjmAvLay). Los avisos centrados y los que son ventana (pop-modal) se quedan como estaban. */
