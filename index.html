@@ -397,7 +397,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.93">
+<meta name="application-version" content="15.94">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3184,7 +3184,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.93 · Fecha de publicación: 23.12.26</div>
+  <div class="app-footer-version">Versión 15.94 · Fecha de publicación: 23.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -29070,7 +29070,7 @@ try{(function(){
       else if(k==='tx'){ const ta=o.el.querySelector('textarea'); ta.hidden=!ta.hidden; b.textContent=ta.hidden?'Ver texto':'Ocultar texto'; } });
     $('idS2').addEventListener('input',e=>{ if(!e.target.matches('textarea[data-tx]')) return; const c=e.target.closest('[data-src]'), o=S.docs[+c.dataset.src]; o.texto=e.target.value; const r=c.querySelector('[data-rl]'); if(r) r.hidden=!o.texto.trim(); });
     ['input','change'].forEach(t=>$('idS2').addEventListener(t,e=>{ const c=e.target.closest('[data-src]'), o=c&&S.docs[+c.dataset.src]; if(!o||!o.it||!e.target.dataset.k) return; U().cambia({type:t,target:e.target,__it:o.it}); contar(); }));
-    $('idEsT').addEventListener('click',e=>{ const b=e.target.closest('[data-k]'); if(b) sinDest().forEach(o=>estDest(o,b.dataset.k.slice(2))); });
+    $('idEsT').addEventListener('click',e=>{ const b=e.target.closest('[data-k]'); if(b) estOk().forEach(o=>{ if(o.it.dest!==b.dataset.k.slice(2)) estDest(o,b.dataset.k.slice(2)); }); });
     ['input','change'].forEach(t=>$('idS2').addEventListener(t,e=>fmCambia(e)));
     oye($('idS2'),contar);
     return d;
@@ -29117,13 +29117,14 @@ try{(function(){
   const U=()=>window.__hjmEstudioUI||null, estPer=()=>{ try{ return U()?U().permisos():{}; }catch(_){ return {}; } }, estPuede=()=>{ const p=estPer(); return !!(p.res||p.arch); };
   const pidDe=()=>{ if(S.quick) return S.quick; try{ const f=(DRIVE_FILES||[]).find(x=>expKey(expOf(x))===expKey(S.exp)); return f?f.id:''; }catch(_){ return ''; } };
   const ests=()=>vivos().filter(o=>o.it), sinDest=()=>ests().filter(o=>!o.it.dest&&o.it.st==='ok'&&o.it.sel);
+  const estOk=()=>ests().filter(o=>o.it.st==='ok'&&o.it.sel);
   const nomDoc=o=>{ const r=o.r||{}, a=r.archivo&&r.archivo.n||r.titulo||''; return o.nombre||(/^tmp-/.test(a)?'':a); };
   function esEstudio(tx,o){ return !!(U()&&!U().esNota(tx)&&U().tipo(tx,o)); }
   /* 15.87 · un reporte de patología (o varios en el mismo PDF) llega del servidor partido en 2 o más «notas» sin tipo; el servidor solo manda la muestra cuando es una. Se junta el inicio de todas y, si parece estudio, la tarjeta pregunta Resumen o Archivo clínico. Sin llamadas extra */
   const sinTipo=r=>{ const n=r&&r.notas||[]; return n.length>0&&!(r.indicaciones||[]).length&&n.every(x=>!x.tipo&&!x.alta)&&/pdf|image/.test(String(r.archivo&&r.archivo.m||'')); };
   function mstEst(r){ if(r&&r.muestra) return r.muestra; if(!sinTipo(r)) return ''; const t=r.notas.map(n=>String(n.inicio||'').replace(/(ANATOM[IÍ]A)\s+P[A-ZÁÉÍÓÚ]*\s*$/i,'$1 PATOLOGICA')).join('\n'); /* 15.89 · el servidor corta cada inicio a 160 letras y la palabra puede llegar a medias («ANATOMIA PATOLOGI»); el nombre del archivo «CJ_1234-25» / «BJ 123-26» también cuenta */ return /ANATOMIA P(?:AT|A?\b)|DESCRIPCION M[AI]CROS|INMUNOHISTO|HISTOPATO|CITOPATO|LAMINILLA|MATERIAL ENVIADO/.test(fL(t))||/(?:^|[^A-Z0-9])[BC]\s?J[\s_.\-#]*\d{2,6}(?!\d)/.test(fL(r.archivo&&r.archivo.n||r.titulo))||U()&&!/^(?:|Reporte de patología)$/.test(U().tipo(t,{nombre:''}))?t:''; }
   function haceEst(o){ if(!U()||!estPuede()) return false; o.fm=null; const p=estPer(), it=o.it=U().nuevo(o.file?{fs:[o.file],hs:o.hs||[],name:o.nombre||o.file.name||'Archivo'}:{v:o.link,name:nomDoc(o)||'Documento de Drive',st:'ok'});
-    it.dest=p.res&&p.arch?'':p.arch?'arch':'res'; it.el=o.el; it.pid=pidDe(); it.hnos=()=>ests().map(x=>x.it); it.tras=()=>estPie(o); o.st='est'; o.ajeno=false; if(it.v&&it.dest) it.st='cola'; U().pinta(it); marco(); sigue(); return true; }
+    it.dest=p.arch?'arch':'res'; /* 15.94 · regla de Jaime: lo que no es nota va al Archivo clínico, con opción de cambiar a Resumen */ it.el=o.el; it.pid=pidDe(); it.hnos=()=>ests().map(x=>x.it); it.tras=()=>estPie(o); o.st='est'; o.ajeno=false; if(it.v&&it.dest) it.st='cola'; U().pinta(it); marco(); sigue(); return true; }
   function estPie(o){ const it=o.it, p=estPer(); if(!it||it.st==='run'||it.st==='cola') return; const d=document.createElement('div'); d.className='id-dq'; d.setAttribute('role','radiogroup'); d.setAttribute('aria-label','Dónde guardarlo'); d.innerHTML='<span>'+(it.dest?'Se guarda en:':'No parece una nota. ¿Dónde lo guardo?')+'</span>'+estBot(p,it.dest)+'<button type="button" class="dq-n" data-k="nota">Es una nota</button>'; o.el.appendChild(d); }
   const estBot=(p,v)=>(p.res?'<button type="button" class="dq-res" role="radio" data-k="d-res" aria-checked="'+(v==='res')+'"><i>'+U().ico.res()+'</i>Resumen</button>':'')+(p.arch?'<button type="button" class="dq-arch" role="radio" data-k="d-arch" aria-checked="'+(v==='arch')+'">'+U().ico.arch+'Archivo clínico</button>':'');
   function estDest(o,v){ const it=o.it; if(S.sub||!it) return; err(''); it.dest=v; it.av=it.av.filter(x=>!/^No se pudo preparar/.test(x)); if(!it.fs) it.st='cola'; U().pinta(it); marco(); sigue(); }
@@ -29367,7 +29368,7 @@ try{(function(){
   function pinta1(o){ if(o.it) return; const el=o.el, F=o.st==='ok'&&o.fm||[], ff=F.some(x=>!x.otro&&!dmy(x.fecha)), n=o.st==='ok'?cuantas(el)+F.filter(x=>x.sel).length+(ff?1:0):0, f=ff||n&&[...el.querySelectorAll('.id-it.falta')].some(x=>x.querySelector('[data-sel]').checked), e=o.st==='cola'?['wait','En espera']:o.st==='run'?['run',o.paso||'Leyendo…']:o.st==='err'?['bad','No se pudo leer']:!n?['off',o.sol&&o.sol.length&&!F.length&&!(o.r&&(o.r.notas||[]).length)?'No es una nota':o.ajeno?((o.r&&(o.r.notas||[]).concat(o.r.indicaciones||[]).some(x=>x.ajena))?'Otro paciente':'Revisa el paciente'):F.length&&F.every(x=>x.otro)?'Otro paciente':F.some(x=>x.dup)?'Ya está':'Nada marcado']:f?['duda',ff?'Completa la fecha':'Completa la fecha y el tipo']:['ok','Listo']; el.className='pl-it pl-'+e[0]; const p=el.querySelector('.pl-st'); if(p) p.textContent=e[1]; }
   function contar(){ const L=vivos(); L.forEach(pinta1); if(S.sub) return; const nf=fmSel().length, nn=cuantas($('idS2'))+nf, es=ests().filter(o=>o.it.st==='ok'&&o.it.sel), n=nn+es.length, b=$('idGuardar'); b.disabled=!n||!!S.busy;
     b.querySelector('span').textContent=!n?'Cargar':!es.length&&nf?'Cargar '+n+(n===1?' documento':' documentos'):!es.length?'Cargar '+n+(n===1?' nota o indicación':' notas e indicaciones'):nn?'Cargar '+n+' documentos':es.every(o=>o.it.dest==='arch')?'Subir '+n+' al expediente':es.every(o=>o.it.dest==='res')?'Integrar al resumen':'Cargar '+n+(n===1?' documento':' documentos');
-    { const t=$('idEsT'), q=sinDest(), p=estPer(), v=q.length>1&&p.res&&p.arch; t.hidden=!v; if(v){ const h='<span>'+q.length+' archivos no son notas. Guardar todos en:</span>'+estBot(p,'').replace(/ role="radio"| aria-checked="false"/g,''); if(t.__h!==h){ t.innerHTML=h; t.__h=h; } } }
+    { const t=$('idEsT'), q=estOk(), p=estPer(), v=q.length>1&&p.res&&p.arch, cm=v&&q.every(o=>o.it.dest===q[0].it.dest)?q[0].it.dest:''; t.hidden=!v; if(v){ const h='<span>'+q.length+' archivos no son notas. Guardar todos en:</span>'+estBot(p,cm); if(t.__h!==h){ t.innerHTML=h; t.__h=h; } } }
     avanza(); }
   const leyendo=o=>{ const x=o.it?o.it.st:o.st; return x==='cola'||x==='run'; };
   function avanza(){ const L=vivos(), n=L.length, lee=L.filter(leyendo).length, c=k=>L.filter(o=>o.el.classList.contains('pl-'+k)).length, du=c('duda'), er=c('bad'), ok=c('ok'), aj=L.filter(o=>o.ajeno&&o.el.classList.contains('pl-off')).length, of=c('off')-aj;
@@ -29405,7 +29406,7 @@ try{(function(){
     const el=o.el, d=S.docs.indexOf(o), rr=o.r||{}, nt=rr.notas||[], ind=rr.indicaciones||[], ok=o.st==='ok', nom=nomDoc(o)||'Documento de Drive';
     if(ok){ prepNotas(nt); marcaAj(nt,o.texto,S,rr.coincide); marcaAj(ind,o.texto,S,rr.coincide); }
     /* 15.69 · la misma nota en dos links: solo queda marcada la primera */
-    if(ok){ const an=vivos().filter(x=>x!==o&&x.st==='ok'&&x.r&&!x.ajeno&&S.docs.indexOf(x)<d), busca=(n,c,f)=>{ const x=an.find(x=>(x.r[c]||[]).some(m=>f(n,m))); n.igual=x?S.docs.indexOf(x)+1:0; n.igualN=x?nomDoc(x)||'otro documento':''; }; nt.forEach(n=>busca(n,'notas',mismaNota)); ind.forEach(n=>busca(n,'indicaciones',mismaInd)); }
+    if(ok){ /* 15.94 · se leen varios a la vez: cuenta como primera la copia que ya está en pantalla, sin importar el orden de la lista */ const an=vivos().filter(x=>x!==o&&x.st==='ok'&&x.r&&!x.ajeno&&!x.it), busca=(n,c,f)=>{ const x=an.find(x=>(x.r[c]||[]).some(m=>m.igual!==d+1&&f(n,m))); n.igual=x?S.docs.indexOf(x)+1:0; n.igualN=x?nomDoc(x)||'otro documento':''; }; nt.forEach(n=>busca(n,'notas',mismaNota)); ind.forEach(n=>busca(n,'indicaciones',mismaInd)); }
     const cu=[...(o.fm||[]).map(x=>FMN[x.tp]),...(o.sol||[]).slice(0,1).map(()=>'Solicitud de Cirugía'),nt.length?nt.length+(nt.length===1?' nota':' notas'):'',ind.length?ind.length+(ind.length===1?' hoja de indicaciones':' hojas de indicaciones'):''].filter(Boolean).join(' y '), sub=[ok?cu||'Sin notas ni indicaciones':o.texto!=null||o.nombre?'':'Link',o.texto?(o.fuente==='pdf'?'PDF con texto':'OCR '+o.conf+' %'):''].filter(Boolean).join(' · ');
     let h='<div class="pl-h"><span class="pl-ic">'+IC_HOJA+'</span><div class="pl-n" title="'+E(nom)+'"><b>'+E(nom)+'</b><small>'+E(sub)+'</small></div><span class="pl-st"></span>'+(o.texto!=null?'<button type="button" class="pl-b" data-k="tx">Ver texto</button>':'')+'<button type="button" class="pl-x" data-k="x" aria-label="Quitar de la lista">×</button></div>';
     if(o.texto!=null) h+='<textarea data-tx hidden spellcheck="false" aria-label="Texto leído de '+E(o.nombre)+'"></textarea><div class="pl-av" data-rl hidden><span>Cambiaste el texto.</span><button type="button" class="pl-b" data-k="re">Volver a leer</button></div>';
@@ -29432,15 +29433,18 @@ try{(function(){
     try{
       /* 14.33 · paciente que se está creando desde el censo: se espera a que exista antes de leer */
       if(S.pend){ S.paso='Creando paciente…'; marco(); const pe=S.pend, ex0=S.exp; let f=null; try{ f=await pe; }catch(e){ throw new Error('No se pudo crear al paciente: '+String(e&&e.message||e)); } if(!vale()) return; if(!f) throw new Error('No se pudo crear al paciente; revisa el aviso.'); if(S.pend===pe&&S.exp===ex0){ S.quick=f.id; S.pend=null; } S.paso=''; }
-      let o; while(vale()&&(o=pend())){ o.st='run'; o.paso=''; tarjeta(o); marco(); const c=o;
+      /* 15.94 · regla de Jaime: agilizar. Se leen hasta 3 documentos a la vez; son las mismas llamadas (una por documento), sin más conexiones ni Gemini. Lo que se lee en el equipo (altas y reportes en PDF) sigue de uno en uno */
+      let fila=Promise.resolve(); const fmUno=(x,vv)=>{ const p=fila.then(()=>vv()?fmLink(x,vv):true); fila=p.catch(()=>{}); return p; };
+      const lector=async()=>{ let o; while(vale()&&(o=pend())){ o.st='run'; o.paso=''; tarjeta(o); marco(); const c=o;
         try{ const r=await window.hjmLongCall('hjmIngresoDocLeer',Object.assign(o.texto?{texto:o.texto}:{doc:o.link},{exp:S.exp},S.est?{est:true}:{}),{step:()=>{ c.paso='Reintentando…'; if(vale()&&!c.quitado) pinta1(c); }});
           if(!vale()) return; if(!r||r.modo!=='paciente') throw new Error('El servidor aún no tiene la versión nueva de «Cargar Notas e Indicaciones». Avisa al Técnico.');
           o.r=r; o.st='ok'; fmDeR(o); { const vv=()=>vale()&&!c.quitado, nn=r.notas||[]; /* 15.81 · el servidor pudo partir el formato en varias notas sin tipo: si el archivo es PDF y trae señas del formato, se lee aquí por posición */
             const pd=/pdf/.test(String(r.archivo&&r.archivo.m||'')), mk=nn.some(n=>MK_FM.test(fL(n.inicio)))||MK_FM.test(fL(r.muestra));
-            if(!o.fm&&!o.noest&&!o.file&&mk&&(pd||nn.length===1&&!(r.indicaciones||[]).length)){ o.st='run'; if(await fmLink(o,vv)){ marco(); continue; } o.st='ok'; if(pd) fmSinPdf(o); } }
+            if(!o.fm&&!o.noest&&!o.file&&mk&&(pd||nn.length===1&&!(r.indicaciones||[]).length)){ o.st='run'; if(await fmUno(o,vv)){ marco(); continue; } o.st='ok'; if(pd) fmSinPdf(o); } }
           if(!o.quitado&&!o.noest&&!o.fm&&mstEst(r)&&esEstudio(mstEst(r),{nombre:nomDoc(o)})&&haceEst(o)){ marco(); continue; } if(!S.r){ S.r=r; S.link=o.link; } }
-        catch(e){ if(!vale()) return; if(!o.quitado&&/^(?:vacio|multi|ajeno)$/.test(String(e&&e.code||''))&&await fmLink(o,()=>vale()&&!c.quitado)){ marco(); continue; } if(!vale()) return; o.st='err'; o.err=String(e&&e.message||e); o.vacio=!!(e&&e.code==='vacio')&&!/docs\.google\.com/.test(o.link); if(o.vacio&&!o.quitado&&!o.noest&&o.file&&haceEst(o)){ marco(); continue; } }
-        if(!o.quitado) tarjeta(o); marco(); } }
+        catch(e){ if(!vale()) return; if(!o.quitado&&/^(?:vacio|multi|ajeno)$/.test(String(e&&e.code||''))&&await fmUno(o,()=>vale()&&!c.quitado)){ marco(); continue; } if(!vale()) return; o.st='err'; o.err=String(e&&e.message||e); o.vacio=!!(e&&e.code==='vacio')&&!/docs\.google\.com/.test(o.link); if(o.vacio&&!o.quitado&&!o.noest&&o.file&&haceEst(o)){ marco(); continue; } }
+        if(!o.quitado) tarjeta(o); marco(); } };
+      await Promise.all([lector(),lector(),lector()]); }
     catch(e){ if(!vale()) return; const m=String(e&&e.message||e); vivos().forEach(o=>{ if(o.st==='cola'||o.st==='run'){ o.st='err'; o.err=m; tarjeta(o); } }); }
     finally{ if(vale()){ S.busy=false; S.paso=''; try{ $('btnIngDoc').classList.remove('busy'); }catch(_){} marco(); sigue(); } }
   }
