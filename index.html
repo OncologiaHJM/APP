@@ -397,7 +397,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="15.90">
+<meta name="application-version" content="15.91">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3184,7 +3184,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 15.90 · Fecha de publicación: 22.12.26</div>
+  <div class="app-footer-version">Versión 15.91 · Fecha de publicación: 23.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -14952,9 +14952,11 @@ const NN_TRIED=new Map(); let NN_T=0, NN_LAST=0, NN_RUN=false;
 function nnChanges(f){
   const m=f&&f.meta; if(!m||(m.adscrito===undefined&&m.clinica===undefined)) return null;
   const ch={}, rawA=String(m.adscrito||"").trim(), ads=adsNormalize(rawA), rawC=String(m.clinica||"").trim();
-  if(ads&&ads!==rawA) ch.medico=ads;
+  /* 15.91 · con dos adscritos, «A / B» y «A/B» son lo mismo: antes se tomaba como nombre por corregir y el expediente se volvía a guardar en cada entrada (por eso salía siempre hasta arriba del Archivo Clínico). Un texto que llega cortado a 80 letras tampoco se corrige */
+  const igual=(a,b)=>a.replace(/\s*\/\s*/g,"/")===b.replace(/\s*\/\s*/g,"/");
+  if(ads&&rawA.length<79&&!igual(ads,rawA)) ch.medico=ads.replace(/\s*\/\s*/g," / ");
   const cl=clinNormalizeRecord(rawC,ads);
-  if(cl&&cl!==rawC) ch.clinica=cl;   // También completa clínica ausente en JSON antiguos.
+  if(cl&&rawC.length<79&&!igual(cl,rawC)) ch.clinica=cl;   // También completa clínica ausente en JSON antiguos.
   return Object.keys(ch).length?ch:null;
 }
 function nnSweep(){
