@@ -397,7 +397,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.06">
+<meta name="application-version" content="16.07">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3186,7 +3186,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.06 · Fecha de publicación: 24.12.26</div>
+  <div class="app-footer-version">Versión 16.07 · Fecha de publicación: 24.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -30921,13 +30921,25 @@ try{(function(){
   /* 16.01 · «raro»: en una hoja escaneada se leyó un expediente claramente distinto (3 o más cifras) pero no el nombre. Sola, solo pide revisar; si otra hoja del mismo archivo sí dice de quién es, cuenta como ajena y ya no entra al expediente */
   function pgEs(p,pac){ if(!String(p.texto||'').trim()) return {est:'nada'}; const r=pgDe(p,pac), z=v=>String(v||'').replace(/\D/g,'').replace(/^0+/,''), raro=r.est==='revisa'&&r.fuerte&&!r.nom&&z(r.exp).length>=6&&gLev(z(r.exp),z(pac.exp),2)>2; if(r.est==='ok'||raro) return {est:'ok',firme:!raro,raro,txt:raro?'De otro paciente: Exp. '+r.exp:''}; return r.est==='otro'?{est:'otro',txt:'De otro paciente: '+[r.nom,r.exp?'Exp. '+r.exp:''].filter(Boolean).join(' · ')}:{est:r.est==='nada'?'nada':'ok'}; }
   function pgPac(pid,exp){ const f=gPacs().find(x=>x.id===pid)||(exp?gPacs().find(x=>gExp(x).replace(/\D/g,'')===String(exp).replace(/\D/g,'')):null); return f?{id:f.id,nom:gNom(f),exp:gExp(f)}:null; }
+  /* 16.07 · regla de Jaime: los estudios EXTERNOS (tomografía, PET-CT, laboratorio) suelen traer el nombre solo en la primera hoja; las siguientes traen nada, o el folio / registro de ese laboratorio, o el nombre del médico. Esas hojas se quedan con el paciente de la primera y nunca se pierden.
+     Solo si ninguna hoja es del Hospital Juárez. Deja de seguir en la primera hoja que sí dice otro paciente (otro nombre como paciente, u expediente de otro registrado). Devuelve {a: hoja con el nombre, own: [hojas que le siguen], num: hojas con otro número} o null */
+  const XHJ=/HOSPITAL\s+JU[AÁ]REZ|JU[AÁ]REZ\s+DE\s+M[EÉ]XICO/i, XRF=/solicit|refer|proced|env[ií]a|instituci|unidad/i;
+  const xLim=t=>String(t||'').replace(RXO,' ').replace(/^[ \t]*(?:dra?|q\.?\s?f\.?\s?b)\b\.?[^\n]*$/gim,' ').replace(/c[eé]d(?:ula)?\b\.?(?:\s*prof[a-z]*\.?)?\s*[:#.]?\s*\d+/gi,' ');
+  function xNom(t){ const c=xLim(t), d=gId(c); if(d.nom){ const L=String(t).split(/\n+/).filter(x=>x.trim()), w=GT(d.nom), i=L.findIndex(l=>{ const g=GN(l).split(' '); return w.filter(x=>g.includes(x)).length>=2; }); if(i>=L.length/2&&/firma|c[eé]dula|radi[oó]log|m[eé]dico|qu[ií]mic|q\.?f\.?b|responsable|valid[oó]|elabor/i.test(L.slice(Math.max(0,i-3),i+4).join(' '))) d.nom=''; } return {c,d}; }
+  function pgExt(tx,pac){ if(tx.length<2||tx.some(t=>String(t||'').split(/\n/).some(l=>XHJ.test(l)&&!XRF.test(l)))) return null; const X=tx.map(xNom), reg=X.map(x=>gIdentifica(x.c)), z=v=>String(v||'').replace(/\D/g,'').replace(/^0+/,'');
+    const es=pac?X.map(x=>esDe({tx:x.c,nom:x.d.nom,exp:x.d.exp},pac)):null, comp=i=>reg[i].find(q=>q.comp)||(reg[i].otroExp||[]).find(q=>q.comp);
+    const a=pac?es.findIndex(e=>e.n==='si'):X.findIndex((x,i)=>x.d.nom||comp(i)); if(a<0) return null;
+    const P=pac?{nom:pac.nom||pac.nombre,exp:pac.exp}:{nom:X[a].d.nom||gNom(comp(a).f),exp:X[a].d.exp};
+    const otro=i=>{ const d=X[i].d, m=comp(i); if(d.nom) return !gMismo({nom:d.nom},{nom:P.nom}); if(m&&!gMismo({nom:gNom(m.f)},{nom:P.nom})) return true; return !!d.exp&&z(d.exp)!==z(P.exp)&&gPacs().some(f=>z(gExp(f))===z(d.exp)&&!gMismo({nom:gNom(f)},{nom:P.nom})); };
+    const own=tx.map(()=>false); let i=a; own[a]=true; while(++i<tx.length&&!otro(i)) own[i]=true; i=a; while(--i>=0&&!otro(i)) own[i]=true;
+    return {a,own,num:tx.map((_,k)=>k).filter(k=>own[k]&&k!==a&&X[k].d.exp&&!X[k].d.nom&&z(X[k].d.exp)!==z(P.exp)),exp:X.map(x=>x.d.exp),d:Object.assign({},X[a].d,{nom:P.nom}),c:X[a].c}; }
   /* fs + paciente → {fs, visto} · null si el usuario canceló */
   async function pgPaciente(fs,pac,ui){ const P=window.__hjmPag; ui=ui||{}; const av=ui.aviso||(()=>{}); if(!P||!pac) return {fs};
     if(!(fs.some(P.esPdf)||fs.filter(P.esImg).length>=2)) return {fs};
     let L; try{ L=await P.leer(fs,{aviso:(t,i)=>av('Buscando sus hojas'+(/ de (\d+)/.test(t)?' · '+t.match(/(\d+) de (\d+)/)[0]:'…')),max:120,sinMini:1,
       rapido:t=>{ const q=pgDe({texto:t,fuente:'ocr'},pac), z=v=>String(v||'').replace(/\D/g,'').replace(/^0+/,''); return q.est==='ok'&&q.e==='si'&&!!q.nom||q.est==='otro'&&q.n==='no'&&q.e==='no'&&gLev(z(q.exp),z(pac.exp),2)>2; }}); }catch(_){ return {fs}; }
     const pg=L.pages; if(pg.length<2||L.corte){ P.suelta(pg); return {fs}; }
-    await plIds(pg); const A=pg.map(p=>pgEs(p,pac)), _r=A.some(a=>a.firme||a.est==='otro')&&A.forEach(a=>{ if(a.raro) a.est='otro'; }), pn=String(pac.nom||'el paciente');
+    await plIds(pg); const A=pg.map(p=>pgEs(p,pac)), _r=A.some(a=>a.firme||a.est==='otro')&&A.forEach(a=>{ if(a.raro) a.est='otro'; }), pn=String(pac.nom||'el paciente'), X=pgExt(pg.map(p=>p.texto),pac); if(X) A.forEach((a,i)=>{ if(X.own[i]){ a.est='ok'; a.raro=0; } });
     /* 15.30 · regla de Jaime: con el paciente ya elegido NO se pregunta hoja por hoja: entra solo lo que es del paciente y lo ajeno se omite con aviso; si no se identificó nombre en ninguna hoja, solo se advierte y él decide */
     if(!A.some(a=>a.est==='otro')){ P.suelta(pg); return A.every(a=>a.est==='nada')?{fs,sinNombre:1,msg:'No se leyó de qué paciente es. Revisa que sea el correcto.'}:{fs}; }
     let prev=null; A.forEach(a=>{ if(a.est!=='nada'){ prev=a; a.v=a.est==='ok'; } else if(prev){ a.v=prev.est==='ok'; a.est='sigue'; a.de=prev; } });
@@ -31104,7 +31116,8 @@ try{(function(){
   const plGr=it=>it.solo?!!(it.gr&&it.gr()):PL.it.length>1;
   const plPaso=(it,t)=>{ it.paso=t; const p=it.el.querySelector('.pl-st'); if(p&&it.st==='run') p.textContent=t; };
   /* 15.81 · ¿las hojas de esta fila son del paciente elegido? Se repite cada vez que se cambia el paciente */
-  function plAj(it){ it.rvP=0; it.aj=''; it.ajP=0; it.sinP=''; if(it.ajOk&&it.ajOk!==it.pid) it.ajOk=''; const pc=pgPac(it.pid,''), es=pc?(it.px||[]).map(p=>pgDe(p,pc)):[]; /* 15.98 · regla de Jaime: al subir en grupo se comprueba archivo por archivo; el que no dice de quién es llega sin marcar y pide confirmación */
+  function plAj(it){ it.rvP=0; it.aj=''; it.ajP=0; it.sinP=''; if(it.ajOk&&it.ajOk!==it.pid) it.ajOk=''; const pc=pgPac(it.pid,''), es=pc?(it.px||[]).map(p=>pgDe(p,pc)):[], X=pc&&pgExt((it.px||[]).map(p=>p.texto),pc); it.av=it.av.filter(m=>!(m&&m.ext));
+    if(X){ X.own.forEach((o,i)=>{ if(o&&i!==X.a&&es[i].est!=='ok') es[i]={est:'nada',msg:''}; }); if(X.num.length) it.av.push({ext:1,t:X.num.length===1?'Una hoja no trae el nombre, solo otro número de registro. Se queda con este paciente.':X.num.length+' hojas no traen el nombre, solo otro número de registro. Se quedan con este paciente.',d:X.num.map(i=>'Hoja '+(i+1)+': '+X.exp[i]).join(' · ')}); } /* 15.98 · regla de Jaime: al subir en grupo se comprueba archivo por archivo; el que no dice de quién es llega sin marcar y pide confirmación */
     const nada=m=>{ it.sinP=m; if(plGr(it)&&!it.eleg) it.aj=m; else it.av.push(m); }; if(!es.length){ if(pc&&it.fs) nada('No se pudo comprobar de qué paciente es este archivo.'); return; }
     const o=es.find(r=>r.est==='otro'), v=es.find(r=>r.est==='revisa'&&r.fuerte)||es.find(r=>r.est==='revisa');
     /* 16.01 · archivo de varias hojas donde ninguna se leyó como del paciente: se dice qué trae cada una, no solo la primera */
@@ -31133,9 +31146,9 @@ try{(function(){
     const tx=pg.map(p=>String(p.texto||'')); it.npg=pg.length; it.tx=tx.join('\n\n'); it.txD=px===pg?'':px.map(p=>String(p.texto||'')).join('\n\n'); it.pags=tx; it.dice=gDice(it.tx); it.ocrOk=pg.length>0&&pg.every(p=>p.fuente==='pdf')&&!L.corte&&it.tx.trim().length>40;
     /* de quién es */
     if(!it.pid){ const ids=new Map(), otros=[]; let lis=false;
-      tx.forEach(t=>{ const r=gIdentifica(t); if(gLista(t,r)){ lis=true; return; } const m=r[0]; if(gFuerte(m)&&(!r[1]||r[1].sc<=m.sc-15)){ ids.set(m.f.id,m); return; } const d=gDice(t); if((d.nom||d.exp)&&!otros.some(b=>gMismo(d,b))) otros.push(d); });
+      const X=pgExt(tx); tx.forEach((t0,i)=>{ if(X&&X.own[i]&&i!==X.a) return; const t=X&&i===X.a?X.c:t0, r=gIdentifica(t); if(gLista(t,r)){ lis=true; return; } const m=r[0]; if(gFuerte(m)&&(!r[1]||r[1].sc<=m.sc-15)){ ids.set(m.f.id,m); return; } const d=gDice(t); if((d.nom||d.exp)&&!otros.some(b=>gMismo(d,b))) otros.push(d); });
       if(!it.part&&pg.length>1&&(ids.size>=2||(ids.size&&otros.length)||otros.length>=2||lis)){ if(!it.solo){ try{ if(await plParte(it,L,vivo)) return; }catch(_){ if(!vivo()) return; } } it.kind='varios'; return; }
-      const r=gIdentHojas(tx), m=r[0]; it.cand=r.slice(0,3).map(x=>x.f); it.otro=(r.otroExp||[]).map(x=>x.f); it.docExp=r.docExp||'';
+      const r=X&&X.own.every(Boolean)?gIdentifica(X.c):gIdentHojas(tx), m=r[0]; if(X&&X.own.every(Boolean)) it.dice=X.d; it.cand=r.slice(0,3).map(x=>x.f); it.otro=(r.otroExp||[]).map(x=>x.f); it.docExp=r.docExp||'';
       if(it.sinTx){ it.sel=false; it.av.push('No se leyó texto en esta hoja: no se sube a menos que elijas al paciente.'); }
       if(lis){ if(it.part) it.sel=false; it.av.push('Es una lista de varios pacientes: revisa antes de elegir a uno.'); }
       else if(gFuerte(m)&&(!r[1]||r[1].sc<=m.sc-15)){ it.pid=m.f.id; it.por=gPor(m); }
@@ -31160,14 +31173,15 @@ try{(function(){
   const plHj=pgs=>(pgs.length===1?'hoja ':'hojas ')+pgs.map(p=>p.pi).join(', ');
   async function plArmaP(o,pgs,av){ const l=pgs.slice().sort((a,b)=>a.n-b.n), fs=await window.__hjmPag.armar(l,{nombre:o.base+' ('+plHj(l)+')',aviso:av}); return {pgs:l,fs,name:l.every(p=>p.src==='img')?(l.length>1?l.length+' fotos · un solo estudio':l[0].f.name||'Foto'):o.base+' · '+plHj(l)}; }
   function plMete(it,x,antes){ PL.it=PL.it.filter(y=>y!==x); const i=PL.it.indexOf(it); PL.it.splice(antes?i:i+1,0,x); it.el.parentNode.insertBefore(x.el,antes?it.el:it.el.nextSibling); }
-  async function plParte(it,L,vivo){ const pg=L.pages, SC=window.__hjmScan, MEM=gMem(), gr=[]; let ult=null;
-    pg.forEach(p=>{ const t=String(p.texto||''), r=gIdentifica(t), m=r[0], d=gDice(t); let k='';
+  async function plParte(it,L,vivo){ const pg=L.pages, SC=window.__hjmScan, MEM=gMem(), gr=[], X=pgExt(pg.map(p=>p.texto)), prev=[]; let ult=null;
+    pg.forEach((p,ix)=>{ if(X&&X.own[ix]&&ix!==X.a){ if(ix<X.a) prev.push(p); else ult.pgs.push(p); return; } const t=X&&ix===X.a?X.c:String(p.texto||''), r=gIdentifica(t), m=r[0], d=X&&ix===X.a?X.d:gDice(t); let k='';
       if(gLista(t,r)){ gr.push({pgs:[p]}); ult=null; return; }
       if(gFuerte(m)&&(!r[1]||r[1].sc<=m.sc-15)) k=m.f.id; else { const mm=MEM[gMemK(d)], fm=mm&&plF(mm.id); if(fm) k=fm.id; }
       if(!k&&!r.length&&!d.nom&&!d.exp){ const sinTx=t.replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ]/g,'').length<12; if(ult&&ult.nada&&ult.sinTx===sinTx) ult.pgs.push(p); else gr.push(ult={pgs:[p],nada:1,sinTx}); return; }
       let nu=''; if(S.dest==='arch'&&SC&&SC.detectaDoc) try{ nu=String((SC.detectaDoc(t,{conf:p.fuente==='ocr'?80:100,fuente:p.fuente})||{}).num||'').replace(/\s/g,''); if(!/\d/.test(nu)) nu=''; }catch(_){}
       const g=gr.find(x=>(k?x.k===k:!x.k&&x.d&&!(x.d.exp&&d.exp&&x.d.exp!==d.exp)&&gMismo(x.d,d))&&(!nu||!x.nu||x.nu===nu)); if(g){ g.pgs.push(p); g.nu=g.nu||nu; ult=g; return; }
       gr.push(ult={pgs:[p],k,d,nu,por:k?(gFuerte(m)&&m.f.id===k?gPor(m):'lo elegiste antes'):''}); });
+    if(prev.length){ const g=gr.find(x=>x.pgs.includes(pg[X.a])); if(g) g.pgs.unshift(...prev); }
     if(gr.length<2) return false;
     const base=String(it.fs.length>1?'Fotos':it.fs[0].name||it.name||'Documento').replace(/\.[a-z0-9]{2,5}$/i,''), org={base,n:pg.length}, lst=[];
     for(let i=0;i<gr.length;i++){ plPaso(it,'Separando por paciente · '+(i+1)+' de '+gr.length+'…'); lst.push(Object.assign({g:gr[i]},await plArmaP(org,gr[i].pgs))); if(!vivo()) return true; }
