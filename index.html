@@ -397,7 +397,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.09">
+<meta name="application-version" content="16.10">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3186,7 +3186,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.09 · Fecha de publicación: 24.12.26</div>
+  <div class="app-footer-version">Versión 16.10 · Fecha de publicación: 24.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -22451,7 +22451,7 @@ function drawPacStats(){
     const key=section+"|"+label;
     chartGroups.get(section).set(label,key); add(key,f);
   }
-  let totalBytes=0,totalNotes=0,totalOrders=0,adjBytes=0,adjFiles=0,adjKnown=0;
+  let totalBytes=0,totalNotes=0,totalOrders=0,adjBytes=0,adjFiles=0,adjPac=0,adjPacBytes=0;
   for(const f of files){
     add("all",f);
     /* 14.50 · regla de Jaime: registrados / con Nota de Ingreso o Primera Vez / con cualquier nota. Usa la marca meta.nk de la lista (igual que Academia y «Pacientes creados sin nota de ingreso»: i = ingreso, h = Primera Vez, Historia Clínica vieja o Resumen Sesión) y, para «cualquier nota», también las notas ya leídas del expediente. Sin llamadas nuevas */
@@ -22482,7 +22482,7 @@ function drawPacStats(){
       continue;
     }
     if((c.nd!=null?c.nd:(c.nn||0)+(c.ni||0))>0)add("withDocs",f); else add("noDocs",f);
-    add("size",f); totalBytes+=c.sz; if(c.az!==undefined){ adjBytes+=c.az||0; adjFiles+=c.an||0; adjKnown++; }
+    add("size",f); totalBytes+=c.sz; if(c.az!==undefined){ adjBytes+=c.az||0; adjFiles+=c.an||0; if(c.an){ adjPac++; adjPacBytes+=c.sz+(c.az||0); } }
     if(c.nn){add("notes",f);totalNotes+=c.nn;}
     if(c.ni){add("orders",f);totalOrders+=c.ni;}
     const age=parseInt(edad(c.fn,todayStr()),10);
@@ -22514,7 +22514,7 @@ function drawPacStats(){
     kpi(count("noNote"),"Sin nota",pct("noNote"),attr("noNote","Sin nota"))+
     '</div>'+(count("noMark")?`<p class="st-msg">${count("noMark")} expediente(s) aún sin revisar.</p>`:"")+'<div class="st-kpis">'+
     tile("bed","Con cama asignada")+tile("day","Editados en 24 h")+tile("week","Editados en 7 días")+tile("old","Sin editar +30 días")+tile("withDocs","Con notas en Drive",count("withDocs"),"","Con notas en Drive (ingreso, evolución, comité, indicaciones u otro documento)")+tile("noDocs","Sin ninguna nota ni documento")+(count("unread")?tile("unread",ANA_RUN?"Expedientes leyéndose…":"Expedientes sin leer",count("unread"),ANA_RUN?"Las cifras se completan al terminar":"",ANA_RUN?"Expedientes leyéndose… (las cifras se completan al terminar)":"Expedientes sin leer"):"")+
-    tile("size","Tamaño promedio por expediente",count("size")?kb((totalBytes+adjBytes)/count("size")):"—","Total "+kb(totalBytes+adjBytes)+(adjBytes?" · Archivo clínico "+kb(adjBytes):""),"Tamaño promedio por expediente (notas y datos + Archivo clínico) · total "+kb(totalBytes+adjBytes)+" = expedientes "+kb(totalBytes)+" + Archivo clínico "+kb(adjBytes)+" ("+adjFiles+" PDF o imágenes)")+'</div><div class="st-grid2">'+
+    /* 16.10 · regla de Jaime: promedio por paciente con su Archivo clínico; aparte, el de quienes sí tienen archivos, porque los que no tienen bajan mucho el general */tile("size","Tamaño promedio por paciente",count("size")?kb(Math.round((totalBytes+adjBytes)/count("size"))):"—",(adjPac?"Con archivos: "+kb(Math.round(adjPacBytes/adjPac))+" · ":"")+"Total "+kb(totalBytes+adjBytes)+(adjBytes?" · Archivo clínico "+kb(adjBytes):""),"Tamaño promedio por paciente (notas y datos + Archivo clínico), entre "+count("size")+" pacientes"+(adjPac?" · solo los "+adjPac+" que tienen archivos: "+kb(Math.round(adjPacBytes/adjPac)):"")+" · total "+kb(totalBytes+adjBytes)+" = expedientes "+kb(totalBytes)+" + Archivo clínico "+kb(adjBytes)+" ("+adjFiles+" PDF o imágenes)")+'</div><div class="st-grid2">'+
     chart("staff","Pacientes por adscrito")+chart("clinic","Pacientes por clínica")+chart("age","Por grupo etario")+chart("resident","Residentes con más pacientes (top 6)",6)+chart("gender","Por género")+chart("admission","Ingresos por mes (últimos 6)")+'</div><div class="st-kpis">'+
     tile("noStaff","Sin médico asignado")+tile("notes","Notas guardadas",totalNotes)+tile("orders","Indicaciones guardadas",totalOrders)+tile("month","Editados en 30 días")+'</div>'+
     (count("size")<files.length?`<p class="st-msg">Leídos ${count("size")} de ${files.length} expedientes.</p>`:"");
@@ -29587,7 +29587,7 @@ try{(function(){
     const cuenta=()=>{ const L=vis(), n=L.filter(x=>x.checked).length; g.disabled=!n; g.textContent=!n?'Cargar':'Cargar '+n+(n===1?' archivo':' archivos'); const Q=L.filter(noCop); a.hidden=Q.length<2; a.textContent=n&&Q.every(x=>x.checked)?'Quitar selección':'Seleccionar todos'; };
     const f6=s=>{ const d=new Date(s); return isNaN(d)?'':[d.getDate(),d.getMonth()+1,d.getFullYear()%100].map(x=>String(x).padStart(2,'0')).join('.'); }, tipo=m=>/google-apps/.test(m)?'Google Doc':/pdf/.test(m)?'PDF':/image/.test(m)?'Foto':'Word';
     async function busca(exp,nombre,texto){ ult=[exp,nombre,texto]; const k=++bq; D=[]; t.textContent='Buscando en Drive…'; l.innerHTML='<div class="ib-c"></div><div class="ib-c"></div><div class="ib-c"></div>'; cuenta();
-      try{ const r=await window.hjmLongCall('hjmDriveBuscar',texto?{texto}:{exp,nombre}); if(k!==bq) return; /* 16.00 · regla de Jaime: primero los Google Docs y Word con el expediente o el nombre, luego los PDF y los demás, y al final los JCF, que ya son del expediente */ const O=x=>x.por==='parecido'?9:/^JCF\s?\d/i.test(x.nombre)?5:x.por==='texto'?4:(/pdf|image/.test(x.mime)?2:0)+(x.por==='exp'?0:1); D=(r&&r.archivos||[]).map(x=>({...x,por:texto?x.por:clase(x,nombre)})); D.sort((x,y)=>O(x)-O(y));
+      try{ const r=await window.hjmLongCall('hjmDriveBuscar',texto?{texto}:{exp,nombre}); if(k!==bq) return; /* 16.00 · regla de Jaime: primero los Google Docs y Word con el expediente o el nombre, luego los PDF y los demás, 16.10 · los JCF<expediente> ya están en la app y no se muestran */ const O=x=>x.por==='parecido'?9:x.por==='texto'?4:(/pdf|image/.test(x.mime)?2:0)+(x.por==='exp'?0:1); D=(r&&r.archivos||[]).filter(x=>!/^JCF[\s_-]?\d/i.test(x.nombre)).map(x=>({...x,por:texto?x.por:clase(x,nombre)})); D.sort((x,y)=>O(x)-O(y));
         /* 16.08 · regla de Jaime: varios PDF con el mismo nombre y el mismo peso salen una sola vez; las copias quedan tras «Ver …». El peso lo manda el servidor 216; antes de él se usa la fecha y hora exactas de edición, que Drive conserva en las copias */
         const VS={}, oc=x=>x.por==='parecido'?2:x.cop?1:0; D.forEach(x=>{ if(!/pdf/.test(x.mime)) return; const q=String(x.nombre).trim().toLowerCase()+'|'+(x.tam||x.mod); if(!x.tam&&!x.mod) return; if(VS[q]) x.cop=1; else VS[q]=1; }); D.sort((x,y)=>oc(x)-oc(y));
         const n=D.filter(x=>!oc(x)).length, pn=D.length-n, nc=D.filter(x=>oc(x)===1).length, np=pn-nc, vm=[nc?nc+(nc===1?' copia igual':' copias iguales'):'',np?np+' con nombre parecido':''].filter(Boolean).join(' y ');
