@@ -397,7 +397,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.02">
+<meta name="application-version" content="16.03">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3186,7 +3186,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.02 · Fecha de publicación: 24.12.26</div>
+  <div class="app-footer-version">Versión 16.03 · Fecha de publicación: 24.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -19613,11 +19613,18 @@ try{(function(){
     av&&av("Leyendo la foto…"); const c=lienzo(bm,bm.width,bm.height); bm.close&&bm.close();
     const r=await ocrLienzo(c); const o=revisa(r.texto,r.ws,r.conf,"ocr"); o.pags=[o.texto]; return o;
   }
+  /* 16.03 · algunos laboratorios guardan en el PDF primero todas las etiquetas y luego todos los valores («Fech. Solicitud:» lejos de su fecha): si hay una etiqueta de fecha sin nada a su derecha, el texto se arma por renglón, como se ve en la hoja */
+  function pdfTxt(tc){ const t=tc.items.map(it=>(it.str||"")+(it.hasEOL?"\n":" ")).join("").replace(/[ ]{2,}/g," ");
+    if(!/fech[a.]?\s*(?:de\s*(?:la\s*)?)?(?:solicitud|recepci[oó]n|reporte|toma|estudio|ingreso|registro)\s*:?\s*(?:\n|$|[a-záéíóú])/i.test(t)) return t;
+    const it=tc.items.filter(x=>String(x.str||"").trim()&&x.transform).map(x=>({s:x.str,x:x.transform[4],y:x.transform[5],w:x.width||0,h:Math.abs(x.transform[3])||x.height||9})).sort((a,b)=>b.y-a.y||a.x-b.x), R=[];
+    it.forEach(x=>{ const u=R[R.length-1]; if(u&&Math.abs(u.y-x.y)<=Math.max(2,Math.min(u.h,x.h)*.45)) u.L.push(x); else R.push({y:x.y,h:x.h,L:[x]}); });
+    const z=R.map(q=>{ q.L.sort((a,b)=>a.x-b.x); let o="",f=null; q.L.forEach(x=>{ o+=(f!==null&&x.x-f>x.h*.12?" ":"")+x.s; f=x.x+x.w; }); return o; }).join("\n").replace(/[ ]{2,}/g," ");
+    return z.replace(/\s/g,"").length>=t.replace(/\s/g,"").length*.95?z:t; }
   async function leerPdf(blob,av,pg){
     const L=await pdfjs(); const doc=await L.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise; const n=Math.min(doc.numPages,pg>0?pg:25);   /* 15.00 · o.paginas: para identificar al paciente basta con las primeras */
     const partes=[], W=[], C=[]; let usoOcr=false, h=0; const listo=()=>{ h++; av&&av("Leyendo PDF "+h+"/"+n+"…"); }; av&&av("Leyendo PDF 0/"+n+"…");
     try{ await Promise.all(Array.from({length:n},(_,q)=>turno(async()=>{ const i=q+1, pg=await doc.getPage(i);
-      let t=""; try{ const tc=await pg.getTextContent(); t=tc.items.map(it=>(it.str||"")+(it.hasEOL?"\n":" ")).join("").replace(/[ ]{2,}/g," "); }catch(_){ t=""; }
+      let t=""; try{ const tc=await pg.getTextContent(); t=pdfTxt(tc); }catch(_){ t=""; }
       if(letras(t)>=60){ partes[q]=t; listo(); return; }
       usoOcr=true; const v=pg.getViewport({scale:1}), k=Math.min(4,2400/Math.max(v.width,v.height)), vp=pg.getViewport({scale:k});
       const c=document.createElement("canvas"); c.width=Math.round(vp.width); c.height=Math.round(vp.height); const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height);
@@ -19642,7 +19649,7 @@ try{(function(){
       if(/^image\//.test(t)||/\.(jpe?g|png|webp|gif|bmp|hei[cf])$/i.test(n)) return await leerImagen(blob,av);
       throw new Error("Solo PDF o fotos.");
     } finally { suelta(); } }
-  window.__hjmOcr={leer,revisa,pdfjs,lienzo:async c=>{ try{ return await ocrLienzo(lienzo(c,c.width,c.height)); } finally{ suelta(); } },turno,precarga:()=>toma().then(x=>{ da(x); suelta(); return true; },()=>false)};
+  window.__hjmOcr={pdfTxt,leer,revisa,pdfjs,lienzo:async c=>{ try{ return await ocrLienzo(lienzo(c,c.width,c.height)); } finally{ suelta(); } },turno,precarga:()=>toma().then(x=>{ da(x); suelta(); return true; },()=>false)};
 })();
 /* 15.29 · regla de Jaime: en «Agregar» (Resumen o Archivo clínico) un archivo con varias páginas se revisa POR PÁGINA. Se lee cada hoja con el texto del PDF o el OCR propio de la app (sin IA, sin servidor),
    se reconoce de qué paciente es cada una y se muestran las hojas con casilla (modo paciente) o con el paciente asignado (modo identificar, varios pacientes en un mismo archivo).
@@ -19683,7 +19690,7 @@ try{(function(){
     const hoja=async(f,fi,doc,i)=>{ const pg=await doc.getPage(i), v=pg.getViewport({scale:1}), h0=cGet(f,i), pv=o.arch&&falta(h0)?h0:null, hc=pv?null:h0;
       if(hc&&o.sinMini){ try{ pg.cleanup(); }catch(_){} return {fi,pi:i,f,src:"pdf",texto:hc.texto,fuente:hc.fuente,parcial:hc.parcial,url:"",pw:v.width,ph:v.height}; }
       avisa(); let t="";
-      if(hc) t=hc.texto; else if(!pv) try{ const tc=await pg.getTextContent(); t=tc.items.map(it=>(it.str||"")+(it.hasEOL?"\n":" ")).join("").replace(/[ ]{2,}/g," "); }catch(_){ t=""; }
+      if(hc) t=hc.texto; else if(!pv) try{ const tc=await pg.getTextContent(); t=O.pdfTxt(tc); }catch(_){ t=""; }
       const conTexto=hc?hc.fuente==="pdf":letras(t)>=60;
       if(conTexto&&o.sinMini){ try{ pg.cleanup(); }catch(_){} cPut(f,i,{texto:t,fuente:"pdf",parcial:false,pw:v.width,ph:v.height}); return {fi,pi:i,f,src:"pdf",texto:t,fuente:"pdf",parcial:false,url:"",pw:v.width,ph:v.height}; }
       const k=conTexto?Math.min(2,900/Math.max(v.width,v.height)):Math.min(hc?2:4,(hc?900:2000)/v.width), vp=pg.getViewport({scale:k});
@@ -20273,20 +20280,26 @@ try{(function(){
     let cod='';
     /* 15.98 · regla de Jaime: BJ, CJ e inmunohistoquímica bien separados. Un «Reporte (complementario) de inmunohistoquímica» lleva número BJ, pero sin descripción macroscópica es IHQ aunque traiga un solo marcador; con descripción macroscópica es la BJ completa con su inmuno al final. Laminillas o bloques de otro hospital = revisión de laminillas */
     const macro=/descripci[oó]n\s*macr/.test(low), ihqT=/(reporte|informe|estudio|panel)[^\n]{0,40}\s+(de\s+)?inmunohistoq|estudios?\s+de\s+hibridaci[oó]n/.test(low);
+    /* 16.03 · regla de Jaime: FISH, SISH, CISH y DISH se reconocen aunque el reporte traiga descripción macroscópica, título lejos del inicio o venga de otro laboratorio. Van en Inmunohistoquímica y la nota dice cuál es («SISH HER2»). Una BJ que solo lo menciona o lo sugiere sigue siendo BJ */
+    const hTec=/\b([fscd]ish)\b/.exec(low)||/\b([fscd]ish)(?![a-z])/i.exec(String(o.nombre||'').replace(/_/g,' ')), hTit=/estudios?\s+(?:de\s+)?hibridaci[oó]n/.test(low)||/(^|\n)\s*(?:(?:reporte|informe|resultados?|prueba|an[aá]lisis|t[eé]cnica)\s+(?:de\s+)?(?:la\s+)?)?(?:hibridaci[oó]n\s+(?:fluorescente\s+|cromog[eé]nica\s+)?in[\s-]*situ|[fscd]ish\b)[^\n.]{0,45}(?=\n|$)/.test(low.slice(0,2500)),
+      hSig=[/\b[fscd]ish\b/,/hibridaci[oó]n\s+(?:fluorescente\s+|cromog[eé]nica\s+)?in[\s-]*situ/,/amplificaci[oó]n\s+(?:del?\s+)?(?:gen|her)/,/\bcep\s?-?17|cromosoma\s+17|centrom[eé]ric/,/\bsondas?\b/,/n[uú]mero\s+de\s+copias|se[nñ]ales\s+(?:negras|rojas|verdes|del?\s+gen|promedio|por\s+)|conteo\s+de\s+\d+\s+n[uú]cleos|n[uú]cleos\s+(?:contados|evaluados|analizados)/].filter(x=>x.test(low)).length,
+      hib=pc!=='CJ'&&(/estudios?\s+(?:de\s+)?hibridaci[oó]n/.test(low.slice(0,1500))||(!macro||!pc)&&(hTit&&hSig>=2||hSig>=4||hSig>=2&&/[fscd]ish/i.test(String(o.nombre||''))));
     const lamT=/\bmaterial\s*:?[^\n]{0,14}\b(laminillas?|bloques?\s+(y|de)\s)|\bmaterial\s*:?\s*revisi[oó]n\s+de\s+(laminilla|bloque)|re-?etiquet[^]{0,220}revisi[oó]n/.test(low)&&!/\bmaterial enviado/.test(low);
-    if(pc!=='CJ'&&(ihqT&&!macro||/estudios?\s+de\s+hibridaci[oó]n/.test(top)||/inmunohistoqu|\bihq\b/.test(top)&&sc.IHQ>=4&&!macro)) cod='IHQ';
+    if(hib||pc!=='CJ'&&(ihqT&&!macro||/estudios?\s+de\s+hibridaci[oó]n/.test(top)||/inmunohistoqu|\bihq\b/.test(top)&&sc.IHQ>=4&&!macro)) cod='IHQ';
     else if(pc!=='CJ'&&(lamT||/revisi[oó]n de laminillas/.test(low)&&/se reciben?[^.]{0,140}(laminilla|bloque)/.test(low))) cod='LAM';
     else if(pc&&(sc.PAT>=1||sc.IHQ>=1||/\b[bc]\s?j\b/.test(top)||porNom||titC||fmtPat)) cod=pc;
     else { const ord=Object.keys(sc).filter(c=>c!=='PAT'&&c!=='IHQ'&&c!=='LAM').sort((a,b)=>sc[b]-sc[a]); const a=ord[0], b=ord[1];
       const pat=Math.max(sc.PAT,sc.IHQ);
       if(sc[a]>=3&&sc[a]>=1.5*Math.max(sc[b]||0,pat)) cod=a;
       else if(pat>=3) res.pista='la etiqueta (parece reporte de patología: elige BJ, CJ o Inmunohistoquímica)'; }
-    res.cod=cod; res.sinNum=titC&&!res.nota;
+    res.cod=cod; res.sinNum=titC&&!res.nota; res.num=res.nota;
+    if(hib){ const gen=/\bher\s*-?\s*2(?:\s*\/?\s*neu)?\b|erb-?b-?2/.test(low)?'HER2':(/\b(alk|ros1|met|egfr|myc|bcl\s?-?[26]|ewsr1|mdm2|ntrk)\b/.exec(low)||[])[1]||'', tec=hTec?hTec[1].toUpperCase():/hibridaci[oó]n[^\n]{0,20}\s+con\s+plata/.test(low)?'SISH':'FISH';
+      res.nota=[(tec+' '+gen.toUpperCase()).trim(),/\d/.test(res.nota)?res.nota:''].filter(Boolean).join(' · '); }
     /* fecha: la que tenga una palabra clave cerca; nunca la de nacimiento */
     const fs=fechasDe(tx,o.hoy); const cand=[];
     fs.forEach(f=>{ const ctx=low.slice(Math.max(0,f.i-48),f.i).replace(/\s+/g,' '), ult=ctx.slice(-26);
       if(/naci|f\.?\s?n\.?\s*:?\s*$|edad|caduc|vigencia|impres[oa] el|impresi[oó]n:/.test(ult)) return;
-      let s=0, lab=''; const K=[[/(fecha|f\.)\s*(del?|de la)?\s*(estudio|realizaci[oó]n|toma|procedimiento|cirug[ií]a|endoscop|examen|exploraci[oó]n)/,4],[/(fecha|f\.)\s*(del?|de la)?\s*(reporte|informe|emisi[oó]n|resultado|interpretaci[oó]n|dictamen|validaci[oó]n|liberaci[oó]n)/,3],[/(fecha|f\.)\s*(del?|de la)?\s*(recepci[oó]n|recibid|registro|ingreso|solicitud|orden)/,2],[/fecha\s*:?\s*$/,1.5],[/fecha/,1]];
+      let s=0, lab=''; const K=[[/(fecha|fech\.?|f\.)\s*(del?|de la)?\s*(estudio|realizaci[oó]n|toma|procedimiento|cirug[ií]a|endoscop|examen|exploraci[oó]n)/,4],[/(fecha|fech\.?|f\.)\s*(del?|de la)?\s*(reporte|informe|emisi[oó]n|resultado|interpretaci[oó]n|dictamen|validaci[oó]n|liberaci[oó]n)/,3],[/(fecha|fech\.?|f\.)\s*(del?|de la)?\s*(recepci[oó]n|recibid|registro|ingreso|solicitud|orden)/,2],[/fecha\s*:?\s*$/,1.5],[/fecha/,1]];
       for(const [re,v] of K){ const mm=re.exec(ctx); if(mm){ s=v; lab=mm[0].replace(/\s+/g,' ').trim(); break; } }
       cand.push({f:f.f,s,lab}); });
     /* patología (formato HJM): la fecha del diagnóstico es la primera fecha suelta después del encabezado DIAGNÓSTICO (firma); manda sobre solicitud/recepción */
@@ -20299,7 +20312,8 @@ try{(function(){
     else if(dist.length===1){ res.fecha=dist[0]; res.fuenteFecha='única fecha del documento'; }
     else if(dist.length>1) res.dudaFecha=true;
     /* 15.50 · regla de Jaime: en BJ y CJ la fecha ideal es la FECHA DE SOLICITUD; manda sobre recepción, diagnóstico e informe. El año del número (BJ 1234-24 → 2024) corrige al OCR si lee mal el año. */
-    if(pc&&/^(BJ|CJ|IHQ|LAM)$/.test(res.cod)){ const fs1=fSolRec(tx,yN,o.hoy,nm?nm.index:0);
+    if(hib) yN='';   /* el FISH puede ser del año siguiente a la biopsia que cita: su número no corrige el año */
+    if((pc||hib)&&/^(BJ|CJ|IHQ|LAM)$/.test(res.cod)){ const fs1=fSolRec(tx,yN,o.hoy,nm&&!hib?nm.index:0);
       if(fs1.sol&&!(fs1.rec&&fs1.sol.t>fs1.rec.t+864e5)){ res.fecha=fs1.sol.f; res.fuenteFecha='fecha de solicitud'+(fs1.sol.corr?' (año según el número '+pc+')':''); res.dudaFecha=false; }
       else if(!fs1.sol&&fs1.rec&&!res.fecha&&res.dudaFecha){ res.fecha=fs1.rec.f; res.fuenteFecha='fecha de recepción (sin fecha de solicitud)'+(fs1.rec.corr?' (año según el número '+pc+')':''); res.dudaFecha=false; }
       /* 15.72 · reporte adicional o complementario con solicitud y recepción vacías: la fecha escrita sola en su renglón al final del reporte; si no hay, la de entrega. El sello de recibido nunca se toma. */
@@ -20321,8 +20335,8 @@ try{(function(){
       const m=/^\s*(\d{1,2})\s*(?:de\s+|[.\/-]\s*)(\d{1,2}|ene|feb|mar|abr|may|jun|jul|ago|sep|set|oct|nov|dic)[a-záéíóú]*\.?\s*(?:de\s+|del\s+|[.\/-]\s*)\S{1,4}/i.exec(z);
       if(!m) return null; const mes=/^\d/.test(m[2])?+m[2]:MES[m[2].toLowerCase().slice(0,3)]; return mes?mk(+m[1],mes,Y,true):null; };
     const busca=re=>{ const hs=[]; let m; while((m=re.exec(tx))){ const sn=tx.slice(m.index+m[0].length,m.index+m[0].length+34).split(/\n/)[0]; const r=lee(sn); if(r) hs.push(Object.assign(r,{i:m.index})); } return hs.find(h=>h.i>=i0-300)||hs[0]||null; };
-    return {sol:busca(/(?:fecha\s*(?:de\s*(?:la\s*)?)?solicit[a-z]{0,3}(?:\s[a-z](?![a-z]))?|f\.?\s*(?:de\s*)?solicitud|solicitad[oa](?:\s+el)?)\s*[:.\-]?\s*/gi),
-      rec:busca(/(?:fecha\s*(?:de\s*)?recepci[oó]n|f\.?\s*(?:de\s*)?recepci[oó]n|recibid[oa](?:\s+el)?)\s*[:.\-]?\s*/gi)}; }
+    return {sol:busca(/(?:fech(?:a|\.)?\s*(?:de\s*(?:la\s*)?)?solicit[a-z]{0,3}(?:\s[a-z](?![a-z]))?|f\.?\s*(?:de\s*)?solicitud|solicitad[oa](?:\s+el)?)\s*[:.\-]?\s*/gi),
+      rec:busca(/(?:fech(?:a|\.)?\s*(?:de\s*)?recepci[oó]n|f\.?\s*(?:de\s*)?recepci[oó]n|recibid[oa](?:\s+el)?)\s*[:.\-]?\s*/gi)}; }
   window.__hjmScan={revisar,lote,esImg,esHeic,aJpeg,detectaDoc,_t:{detecta,warp,realza,prepara,aArchivo}};
 })();
 /* v3.42 · Vista «Todos» / «Expedientes»: sin botón de tres puntos; el administrativo abre el archivo clínico en ventana */
@@ -30466,7 +30480,7 @@ try{(function(){
   const mismo=id=>S.open&&!!S.id&&(id==null||S.id===id);
   function guardaPrev(){ S.prev=[S.md,S.lb]; $i('resUndo').hidden=false; }
   /* 14.78 · ¿El estudio (etiqueta + fecha) ya está en el resumen? Solo si no, se lee y se manda */
-  const ADJ_KW={BJ:/\bBJ\b|BIOPSIA|HISTOPATOL|PATOLOG/,CJ:/\bCJ\b|CITOLOG|BAAF/,IHQ:/\bIHQ\b|INMUNOHIST/,LAM:/LAMINILLA|REVISION DE (PATOLOG|LAMIN)/,PETCT:/\bPET/,GAMMA:/GAM+AGRAMA|GAM+AGRAF/,TAC:/\bTAC\b|TOMOGRAF|\bTC\b|\bAngioTAC/i,RM:/\bRMN?\b|RESONANCIA/,USG:/\bUSG\b|ULTRASON|ECOGRAF/,MASTO:/MASTOGRAF|BI-?RADS/,RX:/\bRX\b|RADIOGRAF/,ENDO:/ENDOSCOP|COLONOSCOP|PANENDOSCOP|GASTROSCOP|BRONCOSCOP|\bEGD\b/,QX:/CIRUG|\bQX\b|LAPAROTOM|LAPAROSCOP|RESECCI|ECTOMIA|\bLAPE\b/};
+  const ADJ_KW={BJ:/\bBJ\b|BIOPSIA|HISTOPATOL|PATOLOG/,CJ:/\bCJ\b|CITOLOG|BAAF/,IHQ:/\bIHQ\b|INMUNOHIST|\b[FSCD]ISH\b|HIBRIDACION/,LAM:/LAMINILLA|REVISION DE (PATOLOG|LAMIN)/,PETCT:/\bPET/,GAMMA:/GAM+AGRAMA|GAM+AGRAF/,TAC:/\bTAC\b|TOMOGRAF|\bTC\b|\bAngioTAC/i,RM:/\bRMN?\b|RESONANCIA/,USG:/\bUSG\b|ULTRASON|ECOGRAF/,MASTO:/MASTOGRAF|BI-?RADS/,RX:/\bRX\b|RADIOGRAF/,ENDO:/ENDOSCOP|COLONOSCOP|PANENDOSCOP|GASTROSCOP|BRONCOSCOP|\bEGD\b/,QX:/CIRUG|\bQX\b|LAPAROTOM|LAPAROSCOP|RESECCI|ECTOMIA|\bLAPE\b/};
   const adjN=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
   const ADJ_LS='hjmAdjRes';
   const adjHechos=()=>{ try{ return JSON.parse(localStorage.getItem(ADJ_LS)||'{}')||{}; }catch(_){ return {}; } };
@@ -31106,7 +31120,7 @@ try{(function(){
       if(gLista(t,r)){ gr.push({pgs:[p]}); ult=null; return; }
       if(gFuerte(m)&&(!r[1]||r[1].sc<=m.sc-15)) k=m.f.id; else { const mm=MEM[gMemK(d)], fm=mm&&plF(mm.id); if(fm) k=fm.id; }
       if(!k&&!r.length&&!d.nom&&!d.exp){ const sinTx=t.replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ]/g,'').length<12; if(ult&&ult.nada&&ult.sinTx===sinTx) ult.pgs.push(p); else gr.push(ult={pgs:[p],nada:1,sinTx}); return; }
-      let nu=''; if(S.dest==='arch'&&SC&&SC.detectaDoc) try{ nu=String((SC.detectaDoc(t,{conf:p.fuente==='ocr'?80:100,fuente:p.fuente})||{}).nota||'').replace(/\s/g,''); if(!/\d/.test(nu)) nu=''; }catch(_){}
+      let nu=''; if(S.dest==='arch'&&SC&&SC.detectaDoc) try{ nu=String((SC.detectaDoc(t,{conf:p.fuente==='ocr'?80:100,fuente:p.fuente})||{}).num||'').replace(/\s/g,''); if(!/\d/.test(nu)) nu=''; }catch(_){}
       const g=gr.find(x=>(k?x.k===k:!x.k&&x.d&&!(x.d.exp&&d.exp&&x.d.exp!==d.exp)&&gMismo(x.d,d))&&(!nu||!x.nu||x.nu===nu)); if(g){ g.pgs.push(p); g.nu=g.nu||nu; ult=g; return; }
       gr.push(ult={pgs:[p],k,d,nu,por:k?(gFuerte(m)&&m.f.id===k?gPor(m):'lo elegiste antes'):''}); });
     if(gr.length<2) return false;
