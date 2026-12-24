@@ -5,6 +5,8 @@ const CACHE = "hjm-shell-v1", RAIZ = new URL("./", self.registration.scope).href
 const esFijo = p => /\/hjm-(formatos|fuentes)\.[0-9a-f]{8}\.js$/.test(p);
 const espera = ms => new Promise(r => setTimeout(r, ms));
 let EN = null;
+/* 16.06 · versión guardada en el equipo: se contesta siempre a la página que pregunta. Antes, si otra pestaña ya había traído la versión nueva, esta nunca se enteraba */
+async function verGuardada() { const c = await caches.open(CACHE), a = await c.match(RAIZ); return a ? (/name="application-version" content="([\d.]+)"/.exec((await a.text()).slice(0, 300000)) || [])[1] || "" : ""; }
 async function guardaPagina(c, res) {
   const t = await res.clone().text(), v = (/name="application-version" content="([\d.]+)"/.exec(t) || [])[1] || "";
   const js = [...new Set(t.match(/hjm-(?:formatos|fuentes)\.[0-9a-f]{8}\.js/g) || [])].map(n => RAIZ + n);
@@ -20,14 +22,14 @@ function revisa() {
     if (!r.ok) return;
     const e = r.headers.get("etag"); if (a && e && a.headers.get("etag") === e) return;
     const v = await guardaPagina(c, r); if (!v) return;
-    for (const w of await self.clients.matchAll({ type: "window" })) w.postMessage({ hjmVer: v });
+    for (const w of await self.clients.matchAll({ type: "window", includeUncontrolled: true })) w.postMessage({ hjmVer: v });
   })().catch(() => {}).finally(() => { EN = null; });
 }
 self.addEventListener("install", e => { self.skipWaiting(); });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
-self.addEventListener("message", e => { if (e.data && e.data.hjm === "revisa") e.waitUntil(revisa()); });
+self.addEventListener("message", e => { if (e.data && e.data.hjm === "revisa") e.waitUntil(revisa().then(verGuardada).then(v => { if (v && e.source) e.source.postMessage({ hjmVer: v }); }).catch(() => {})); });
 self.addEventListener("fetch", e => {
   const req = e.request;
   if (req.method !== "GET") return;
