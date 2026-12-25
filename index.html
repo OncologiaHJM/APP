@@ -399,7 +399,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.15">
+<meta name="application-version" content="16.16">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3188,7 +3188,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.15 · Fecha de publicación: 25.12.26</div>
+  <div class="app-footer-version">Versión 16.16 · Fecha de publicación: 25.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -12862,7 +12862,7 @@ $("bandExit").onclick=async()=>{ try{ppFiltClear();}catch(_){}
 
 /* llamada al servidor: POST de texto plano, sin cookies (así no se mezclan las cuentas de Google abiertas)
    v2.52 · tiempo límite (30 s; 60 s al guardar), reintentos automáticos en lecturas y cuando el servidor está ocupado */
-const SRV_READS=new Set(["hjmPing","hjmUser","hjmGetFolder","hjmList","hjmRead","hjmReadFull","hjmInit","hjmStamp","hjmPendientes","hjmCensoList","hjmCensoRead","hjmRespaldoLeer","hjmRespaldoLista"]);
+const SRV_READS=new Set(["hjmAnalisisLeer","hjmPing","hjmUser","hjmGetFolder","hjmList","hjmRead","hjmReadFull","hjmInit","hjmStamp","hjmPendientes","hjmCensoList","hjmCensoRead","hjmRespaldoLeer","hjmRespaldoLista"]);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let PPQ_N=0, PPQ_DONE_AT=0, DSN_N=0, DSN_LAST={k:"",in:0}, DSN_PEND={};
 let SRV_V=0, NET_FAIL=false, DIRTY=false, LAST_INPUT=0, LAST_SAVED=0, LAST_SAVED_K="", LIST_STAMP=null, LIST_FULL=0, FLUSHING=false;
@@ -21103,6 +21103,8 @@ function candidatosConsulta(){ return uniqueFiles(DRIVE_FILES).filter(f=>f.meta&
 function candidates(){ const now=Date.now(); return uniqueFiles(DRIVE_FILES).filter(f=>f.meta&&!metaHosp(f.meta)&&!isCE(f.meta.cama)&&(camaConsulta(camaTxt(f))||now-fileTime(f)>=INACT_H*3600e3)).sort((a,b)=>fileTime(a)-fileTime(b)); }
 /* Hospitalizados sin edición en ${INACT_H} h: no se tocan solos; se listan en Administrar para revisar si siguen internados */
 function hospSinEditar(){ const now=Date.now(); return uniqueFiles(DRIVE_FILES).filter(f=>f.meta&&metaHosp(f.meta)&&now-fileTime(f)>=INACT_H*3600e3).sort((a,b)=>fileTime(a)-fileTime(b)); }
+/* 16.16 · la revisión automática de camas (cada 30 min en cada equipo) recuerda los expedientes que ya leyó y no debía tocar: no los vuelve a leer mientras no cambien */
+const LIB_NO=(()=>{ let m={}; try{ m=JSON.parse(LS.get("hjm.libNo")||"{}")||{}; }catch(_){} return {tiene:f=>!!f.modified&&m[f.id]===String(f.modified),pon:f=>{ if(!f.modified) return; delete m[f.id]; m[f.id]=String(f.modified); const k=Object.keys(m); if(k.length>800) k.slice(0,k.length-800).forEach(x=>delete m[x]); try{ LS.set("hjm.libNo",JSON.stringify(m)); }catch(_){} }}; })();
 async function liberar(sel,msgEl,minH,automatic=false){
  if(!automatic&&!accessRequire("administrar_sistema"))return {done:[],skip:[]};
  minH=(minH==null?INACT_H:minH);
@@ -21112,10 +21114,10 @@ async function liberar(sel,msgEl,minH,automatic=false){
       const exp=String((f.meta&&f.meta.exp)||patientExpFromFileName(f.name)||"");
       if(hasSelectedPatient()&&exp&&String($("expediente").value||"").trim()===exp){ skip.push(exp+" (abierto ahora)"); continue; }
       const r=await G("hjmReadFull",f.id); const mod=(r&&r.modified)||""; let o=null; try{ o=JSON.parse(r&&r.content); }catch(_){}
-      if(!o||o.app!=="solicitudes-hjm"||!o.datos){ skip.push(exp+" (archivo no reconocido)"); continue; }
+      if(!o||o.app!=="solicitudes-hjm"||!o.datos){ skip.push(exp+" (archivo no reconocido)"); if(automatic&&o) LIB_NO.pon(f); continue; }
       if(mod&&Date.now()-Date.parse(mod)<minH*3600e3){ skip.push(exp+" (se editó hace poco)"); continue; }
-      const cama=String(o.datos.cama||"").trim(); if(isCE(cama)){ skip.push(exp+" (ya está en CE)"); continue; }
-      if(automatic&&camaHosp(cama,o.datos.hospOnco)){ skip.push(exp+" (hospitalizado en cama "+cama+")"); continue; }   /* v5.23 · el automático nunca saca a un hospitalizado */
+      const cama=String(o.datos.cama||"").trim(); if(isCE(cama)){ skip.push(exp+" (ya está en CE)"); if(automatic) LIB_NO.pon(f); continue; }
+      if(automatic&&camaHosp(cama,o.datos.hospOnco)){ skip.push(exp+" (hospitalizado en cama "+cama+")"); LIB_NO.pon(f); continue; }   /* v5.23 · el automático nunca saca a un hospitalizado */
       o.datos.cama="CE"; o.datos.hospOnco=""; o.datos.camaLiberada=new Date().toISOString();   /* v5.29 · liberar la cama NO es un alta: no se pone fecha de egreso, y si ya tenía alta o defunción registrada se conserva tal cual */
       const meta=Object.assign({},f.meta,{cama:"CE",hosp:""});
       const res=await G("hjmSave",FOLDER.id,f.name,JSON.stringify(o),JSON.stringify(meta),JSON.stringify({forzar:true,base:mod}));
@@ -22474,18 +22476,32 @@ function oncStageFill(r,CD){ try{ if(!r||!r.cls||!ONC.group[r.cls.g]||!ONC.group
   if(b) r.cls=Object.assign({},r.cls,{stage:b.st,stageFull:b.full||b.st,stageSrc:src,tnm:r.cls.tnm||b.tnm||""});
   }catch(_){} }
 let ANA_RUN=false;
+/* 16.16 · Análisis compartido (Codigo.gs 222): lo que un equipo ya leyó de cada expediente se guarda comprimido en Drive (_ANALISIS_HJM.gz) y los demás lo reciben en UNA llamada. Un equipo nuevo, una sesión recién abierta o una caché perdida ya no releen todos los expedientes: solo los que nadie ha leído desde que cambiaron. Sin ese servidor, todo sigue como antes */
+const ANS={off:0,dia:"hjm.anaComp",on:()=>Date.now()>ANS.off&&!window.__hjmChildFormat,falla:e=>{ ANS.off=Date.now()+(e&&(e.code==="accion"||/Acci[oó]n no permitida/.test(String(e.message||"")))?6*3600e3:10*60000); }};
+const ansVale=(s,f)=>!!s&&typeof s==="object"&&s.ok===true&&!s.bad&&typeof s.nd==="number"&&((!!s.m&&Date.parse(s.m)===Date.parse(f.modified||""))||(!!f.h&&s.h===f.h));
+async function ansTrae(){ if(!ANS.on()||typeof DecompressionStream!=="function") return null;
+  try{ const r=await G("hjmAnalisisLeer"); if(!r||typeof r.gz!=="string") throw new Error("respuesta"); if(!r.gz) return {};
+    const b=Uint8Array.from(atob(r.gz),c=>c.charCodeAt(0)), o=JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).text()); return o&&o.p&&typeof o.p==="object"?o.p:{};
+  }catch(e){ ANS.falla(e); return null; } }
+function ansUsa(P,fs){ let n=0; fs.forEach(f=>{ if(fresh(f)) return; const s=P[f.id]; if(!ansVale(s,f)) return; PCACHE[f.id]=Object.assign({},s,{m:String(f.modified||""),h:f.h||s.h||""}); delete READFAIL[f.id]; n++; }); if(n) pcSave(); return n; }
+async function ansSube(ids){ ids=ids.filter(id=>{ const e=PCACHE[id]; return e&&e.ok&&!e.bad&&e.m; });
+  for(let i=0;i<ids.length&&ANS.on();i+=300){ const o={}; ids.slice(i,i+300).forEach(id=>{ o[id]=PCACHE[id]; }); try{ await G("hjmAnalisisGuardar",o); }catch(e){ if(e&&e.code==="permiso"){ ANS.off=Date.now()+6*3600e3; return false; } ANS.falla(e); return false; } } return ANS.on(); }
+/* una vez al día por equipo: se sube lo que este equipo sabe y el archivo compartido no tiene (así el primer llenado sale de lo ya leído, sin releer) */
+async function ansDiario(P){ try{ const hoy=new Date().toISOString().slice(0,10); if(!ANS.on()||LS.get(ANS.dia)===hoy) return; if(!P) P=await ansTrae(); if(!P) return;
+    const ids=(DRIVE_FILES||[]).filter(f=>fresh(f)&&!ansVale(P[f.id],f)).map(f=>f.id); if(await ansSube(ids)) LS.set(ANS.dia,hoy); }catch(_){} }
 /* Una sola vuelta: cada archivo se lee una vez y de esa lectura salen las estadísticas Y la revisión de archivos no viables */
 async function analyzeAll(onTick,force){
   if(ANA_RUN&&Date.now()-(window.__anaT0||0)>20*60000) ANA_RUN=false;   /* v10.76 */
   if(ANA_RUN){ const w0=Date.now(); while(ANA_RUN&&Date.now()-w0<20*60000) await new Promise(r=>setTimeout(r,250)); return; } ANA_RUN=true; window.__anaT0=Date.now();
-  try{ await PC_READY; if(force) Object.values(PCACHE).forEach(e=>e.m="");
+  try{ await PC_READY; if(force) Object.values(PCACHE).forEach(e=>{ if(e.bad||!e.ok) e.m=""; });   /* 16.16 · la revisión a fondo relee solo los que tenían problema: un archivo sin cambios no puede dañarse solo */
     const fs=DRIVE_FILES; fs.forEach(f=>{ const c=PCACHE[f.id]; if(c&&fresh(f)) DET[f.id]={size:c.sz,ed:c.ed,edTs:0}; });
-    const todo=fs.filter(f=>!fresh(f));
-    /* 15.54 · regla del servicio (opción rápida): los expedientes leídos antes de que se contara el Archivo clínico se releen todos en la primera vuelta (≈1 conexión cada uno, una sola vez por equipo) */
-    if(!force) fs.filter(f=>fresh(f)&&PCACHE[f.id].az===undefined&&!PCACHE[f.id].bad).forEach(f=>{ PCACHE[f.id].m=""; todo.push(f); });
+    let todo=fs.filter(f=>!fresh(f)), comp=null; if(todo.length>=24){ if(onTick) onTick(0,todo.length); comp=await ansTrae(); if(comp&&ansUsa(comp,fs)) todo=fs.filter(f=>!fresh(f)); }
+    /* 16.16 · REGLA: un dato nuevo del análisis NUNCA obliga a releer todo. Lo que le falte a una entrada vieja se completa de 40 en 40 por apertura */
+    fs.filter(f=>fresh(f)&&PCACHE[f.id].az===undefined&&!PCACHE[f.id].bad).slice(0,40).forEach(f=>{ PCACHE[f.id].m=""; todo.push(f); });
+    const leidos=[], sube=()=>{ if(leidos.length>=24) ansSube(leidos.splice(0)); };
     let i=0,done=0; if(onTick) onTick(0,todo.length);
-    const w=async()=>{ while(i<todo.length){ const f=todo[i++]; try{ await getEntry(f); }catch(_){} done++; if(done%240===0) pcSave();   /* 16.15 · si se cierra a medias, lo ya leído no se repite */ if(onTick&&(done%8===0||done===todo.length)) onTick(done,todo.length); } };
-    await Promise.all(Array.from({length:typeof window.__hjmReadBatched==="function"?24:6},w)); const ids=new Set(DRIVE_FILES.map(f=>f.id)); Object.keys(PCACHE).forEach(k=>{ if(!ids.has(k)) delete PCACHE[k]; }); pcSave(); setTimeout(()=>{ try{ hjmAuditoria(); }catch(_){} },4000);
+    const w=async()=>{ while(i<todo.length){ const f=todo[i++]; try{ await getEntry(f); leidos.push(f.id); }catch(_){} done++; if(done%240===0){ pcSave(); sube(); }   /* 16.15 · si se cierra a medias, lo ya leído no se repite */ if(onTick&&(done%8===0||done===todo.length)) onTick(done,todo.length); } };
+    await Promise.all(Array.from({length:typeof window.__hjmReadBatched==="function"?24:6},w)); const ids=new Set(DRIVE_FILES.map(f=>f.id)); Object.keys(PCACHE).forEach(k=>{ if(!ids.has(k)) delete PCACHE[k]; }); pcSave(); sube(); setTimeout(()=>ansDiario(null),8000); setTimeout(()=>{ try{ hjmAuditoria(); }catch(_){} },4000);
   } finally{ ANA_RUN=false; } }
 const topN=(o,n)=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,n);
 function bars(list,empty){ if(!list.length) return `<div class="st-msg">${empty||"Sin datos."}</div>`; const mx=list[0][1]||1; return list.map(([k,n])=>`<div class="frow"><span title="${esc(k)}">${esc(k.length>34?k.slice(0,33)+"…":k)}</span><div class="bar"><i style="width:${Math.round(n/mx*100)}%"></i></div><b>${n}</b></div>`).join(""); }
@@ -24030,8 +24046,8 @@ async function autoLiberar(){
   if(!userName()||Date.now()-autoLast<30*60000) return;
   if(!DRIVE_FILES.length||Date.now()-PP_LAST>10*60000){ if(!autoBusy){ autoBusy=true; window.__autoLibT0=Date.now(); try{ await window.__hjmTO(loadPatients({fresco:true}),100000); }catch(_){} autoBusy=false; } if(!DRIVE_FILES.length) return; }
   autoBusy=true; autoLast=Date.now(); window.__autoLibT0=Date.now();
-  try{ const cons=candidatosConsulta().slice(0,60); if(cons.length) await liberar(cons,{textContent:""},0,true);
-    const ids=new Set(cons.map(f=>f.id)), all=candidates().filter(f=>!ids.has(f.id)); if(!all.length) return; const c=all.slice(0,60); if(all.length>60) autoLast=Date.now()-28*60000; const r=await liberar(c,{textContent:""},INACT_H,true); }
+  try{ const cons=candidatosConsulta().filter(f=>!LIB_NO.tiene(f)).slice(0,60); if(cons.length) await liberar(cons,{textContent:""},0,true);
+    const ids=new Set(cons.map(f=>f.id)), all=candidates().filter(f=>!ids.has(f.id)&&!LIB_NO.tiene(f)); if(!all.length) return; const c=all.slice(0,60); if(all.length>60) autoLast=Date.now()-28*60000; const r=await liberar(c,{textContent:""},INACT_H,true); }
   catch(_){} finally{ autoBusy=false; }
 }
 setInterval(()=>{ try{ autoLiberar(); }catch(_){} },5000);
