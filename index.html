@@ -399,7 +399,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.13">
+<meta name="application-version" content="16.14">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3188,7 +3188,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.13 · Fecha de publicación: 25.12.26</div>
+  <div class="app-footer-version">Versión 16.14 · Fecha de publicación: 25.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -20290,8 +20290,12 @@ try{(function(){
     const titC=titCJ&&pc!=='CJ'; if(titC){ pc='CJ'; yN=''; res.nota=''; }
     const nmF=/(?:^|[^a-z0-9])([bc])\s?j[\s_.\-#]*\d{1,2}[\s_.\-]\d{1,2}[\s_.\-](?:\d{4}|\d{2})(?!\d)/i.exec(String(o.nombre||'')); if(nmF){ const pF=nmF[1].toUpperCase()+'J'; if(!pc||pc===pF){ pc=pF; porNom=true; } }
     if(nmA&&!nmF){ const pA=nmA[1].toUpperCase()+'J'; if(!pc||pc===pA){ porNom=true; if(!pc){ pc=pA; yN=nmA[3]; res.nota=pc+' '+nmA[2].replace(/^0+(?=\d{3})/,'')+'-'+nmA[3]; } } }
-    /* 16.13 · hoja de citología cuyo título y número no se leyeron: «MATERIAL ENVIADO: BAAF (glándula…)» es de ese formato */
-    const fmtCJ=!pc&&/\bmaterial\s+env[il1]ado\b[^]{0,160}?(?:\bbaaf\b|\bpaaf\b|\bbaf\b|aspiraci[oó]n|citol[oó]g|l[ií]quido|lavado|cepillado|frotis|extendido|\besputo|\borina\b)/.test(low)&&!/descripci[oó]n\s*macr/.test(low); if(fmtCJ) pc='CJ';
+    /* 16.14 · hoja de citología cuyo título o número no se leyeron. Formato del hospital (revisado con reportes reales): SERVICIO, MEDICO, FECHA, «MATERIAL ENVIADO» (BAAF, líquido, lavado, cepillado, laminillas…), DIAGNÓSTICO CLÍNICO, descripción macro y microscópica, «Citología referida de…». El OCR a veces revuelve los renglones («BAAF MATERIAL DE MAMA ENVIADO IZQUIERDA»).
+       La BJ no dice «material enviado»: dice «MATERIAL:», «NUMERO BJ» y «FECHA DE SOLICITUD» */
+    const cjM=/\bmaterial\b[^\n]{0,30}\benv[il1]ado\b(?!\s+(?:a|para)\b)/.test(low), cjW=/\b(?:baaf|paaf|baf)\b|citol[oó]g|papanicol|extendidos?\s+(?:celular|convencional)|aspiraci[oó]n|cepillado|lavado|l[ií]quido|frotis|centrifug|\besputo|laminillas/.test(low),
+      cjS=[/(?:t[eé]cnica|tinci[oó]n|ti[ñn]en)[^\n]{0,25}papanicol/,/extendidos?\s+(?:celular|convencional|citol)/,/citolog[ií]a\s+(?:referida|de\s+(?:baaf|l[ií]quido|lavado|cepillado))/,/calidad de la muestra/,/categor[ií]a\s+\S+\s+(?:\S+\s+){0,4}(?:clasificaci[oó]n|sistema)/,/descripci[oó]n\s+micros/].filter(x=>x.test(low)).length;
+    const cjNota=/\bacude\b|\brefiere\b|padecimiento|exploraci[oó]n\s+f[ií]sica|signos\s+vitales|\bsubjetivo\b|\bplan\s*:|\bpaciente\s+(?:femenin|masculin|con|de|que)/.test(low);   /* una nota que cuenta o transcribe la citología sigue siendo nota */
+    const fmtCJ=!pc&&!cjNota&&!/fecha\s*(?:de\s*)?solicit/.test(low)&&(cjM&&cjW||cjS>=3); if(fmtCJ) pc='CJ';
     const R=[['PETCT',/\bpet\s*[-\/]?\s*(ct|tc)\b|emisi[oó]n de positrones|\b18\s*f?\s*-?\s*fdg\b|\bfdg\b|suv\s*m[aá]x/g],
       ['GAMMA',/gammagra(ma|f[ií]a)|centellogra|rastreo [oó]seo|\bmdp\b|tecnecio/g],
       ['TAC',/tomograf[ií]a|\btac\b|\bangio\s*tc\b|\btc\b|hounsfield|\buh\b/g],
@@ -29406,7 +29410,10 @@ try{(function(){
     return /\b(?:EXAMEN|ESTUDIO|REPORTE|INFORME|RESULTADO)S? (?:DE )?(?:CITO|HISTO|PATOL|ANATOM|INMUNO|HIBRID|BIOPSIA)/.test(x)||/SERVICIO DE (?:ANATOMIA )?PATOLOG|DESCRIPCION M[AI]CROS|MATERIAL ENVIADO|DIAGNOSTICO (?:DE )?(?:CITO|HISTO)/.test(x)
       ||/\b(?:NO|NUM|NUMERO|N|FOLIO)\b[.°º]? ?(?:DE )?(?:ESTUDIO|BIOPSIA|CITOLOGIA|PATOLOGIA|REGISTRO)? ?:? ?[BC] ?J\b/.test(x)||new RegExp('^(?:\\W|REPORTE|INFORME|ESTUDIO|RESULTADOS?|DE\\b|LA\\b)*'+IM).test(x)||new RegExp('\\bESTUDIO(?: REALIZADO| SOLICITADO)? ?: ?'+IM).test(x); }
   /* 16.06 · un PDF de patología cuyo texto llega revuelto (empieza por la firma o a media hoja, sin «NUMERO BJ» ni el título): cuenta el nombre del archivo escrito como número de estudio («01234 -25.pdf») o las palabras propias del reporte. Con redacción de nota no se toca; si se equivoca, «Es una nota» lo regresa */
-  function esPatFoto(r){ if(!sinTipo(r)||!esFoto(r)) return false; if(r.notas.some(n=>/^\W*(?:(?:SERVICIO|MEDICO|NOMBRE|FECHA|EDAD|SEXO|REGISTRO|EXPEDIENTE|EXAMEN|ESTUDIO)\b.{0,140})?MATERIAL ENV[I1L]ADO\b/.test(fL(n.inicio).replace(/[*\s]+/g,' ')))) return true;   /* 16.13 · encabezado del reporte de citología o patología: ninguna nota empieza así */
+  /* 16.14 · encabezado del reporte de citología: «SERVICIO… MEDICO… FECHA… MATERIAL ENVIADO», también con los renglones revueltos por el OCR. Con redacción de nota no cuenta */
+  function encPat(t){ const x=fL(t).replace(/[*\s]+/g,' '); if(!/\bMATERIAL\b.{0,30}\bENV[I1L]ADO\b(?! (?:A|PARA)\b)/.test(x)||/\b(?:PACIENTE|ACUDE|REFIERE|PADECIMIENTO|SE TRATA DE|SE REALIZ[AO]|SE TOM[AO])\b/.test(x)) return false;
+    return /^\W*(?:SERVICIO|MEDICO|NOMBRE|FECHA|EDAD|SEXO|CAMA|REGISTRO|EXPEDIENTE|EXAMEN|ESTUDIOS?|MATERIAL)\b/.test(x)||/DIAGNOSTICO.{0,30}CLINICO|DESCRIPCION.{0,20}MA?[CI]RO/.test(x); }
+  function esPatFoto(r){ if(!sinTipo(r)||!esFoto(r)) return false; if(r.notas.some(n=>encPat(n.inicio))) return true;
     const nm=fL(r.archivo&&r.archivo.n||r.titulo).replace(/_/g,' ').replace(/\.(?:PDF|JPE?G|PNG|HEIC|WEBP)$/,''), x=fL((r.muestra||'')+' '+r.notas.map(n=>n.inicio||'').join(' ')).replace(/\*/g,'');
     if(/\b(?:ACUDE|REFIERE|PADECIMIENTO|SUBJETIVO|INDICACIONES|SE TRATA DE|EXPLORACION FISICA|SIGNOS VITALES|ALTA A DOMICILIO|(?:FEMENIN|MASCULIN)[OA] DE \d|NOTA (?:DE|MEDICA|INGRESO|PRE|POST?)\b)/.test(x)) return false;
     if(/^(?:COPIA DE |OK |[BC]\s?J[\s.\-#:]*)*0?\d{2,5}\s*-\s*\d{2}(?: ?\(\d+\))?$/.test(nm)) return true;
