@@ -399,7 +399,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.12">
+<meta name="application-version" content="16.13">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3188,7 +3188,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.12 · Fecha de publicación: 25.12.26</div>
+  <div class="app-footer-version">Versión 16.13 · Fecha de publicación: 25.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -20290,6 +20290,8 @@ try{(function(){
     const titC=titCJ&&pc!=='CJ'; if(titC){ pc='CJ'; yN=''; res.nota=''; }
     const nmF=/(?:^|[^a-z0-9])([bc])\s?j[\s_.\-#]*\d{1,2}[\s_.\-]\d{1,2}[\s_.\-](?:\d{4}|\d{2})(?!\d)/i.exec(String(o.nombre||'')); if(nmF){ const pF=nmF[1].toUpperCase()+'J'; if(!pc||pc===pF){ pc=pF; porNom=true; } }
     if(nmA&&!nmF){ const pA=nmA[1].toUpperCase()+'J'; if(!pc||pc===pA){ porNom=true; if(!pc){ pc=pA; yN=nmA[3]; res.nota=pc+' '+nmA[2].replace(/^0+(?=\d{3})/,'')+'-'+nmA[3]; } } }
+    /* 16.13 · hoja de citología cuyo título y número no se leyeron: «MATERIAL ENVIADO: BAAF (glándula…)» es de ese formato */
+    const fmtCJ=!pc&&/\bmaterial\s+env[il1]ado\b[^]{0,160}?(?:\bbaaf\b|\bpaaf\b|\bbaf\b|aspiraci[oó]n|citol[oó]g|l[ií]quido|lavado|cepillado|frotis|extendido|\besputo|\borina\b)/.test(low)&&!/descripci[oó]n\s*macr/.test(low); if(fmtCJ) pc='CJ';
     const R=[['PETCT',/\bpet\s*[-\/]?\s*(ct|tc)\b|emisi[oó]n de positrones|\b18\s*f?\s*-?\s*fdg\b|\bfdg\b|suv\s*m[aá]x/g],
       ['GAMMA',/gammagra(ma|f[ií]a)|centellogra|rastreo [oó]seo|\bmdp\b|tecnecio/g],
       ['TAC',/tomograf[ií]a|\btac\b|\bangio\s*tc\b|\btc\b|hounsfield|\buh\b/g],
@@ -20318,12 +20320,12 @@ try{(function(){
     const lamT=/\bmaterial\s*:?[^\n]{0,14}\b(laminillas?|bloques?\s+(y|de)\s)|\bmaterial\s*:?\s*revisi[oó]n\s+de\s+(laminilla|bloque)|re-?etiquet[^]{0,220}revisi[oó]n/.test(low)&&!/\bmaterial enviado/.test(low);
     if(hib||pc!=='CJ'&&(ihqT&&!macro||/estudios?\s+de\s+hibridaci[oó]n/.test(top)||/inmunohistoqu|\bihq\b/.test(top)&&sc.IHQ>=4&&!macro)) cod='IHQ';
     else if(pc!=='CJ'&&(lamT||/revisi[oó]n de laminillas/.test(low)&&/se reciben?[^.]{0,140}(laminilla|bloque)/.test(low))) cod='LAM';
-    else if(pc&&(sc.PAT>=1||sc.IHQ>=1||/\b[bc]\s?j\b/.test(top)||porNom||titC||fmtPat)) cod=pc;
+    else if(pc&&(sc.PAT>=1||sc.IHQ>=1||/\b[bc]\s?j\b/.test(top)||porNom||titC||fmtCJ||fmtPat)) cod=pc;
     else { const ord=Object.keys(sc).filter(c=>c!=='PAT'&&c!=='IHQ'&&c!=='LAM').sort((a,b)=>sc[b]-sc[a]); const a=ord[0], b=ord[1];
       const pat=Math.max(sc.PAT,sc.IHQ);
       if(sc[a]>=3&&sc[a]>=1.5*Math.max(sc[b]||0,pat)) cod=a;
       else if(pat>=3) res.pista='la etiqueta (parece reporte de patología: elige BJ, CJ o Inmunohistoquímica)'; }
-    res.cod=cod; res.sinNum=titC&&!res.nota; res.num=res.nota;
+    res.cod=cod; res.sinNum=(titC||fmtCJ)&&!res.nota; res.num=res.nota;
     if(hib){ const gen=/\bher\s*-?\s*2(?:\s*\/?\s*neu)?\b|erb-?b-?2/.test(low)?'HER2':(/\b(alk|ros1|met|egfr|myc|bcl\s?-?[26]|ewsr1|mdm2|ntrk)\b/.exec(low)||[])[1]||'', tec=hTec?hTec[1].toUpperCase():/hibridaci[oó]n[^\n]{0,20}\s+con\s+plata/.test(low)?'SISH':'FISH';
       res.nota=[(tec+' '+gen.toUpperCase()).trim(),/\d/.test(res.nota)?res.nota:''].filter(Boolean).join(' · '); }
     /* fecha: la que tenga una palabra clave cerca; nunca la de nacimiento */
@@ -29404,7 +29406,8 @@ try{(function(){
     return /\b(?:EXAMEN|ESTUDIO|REPORTE|INFORME|RESULTADO)S? (?:DE )?(?:CITO|HISTO|PATOL|ANATOM|INMUNO|HIBRID|BIOPSIA)/.test(x)||/SERVICIO DE (?:ANATOMIA )?PATOLOG|DESCRIPCION M[AI]CROS|MATERIAL ENVIADO|DIAGNOSTICO (?:DE )?(?:CITO|HISTO)/.test(x)
       ||/\b(?:NO|NUM|NUMERO|N|FOLIO)\b[.°º]? ?(?:DE )?(?:ESTUDIO|BIOPSIA|CITOLOGIA|PATOLOGIA|REGISTRO)? ?:? ?[BC] ?J\b/.test(x)||new RegExp('^(?:\\W|REPORTE|INFORME|ESTUDIO|RESULTADOS?|DE\\b|LA\\b)*'+IM).test(x)||new RegExp('\\bESTUDIO(?: REALIZADO| SOLICITADO)? ?: ?'+IM).test(x); }
   /* 16.06 · un PDF de patología cuyo texto llega revuelto (empieza por la firma o a media hoja, sin «NUMERO BJ» ni el título): cuenta el nombre del archivo escrito como número de estudio («01234 -25.pdf») o las palabras propias del reporte. Con redacción de nota no se toca; si se equivoca, «Es una nota» lo regresa */
-  function esPatFoto(r){ if(!sinTipo(r)||!esFoto(r)) return false; const nm=fL(r.archivo&&r.archivo.n||r.titulo).replace(/_/g,' ').replace(/\.(?:PDF|JPE?G|PNG|HEIC|WEBP)$/,''), x=fL((r.muestra||'')+' '+r.notas.map(n=>n.inicio||'').join(' ')).replace(/\*/g,'');
+  function esPatFoto(r){ if(!sinTipo(r)||!esFoto(r)) return false; if(r.notas.some(n=>/^\W*(?:(?:SERVICIO|MEDICO|NOMBRE|FECHA|EDAD|SEXO|REGISTRO|EXPEDIENTE|EXAMEN|ESTUDIO)\b.{0,140})?MATERIAL ENV[I1L]ADO\b/.test(fL(n.inicio).replace(/[*\s]+/g,' ')))) return true;   /* 16.13 · encabezado del reporte de citología o patología: ninguna nota empieza así */
+    const nm=fL(r.archivo&&r.archivo.n||r.titulo).replace(/_/g,' ').replace(/\.(?:PDF|JPE?G|PNG|HEIC|WEBP)$/,''), x=fL((r.muestra||'')+' '+r.notas.map(n=>n.inicio||'').join(' ')).replace(/\*/g,'');
     if(/\b(?:ACUDE|REFIERE|PADECIMIENTO|SUBJETIVO|INDICACIONES|SE TRATA DE|EXPLORACION FISICA|SIGNOS VITALES|ALTA A DOMICILIO|(?:FEMENIN|MASCULIN)[OA] DE \d|NOTA (?:DE|MEDICA|INGRESO|PRE|POST?)\b)/.test(x)) return false;
     if(/^(?:COPIA DE |OK |[BC]\s?J[\s.\-#:]*)*0?\d{2,5}\s*-\s*\d{2}(?: ?\(\d+\))?$/.test(nm)) return true;
     if(/SE RECIBEN? (?:EN FORMOL|PIEZA|PRODUCTO|LAMINILLAS?|FRAGMENTOS?|BLOQUES?)|\b(?:NUMERO|NO\.?) (?:DE )?[BC] ?J\b/.test(x)) return true;
@@ -29638,14 +29641,22 @@ try{(function(){
   const docR=it=>{ const hs=it&&it.closest&&it.closest('.id-host'); if(hs&&hs.__docs) return (hs.__docs[+(it.dataset.doc||0)]||{}).r||{}; const d=S.docs&&S.docs[+((it&&it.dataset&&it.dataset.doc)||0)]; return (d&&d.r)||S.r||{}; };
   /* 15.96 · regla del servicio: lo que llegó como nota se puede cargar como indicaciones (el servidor 212 las separa en dieta, soluciones, medicamentos y cuidados) */
   const indOk=()=>{ try{ return (parseInt(SRV_V,10)||0)>=212; }catch(_){ return false; } }, VEC='las notas vecinas del Doc';
+  /* 16.13 · regla del servicio: un adscrito nunca sale como residente. Quién es quién lo dice la lista de usuarios registrados; si no está en ella, las siglas al final de su nombre (MAOC, MAOQCYC, MACOG…: médico adscrito). El servidor solo conoce algunas siglas y, con otras, ponía al adscrito como residente */
+  const SIG_ADS=/(?:\s+M[AB]\.?(?:[OCG][OCGMQTYP]{0,7})?)[\s.]*$/i;
+  function firmaRol(n){ const de=v=>{ const t=String(v||'').replace(/\s+/g,' ').trim(); if(!t) return null; const sg=SIG_ADS.test(t), nm=t.replace(SIG_ADS,'').trim(); let a='', r=false;
+      try{ r=!sg&&HJM_STAFF.residentes.some(x=>normalizeStaffName(x).replace(/^DRA?\s+/,'').replace(/\s+R[1-9][A-Z]*$/,'')===normalizeStaffName(nm).replace(/^DRA?\s+/,'')); }catch(_){} if(!r) try{ a=adsClean(nm)||adsClean(t); }catch(_){}
+      return {t,a,ads:!!a||sg,r}; };
+    const A=de(n.adscrito), R=de(n.residente), ads=[]; let res='';
+    if(A&&A.a) ads.push(A.a); if(R&&R.ads){ if(R.a&&!ads.includes(R.a)) ads.push(R.a); } else if(R) res=R.t;
+    if(!res&&A&&!A.ads&&(A.r||R&&R.ads)) res=A.t;   /* venían al revés: el otro firmante es el residente */
+    return {ads:ads.join(' / '),res}; }
   function fila(k,n,d,R0){
     d=d||0; const R=R0||(S.docs&&S.docs[d]&&S.docs[d].r)||S.r||{};
     const ind=k==='i', fecha=n.fecha||(ind?'':(n.tipo==='Nota de Ingreso'?R.fIngreso:/^(?:Nota Subsecuente|Nota de Primera Vez)$/.test(tNormal(n.tipo))?R.f1vez:''))||'';
     const tipoSel=ind?'<span class="id-tipo">Indicaciones médicas</span>':`<select data-f="tipo" aria-label="Tipo de nota"><option value="">¿Tipo?</option><option value="Indicaciones"${indOk()?'':' disabled'}>Indicaciones médicas${indOk()?'':' (falta Codigo.gs 212)'}</option>${GRUPOS().map(([g,xs])=>`<optgroup label="${E(g)}">${xs.map(t=>`<option value="${t}"${t===tNormal(n.tipo)?' selected':''}>${t==='Resumen Clínico'?'Resumen Clínico Oficial':t}</option>`).join('')}</optgroup>`).join('')}</select>`;
     const pre=ind?`${n.renglones} ${n.renglones===1?'renglón':'renglones'}${n.inicio?' · '+E(n.inicio)+(n.inicio.length>=160?'…':''):''}`:E(n.inicio)+(n.largo>160?'…':'');
     /* 14.06 · firma leída del Doc: el adscrito solo si está registrado (adsClean); si no, se usa el del paciente */
-    let adsR=''; try{ adsR=n.adscrito&&typeof adsClean==='function'?adsClean(n.adscrito):''; }catch(_){ adsR=''; }
-    const res=String(n.residente||'').trim(), fir=[adsR?E(adsR)+' (adscrito)':'',res?E(res)+' (residente)':''].filter(Boolean).join(' · ');
+    const {ads:adsR,res}=firmaRol(n), fir=[adsR?E(adsR)+' (adscrito)':'',res?E(res)+' (residente)':''].filter(Boolean).join(' · ');
     /* 14.06 · regla del servicio: si ya hay una nota de ese tipo o indicaciones de esa fecha, llega desmarcada */
     /* 16.01 · regla del servicio: menos clics. Si la app propuso la fecha (nota vecina, guardado del Word, fecha que cita la nota…), llega marcada y lista para cargar; el aviso de verificarla se queda */
     return `<div class="id-it" data-k="${k}" data-ix="${n.i}" data-doc="${d}" data-dup="${n.dup?1:''}" data-nof="${fecha?'':1}" data-sint="${!ind&&!tNormal(n.tipo)?1:''}" data-inf="${E(n.inf||'')}" data-inft="${E(n.infT||'')}" data-infh="${E(n.infT?n.hora||'':'')}" data-infd="${E(n.infT?fecha:'')}" data-inff="${E(n.inf?fecha:'')}" data-pista="${E(n.pista||'')}" data-dupf="${E(n.dupF||'')}" data-igual="${n.igual||''}" data-igualn="${E(n.igualN||'')}" data-aj="${E(n.ajena||'')}" data-rev="${E(n.rev||'')}" data-ads="${E(adsR)}" data-res="${E(res)}"><input type="checkbox" data-sel aria-label="Cargar"${n.dup||n.igual||n.dia||!fecha||n.dudosa&&!(n.inf||n.infT)||n.ajena||n.revF||!ind&&!tNormal(n.tipo)?'':' checked'}>
