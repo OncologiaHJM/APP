@@ -147,7 +147,7 @@ B.pushUsers=async function(ch){try{const s=await gcall('hjmUsuariosCambiar',ch);
 B.lockUI=function(){B.exiting=true;if(B.shared()&&B.ses&&!B.forceOut){B.pick(Object.assign({},B.ses,{usuario:''}));return;}B.gate({lock:true,msg:'Cerrando sesión…',state:'info'});};
 /* 16.12 · si el servidor retira el acceso, este equipo borra las copias de listas de pacientes; lo que falta por subir se conserva */
 function limpiaAcceso(){try{const raw=window.__hjmLSRaw;if(raw)raw.keys().forEach(k=>{if(/admissionIndex|admissionNi|agcache|hjm-pp-cen|hjm-ses-c|hjm-x-_SIN_INGRESO/.test(k))raw.del(k);});}catch(_){}['hjm-lista-c','hjm-stats-cache'].forEach(d=>{try{indexedDB.deleteDatabase(d);}catch(_){}});}
-function wipe(keepT){try{const raw=window.__hjmLSRaw;if(!raw)return;raw.keys().forEach(k=>{if(/pendiente|cenq|queue|cola|beta-out/i.test(k))return;if(keepT&&k===SK)return;raw.del(k);});}catch(_){}}
+function wipe(keepT){try{indexedDB.deleteDatabase('hjm-pac-c');}catch(_){}try{const raw=window.__hjmLSRaw;if(!raw)return;raw.keys().forEach(k=>{if(/pendiente|cenq|queue|cola|beta-out/i.test(k))return;if(keepT&&k===SK)return;raw.del(k);});}catch(_){}}
 B.finishExit=async function(ok){try{if(outboxCount())await flushOutbox({quiet:true});}catch(_){}
  const left=(()=>{try{return outboxCount()+(typeof cenQCount==='function'?cenQCount():0);}catch(_){return 0;}})();
  const sh=B.shared()&&!B.forceOut;B.forceOut=false;if(sh){B.setU('');B.exiting=false;const cat=B.ses;B.ses=null;if(cat)B.pick(Object.assign({},cat,{usuario:''}));else B.enter();return;}
@@ -399,7 +399,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.14">
+<meta name="application-version" content="16.15">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3188,7 +3188,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.14 · Fecha de publicación: 25.12.26</div>
+  <div class="app-footer-version">Versión 16.15 · Fecha de publicación: 25.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -14304,11 +14304,12 @@ function ppFiltClear(){ ppMsClose(); PP_FILT={ads:[],clin:[]}; PP_FILTS={}; try{
   window.addEventListener("scroll",e=>{ if(PP_MS_OPEN&&!(e.target&&e.target.nodeType===1&&e.target.closest("#ppMsPop"))) ppMsClose(); },true);
 })();
 /* v3.01 · Imprimir Censo Actual (vista Hospitalizados): tabla horizontal con los pacientes visibles, el filtro aplicado y Periféricos */
+const PP_CEN_H=new Map();   /* 16.15 · id → [fecha, huella del contenido] de lo último leído */
 const PP_CEN_CACHE=new Map(), PP_CEN_LAST=new Map(), PP_CEN_LSK="hjm-pp-cen-v2"; let PP_CEN_T=0;
 const PP_CEN_KEYS=["apPaterno","apMaterno","nombres","fnac","fIngreso","diagnostico","pendientes","medico","clinica","cama","camaPrevia","genero","censoEstatus","censoCirugias","censoQT","censoMT","censoLabs","censoPendientes","expediente"];
 try{ LS.del("hjm-pp-cen-v1"); }catch(_){}
-(function(){ try{ const o=JSON.parse(LS.get(PP_CEN_LSK)||"{}"); Object.keys(o).forEach(id=>{ const e=o[id]; if(!e||!e[1]||typeof e[1]!=="object") return; PP_CEN_CACHE.set(id+"|"+e[0],e[1]); PP_CEN_LAST.set(id,e[1]); }); }catch(_){} })();
-function ppCenSave(){ clearTimeout(PP_CEN_T); PP_CEN_T=setTimeout(()=>{ try{ const o={}; PP_CEN_CACHE.forEach((d,k)=>{ const i=k.lastIndexOf("|"); const r={}; PP_CEN_KEYS.forEach(c=>{ if(d[c]!==undefined&&d[c]!==null&&d[c]!=="") r[c]=d[c]; }); o[k.slice(0,i)]=[k.slice(i+1),r]; }); const ids=Object.keys(o); if(ids.length>400) ids.slice(0,ids.length-400).forEach(k=>delete o[k]); LS.set(PP_CEN_LSK,JSON.stringify(o)); }catch(_){} },1500); }
+(function(){ try{ const o=JSON.parse(LS.get(PP_CEN_LSK)||"{}"); Object.keys(o).forEach(id=>{ const e=o[id]; if(!e||!e[1]||typeof e[1]!=="object") return; PP_CEN_CACHE.set(id+"|"+e[0],e[1]); PP_CEN_LAST.set(id,e[1]); if(e[2]) PP_CEN_H.set(id,[e[0],e[2]]); }); }catch(_){} })();
+function ppCenSave(){ clearTimeout(PP_CEN_T); PP_CEN_T=setTimeout(()=>{ try{ const o={}; PP_CEN_CACHE.forEach((d,k)=>{ const i=k.lastIndexOf("|"); const r={}; PP_CEN_KEYS.forEach(c=>{ if(d[c]!==undefined&&d[c]!==null&&d[c]!=="") r[c]=d[c]; }); const id=k.slice(0,i), m=k.slice(i+1), hh=PP_CEN_H.get(id); if(o[id]&&hh&&hh[0]===o[id][0]) return; o[id]=[m,r]; if(hh&&hh[0]===m) o[id].push(hh[1]); }); const ids=Object.keys(o); if(ids.length>400) ids.slice(0,ids.length-400).forEach(k=>delete o[k]); LS.set(PP_CEN_LSK,JSON.stringify(o)); }catch(_){} },1500); }
 function ppCensusSync(on){ const w=$("ppCensus"); if(w) w.hidden=!on; }
 /* 13.09 · Lectura agrupada: las peticiones de datos de varios pacientes se juntan en lotes de hasta 8 (hjmLeerVarios, una sola llamada al servidor por lote, hasta 4 lotes a la vez). Si el servidor no la conoce, se vuelve a leer uno por uno. */
 const PPB={q:[],lq:[],t:0,run:0,off:false,inf:new Map()};
@@ -14320,13 +14321,19 @@ function ppBatchFlush(){ PPB.t=0;
       const m=new Map((Array.isArray(rs)?rs:[]).filter(r=>r&&r.id&&typeof r.content==="string").map(r=>[r.id,r]));
       await Promise.all(lote.map(async x=>{ let r=m.get(x.id); if(!r){ try{ r=await gcall("hjmReadFull",x.id); }catch(e){ r=null; } } x.res(r); }));
     })().finally(()=>{ PPB.run--; if(PPB.q.length||PPB.lq.length) ppBatchFlush(); }); } }
-function ppReadBatched(id,low){ if(PPB.inf.has(id)){ if(!low){ const i=PPB.lq.findIndex(x=>x.id===id); if(i>=0) PPB.q.push(PPB.lq.splice(i,1)[0]); } return PPB.inf.get(id); }
-  const p=new Promise(res=>{ (low?PPB.lq:PPB.q).push({id,res}); ppBatchKick(); }).finally(()=>PPB.inf.delete(id)); PPB.inf.set(id,p); return p; }
+function ppReadBatched(id,low){ const mem=ppMem(id); if(mem) return Promise.resolve(mem); if(PPB.inf.has(id)){ if(!low){ const i=PPB.lq.findIndex(x=>x.id===id); if(i>=0) PPB.q.push(PPB.lq.splice(i,1)[0]); } return PPB.inf.get(id); }
+  const p=new Promise(res=>{ (low?PPB.lq:PPB.q).push({id,res}); ppBatchKick(); }).then(r=>{ if(!low||(PP_ROW_CAMA(id))) ppMemPon(r); return r; }).finally(()=>PPB.inf.delete(id)); PPB.inf.set(id,p); return p; }
 window.__hjmReadBatched=ppReadBatched;
+/* 16.15 · copia en memoria (nunca en disco) de lo leído hace menos de 10 min: si el archivo sigue con la misma fecha, las lecturas de fondo no lo piden otra vez. Abrir y guardar un paciente siempre lee del servidor */
+const PPM=new Map();
+const PP_ROW_CAMA=id=>{ const f=(DRIVE_FILES||[]).find(x=>x&&x.id===id); return !!(f&&f.meta&&String(f.meta.cama||"").trim()); };
+function ppMemPon(r){ if(!r||!r.id||typeof r.content!=="string"||!r.modified||r.content.length>400000) return; PPM.delete(r.id); PPM.set(r.id,{r,t:Date.now()}); while(PPM.size>80) PPM.delete(PPM.keys().next().value); }
+function ppMem(id){ const c=PPM.get(id); if(!c) return null; const f=(DRIVE_FILES||[]).find(x=>x&&x.id===id); if(!f||Date.now()-c.t>600000||Date.parse(f.modified||"")!==Date.parse(c.r.modified)){ PPM.delete(id); return null; } return c.r; }
 async function ppCensusDatos(f){
-  const key=f.id+"|"+(f.modified||""); if(PP_CEN_CACHE.has(key)) return PP_CEN_CACHE.get(key);
+  const key=f.id+"|"+(f.modified||""); if(PP_CEN_CACHE.has(key)){ if(f.h&&(PP_CEN_H.get(f.id)||[])[1]!==f.h){ PP_CEN_H.set(f.id,[String(f.modified||""),f.h]); ppCenSave(); } return PP_CEN_CACHE.get(key); }
+  { const hh=PP_CEN_H.get(f.id), ant=hh&&f.h&&hh[1]===f.h&&PP_CEN_CACHE.get(f.id+"|"+hh[0]); if(ant){ PP_CEN_CACHE.set(key,ant); PP_CEN_H.set(f.id,[String(f.modified||""),f.h]); ppCenSave(); return ant; } }
   let d=null; try{ const r=await ppReadBatched(f.id); const o=JSON.parse(r&&r.content); d=(o&&o.datos)||null; }catch(_){ d=null; }
-  if(d){ PP_CEN_CACHE.set(key,d); PP_CEN_LAST.set(f.id,d); ppCenSave(); } return d;
+  if(d){ PP_CEN_CACHE.set(key,d); PP_CEN_LAST.set(f.id,d); if(f.h) PP_CEN_H.set(f.id,[String(f.modified||""),f.h]); ppCenSave(); } return d;
 }
 /* Pendientes: caché local inmediata (hjm-pp-pend-v1) + lectura del JSON del paciente */
 const PP_PEND_LSK="hjm-pp-pend-v1"; let PP_PEND_C={}; try{ PP_PEND_C=JSON.parse(LS.get(PP_PEND_LSK)||"{}")||{}; }catch(_){ PP_PEND_C={}; }
@@ -18094,14 +18101,14 @@ let LP_FULL=0;
 async function listPoll(cheap){
   if(LIST_BUSY2||PP_LOADING||!ppOn()) return; LIST_BUSY2=true;
   try{ let s=null;
-    if(cheap===true&&!SRV_OLD&&LIST_STAMP!=null&&Date.now()-Math.max(LP_FULL,LIST_FULL||0)<30000){ const st=await call("hjmStamp"); s=st&&st.stamp; if(s!=null&&s===LIST_STAMP) return; }   /* 12.94 · sin cambios en Drive no se vuelve a listar la carpeta */
+    if(cheap===true&&!SRV_OLD&&LIST_STAMP!=null&&Date.now()-Math.max(LP_FULL,LIST_FULL||0)<120000){ const st=await call("hjmStamp"); s=st&&st.stamp; if(s!=null&&s===LIST_STAMP) return; }   /* 12.94 · sin cambios en Drive no se vuelve a listar la carpeta */
     const r=onlyJsonFiles(await call("hjmList",null,{fresco:true})); LP_FULL=Date.now(); if(s!=null) LIST_STAMP=s; const sig=a=>a.map(f=>f.id+"|"+f.modified).join(",");
     if(sig(r)!==sig(DRIVE_FILES)){ DRIVE_FILES=r; PP_LAST=Date.now(); LIST_FULL=Date.now(); renderPP(); } }
   catch(_){} finally{ LIST_BUSY2=false; }
 }
 try{setInterval(()=>{ try{ if(pendViewOn()) pendPoll(); }catch(_){} },15000);
 }catch(e){try{console.error(e);}catch(_){}}
-try{setInterval(()=>{ try{ if(window.__hjmScrolling&&window.__hjmScrolling()) return; if(pendViewOn()&&!cenDirtyFocus($("cenWrap"))) listPoll(); }catch(_){} },30000);
+try{setInterval(()=>{ try{ if(window.__hjmScrolling&&window.__hjmScrolling()) return; if(pendViewOn()&&!cenDirtyFocus($("cenWrap"))) listPoll(true); }catch(_){} },30000);   /* 16.15 · primero se pregunta si hubo cambios; la lista se pide si los hubo o cada 2 min */
 }catch(e){try{console.error(e);}catch(_){}}
 try{document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&pendViewOn()){ setTimeout(pendPoll,300); setTimeout(listPoll,600); } });
 }catch(e){try{console.error(e);}catch(_){}}
@@ -18131,6 +18138,10 @@ try{ ["scroll","wheel","touchmove"].forEach(t=>addEventListener(t,()=>{ HJM_SCR_
   addEventListener("touchstart",()=>{ HJM_TOUCH=1; HJM_SCR_AT=Date.now(); },{passive:true,capture:true});
   ["touchend","touchcancel"].forEach(t=>addEventListener(t,()=>{ HJM_TOUCH=0; HJM_SCR_AT=Date.now(); },{passive:true,capture:true})); }catch(_){}
 window.__hjmScrolling=()=>!!HJM_TOUCH||Date.now()-HJM_SCR_AT<1500;
+/* 16.15 · ritmo de la vista en tiempo real: cada 6 s con la persona usando la app y cada 15 s si lleva más de 1 min sin tocarla (antes, cada 3 s siempre) */
+let CEN_RT_AT=0, CEN_RT_USO=Date.now();
+try{ ["pointerdown","pointermove","keydown","wheel","touchstart"].forEach(t=>addEventListener(t,()=>{ CEN_RT_USO=Date.now(); },{passive:true,capture:true})); }catch(_){}
+const cenRtToca=()=>Date.now()-CEN_RT_AT>=(Date.now()-CEN_RT_USO<60000?5500:14500);
 async function cenRealtime(){
   if(CEN_RT_BUSY||document.hidden||!document.body.classList.contains("pp-browse")) return;
   if(window.__hjmScrolling()) return;
@@ -18148,7 +18159,7 @@ async function cenRealtime(){
     if((++CEN_RT_N)%2===0) await pendPoll();
   }catch(_){} finally{ CEN_RT_BUSY=false; }
 }
-try{setInterval(()=>{ try{ cenRealtime(); }catch(_){} },3000);
+try{setInterval(()=>{ try{ if(!cenRtToca()) return; CEN_RT_AT=Date.now(); cenRealtime(); }catch(_){} },3000);
 }catch(e){try{console.error(e);}catch(_){}}
 try{document.addEventListener("visibilitychange",()=>{ if(!document.hidden) setTimeout(()=>{ try{ cenRealtime(); }catch(_){} },200); });
 }catch(e){try{console.error(e);}catch(_){}}
@@ -22353,20 +22364,28 @@ async function loadDet(f){ if(DET[f.id]) return DET[f.id]; const r=await G("hjmR
 /* ---------- Análisis de pacientes (se guarda en caché: solo se vuelven a leer los archivos que cambiaron) ---------- */
 let PCACHE={}; try{ PCACHE=JSON.parse(LS.get("hjm-pac-cache-v2")||"{}")||{}; }catch(_){ PCACHE={}; }
 try{ window.__hjmPC=()=>PCACHE; }catch(_){}
-const pcSave=()=>{ try{ LS.set("hjm-pac-cache-v2",JSON.stringify(PCACHE)); }catch(_){} };
+/* 16.15 · Si el análisis ya no cabe en localStorage pasa a IndexedDB (hjm-pac-c); antes se perdía en silencio y la siguiente apertura releía todos los expedientes */
+const pcDb=(modo,fn)=>new Promise((ok,no)=>{ let r; try{ r=indexedDB.open("hjm-pac-c",1); }catch(e){ no(e); return; } r.onupgradeneeded=()=>r.result.createObjectStore("c"); r.onerror=()=>no(r.error); r.onblocked=()=>no(new Error("bloqueado"));
+  r.onsuccess=()=>{ const db=r.result; try{ const t=db.transaction("c",modo), q=fn(t.objectStore("c")); t.oncomplete=()=>{ db.close(); ok(q&&q.result); }; t.onabort=t.onerror=()=>{ db.close(); no(t.error); }; }catch(e){ db.close(); no(e); } }; });
+let PC_IDB=false;
+const PC_READY=(async()=>{ try{ if(Object.keys(PCACHE).length) return; const v=await Promise.race([pcDb("readonly",o=>o.get("p")),new Promise(r=>setTimeout(r,4000))]); if(!v) return; const o=JSON.parse(v); PC_IDB=true; Object.keys(o).forEach(k=>{ if(!PCACHE[k]) PCACHE[k]=o[k]; }); }catch(_){} })();
+const pcSave=()=>{ let t=""; try{ t=JSON.stringify(PCACHE); }catch(_){ return; }
+  if(!PC_IDB){ try{ LS.set("hjm-pac-cache-v2",t); if(LS.get("hjm-pac-cache-v2")===t) return; }catch(_){} }
+  pcDb("readwrite",o=>o.put(t,"p")).then(()=>{ PC_IDB=true; try{ LS.del("hjm-pac-cache-v2"); }catch(_){} }).catch(()=>{}); };
 function adsOf(v){ const out=[]; String(v||"").split("/").map(x=>x.trim()).filter(Boolean).forEach(x=>{ let a=null; try{ a=staffAdscritoLoose(x.toLocaleUpperCase("es-MX")); }catch(_){} if(a) out.push({n:a.nombre,c:a.clinica}); }); return out; }
 /* 15.54 · regla del servicio: el tamaño de cada expediente incluye lo subido al Archivo clínico. PDF e imágenes (ExpedienteFisicoJCF) se suman con el tamaño que quedó guardado en HIST.adjuntos al subirlos; links, textos y lo leído ya van dentro del JSON. Sin llamadas nuevas */
 /* 15.56 · estudios del Archivo clínico (PDF/imagen) subidos antes de la 15.49 que no traen su texto leído (p.ocr) ni la marca de lectura dudosa (p.ocrNo) */
 const ocrFalta=r=>{ const p=r&&r.p; if(!p||!p.fid||p.ocr||p.ocrNo||(r.cx&&r.cx.on)) return false; return /^(?:image\/|application\/pdf)/i.test(String(p.mime||""))||/^(?:pdf|jpe?g|png|webp|heic|heif|gif|bmp)$/i.test(String(p.ext||"")); };
 const adjSz=h=>{ let b=0,n=0; (Array.isArray(h&&h.adjuntos)?h.adjuntos:[]).forEach(r=>{ const p=r&&r.p; if(p&&p.fid){ n++; b+=Math.max(0,+p.size||0); } }); return [b,n]; };
 const INFL={}, READFAIL={};
-const fresh=f=>PCACHE[f.id]&&PCACHE[f.id].m===String(f.modified||"")&&PCACHE[f.id].nd!==undefined;
+/* 16.15 · f.h = huella del contenido (servidor 221): si solo cambió la fecha del archivo (cambio de propietario, descripción) y el contenido es el mismo, no se vuelve a leer */
+const fresh=f=>{ const e=PCACHE[f.id]; if(!e||e.nd===undefined) return false; const m=String(f.modified||""); if(e.m===m){ if(f.h) e.h=f.h; return true; } if(e.m&&f.h&&e.h===f.h&&!e.bad){ e.m=m; return true; } return false; };
 function getEntry(f){ if(fresh(f)) return Promise.resolve(PCACHE[f.id]); if(INFL[f.id]) return INFL[f.id];
   return INFL[f.id]=(async()=>{ try{ const r=typeof window.__hjmReadBatched==="function"?await window.__hjmReadBatched(f.id,true):await G("hjmReadFull",f.id); if(!r) throw new Error("red"); const c=(r&&r.content)||"";   /* 13.09 · lectura agrupada en lotes */ let o=null; try{ o=JSON.parse(c); }catch(_){}
     const d=(o&&o.datos)||{}, h=(o&&o.historial)||{};
     let bad=""; if(!o) bad="JSON ilegible o incompleto"; else if(o.app!=="solicitudes-hjm") bad="no es un expediente de la app"; else { const ex=String(d.expediente||"").trim(); const me=f.meta&&f.meta.exp&&String(f.meta.exp).trim(); if(!ex) bad="sin número de expediente"; else if(me&&expKey(me)!==expKey(ex)) bad=`expediente del archivo (${ex}) distinto al de la lista (${me})`; }
     if(!bad&&c.length>1500000) bad=`archivo muy grande (${kb(c.length)}, límite ≈1.9 MB)`;
-    const e={m:String(f.modified||""),sz:new Blob([c]).size,bad,ed:(o&&o.ultimoEditor&&o.ultimoEditor.u)||(f.meta&&f.meta.ed)||"",clinica:d.clinica||"",med:String(d.medico||""),patientName:d.nombreCompleto||[d.apPaterno,d.apMaterno,d.nombres].filter(Boolean).join(" "),patientExp:String(d.expediente||""),patientDx:String(d.diagnostico||""),cie:String(d.dxIA||"").slice(0,300),dxo:String(d.dxOncIA||"").slice(0,400),dxN:hjmDxDeNotas(h),fullIdentity:true,fn:String(d.fnac||"").trim(),gen:String(d.genero||"").trim(),ing:String(d.fIngreso||"").trim(),res:String(d.residente||"").trim(),au:o?hjmAuRaw(o):null,nn:Array.isArray(h.notas)?h.notas.length:0,ni:Array.isArray(h.indicaciones)?h.indicaciones.length:0,nd:Object.values(h).reduce((t,l)=>t+(Array.isArray(l)?l.filter(r=>r&&r.p&&!(r.cx&&r.cx.on)).length:0),0),ok:!!o};
+    const e={m:String(f.modified||""),h:f.h||"",sz:new Blob([c]).size,bad,ed:(o&&o.ultimoEditor&&o.ultimoEditor.u)||(f.meta&&f.meta.ed)||"",clinica:d.clinica||"",med:String(d.medico||""),patientName:d.nombreCompleto||[d.apPaterno,d.apMaterno,d.nombres].filter(Boolean).join(" "),patientExp:String(d.expediente||""),patientDx:String(d.diagnostico||""),cie:String(d.dxIA||"").slice(0,300),dxo:String(d.dxOncIA||"").slice(0,400),dxN:hjmDxDeNotas(h),fullIdentity:true,fn:String(d.fnac||"").trim(),gen:String(d.genero||"").trim(),ing:String(d.fIngreso||"").trim(),res:String(d.residente||"").trim(),au:o?hjmAuRaw(o):null,nn:Array.isArray(h.notas)?h.notas.length:0,ni:Array.isArray(h.indicaciones)?h.indicaciones.length:0,nd:Object.values(h).reduce((t,l)=>t+(Array.isArray(l)?l.filter(r=>r&&r.p&&!(r.cx&&r.cx.on)).length:0),0),ok:!!o};
     if(!bad&&pendingTechnicalSession()){try{admissionIndex(sessionUserName()).set(JSON.stringify([f.id,f.modified||""]),admissionStatus(o));admissionNiIndex(sessionUserName()).set(JSON.stringify([f.id,f.modified||""]),admissionIngFecha(o));}catch(_){}}
     { const z=adjSz(h); e.az=z[0]; e.an=z[1]; e.ao=(Array.isArray(h&&h.adjuntos)?h.adjuntos:[]).filter(ocrFalta).length; }
     PCACHE[f.id]=e; DET[f.id]={size:e.sz,ed:e.ed,edTs:0}; delete READFAIL[f.id]; return e;
@@ -22459,13 +22478,13 @@ let ANA_RUN=false;
 async function analyzeAll(onTick,force){
   if(ANA_RUN&&Date.now()-(window.__anaT0||0)>20*60000) ANA_RUN=false;   /* v10.76 */
   if(ANA_RUN){ const w0=Date.now(); while(ANA_RUN&&Date.now()-w0<20*60000) await new Promise(r=>setTimeout(r,250)); return; } ANA_RUN=true; window.__anaT0=Date.now();
-  try{ if(force) Object.values(PCACHE).forEach(e=>e.m="");
-    const fs=DRIVE_FILES; fs.forEach(f=>{ const c=PCACHE[f.id]; if(c&&c.m===String(f.modified||"")) DET[f.id]={size:c.sz,ed:c.ed,edTs:0}; });
+  try{ await PC_READY; if(force) Object.values(PCACHE).forEach(e=>e.m="");
+    const fs=DRIVE_FILES; fs.forEach(f=>{ const c=PCACHE[f.id]; if(c&&fresh(f)) DET[f.id]={size:c.sz,ed:c.ed,edTs:0}; });
     const todo=fs.filter(f=>!fresh(f));
     /* 15.54 · regla del servicio (opción rápida): los expedientes leídos antes de que se contara el Archivo clínico se releen todos en la primera vuelta (≈1 conexión cada uno, una sola vez por equipo) */
     if(!force) fs.filter(f=>fresh(f)&&PCACHE[f.id].az===undefined&&!PCACHE[f.id].bad).forEach(f=>{ PCACHE[f.id].m=""; todo.push(f); });
     let i=0,done=0; if(onTick) onTick(0,todo.length);
-    const w=async()=>{ while(i<todo.length){ const f=todo[i++]; try{ await getEntry(f); }catch(_){} done++; if(onTick&&(done%8===0||done===todo.length)) onTick(done,todo.length); } };
+    const w=async()=>{ while(i<todo.length){ const f=todo[i++]; try{ await getEntry(f); }catch(_){} done++; if(done%240===0) pcSave();   /* 16.15 · si se cierra a medias, lo ya leído no se repite */ if(onTick&&(done%8===0||done===todo.length)) onTick(done,todo.length); } };
     await Promise.all(Array.from({length:typeof window.__hjmReadBatched==="function"?24:6},w)); const ids=new Set(DRIVE_FILES.map(f=>f.id)); Object.keys(PCACHE).forEach(k=>{ if(!ids.has(k)) delete PCACHE[k]; }); pcSave(); setTimeout(()=>{ try{ hjmAuditoria(); }catch(_){} },4000);
   } finally{ ANA_RUN=false; } }
 const topN=(o,n)=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,n);
@@ -22816,7 +22835,7 @@ async function fixAdsFile(f,k,nuevo){
 function drawAdsCard(body){const card=document.createElement('div');card.className='st-card';card.id='stAdsCard';body.appendChild(card);let msg='';const opened=new Set(),chosen=new Map(),reading=new Set(),loadingGroups=new Set();
 const options=sel=>'<option value="">Elige el adscrito…</option>'+HJM_USERS.filter(u=>u.tipo==='adscrito').sort((a,b)=>(a.servicio||'').localeCompare(b.servicio||'','es')||a.nombre.localeCompare(b.nombre,'es')).map(u=>'<option value="'+esc(u.nombre)+'"'+(u.nombre===sel?' selected':'')+'>'+esc(u.nombre+' · '+(u.servicio||'Sin clínica'))+'</option>').join('');
 const identity=f=>{const c=PCACHE[f.id]||{},m=f.meta||{};return {nombre:c.patientName||m.nombre||'Nombre pendiente de consultar',exp:c.patientExp||fexp(f)||'Sin expediente',dx:c.patientDx||m.dx||'Sin diagnóstico registrado'};};
-const loadIdentities=async group=>{if(loadingGroups.has(group.k))return;loadingGroups.add(group.k);let i=0;const worker=async()=>{while(i<group.files.length){const f=group.files[i++],cache=PCACHE[f.id]||{};if(cache.fullIdentity||reading.has(f.id))continue;reading.add(f.id);try{const response=await G('hjmReadFull',f.id),obj=JSON.parse(response?.content||'null');if(!obj?.datos)throw Error('No se encontraron los datos del paciente');const d=obj.datos;PCACHE[f.id]=Object.assign({},PCACHE[f.id],{patientName:d.nombreCompleto||[d.apPaterno,d.apMaterno,d.nombres].filter(Boolean).join(' '),patientExp:String(d.expediente||''),patientDx:String(d.diagnostico||''),fullIdentity:true});pcSave();}catch(e){msg='No se pudieron consultar algunos datos: '+friendly(e);}finally{reading.delete(f.id);draw();}}};try{await Promise.all([worker(),worker(),worker()]);}finally{loadingGroups.delete(group.k);}};
+const loadIdentities=async group=>{if(loadingGroups.has(group.k))return;loadingGroups.add(group.k);let i=0;const worker=async()=>{while(i<group.files.length){const f=group.files[i++],cache=PCACHE[f.id]||{};if(cache.fullIdentity||reading.has(f.id))continue;reading.add(f.id);try{const response=typeof window.__hjmReadBatched==='function'?await window.__hjmReadBatched(f.id):await G('hjmReadFull',f.id),obj=JSON.parse(response?.content||'null');if(!obj?.datos)throw Error('No se encontraron los datos del paciente');const d=obj.datos;PCACHE[f.id]=Object.assign({},PCACHE[f.id],{patientName:d.nombreCompleto||[d.apPaterno,d.apMaterno,d.nombres].filter(Boolean).join(' '),patientExp:String(d.expediente||''),patientDx:String(d.diagnostico||''),fullIdentity:true});pcSave();}catch(e){msg='No se pudieron consultar algunos datos: '+friendly(e);}finally{reading.delete(f.id);draw();}}};try{await Promise.all(Array.from({length:8},worker));}finally{loadingGroups.delete(group.k);}};
 const draw=()=>{if(!card.isConnected)return;const groups=adsGroups();card.innerHTML='<h3>Adscritos que no coinciden <small>· '+groups.length+' nombre(s)</small></h3><p class="st-msg">Despliega cada nombre para identificar al paciente y corregir únicamente su adscrito.</p><p class="st-msg" id="stAdsMsg" role="status">'+esc((ANA_RUN?'Analizando pacientes… ':'')+msg)+'</p>'+(!groups.length?'<p class="st-msg">'+(ANA_RUN?'Revisando pacientes…':'Todos los adscritos coinciden con la lista.')+'</p>':groups.map((g,i)=>'<details class="ads-mismatch-group" data-ads-group="'+i+'"'+(opened.has(g.k)?' open':'')+'><summary><strong>'+esc(g.txt)+'</strong><span>'+g.files.length+' paciente(s)</span></summary><div>'+g.files.map((f,j)=>{const d=identity(f),key=f.id+'|'+g.k,pending=eqBusy('a'+key);return '<article class="ads-mismatch-patient"><div><b>'+esc(d.nombre)+'</b><p><strong>Expediente:</strong> '+esc(d.exp)+'</p><p><strong>Diagnóstico:</strong> '+esc(d.dx)+'</p><p><strong>Adscrito registrado:</strong> '+esc(g.txt)+'</p></div><div class="ads-mismatch-controls"><label>Adscrito correcto<select class="st-in" data-ads-select="'+i+'|'+j+'"'+(pending?' disabled':'')+'>'+options(chosen.get(key)||g.sug)+'</select></label><button type="button" class="st-btn" data-ads-fix="'+i+'|'+j+'"'+(pending?' disabled':'')+'>'+(pending?'En cola…':'Corregir este paciente')+'</button></div></article>';}).join('')+'</div></details>').join(''));
 card.querySelectorAll('[data-ads-group]').forEach(detail=>detail.ontoggle=()=>{const group=groups[+detail.dataset.adsGroup];if(!group)return;if(detail.open){opened.add(group.k);loadIdentities(group);}else opened.delete(group.k);});
 card.querySelectorAll('[data-ads-select]').forEach(select=>select.onchange=()=>{const [i,j]=select.dataset.adsSelect.split('|').map(Number),g=groups[i],f=g.files[j];chosen.set(f.id+'|'+g.k,select.value);});
@@ -30569,7 +30588,9 @@ try{(function(){
         /* 12.26 · lo primero son pendientes y avisos: la precarga solo corre con la red libre y cede el paso entre paciente y paciente */
         if(!(typeof DRIVE_FILES!=='undefined'&&DRIVE_FILES&&DRIVE_FILES.length)) return; if(!await libre()) return;
         const ids=(typeof DRIVE_FILES!=='undefined'&&DRIVE_FILES||[]).filter(f=>f&&f.id&&f.meta&&String(f.meta.cama||'').trim()).map(f=>f.id);
-        for(const id of ids){ if(document.hidden) break; const c=RC.get(id); if(c&&(Date.now()-c.t<300000||igualDrive(id,c))) continue; if(!await libre()) break; preOwn++; try{ await leer(id); }catch(_){} finally{ preOwn--; } await new Promise(r=>setTimeout(r,400)); } }catch(_){} finally{ preOn=false; } };
+        /* 16.15 · en lotes de 8 por llamada (antes, una llamada por paciente) y con lo que la lista de hospitalizados ya leyó */
+        const falta=ids.filter(id=>{ const c=RC.get(id); return !(c&&(Date.now()-c.t<300000||igualDrive(id,c))); }), lee=window.__hjmReadBatched;
+        for(let i=0;i<falta.length;i+=8){ if(document.hidden) break; if(!await libre()) break; preOwn++; try{ await Promise.all(falta.slice(i,i+8).map(async id=>{ if(typeof lee!=='function') return leer(id).catch(()=>{}); const r=await lee(id,true); let o=null; try{ o=JSON.parse(r&&r.content||''); }catch(_){} if(o&&o.app==='solicitudes-hjm'&&o.datos&&!RP.has(id)&&!(RC.get(id)&&RC.get(id).t>Date.now()-30000)) RC.set(id,{o,rid:r.id||id,t:Date.now(),mod:String(r.modified||'')}); })); }catch(_){} finally{ preOwn--; } await new Promise(r=>setTimeout(r,400)); } }catch(_){} finally{ preOn=false; } };
       setTimeout(precarga,8000); setTimeout(precarga,30000); setInterval(precarga,600000); }catch(_){}
   try{ const pre=e=>{ const b=e.target.closest&&e.target.closest('[data-pqa="resumen"]'); if(!b) return; const card=b.closest('[data-id]'); if(card) adelantar(card.dataset.id); }; document.addEventListener('pointerover',pre,{passive:true}); document.addEventListener('touchstart',pre,{passive:true}); document.addEventListener('focusin',pre); }catch(_){}
   function mostrar(id,c,f,m){ const o=c.o, dd=o.datos; S.obj=o; S.id=c.rid; S.exp=String(dd.expediente||''); S.md=String(dd.resumenHJM||''); S.lb=String(dd.labsHJM||'');
