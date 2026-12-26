@@ -399,7 +399,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.18">
+<meta name="application-version" content="16.19">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3188,7 +3188,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.18 · Fecha de publicación: 25.12.26</div>
+  <div class="app-footer-version">Versión 16.19 · Fecha de publicación: 25.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -21991,7 +21991,7 @@ function cxItems(r,key){
       }
     }
     return [result];
-  }).concat(key==="cr"?Object.keys(links).filter(q=>q.indexOf("crx|")===0&&links[q]).map((q,j)=>({...links[q],e:"Recuperada de las programadas",_k:r.k,_key:"crx",_i:rows.length+j,_rec:true})):[]);   /* 16.18 · cirugías que el reverso no anotó como realizadas y el censo confirma */
+  }).concat(key==="cr"?Object.keys(links).filter(q=>q.indexOf("crx|")===0&&links[q]).map((q,j)=>({...links[q],e:"Programada, con cirugía fechada en su censo",_k:r.k,_key:"crx",_i:rows.length+j,_rec:true})):[]);   /* 16.18 · cirugías que el reverso no anotó como realizadas y el censo confirma */
 }
 const cxCanLink=()=>isAdmin()||canPerm("editar_censo")||canPerm("editar_censos_archivados");
 function cxPac(x){ let n=x.n||"", d=x.d||""; if(x.x&&(!n||!d)){ try{ const k=expKey(x.x), f=uniqueFiles(DRIVE_FILES||[]).find(z=>expKey(expOf(z))===k), m=(f&&f.meta)||{}, c=f&&PCACHE[f.id]; if(!n) n=String(m.nombre||(c&&c.patientName)||""); if(!d) d=String((c&&c.patientDx)||m.dx||""); }catch(_){} } return {n:n.toUpperCase(),d}; }
@@ -22036,9 +22036,12 @@ window.__hjmCx=(()=>{
   function mano(ev){ const C=(remoteCache&&remoteCache.censos)||{}; ev.forEach(e=>{ if(e.o!=="cr") return; const l=((C[e.k]||{}).lig||{})[llave(e)]; if(l&&l.por!=="AUTO"&&l.x){ e.exp=l.x; e.nombre=l.n||""; e.s=l.s; e.d=l.d; e.cama=l.c; e.man=1; e.c=null; } }); return ev; }
   async function ligas(ev){
     await loadRemote(); mano(ev); const C=(remoteCache&&remoteCache.censos)||{}, out={}, dias={}; ev.forEach(e=>{ if(e.o==="cr"||e.o==="cp") (dias[e.k]=dias[e.k]||[]).push(e); });
+    /* 16.19 · regla de Jaime: no toda cirugía programada se opera. Una programada solo cuenta si la columna Cirugías del paciente trae esa cirugía con fecha (±1 día); aquí se quita la que ya está contada en un censo vecino */
+    const cerca=[]; ev.forEach(e=>{ if(e.o==="cr"&&e.exp) cerca.push([ek(e.exp),e.op]); }); Object.keys(C).forEach(k=>{ if(dias[k]) return; Object.keys((C[k]||{}).lig||{}).forEach(q=>{ const m=/^crx\|(\d+)\|(\d+)$/.exec(q); if(m) cerca.push([m[2],+m[1]]); }); (Array.isArray((C[k]||{}).cr)?C[k].cr:[]).forEach(z=>{ if(z&&z.x) cerca.push([ek(z.x),dn(k)-1]); }); }); const crDe=new Map(); cerca.forEach(([x,o])=>{ (crDe.get(x)||crDe.set(x,[]).get(x)).push(o); });
+    ev.forEach(e=>{ if(e.o!=="cp") return; const x=ek(e.exp), l=crDe.get(x)||crDe.set(x,[]).get(x); e.rep=l.some(o=>Math.abs(o-e.op)<=2); if(!e.rep) l.push(e.op); });
     Object.keys(dias).forEach(k=>{ const r=C[k]; if(!r) return; const L=Object.assign({},r.lig||{}), a=JSON.stringify(L), en=Date.now(); Object.keys(L).forEach(q=>{ if(q.indexOf("crx|")===0) delete L[q]; });
       const vistos=new Set(); dias[k].forEach(e=>{ const q=llave(e), viejo=L[q];
-        if(e.o==="cp"){ const p=(r.lig||{})["crx|"+e.op+"|"+ek(e.exp)]; L["crx|"+e.op+"|"+ek(e.exp)]={x:e.exp,n:e.nombre,d:String(e.d||"").slice(0,160),s:e.s||"OTRO",c:e.cama||"",t:e.t,por:"AUTO",en:(p&&p.en)||en}; return; }
+        if(e.o==="cp"){ if(e.rep) return; const p=(r.lig||{})["crx|"+e.op+"|"+ek(e.exp)]; L["crx|"+e.op+"|"+ek(e.exp)]={x:e.exp,n:e.nombre,d:String(e.d||"").slice(0,160),s:e.s||"OTRO",c:e.cama||"",t:e.t,por:"AUTO",en:(p&&p.en)||en}; return; }
         if(vistos.has(q)||viejo&&viejo.por!=="AUTO") return; vistos.add(q);
         const it=(Array.isArray(r.cr)?r.cr:[]).find(x=>x&&typeof x==="object"&&"cr|"+cxNz(x.t)+"|"+cxNz(x.e)===q); if(!it) return;
         if(e.exp&&ek(it.x)===ek(e.exp)){ delete L[q]; return; }
@@ -22071,9 +22074,9 @@ window.__hjmCx=(()=>{
     const r=await window.hjmLongCall("hjmCxRegistrar",{mano:true,pac:[{id:f.id,exp:ek(v.x),ev:[{k,o:"cr",op:dn(k)-1,t:t.toLocaleUpperCase("es-MX"),ln:"",nombre:v.n||""}]}]}), x=(r.res||[])[0]||{}; if(x.est!=="ok") throw new Error(x.msg||"el servidor estaba ocupado; vuelve a ligarla");
     return (x.nuevas||[]).length?" Quedó en su expediente.":" Ya estaba en su expediente."; }
   function pinta(){ const n=document.getElementById("cxCard"); if(n) n.outerHTML=card(); }
-  function cuenta(){ const E=S.ev||[], cr=E.filter(e=>e.o==="cr"), L=porPaciente(E); return {cr:cr.length,lig:cr.filter(e=>e.exp).length,rec:E.filter(e=>e.o==="cp").length,pac:L.pac.length,sin:L.sin.length,L}; }
+  function cuenta(){ const E=S.ev||[], cr=E.filter(e=>e.o==="cr"), L=porPaciente(E); return {cr:cr.length,lig:cr.filter(e=>e.exp).length,rec:E.filter(e=>e.o==="cp"&&!e.rep).length,pac:L.pac.length,sin:L.sin.length,L}; }
   function card(){ if(!puede()) return ""; const c=S.n;
-    return `<div class="st-card" id="cxCard"><h3>Cirugías en el expediente del paciente</h3>${c?`<div class="st-kpis cx-kp">${[[c.cr,"Realizadas en los censos"],[c.lig,"Con su paciente"],[c.cr-c.lig,"Por ligar a mano"],[c.rec,"Recuperadas de las programadas"]].map(([n,t])=>`<div class="st-kpi"><b>${n.toLocaleString("es-MX")}</b><span>${t}</span></div>`).join("")}</div>`:""}
+    return `<div class="st-card" id="cxCard"><h3>Cirugías en el expediente del paciente</h3>${c?`<div class="st-kpis cx-kp">${[[c.cr,"Realizadas en los censos"],[c.lig,"Con su paciente"],[c.cr-c.lig,"Por ligar a mano"],[c.rec,"Programadas que sí se operaron"]].map(([n,t])=>`<div class="st-kpi"><b>${n.toLocaleString("es-MX")}</b><span>${t}</span></div>`).join("")}</div>`:""}
      <div class="st-msg" role="status" aria-live="polite">${esc(S.msg||S.fin||"Revisa todos los censos guardados y agrega a cada expediente las cirugías que le falten.")}</div>
      <div class="cx-acc"><button type="button" class="st-btn st-sm" data-cxrev ${S.busy?"disabled":""}>${c?"Volver a revisar":"Revisar los censos"}</button>${c&&c.pac?`<button type="button" class="st-btn st-sm cx-pri" data-cxreg ${S.busy?"disabled":""}>Agregar a los expedientes</button>`:""}</div></div>`; }
   async function revisar(){ if(S.busy) return; S.busy=true; S.fin=""; S.n=null; S.msg="Leyendo los censos…"; pinta();
