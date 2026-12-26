@@ -399,7 +399,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.17">
+<meta name="application-version" content="16.18">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3188,7 +3188,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.17 · Fecha de publicación: 25.12.26</div>
+  <div class="app-footer-version">Versión 16.18 · Fecha de publicación: 25.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -8551,6 +8551,7 @@ html:root body #dlgStats .sv-nav{grid-template-columns:repeat(6,minmax(0,1fr))!i
 #dlgStats h3.mv-sec{margin:18px 0 8px;padding-top:12px;border-top:2px solid #E3E5E8;font-size:16px}:where(html[data-theme="dark"]) #dlgStats h3.mv-sec:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){border-top:2px solid #55585B}#dlgStats h3.mv-sec small{font-weight:500;color:#7B7E81;font-size:12px}:where(html[data-theme="dark"]) #dlgStats h3.mv-sec small:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){color:#B9BABC}
 #dlgStats .mv-fl{margin:0 0 8px}
 #dlgStats .cx-pend{border-left:4px solid #D9822B}
+#dlgStats .cx-acc{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}#dlgStats #cxCard .st-msg{margin:10px 0 0;text-wrap:pretty}#dlgStats #cxCard .st-btn[disabled]{opacity:.5;cursor:default}
 #dlgStats .cx-dx{display:block;white-space:normal;font-size:12px;line-height:1.3}
 .cx-lk{white-space:nowrap}
 #dlgCxLink .cx-man{margin-top:10px}#dlgCxLink .cx-man summary{cursor:pointer;font-weight:700;font-size:12.5px}#dlgCxLink .on-tb{display:flex;gap:8px;flex-wrap:wrap}#dlgCxLink .on-tb .st-in{flex:1 1 160px;min-width:0}
@@ -16924,6 +16925,7 @@ async function cenSendFinal(Td,res){
   try{ const rs=await gcall("hjmCensoSave",name,body,JSON.stringify({crearSiNoExiste:true})); if(rs&&rs.existe) throw new Error("Ya existe un censo guardado con esa fecha"); }
   catch(e){ if(!cenNetErr(e)) throw e; cenQFinPut(name,body); try{ notify("Sin conexión: el censo final quedó guardado en este equipo y se subirá solo a Drive cuando vuelva la conexión.","warn"); }catch(_){} }
   try{ cenStatPush(Object.assign({},cen,{_fname:name})); }catch(_){}
+  try{ window.__hjmCx.auto(name); }catch(_){}
   try{ localStorage.setItem("cenSentName",name); localStorage.setItem("cenSentAt",String(Date.now())); }catch(_){}
   CEN.list=null; CEN.act=null; CEN.actAt=0; CEN.snapDone=name; try{ CEN.prevSets.delete(name); }catch(_){}
   try{ await cenList(true); }catch(_){}
@@ -17382,6 +17384,20 @@ function cenFuenteCorte(list,now=Date.now()){
     if(matches.length===1&&!files.some(e=>cenCut(cenFromName(e.name))>cenCut(cenFromName(name)))) return matches[0]; }
   return null;
 }
+/* 16.18 · regla del servicio: ninguna cirugía se pierde al integrar un censo. «manda» se queda completo y de «otra» se agregan, en orden de fecha, los renglones fechados que falten
+   (misma fecha = día, mes y año). Dos renglones del mismo día son el mismo solo si hablan de lo mismo (o los dos son estudio); con todo=true también se suman los renglones sin fecha */
+const CIR_EST=/^(?:BJ|RHP|IHQ|CJ|TAC|TC|PET|USG|US|RX|RM|RMN|ENDOSCOPIA|COLONOSCOPIA|CPRE|BAAF|REV\w*|REPORTE|GAMAGRAMA|MASTOGRAFIA)\b/;
+const CIR_FAM=[/\bMR[MIDB]+\b|MASTECT|\bMS[DI]?\b|CONSERVADORA|\bCC\b|CUADRANT|CENTINELA|\bGC\b/,/TIROID|\bTT\b|\bHEMI\b|PAROTID|CERVICAL|CUELLO/,/HISTERECT|\bHT[AL]\b|\bS[OD]?OB\b|\bSO[DI]\b|SALPING|OOFOR|OFOREC|RUTINA|ETAPIF|ENDOMETRIO|OVARIO|INTERVALO|COMPLEMENTARIA/,/ORQUI/,/LINFA|RETROP/,/COLECTOM|SIGMOID|\bRA[BP]\b|RECTO/,/COLOSTOM|ILEOSTOM|ESTOMA/,/GASTR|YEYUN|\bGYA\b/,/NEFR|CISTEC|PROSTAT/,/AMP\b|AMPUT|DESART/,/LAVADO|ASEO|DRENAJE/,/\bLAPE\b|LAPAR|\bLAP\b/,/RESECC|EXCIS|ESCIS/,/BIOPSIA|\bBX\b/];
+function cenCirUne(manda,otra,todo){
+  const nz=t=>String(t).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/\s+/g," ").trim(), tk=t=>nz(t).replace(/[^A-Z0-9]+/g,"");
+  const lee=l=>{ const m=String(l).match(/^\W*(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4}|\d{2})(?!\d)[\s:.\-–]*/); if(!m||+m[2]<1||+m[2]>12||+m[1]<1||+m[1]>31) return {f:0,t:nz(l),l}; const y=+m[3]<100?2000+ +m[3]:+m[3]; return {f:y*10000+ +m[2]*100+ +m[1],t:nz(String(l).slice(m[0].length)),l}; };
+  const ls=x=>String(x||"").split(/\n+/).map(y=>y.trim()).filter(Boolean).map(lee), A=ls(manda), tx=()=>tk(A.map(x=>x.l).join(" "));
+  const igual=(a,b)=>{ const ea=CIR_EST.test(a.t), eb=CIR_EST.test(b.t); if(ea!==eb) return false; if(ea) return true; const fa=CIR_FAM.filter(r=>r.test(a.t)); if(fa.some(r=>r.test(b.t))) return true; const w=t=>new Set(t.split(/[^A-Z]+/).filter(x=>x.length>=5).map(x=>x.slice(0,7))), wb=w(b.t); return [...w(a.t)].some(x=>wb.has(x)); };
+  let n=0;
+  ls(otra).forEach(b=>{ if(!b.f&&!todo) return; if(tk(b.l)&&tx().includes(tk(b.l))) return; if(b.f&&A.some(a=>a.f===b.f&&igual(a,b))) return; n++;
+    const F=A.filter(a=>a.f), baja=F.length>1&&F[0].f>F[F.length-1].f, i=b.f?A.findIndex(a=>a.f&&(baja?a.f<b.f:a.f>b.f)):-1; if(i<0) A.push(b); else A.splice(i,0,b); });
+  return n?A.map(x=>x.l).join("\n"):String(manda||"").trim();
+}
 /* 14.34 · labs y cirugías del censo: se suman las líneas de fechas que la app aún no tiene, sin repetir ni borrar */
 function cenSumaLineas(cur,nv,arriba){
   const fk=t=>{ t=String(t); let m=t.match(/(?:^|[^\d.])(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4}|\d{2})(?![\d])/)||t.match(/^\W*(\d{1,2})[.\/-](\d{1,2})(?![\d])/); return m?("0"+(+m[1])).slice(-2)+"."+("0"+(+m[2])).slice(-2):""; };
@@ -17532,9 +17548,11 @@ async function cenIntegrarActual(opt){
     n++; if(prog) prog(n,match.length); const d=cenDat(f), mod=Date.parse(f.meta?.modEn||d.modEn||"")||fileTime(f)||0, viejo=!mod||mod<=T, ch={};
     /* 15.12 · la hoja manda: se guarda lo último que se tomó de la hoja (censoHojaMem); si la app sigue con ese valor, nadie lo cambió en la app y la hoja lo reemplaza */
     let mem={}; try{ mem=JSON.parse(d.censoHojaMem||"{}")||{}; }catch(_){ mem={}; } const mem0=JSON.stringify(mem);
-    Object.entries(F).forEach(([k,dk])=>{ const v=String(p[k]||"").trim(), cur=String(d[dk]||"").trim(); if(p[k]==null) return; if(v===cur){ if(mem[dk]!==v) mem[dk]=v; return; }
+    Object.entries(F).forEach(([k,dk])=>{ const v=String(p[k]||"").trim(), cur=String(d[dk]||"").trim(); if(p[k]==null) return;
+      if(k==="cir"){ const sola=!cur||viejo||(Object.prototype.hasOwnProperty.call(mem,dk)&&mem[dk]===cur), z=sola?cenCirUne(v,cur):cenCirUne(cur,v,true); if(z!==cur) ch[dk]=z; mem[dk]=sola?z:mem[dk]; if(mem[dk]===undefined) delete mem[dk]; return; }   /* 16.18 · la hoja manda, pero una cirugía o BJ con fecha que ya estaba en el expediente nunca se borra */
+      if(v===cur){ if(mem[dk]!==v) mem[dk]=v; return; }
       if(!cur||viejo||(Object.prototype.hasOwnProperty.call(mem,dk)&&mem[dk]===cur)){ ch[dk]=v; mem[dk]=v; }
-      else if(v&&(k==="labs"||k==="cir")){ const z=cenSumaLineas(cur,v,k==="labs"); if(z!==cur) ch[dk]=z; mem[dk]=z; }
+      else if(v&&k==="labs"){ const z=cenSumaLineas(cur,v,true); if(z!==cur) ch[dk]=z; mem[dk]=z; }
       else if(v) consv.push(((f.meta||{}).nombre||p.nombre||"")+": se conservaron sus "+NOMF[k]+" de la app (se cambiaron en la app después del censo anterior; la hoja dice «"+v.slice(0,60)+(v.length>60?"…":"")+"»)"); });
     /* 15.14 · Etapa 2: diagnóstico, adscrito y clínica de la hoja con la misma regla (la hoja manda salvo cambio en la app); se decide con criterio y lo dudoso va a la lista de revisión */
     try{ cenFichaHoja(p,d,ch,mem,viejo,consv,(f.meta||{}).nombre||p.nombre||""); }catch(e){ try{ console.warn("ficha hoja",e); }catch(_){} }
@@ -17589,7 +17607,7 @@ async function cenQReplay(){
     for(const [name,q] of Object.entries(cenQFinAll())){
       try{ const rs=await gcall("hjmCensoSave",name,q.content,JSON.stringify({crearSiNoExiste:true})); cenQFinPut(name,null); CEN.list=null;
         if(rs&&rs.existe){ try{ notify("El censo "+name.replace(/^JCF|\.json$/gi,"")+" ya estaba guardado por otro equipo; no se sobrescribió.","warn"); }catch(_){} }
-        else { try{ cenStatPush(Object.assign({},JSON.parse(q.content),{_fname:name}),true); }catch(_){} try{ notify("Censo final subido a Drive.","ok"); }catch(_){} }
+        else { try{ cenStatPush(Object.assign({},JSON.parse(q.content),{_fname:name}),true); window.__hjmCx.auto(name); }catch(_){} try{ notify("Censo final subido a Drive.","ok"); }catch(_){} }
       }catch(e){ if(cenNetErr(e)) break; }
     }
     /* 2) cambios pendientes de censos: se leen de Drive, se les aplican en orden y se guardan con la fecha base */
@@ -21927,6 +21945,7 @@ function qxView(remote){
    <div class="st-card"><h3>Cirugías por día${cenLast(rs.length,45)}</h3>${chartSVG(L,[{name:"Realizadas",v:A45.map(r=>cxItems(r,"cr").length),c:"#3C8D5A"},{name:"Programadas",v:A45.map(r=>cxItems(r,"cp").length),c:"#7A5AA6"},{name:"Suspendidas",v:A45.map(r=>cxItems(r,"cs").length),c:"#B5473A"}],{title:"Cirugías por censo",xName:"Censo"})}</div>
    ${(()=>{ const by={}, nol=[]; rs.forEach(r=>cxItems(r,"cr").forEach(x=>{ if(x.s) by[x.s]=(by[x.s]||0)+1; else nol.push(x); })); const it=SRVL.concat(["OTRO"]).filter(k=>by[k]).map((k,i)=>({n:k==="OTRO"?"Otras clínicas":SRVN[k],v:by[k],c:CH_COL[i%CH_COL.length]})); const tl=it.reduce((a,b)=>a+b.v,0);
      return `<div class="st-card"><h3>Cirugías realizadas por clínica ${tl<cr?`<small>· ${tl} de ${cr} con paciente ligado</small>`:""}</h3>${it.length?`<div class="on-dn">${donutSVG(it,{title:"Cirugías por clínica",center:"cirugías"})}${legendHTML(it,tl)}</div>`:'<div class="st-msg">Sin cirugías con paciente ligado.</div>'}</div>`; })()}
+   ${window.__hjmCx&&window.__hjmCx.card?window.__hjmCx.card():""}
    ${(()=>{ const pend=[]; rs.forEach(r=>["cr","cp","cs"].forEach(key=>cxItems(r,key).forEach(x=>{ if(!x.x) pend.push({r,x,key}); }))); if(!pend.length) return "";
      return `<div class="st-card cx-pend"><h3>Cirugías sin paciente ligado <small>· ${pend.length}</small></h3><div class="mv-lim">${detTbl(["Censo","Tipo","Texto del censo","Dato","Paciente"],pend.map(({r,x,key})=>detTr([esc(r.f||r.k),{cr:"Realizada",cp:"Programada",cs:"Suspendida"}[key],esc(String(x.t||"").trim()||"Procedimiento sin especificar"),esc(String(x.e||"").trim()||"Sin dato adicional"),cxCell(x)])))}</div></div>`; })()}
    <div class="st-grid2"><div class="st-card"><h3>Cirugías realizadas por día de la semana <small>· promedio</small></h3>${chartSVG(WD,[{name:"Realizadas",v:wc.map((v,i)=>wn[i]?+(v/wn[i]).toFixed(1):0),c:"#3C8D5A"}],{title:"Por día de la semana",dec:1})}</div>
@@ -21958,8 +21977,8 @@ function cxItems(r,key){
     if(!x)return [];
     const manual=links[key+"|"+cxNz(x.t)+"|"+cxNz(x.e)];
     if(!manual&&!x.x&&!cxNz(x.t)&&!cxNz(x.e)&&!cxNz(x.n))return [];
-    const result={...x,...manual,_k:r.k,_key:key,_i:i,_man:!!manual};
-    if(!result.x){
+    const result={...x,...manual,_k:r.k,_key:key,_i:i,_man:!!(manual&&manual.por!=="AUTO")};
+    if(!result.x&&!(manual&&manual.por==="AUTO")){
       const words=(" "+cxNz([x.t,x.e,x.n].filter(Boolean).join(" ")).replace(/[^A-Z0-9]+/g," ")+" ");
       const matches=(r.hx||[]).filter(h=>{
         const id=cxNz(h[0]),name=cxNz(h[2]).replace(/[^A-Z0-9]+/g," ").trim();
@@ -21972,7 +21991,7 @@ function cxItems(r,key){
       }
     }
     return [result];
-  });
+  }).concat(key==="cr"?Object.keys(links).filter(q=>q.indexOf("crx|")===0&&links[q]).map((q,j)=>({...links[q],e:"Recuperada de las programadas",_k:r.k,_key:"crx",_i:rows.length+j,_rec:true})):[]);   /* 16.18 · cirugías que el reverso no anotó como realizadas y el censo confirma */
 }
 const cxCanLink=()=>isAdmin()||canPerm("editar_censo")||canPerm("editar_censos_archivados");
 function cxPac(x){ let n=x.n||"", d=x.d||""; if(x.x&&(!n||!d)){ try{ const k=expKey(x.x), f=uniqueFiles(DRIVE_FILES||[]).find(z=>expKey(expOf(z))===k), m=(f&&f.meta)||{}, c=f&&PCACHE[f.id]; if(!n) n=String(m.nombre||(c&&c.patientName)||""); if(!d) d=String((c&&c.patientDx)||m.dx||""); }catch(_){} } return {n:n.toUpperCase(),d}; }
@@ -21988,16 +22007,89 @@ function cxLinkOpen(k,key,i){
    ${it._man?`<div style="margin-top:10px"><button type="button" class="st-btn st-sm" data-cxun>Quitar liga manual</button></div>`:""}<div class="st-msg" data-cxmsg aria-live="polite"></div></div>`;
   const q=d.querySelector("[data-cxq]"), res=d.querySelector("[data-cxres]"), msg=d.querySelector("[data-cxmsg]");
   const guess=cxNz(it.t+" "+it.e).split(/[^A-Z0-9Ñ]+/).filter(w=>w.length>=4||/^\d{3,}$/.test(w));
-  const paint=()=>{ const v=cxNz(q.value), ws=v?v.split(" "):[]; let l=files.map(f=>{ const m=f.meta, h=cxNz((m.nombre||"")+" "+(m.exp||"")+" "+(m.cama||"")); return {f,h,sc:ws.length?(ws.every(w=>h.includes(w))?2:0):guess.reduce((a,w)=>a+(h.includes(w)?1:0),0)}; }).filter(z=>z.sc>0).sort((a,b)=>b.sc-a.sc).slice(0,15);
-    res.innerHTML=l.length?`<div class="st-scroll"><table class="st-act"><thead><tr><th>Paciente</th><th>Expediente</th><th>Cama</th><th>Clínica</th><th></th></tr></thead><tbody>${l.map(({f},j)=>`<tr><td class="nm">${esc(f.meta.nombre||"")}</td><td>${esc(f.meta.exp||"")}</td><td>${esc(f.meta.cama||"")}</td><td>${esc(hosClin(f))}</td><td><button type="button" class="st-btn st-sm" data-cxpick="${j}">Seleccionar</button></td></tr>`).join("")}</tbody></table></div>`:`<div class="st-msg">${ws.length?"Ningún paciente coincide.":"Escribe para buscar; aquí aparecen sugerencias según el texto de la cirugía."}</div>`;
+  const cand=(Array.isArray(it.cand)?it.cand:[]).map(c=>files.find(f=>expKey(f.meta.exp)===expKey(c.x))).filter(Boolean);
+  const paint=()=>{ const v=cxNz(q.value), ws=v?v.split(" "):[]; let l=!ws.length&&cand.length?cand.map(f=>({f,sc:9})):files.map(f=>{ const m=f.meta, h=cxNz((m.nombre||"")+" "+(m.exp||"")+" "+(m.cama||"")); return {f,h,sc:ws.length?(ws.every(w=>h.includes(w))?2:0):guess.reduce((a,w)=>a+(h.includes(w)?1:0),0)}; }).filter(z=>z.sc>0).sort((a,b)=>b.sc-a.sc).slice(0,15);
+    res.innerHTML=(!ws.length&&cand.length?`<div class="st-msg">Pacientes posibles según la cama, la fecha y el diagnóstico de esos días:</div>`:"")+(l.length?`<div class="st-scroll"><table class="st-act"><thead><tr><th>Paciente</th><th>Expediente</th><th>Cama</th><th>Clínica</th><th></th></tr></thead><tbody>${l.map(({f},j)=>`<tr><td class="nm">${esc(f.meta.nombre||"")}</td><td>${esc(f.meta.exp||"")}</td><td>${esc(f.meta.cama||"")}</td><td>${esc(hosClin(f))}</td><td><button type="button" class="st-btn st-sm" data-cxpick="${j}">Seleccionar</button></td></tr>`).join("")}</tbody></table></div>`:`<div class="st-msg">${ws.length?"Ningún paciente coincide.":"Escribe para buscar; aquí aparecen sugerencias según el texto de la cirugía."}</div>`);
     res.querySelectorAll("[data-cxpick]").forEach(b=>b.onclick=()=>{ const f=l[+b.dataset.cxpick].f; save({x:String(f.meta.exp||""),n:String(f.meta.nombre||""),d:String(f.meta.dx||"").slice(0,160),s:cenSrvOf(hosClin(f))||"OTRO",c:String(f.meta.cama||"")}); }); };
   const save=async v=>{ msg.textContent="Guardando…"; try{ const rec=Object.assign({},(remoteCache.censos||{})[k]), kk=key+"|"+cxNz(it.t)+"|"+cxNz(it.e); rec.lig=Object.assign({},rec.lig||{}); if(v) rec.lig[kk]=Object.assign(v,{por:userName(),en:Date.now()}); else delete rec.lig[kk];
-      const ok=await window.__statSync({censos:{[k]:rec}}); if(ok===false) throw new Error("no se pudo guardar"); await loadRemote(); d.close(); try{ notify(v?"Cirugía ligada a "+(v.n||v.x)+".":"Liga quitada.","ok"); }catch(_){} render(); }catch(e){ msg.textContent="No se pudo guardar: "+friendly(e); } };
+      const ok=await window.__statSync({censos:{[k]:rec}}); if(ok===false) throw new Error("no se pudo guardar"); await loadRemote(); d.close(); let reg=""; if(v&&key==="cr"){ try{ reg=await window.__hjmCx.una(k,it,v); }catch(e){ reg=" No se agregó al expediente: "+friendly(e); } }
+      try{ notify(v?"Cirugía ligada a "+(v.n||v.x)+"."+reg:"Liga quitada.",/No se agregó/.test(reg)?"warn":"ok"); }catch(_){} render(); }catch(e){ msg.textContent="No se pudo guardar: "+friendly(e); } };
   let tm=0; q.oninput=()=>{ clearTimeout(tm); tm=setTimeout(paint,200); };
   d.querySelector("[data-cxman]").onclick=()=>{ const x=d.querySelector("[data-cxexp]").value.trim(); if(!x){ msg.textContent="Escribe el expediente."; return; } save({x,n:d.querySelector("[data-cxnom]").value.trim().toUpperCase(),s:d.querySelector("[data-cxcl]").value||"OTRO",c:""}); };
   const un=d.querySelector("[data-cxun]"); if(un) un.onclick=()=>save(null);
   d.querySelector("[data-x]").onclick=()=>d.close(); d.addEventListener("click",e=>{ if(e.target===d) d.close(); }); d.addEventListener("close",()=>d.remove()); d.showModal(); paint(); q.focus();
 }
+/* 16.18 · regla del servicio: toda cirugía realizada que traiga un censo queda en «Cirugías / BJ» del paciente. El servidor (Codigo.gs 224: hjmCxCensos y hjmCxRegistrar, con DriveApp, sin urlfetch ni Gemini)
+   liga por expediente, nombre, cama de ese día y del anterior, diagnóstico, columna Cirugías y programación de la víspera; lo dudoso no se liga: queda en «Cirugías sin paciente ligado» con sus pacientes posibles.
+   Corre sola con los últimos 7 días al guardar el censo final o cargar uno; «Revisar los censos» lo hace con todos. Repetirlo no duplica y no vuelve a poner lo que alguien borró */
+window.__hjmCx=(()=>{
+  const ek=v=>String(v||"").replace(/\D/g,"").replace(/^0+/,""), dk=n=>new Date(n*864e5).toISOString().slice(0,10), dn=k=>Math.round(Date.parse(k+"T00:00:00Z")/864e5);
+  const puede=()=>{ try{ return (isTechnicalAdmin()||canPerm("cargar_censo"))&&canPerm("editar_pacientes")&&typeof window.hjmLongCall==="function"; }catch(_){ return false; } };
+  const S={busy:false,ev:null,msg:"",fin:"",n:null};
+  async function leer(desde,hasta,prog){
+    const lotes=[]; for(let a=desde;a<=hasta;a+=31) lotes.push([a,Math.min(31,hasta-a+1)]); const ev=[]; let i=0, leidos=0; const malos=[];
+    await Promise.all([0,1,2].map(async()=>{ while(i<lotes.length){ const [a,d]=lotes[i++]; const r=await window.hjmLongCall("hjmCxCensos",{desde:dk(a),dias:d}); ev.push(...(r.ev||[])); malos.push(...(r.malos||[])); leidos+=d; if(prog) prog(leidos,hasta-desde+1); } }));
+    ev.sort((a,b)=>a.k.localeCompare(b.k)); return {ev,malos};
+  }
+  const llave=e=>"cr|"+cxNz(e.T)+"|"+cxNz(e.E);
+  /* la liga hecha a mano en Estadísticas siempre gana */
+  function mano(ev){ const C=(remoteCache&&remoteCache.censos)||{}; ev.forEach(e=>{ if(e.o!=="cr") return; const l=((C[e.k]||{}).lig||{})[llave(e)]; if(l&&l.por!=="AUTO"&&l.x){ e.exp=l.x; e.nombre=l.n||""; e.s=l.s; e.d=l.d; e.cama=l.c; e.man=1; e.c=null; } }); return ev; }
+  async function ligas(ev){
+    await loadRemote(); mano(ev); const C=(remoteCache&&remoteCache.censos)||{}, out={}, dias={}; ev.forEach(e=>{ if(e.o==="cr"||e.o==="cp") (dias[e.k]=dias[e.k]||[]).push(e); });
+    Object.keys(dias).forEach(k=>{ const r=C[k]; if(!r) return; const L=Object.assign({},r.lig||{}), a=JSON.stringify(L), en=Date.now(); Object.keys(L).forEach(q=>{ if(q.indexOf("crx|")===0) delete L[q]; });
+      const vistos=new Set(); dias[k].forEach(e=>{ const q=llave(e), viejo=L[q];
+        if(e.o==="cp"){ const p=(r.lig||{})["crx|"+e.op+"|"+ek(e.exp)]; L["crx|"+e.op+"|"+ek(e.exp)]={x:e.exp,n:e.nombre,d:String(e.d||"").slice(0,160),s:e.s||"OTRO",c:e.cama||"",t:e.t,por:"AUTO",en:(p&&p.en)||en}; return; }
+        if(vistos.has(q)||viejo&&viejo.por!=="AUTO") return; vistos.add(q);
+        const it=(Array.isArray(r.cr)?r.cr:[]).find(x=>x&&typeof x==="object"&&"cr|"+cxNz(x.t)+"|"+cxNz(x.e)===q); if(!it) return;
+        if(e.exp&&ek(it.x)===ek(e.exp)){ delete L[q]; return; }
+        L[q]=e.exp?{x:e.exp,n:e.nombre,d:String(e.d||"").slice(0,160),s:e.s||"OTRO",c:e.cama||"",por:"AUTO",en:(viejo&&viejo.en)||en}:{x:"",n:"",d:"",s:"",c:"",por:"AUTO",en:(viejo&&viejo.en)||en,cand:(e.c||[]).map(c=>({x:c.exp,n:c.nombre,c:c.cama})).slice(0,3)}; });
+      if(JSON.stringify(L)!==a) out[k]=Object.assign({},r,{lig:L}); });
+    if(Object.keys(out).length){ const ok=await window.__statSync({censos:out}); if(ok===false) throw new Error("no se pudieron guardar las ligas en Estadísticas"); await loadRemote(); }
+    return Object.keys(out).length;
+  }
+  const manda=e=>({k:e.k,o:e.o,op:e.op,t:e.t,ln:e.ln||"",nombre:e.nombre||""});
+  function porPaciente(ev){ const F=new Map(); uniqueFiles(DRIVE_FILES||[]).forEach(f=>{ const x=ek(f&&f.meta&&f.meta.exp); if(x.length>=4&&!F.has(x)) F.set(x,f); });
+    const P=new Map(), sin=new Map(); ev.forEach(e=>{ const x=ek(e.exp); if(!x||e.o==="cp?") return; const f=F.get(x); if(!f){ if(e.o!=="cir") sin.set(x,e); return; } const q=P.get(x)||{id:f.id,exp:x,ev:[]}; q.ev.push(manda(e)); if(e.man) q.mano=1; P.set(x,q); });
+    return {pac:[...P.values()],sin:[...sin.values()]}; }
+  async function registrar(pac,masivo,prog){
+    const T={ev:0,pac:0,ya:0,mal:[],otros:0}; let L=pac.slice(), hechos=0;
+    for(let v=0;v<3&&L.length;v++){ const falta=[];
+      for(let i=0;i<L.length;i+=12){ const lote=L.slice(i,i+12), r=await window.hjmLongCall("hjmCxRegistrar",{masivo:!!masivo,pac:lote.map(({id,exp,ev})=>({id,exp,ev}))}), m=new Map((r.res||[]).map(x=>[String(x.exp),x]));
+        lote.forEach(p=>{ const x=m.get(p.exp); if(!x||x.est==="ocupado"||x.est==="tiempo"){ falta.push(p); return; } hechos++; if(x.est!=="ok"){ T.mal.push(p.exp); return; } T.ya+=x.ya||0; T.otros+=x.otros||0; if((x.nuevas||[]).length){ T.pac++; T.ev+=x.nuevas.length; } });
+        if(prog) prog(hechos,pac.length,T); }
+      L=falta; }
+    L.forEach(p=>T.mal.push(p.exp)); return T;
+  }
+  /* al cerrar o cargar un censo: los 7 días que terminan en él, en segundo plano */
+  let auT=0; const auK=new Set();
+  function auto(nombre){ try{ const m=/^JCF(\d\d)(\d\d)(\d\d)/i.exec(String(nombre||"")); if(!m||!canPerm("editar_pacientes")||typeof window.hjmLongCall!=="function") return; auK.add("20"+m[3]+"-"+m[2]+"-"+m[1]); clearTimeout(auT); auT=setTimeout(async()=>{
+      const ks=[...auK].sort(); auK.clear(); try{ let ev=[]; if(ks.length===1||dn(ks[ks.length-1])-dn(ks[0])<=20) ev=(await leer(dn(ks[0])-6,dn(ks[ks.length-1]))).ev; else for(const k of ks) ev=ev.concat((await leer(dn(k)-6,dn(k))).ev);
+        try{ await ligas(ev); }catch(_){} const T=await registrar(porPaciente(ev).pac,false); if(T.ev) notify(T.ev===1?"1 cirugía del censo se agregó al expediente de su paciente.":T.ev+" cirugías de los censos se agregaron al expediente de "+T.pac+(T.pac===1?" paciente.":" pacientes."),"ok"); }
+      catch(e){ try{ if(!/no permitida/i.test(String(e&&e.message||e))) console.warn("cirugías del censo",e); }catch(_){} } },20000); }catch(_){} }
+  async function una(k,it,v){ if(!canPerm("editar_pacientes")) return ""; const f=uniqueFiles(DRIVE_FILES||[]).find(z=>z&&z.meta&&ek(z.meta.exp)===ek(v.x)); if(!f) return " El paciente no tiene archivo en la app.";
+    const t=String(it.t||"").replace(/^\s*(?:[1-3]\d{2}|UCI\s*\d*)\s*[-–.:,;)]*\s*[-–]?\s*/i,"").trim(); if(!t) return "";
+    const r=await window.hjmLongCall("hjmCxRegistrar",{mano:true,pac:[{id:f.id,exp:ek(v.x),ev:[{k,o:"cr",op:dn(k)-1,t:t.toLocaleUpperCase("es-MX"),ln:"",nombre:v.n||""}]}]}), x=(r.res||[])[0]||{}; if(x.est!=="ok") throw new Error(x.msg||"el servidor estaba ocupado; vuelve a ligarla");
+    return (x.nuevas||[]).length?" Quedó en su expediente.":" Ya estaba en su expediente."; }
+  function pinta(){ const n=document.getElementById("cxCard"); if(n) n.outerHTML=card(); }
+  function cuenta(){ const E=S.ev||[], cr=E.filter(e=>e.o==="cr"), L=porPaciente(E); return {cr:cr.length,lig:cr.filter(e=>e.exp).length,rec:E.filter(e=>e.o==="cp").length,pac:L.pac.length,sin:L.sin.length,L}; }
+  function card(){ if(!puede()) return ""; const c=S.n;
+    return `<div class="st-card" id="cxCard"><h3>Cirugías en el expediente del paciente</h3>${c?`<div class="st-kpis cx-kp">${[[c.cr,"Realizadas en los censos"],[c.lig,"Con su paciente"],[c.cr-c.lig,"Por ligar a mano"],[c.rec,"Recuperadas de las programadas"]].map(([n,t])=>`<div class="st-kpi"><b>${n.toLocaleString("es-MX")}</b><span>${t}</span></div>`).join("")}</div>`:""}
+     <div class="st-msg" role="status" aria-live="polite">${esc(S.msg||S.fin||"Revisa todos los censos guardados y agrega a cada expediente las cirugías que le falten.")}</div>
+     <div class="cx-acc"><button type="button" class="st-btn st-sm" data-cxrev ${S.busy?"disabled":""}>${c?"Volver a revisar":"Revisar los censos"}</button>${c&&c.pac?`<button type="button" class="st-btn st-sm cx-pri" data-cxreg ${S.busy?"disabled":""}>Agregar a los expedientes</button>`:""}</div></div>`; }
+  async function revisar(){ if(S.busy) return; S.busy=true; S.fin=""; S.n=null; S.msg="Leyendo los censos…"; pinta();
+    try{ await loadRemote(); const ks=Object.keys((remoteCache&&remoteCache.censos)||{}).filter(k=>/^\d{4}-\d\d-\d\d$/.test(k)).sort(); if(!ks.length) throw new Error("no hay censos importados");
+      const r=await leer(dn(ks[0]),dn(ks[ks.length-1]),(a,b)=>{ S.msg="Leyendo los censos: "+a+" de "+b+" días"; pinta(); }); S.msg="Guardando las ligas…"; pinta(); await ligas(r.ev); S.ev=r.ev; const c=cuenta(); S.n=c;
+      S.fin="Listo. "+c.pac.toLocaleString("es-MX")+" pacientes tienen cirugías en los censos"+(c.sin?"; "+c.sin+(c.sin===1?" no tiene":" no tienen")+" archivo en la app":"")+". Las dudosas están abajo, en «Cirugías sin paciente ligado»."+(r.malos.length?" No se pudieron leer "+r.malos.length+" censos.":""); }
+    catch(e){ S.fin=/no permitida/i.test(String(e&&e.message||e))?"Falta implementar el Codigo.gs 224 en el servidor.":"No se pudo terminar: "+friendly(e); }
+    finally{ S.busy=false; S.msg=""; try{ await render(); }catch(_){ pinta(); } } }
+  async function aplicar(){ if(S.busy||!S.ev) return; const L=S.n.L; let tk=null; S.busy=true; S.msg="Agregando a los expedientes: 0 de "+L.pac.length; pinta(); try{ tk=window.__hjmColaTarea("Cirugías a los expedientes","0 de "+L.pac.length); }catch(_){}
+    try{ const T=await registrar(L.pac,true,(a,b,t)=>{ S.msg="Agregando a los expedientes: "+a+" de "+b+" · "+t.ev+" cirugías agregadas"; if(tk) tk.paso(a+" de "+b); pinta(); });
+      S.fin=(T.ev?T.ev.toLocaleString("es-MX")+(T.ev===1?" cirugía agregada a ":" cirugías agregadas a ")+T.pac.toLocaleString("es-MX")+(T.pac===1?" expediente":" expedientes")+". Lo que tenían antes quedó respaldado en Drive.":"Los expedientes ya tenían todas sus cirugías.")+(T.otros?" "+T.otros+" renglones no se agregaron porque el nombre del censo no coincide con el del expediente.":"")+(T.mal.length?" No se pudieron actualizar: "+T.mal.slice(0,12).join(", ")+(T.mal.length>12?"…":"")+". Vuelve a tocar «Agregar a los expedientes».":""); if(tk) tk.fin(S.fin,T.mal.length?"warn":"ok",{ms:15000}); }
+    catch(e){ S.fin="Se detuvo: "+friendly(e)+". Lo ya agregado se conserva; vuelve a tocar «Agregar a los expedientes» para seguir."; if(tk) tk.fin(S.fin,"warn",{ms:20000}); }
+    finally{ S.busy=false; S.msg=""; pinta(); } }
+  document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("[data-cxrev],[data-cxreg]"); if(!b||b.disabled) return; e.preventDefault(); if(b.hasAttribute("data-cxrev")) revisar(); else aplicar(); });
+  return {card,auto,una,leer,ligas,registrar,porPaciente,S};
+})();
 document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("[data-cxlink]"); if(!b) return; e.preventDefault(); e.stopPropagation(); if(!cxCanLink()) return; const [k,key,i]=b.dataset.cxlink.split("|"); cxLinkOpen(k,key,i); },true);
 /* Importación automática e incremental de censos finales (solo lee lo nuevo o modificado); sigue aunque se cierre el panel o se cambie de pestaña */
 async function cenAutoImport(force){
@@ -30355,7 +30447,7 @@ try{(function(){
     const b=$('ccGo'); S.busy=true; b.disabled=true; b.textContent='Cargando…'; $('ccErr').textContent=''; $('ccS2').hidden=true; $('ccLig').hidden=true;
     try{ const r=await window.hjmLongCall('hjmCargarCenso',Object.assign({hoja:v,fecha:$('ccFecha').value.trim()},fechaOk===true?{fechaOk:true}:{}),{step:()=>{ b.textContent='Reintentando…'; }}); S.r=r;
       if(r&&r.previo){ pintar(r); alDia(r); return; }   /* 14.96 · la puesta al día corre en segundo plano: el cuadro se libera en cuanto la copia está verificada */
-      pintar(r); refrescar(); alDia(r); try{ if(r.actualizado&&typeof CEN!=='undefined'&&CEN.hist&&CEN.histName===r.name&&!CEN.edit&&!CEN.hist.pending()&&typeof cenOpenHist==='function') cenOpenHist(r.name); }catch(_){}
+      pintar(r); refrescar(); alDia(r); try{ window.__hjmCx.auto(r.name); }catch(_){} try{ if(r.actualizado&&typeof CEN!=='undefined'&&CEN.hist&&CEN.histName===r.name&&!CEN.edit&&!CEN.hist.pending()&&typeof cenOpenHist==='function') cenOpenHist(r.name); }catch(_){}
     }
     catch(e){ const fd=/La hoja dice (\d{2}\.\d{2}\.\d{2}) y escribiste (\d{2}\.\d{2}\.\d{2})/.exec(String(e&&e.message||''));
       if(fd&&fechaOk!==true){ pideFecha(fd[1],fd[2]); return; }
