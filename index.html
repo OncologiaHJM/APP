@@ -399,7 +399,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.21">
+<meta name="application-version" content="16.22">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3188,7 +3188,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.21 · Fecha de publicación: 25.12.26</div>
+  <div class="app-footer-version">Versión 16.22 · Fecha de publicación: 25.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -14699,7 +14699,7 @@ async function pendingAdmissionToggle(panel){
 /* 13.21 · Un renglón del censo solo es paciente si el expediente es un número (3–10 cifras, quizá con 1–2 letras) y el nombre no es texto de QT/labs.
    En el censo del 01.12.26 la hoja traía renglones de continuación (QT y labs escritos debajo del paciente, en otras columnas) y se leyeron como pacientes. */
 function njExpOk(e){ const t=String(e==null?"":e).trim(); if(!t||t.split(/\s+/).length>2) return false; return /^\d{3,10}[A-Z]{0,2}$/i.test(t.replace(/[\s.\-\/]/g,"")); }
-function njNomOk(n){ const t=String(n==null?"":n).trim(); if(!t) return true; if(/[\/()\n]/.test(t)) return false; if((t.match(/\d/g)||[]).length>2) return false; return /[A-ZÁÉÍÓÚÑ]{2}/i.test(t); }
+function njNomOk(n){ const t=String(n==null?"":n).trim(); if(!t) return true; if(/[\/()]/.test(t)||(/\n/.test(t)&&/[\d:]/.test(t))) return false; if((t.match(/\d/g)||[]).length>2) return false; return /[A-ZÁÉÍÓÚÑ]{2}/i.test(t); }
 function njValido(x){ return njExpOk(x&&x.e)&&njNomOk(x&&x.nom); }
 let PP_NJ_LIM=10, PP_NJ_BAD=0;
 function njTier(dx){ const t=String(dx||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase(); if(!t.trim()) return 3;
@@ -14707,10 +14707,14 @@ function njTier(dx){ const t=String(dx||"").normalize("NFD").replace(/[̀-ͯ]/g,
   if(/OVARI|CERVI|CU\b|CACU|ENDOMETR|UTER|VULV|VAGIN|TROFOBLAST|ANEXIAL|TROMPA|FALOPIO|MOLA\b|COLPO/.test(t)) return 2;
   if(/SARCOMA|GIST|DESMOIDE|RETROPERITON|MELANOMA|ESOFAG|GASTRI|ESTOMAGO|DUODEN|INTESTIN|YEYUN|ILEO\b|COLON|COLORRECT|RECTO|SIGMOID|CIEGO|APENDI|\bANO\b|ANAL\b|CANAL ANAL|PERITONE|PSEUDOMIX|MESOTELIOMA|HEPAT|HIGADO|COLANGIO|BILIAR|VESICULA|PANCREA|AMPUL|KLATSKIN|RENAL|RINON|URETER|VEJIGA|VESICAL|UROTEL|PROSTAT|TESTIC|GERMINAL|SEMINOMA|PENE|SUPRARREN|ADRENAL|FEOCROMO|NEUROENDOCRIN/.test(t)) return 0;
   return 3; }
+/* 16.22 · regla de Jaime: todo paciente que haya salido en un censo debe poder crearse. Antes solo contaban los renglones de hospitalizados: quien solo apareció en Altas o Defunciones no salía en la lista. Un nombre ilegible en un censo («21», vacío) ya no borra el nombre bueno de otro día */
+function njFilas(r){ const T=v=>String(v==null?"":v).replace(/\s+/g," ").trim(), hx=((r&&r.hx)||[]).map(h=>[h[0],h[1],T(h[2]),h[3],h[4],h[5]]), hay=new Set(hx.map(h=>njKey(h[0])));
+  ((r&&Array.isArray(r.el))?r.el:[]).forEach(x=>{ const k=njKey(x&&x.e); if(!k||hay.has(k)||T(x.n).split(" ").length<2) return; hay.add(k); hx.push([x.e,x.s,T(x.n),x.c,"",""]); }); return hx; }
+function njNomMejor(a,b){ const ok=v=>{ const t=String(v||"").trim(); return !!t&&njNomOk(t)&&!(window.hjmNomValido&&!window.hjmNomValido(t)); }; return ok(a)?a:ok(b)?b:(a||b); }
 function ppNoJsonList(){ let C={}; try{ C=(window.__hjmStatsCensos&&window.__hjmStatsCensos())||{}; }catch(_){}
   const have=new Set(); uniqueFiles(DRIVE_FILES||[]).forEach(f=>{ const e=njKey(expOf(f)); if(e) have.add(e); });
   const ks=Object.keys(C).filter(k=>C[k]&&Array.isArray(C[k].hx)).sort(), lastK=ks[ks.length-1]||"", M=new Map();
-  ks.forEach(k=>C[k].hx.forEach(h=>{ const e=String(h[0]||"").trim(), ek=njKey(e); if(!ek||have.has(ek)||!/\d{3,}/.test(ek)) return; let x=M.get(ek); if(!x){ x={e,first:k,n:0}; M.set(ek,x); } x.last=k; x.n++; x.nom=h[2]||x.nom; x.srv=h[1]||x.srv; x.cama=h[3]||x.cama; if(String(h[5]||"").trim().length>3) x.dx=String(h[5]).trim(); }));
+  ks.forEach(k=>njFilas(C[k]).forEach(h=>{ const e=String(h[0]||"").trim(), ek=njKey(e); if(!ek||have.has(ek)||!/\d{3,}/.test(ek)) return; let x=M.get(ek); if(!x){ x={e,first:k,n:0}; M.set(ek,x); } x.last=k; x.n++; x.nom=njNomMejor(h[2],x.nom); x.srv=h[1]||x.srv; x.cama=h[3]||x.cama; if(String(h[5]||"").trim().length>3) x.dx=String(h[5]).trim(); }));
   /* 14.06 · regla del servicio: primero los hospitalizados más de 3 días en los últimos 6 meses de censos, por prioridad de diagnóstico (tumores mixtos: tubo digestivo, HPB, uro-oncología, sarcomas y melanoma; luego mama; luego ginecológicos; luego el resto); después todos los demás, del más reciente al más antiguo */
   const lim6=(()=>{ const d=new Date(lastK+"T12:00:00"); if(isNaN(d)) return ""; d.setMonth(d.getMonth()-6); return d.toISOString().slice(0,10); })();
   /* 14.24 · el mismo paciente con el expediente mal escrito en el censo (un dígito de más o de menos, nombre en otro orden) ya tiene archivo: no se ofrece crearlo otra vez */
@@ -14799,7 +14803,7 @@ async function njConsenso(exp,opt){
   const ek=njKey(exp), T=v=>String(v==null?"":v).replace(/\s+/g," ").trim(), vac=t=>{ const v=T(t); return !v||v.length<4||/^(NINGUN[AO]S?|NADA|N\/?A|NO|PENDIENTE|POR DEFINIR|SIN\b.*|-+|\.+|\?+|X)$/i.test(v); };
   let C={}; try{ C=(window.__hjmStatsCensos&&window.__hjmStatsCensos())||{}; }catch(_){}
   const ks=Object.keys(C).filter(k=>C[k]&&Array.isArray(C[k].hx)).sort(), H=[];
-  ks.forEach(k=>C[k].hx.forEach(h=>{ if(njKey(h[0])===ek) H.push({k,e:T(h[0]),nom:T(h[2]),dx:T(h[5]),cama:T(h[3])}); }));
+  ks.forEach(k=>njFilas(C[k]).forEach(h=>{ if(njKey(h[0])===ek) H.push({k,e:T(h[0]),nom:T(h[2]),dx:T(h[5]),cama:T(h[3])}); }));
   const kk=[...new Set(H.map(h=>h.k))]; if(!kk.length) throw new Error("ya no aparece en los censos");
   const pick=[kk[kk.length-1]]; if(kk.length>1) pick.push(kk[0]); if(kk.length>2) pick.push(kk[Math.floor((kk.length-1)/2)]);
   const L=await cenList(false), R=[];
@@ -14807,13 +14811,13 @@ async function njConsenso(exp,opt){
     try{ const r=await cenReadEntry(x), o=r&&r.obj, row=((o&&o.pac)||[]).find(p=>njKey(p&&p.exp)===ek); if(row) R.push(Object.assign({},row,{_k:k,_f:(o&&o.fecha)||k})); }catch(_){} }
   if(!R.length) throw new Error("no se pudo leer su censo");
   R.sort((a,b)=>a._k.localeCompare(b._k)); const ult=R[R.length-1], dudas=[];
-  const noms=njModa(H.map(h=>h.nom).concat(R.map(r=>T(r.nombre))),v=>cenNomK(v)), top=noms[0];
+  const noms=njModa(H.map(h=>h.nom).concat(R.map(r=>T(r.nombre))),v=>cenNomK(v)).filter((o,i,L)=>njNomMejor(o.v,"")&&(L.length<2||(njNomOk(o.v)&&!(window.hjmNomValido&&!window.hjmNomValido(o.v))))), top=noms[0];
   if(!top||!njNomOk(top.v)||(window.hjmNomValido&&!window.hjmNomValido(top.v))) dudas.push("el censo no tiene un nombre válido");
   else { const dis=noms.slice(1).filter(o=>!cenNomSim(top.v,o.v)), nd=dis.reduce((a,o)=>a+o.n,0); if(nd&&top.n<2*nd) dudas.push("el nombre cambia entre censos ("+[top.v,...dis.map(o=>o.v)].slice(0,3).join(" / ")+")"); }
   /* 14.43 · regla del servicio: el mismo nombre con otro expediente no es duda. Si el otro expediente ya tiene archivo, es el mismo paciente: no se crea otro (se descarta este renglón). Si ninguno tiene archivo, se queda el expediente que aparece en más censos; solo un empate es duda */
   let unir=null;
   if(top&&!(opt&&opt.sinOtros)){ const tk=cenNomK(top.v), O=new Map();
-    ks.forEach(k=>C[k].hx.forEach(h=>{ const e2=njKey(h[0]); if(e2&&e2!==ek&&/\d{3,}/.test(e2)&&cenNomK(h[2])===tk){ const o=O.get(e2)||{e:T(h[0]),ks:new Set(),f:null}; o.ks.add(k); O.set(e2,o); } }));
+    ks.forEach(k=>njFilas(C[k]).forEach(h=>{ const e2=njKey(h[0]); if(e2&&e2!==ek&&/\d{3,}/.test(e2)&&cenNomK(h[2])===tk){ const o=O.get(e2)||{e:T(h[0]),ks:new Set(),f:null}; o.ks.add(k); O.set(e2,o); } }));
     uniqueFiles(DRIVE_FILES||[]).forEach(f=>{ const e2=String(expOf(f)||""), k2=njKey(e2); if(k2&&k2!==ek&&cenNomK((f.meta||{}).nombre)===tk){ const o=O.get(k2)||{e:e2,ks:new Set(),f:null}; o.f=f; O.set(k2,o); } });
     if(O.size){ const L2=[...O.values()], conF=L2.filter(o=>o.f);
       if(conF.length===1) unir={tipo:"archivo",e:conF[0].e};
@@ -21031,7 +21035,7 @@ window.__statSync=x=>syncRemote(x); window.__hjmStatsCensos=()=>(remoteCache&&re
 const cenVacio=t=>{ const v=String(t||"").replace(/\s+/g," ").trim(); return !v||/^(NINGUN[AO]S?|NADA|N\/?A|NO|NO HAY|NO APLICA|SIN\b.*|0|-+|\.+|X)$/i.test(v); };   /* v8.26 · copia local: el bloque de censos no es visible desde aquí */
 /* 14.56 · regla del servicio: un renglón del censo solo cuenta como paciente si el expediente es un número (sin fechas, labs ni esquemas) y el nombre no trae cifras, labs ni esquemas de QT. Los renglones de continuación (QT y labs escritos debajo del paciente) no entran a las estadísticas, al perfil oncológico ni a «censos sin archivo» */
 function cenFilaOk(e,n){ e=String(e==null?"":e).replace(/\s+/g," ").trim(); n=String(n==null?"":n).replace(/\(\s*R\s*\)/gi," ").trim();
-  if(!e||e.split(" ").length>2||/\n/.test(n)) return false;
+  if(!e||e.split(" ").length>2||(/\n/.test(n)&&/[\d:\/]/.test(n))) return false;
   if(/^\d{1,2}[.\/-]\d{1,2}[.\/-]\d{2,4}$/.test(e)) return false;
   if((n.match(/\d/g)||[]).length>2||/[A-ZÁÉÍÓÚÑ]{2,}\s*\/\s*[A-ZÁÉÍÓÚÑ]{2,}/i.test(n)) return false;
   if(/\d/.test(e)) return /^[A-Z]{0,2}\d{3,10}[A-Z]{0,2}$/i.test(e.replace(/[\s.\-\/()|]/g,""));
