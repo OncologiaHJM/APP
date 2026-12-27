@@ -399,7 +399,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.26">
+<meta name="application-version" content="16.27">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3188,7 +3188,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.26 · Fecha de publicación: 27.12.26</div>
+  <div class="app-footer-version">Versión 16.27 · Fecha de publicación: 27.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -22081,10 +22081,14 @@ window.__hjmCx=(()=>{
     L.forEach(p=>T.mal.push(p.exp)); return T;
   }
   /* al cerrar o cargar un censo: los 7 días que terminan en él, en segundo plano */
+  const agenda=async (ev,rec)=>{ const q=window.HJM_QX; if(!q||!q.censoDia||!ev.length) return null; return q.censoDia(ev,Math.min(...ev.filter(e=>e.o!=="cir").map(e=>dn(e.k)))-1,rec); };
+  function avisaQx(T){ if(!T) return; const p=[T.ok?T.ok+(T.ok===1?" realizada":" realizadas"):"",T.dif?T.dif+(T.dif===1?" diferida":" diferidas"):"",T.nu?T.nu+(T.nu===1?" agregada a la agenda":" agregadas a la agenda"):""].filter(Boolean); if(p.length) notify("Quirófano al día con el censo: "+p.join(", ")+".","ok"); }
   let auT=0; const auK=new Set();
   function auto(nombre){ try{ const m=/^JCF(\d\d)(\d\d)(\d\d)/i.exec(String(nombre||"")); if(!m||!canPerm("editar_pacientes")||typeof window.hjmLongCall!=="function") return; auK.add("20"+m[3]+"-"+m[2]+"-"+m[1]); clearTimeout(auT); auT=setTimeout(async()=>{
       const ks=[...auK].sort(); auK.clear(); try{ let ev=[]; if(ks.length===1||dn(ks[ks.length-1])-dn(ks[0])<=20) ev=(await leer(dn(ks[0])-6,dn(ks[ks.length-1]))).ev; else for(const k of ks) ev=ev.concat((await leer(dn(k)-6,dn(k))).ev);
-        try{ await ligas(ev); }catch(_){} const T=await registrar(porPaciente(ev).pac,false); if(T.ev) notify(T.ev===1?"1 cirugía del censo se agregó al expediente de su paciente.":T.ev+" cirugías de los censos se agregaron al expediente de "+T.pac+(T.pac===1?" paciente.":" pacientes."),"ok"); }
+        let rec=null; try{ if(!CENAUTO.on) rec=(await cenStatBackfill(null,(await loadRemote(),(remoteCache&&remoteCache.censos)||{}))).recs; }catch(_){}   /* 16.27 · el censo recién subido entra de una vez a Estadísticas: de ahí salen las suspendidas y la programación */
+        try{ await ligas(ev); }catch(_){} try{ avisaQx(await agenda(ev,rec)); }catch(e){ try{ console.warn("agenda de Quirófano",e); }catch(_){} }
+        const T=await registrar(porPaciente(ev).pac,false); if(T.ev) notify(T.ev===1?"1 cirugía del censo se agregó al expediente de su paciente.":T.ev+" cirugías de los censos se agregaron al expediente de "+T.pac+(T.pac===1?" paciente.":" pacientes."),"ok"); }
       catch(e){ try{ if(!/no permitida/i.test(String(e&&e.message||e))) console.warn("cirugías del censo",e); }catch(_){} } },20000); }catch(_){} }
   async function una(k,it,v){ if(!canPerm("editar_pacientes")) return ""; const f=uniqueFiles(DRIVE_FILES||[]).find(z=>z&&z.meta&&ek(z.meta.exp)===ek(v.x)); if(!f) return " El paciente no tiene archivo en la app.";
     const t=String(it.t||"").replace(/^\s*(?:[1-3]\d{2}|UCI\s*\d*)\s*[-–.:,;)]*\s*[-–]?\s*/i,"").trim(); if(!t) return "";
@@ -22097,7 +22101,7 @@ window.__hjmCx=(()=>{
     hiOn=true; let q="", soltado=false;
     try{ let s=await call({op:"toma"}); S.h=s; if(s.no){ hiNo=Date.now()+(s.no==="turno"?20:180)*60000; return; } q=s.q; const hoy=dn(s.hoy);
       await loadRemote(); const ks=Object.keys((remoteCache&&remoteCache.censos)||{}).filter(k=>/^\d{4}-\d\d-\d\d$/.test(k)).sort(); if(!ks.length) return; const pri=dn(ks[0]);
-      const paso=async(a,b,tope,masivo)=>{ const r=await leer(a,b); if(r.malos.length) try{ console.warn("censos que no se pudieron leer",r.malos); }catch(_){} await ligas(r.ev); return registrar(porPaciente(r.ev).pac,masivo,null,tope); };
+      const paso=async(a,b,tope,masivo)=>{ const r=await leer(a,b); if(r.malos.length) try{ console.warn("censos que no se pudieron leer",r.malos); }catch(_){} await ligas(r.ev); if(!masivo) try{ await agenda(r.ev); }catch(e){ try{ console.warn("agenda de Quirófano",e); }catch(_){} } return registrar(porPaciente(r.ev).pac,masivo,null,tope); };
       if(s.ult!==s.hoy){ const T=await paso(hoy-13,hoy,0,false); s=S.h=await call({op:"avance",q,n:T.pac,ev:T.ev,ult:1,ini:pri}); }
       let cur=s.cur||hoy-14;
       while(!s.fin&&s.n<s.cupo){ if(S.busy) break; if(cur<pri){ s=S.h=await call({op:"avance",q,fin:1}); break; } const a=Math.max(pri,cur-9), T=await paso(a,cur,s.cupo-s.n,true); if(!T.corte) cur=a-1; s=S.h=await call({op:"avance",q,n:T.pac,ev:T.ev,cur,ini:pri}); pinta(); }
@@ -28036,7 +28040,7 @@ function qxCard(e){ if(offE(e)) return offCard(e,'quirofano'); const ci=clinOf(e
   const more=`<span class="sp"></span>${e.aut&&role&&!e.res?`<button type="button" class="qx-btn ghost sm qx-mini" data-qe="unaut" data-id="${H(e.id)}">Cancelar autorización</button>`:''}`;
   return `<article class="qx-card col${e.aut?' done':''}${V.open.has(e.id)?' open':''}" style="--c:${ci.c}"><div class="qx-c-top">${canEd&&!e.aut&&!e.can&&!e.noaut?`<button type="button" class="qx-slot-btn" data-qe="slot" data-id="${H(e.id)}" title="Asignar turno, sala y orden" aria-label="Asignar turno, sala y orden">${slotHTML(e,'big')}</button>`:slotHTML(e,'big')}<div class="qx-c-id"><span class="qx-nmw">${typeof ppCpyHTML==='function'?ppCpyHTML():''}${nameBtn(e,'qe')}</span><span class="qx-expl"><span class="qx-expw">${typeof ppCpyHTML==='function'?ppCpyHTML():''}<span class="qx-expv">Exp. ${H(e.exp||'—')}</span></span>${age?' · '+H(age)+' años':''}${e.sol?' · Solicitud de cirugía':''}</span>${telLine(e)}<span class="qx-chip clin qx-id-clin" style="--bg:${ci.bg};--fg:${ci.fg}">${H(ci.n)}</span></div><div class="qx-chips">${e.np?'<span class="qx-chip np">No programada</span>':''}${canEd&&(!e.aut||role)?editDataIcon(e,'qe'):''}${fileBtn(e,'qe')}</div></div>
     ${miniHTML(e,'quirofano')}<div class="qx-c-body qx-patient-fields">${patientDetails(e,'quirofano')}</div>${agPendHTML(e,'quirofano',canEd)}
-    ${e.np?'':stepsQx(e)}<div class="qx-who">${whoLine(e,[['creado','Programado por'],['comp','Expediente completado por']])}</div>${e.aut&&e.aut.por?`<div class="qx-autby">${IC.lock}<span>Autorizó: <b>${H(whoName(e.aut.por))}</b> · ${H(tsTxt(e.aut.ts))}</span></div>`:''}${qrHTML(e)}<div class="qx-c-act">${act}${more}</div></article>`; }
+    ${e.np?'':stepsQx(e)}<div class="qx-who">${whoLine(e,[['creado',e.cen?'Agregada del censo por':'Programado por'],['comp','Expediente completado por']])}</div>${e.aut&&e.aut.por?`<div class="qx-autby">${IC.lock}<span>Autorizó: <b>${H(whoName(e.aut.por))}</b> · ${H(tsTxt(e.aut.ts))}</span></div>`:''}${qrHTML(e)}<div class="qx-c-act">${act}${more}</div></article>`; }
 function daySummary(es,t){ es=es.filter(e=>!offE(e)); if(t==='quirofano'){ const a=es.filter(e=>e.aut).length, c=es.filter(e=>e.comp&&!e.aut).length; return `<div class="qx-sum"><div><b>${es.length}</b><small>Tentativos</small></div><div><b>${c}</b><small>Completos</small></div><div><b>${a}</b><small>Autorizados</small></div></div>`; } const s=es.filter(e=>e.nota&&!e.nota.parcial).length; return `<div class="qx-sum"><div><b>${es.length}</b><small>Agendados</small></div><div><b>${s}</b><small>Sesionados</small></div><div><b>${es.length-s}</b><small>Pendientes</small></div></div>`; }
 /* 13.15 · Copiar nombre (MAYÚSCULAS) y expediente en las tarjetas de Quirófano y Comité: mismo botón que Hospitalizados / Archivo */
 try{ const qcp=b=>{ const nx=b.nextElementSibling; if(!nx) return; let t=(nx.textContent||'').trim(); if(nx.classList.contains('qx-name')) t=t.toLocaleUpperCase('es-MX'); else t=t.replace(/^Exp\.\s*/i,'').trim(); if(!t||t==='—') return;
@@ -28726,20 +28730,57 @@ function agPendRestore(k){ if(!k) return; try{ const b=[...document.querySelecto
    o se marcan a mano «Se realizó» / «Se difirió». Si el expediente tiene reporte de cirugía o nota postoperatoria de esas fechas, aparece el botón para verlos. */
 const QR={cache:new Map(),done:new Set(),loading:false,scanT:0};
 const qrEk=v=>String(v||'').replace(/\D/g,'').replace(/^0+/,'');
-const qrCensos=()=>{ try{ return (window.__hjmStatsCensos&&window.__hjmStatsCensos())||{}; }catch(_){ return {}; } };
+const qrCensos=()=>{ let C={}; try{ C=(window.__hjmStatsCensos&&window.__hjmStatsCensos())||{}; }catch(_){} if(!QR.rec) return C; const o=Object.assign({},C); Object.keys(QR.rec).forEach(k=>{ const n=QR.rec[k]; if(n&&(!o[k]||(o[k].ts||0)<(n.ts||0))) o[k]=n; }); return o; };   /* 16.27 · QR.rec: los censos recién leídos, por si la copia de Estadísticas de este equipo aún no los trae */
 const qrKey=ms=>{ const d=new Date(ms),z=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate()); };
 const qrFmt=k=>String(k||'').slice(8)+'.'+String(k||'').slice(5,7)+'.'+String(k||'').slice(2,4);
 const qrPast=e=>{ const d=dkey(e&&e.fecha); return !!d&&d<dkey(hoy()); };
 function qrCenso(e){ const d0=dkey(e.fecha), ex=qrEk(e.exp); if(!d0||ex.length<5) return null; const C=qrCensos();
-  for(let i=0;i<=2;i++){ const k=qrKey(d0+i*864e5), r=C[k]; if(!r) continue; const lig=r.lig||{};
-    for(const [ls,v] of [['cr','operado'],['cs','diferido']]){
+  /* 16.27 · el censo de un día trae lo del día anterior: primero el siguiente a la cirugía. El del mismo día solo cuenta para realizadas (la suspendida que trae es de la víspera), y si otra programación del paciente cae justo en ese día, es de ella */
+  const otra=n=>list('quirofano').some(z=>z!==e&&z.id!==e.id&&!offE(z)&&z.fecha&&qrEk(z.exp)===ex&&dkey(z.fecha)===n);
+  for(const i of [1,2,0]){ const n=d0+i*864e5, k=qrKey(n), r=C[k]; if(!r||(i!==1&&otra(dkey(qrFmt(qrKey(n-864e5)))))) continue; const lig=r.lig||{};
+    for(const [ls,v] of [['cr','operado'],['cs','diferido']]){ if(ls==='cs'&&!i) continue;
       for(const it of (Array.isArray(r[ls])?r[ls]:[])){ if(!it) continue; const txt=String(it.t||'')+' '+String(it.e||''); const digs=(txt.replace(/(\d)[\s.\-](?=\d)/g,'$1').match(/\d{5,9}/g)||[]).map(qrEk);
-        if(qrEk(it.x)===ex||qrEk(it.e)===ex||digs.includes(ex)) return {v,k,t:String(it.t||'').trim()}; }
-      for(const kk of Object.keys(lig)){ const w=lig[kk]; if(kk.indexOf(ls+'|')===0&&w&&qrEk(w.x)===ex){ const it=(r[ls]||[]).find(z=>z&&kk===ls+'|'+String(z.t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim()+'|'+String(z.e||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim()); return {v,k,t:String((it&&it.t)||kk.split('|')[1]||'').trim()}; } } } }
+        if(qrEk(it.x)===ex||qrEk(it.e)===ex||digs.includes(ex)) return {v,k,t:String(it.t||'').trim(),e:it.e}; }
+      for(const kk of Object.keys(lig)){ const w=lig[kk]; if(kk.indexOf(ls+'|')===0&&w&&qrEk(w.x)===ex){ const it=(r[ls]||[]).find(z=>z&&kk===ls+'|'+String(z.t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim()+'|'+String(z.e||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim()); return {v,k,t:String((it&&it.t)||kk.split('|')[1]||'').trim(),e:it&&it.e}; } } } }
   return null; }
 function qrLoadCensos(){ if(QR.loading||Object.keys(qrCensos()).length||typeof window.__hjmStatsLoad!=='function') return; QR.loading=true; Promise.resolve(window.__hjmStatsLoad()).then(()=>{ QR.loading=false; qrScanSoon(); renderAll(); },()=>{ QR.loading=false; }); }
 function qrScan(){ try{ if(!can('editar_quirofano')||!Object.keys(qrCensos()).length) return; list('quirofano').forEach(e=>{ if(!e||offE(e)||e.res||e.np||!qrPast(e)||QR.done.has(e.id)) return; const c=qrCenso(e); if(!c) return; QR.done.add(e.id);
-    agChange('quirofano',e.id,{res:c.v==='operado'?{v:'operado',motivo:'',cx:up(c.t||e.cx||''),censo:c.k}:{v:'diferido',motivo:up(c.t)||'SUSPENDIDA EN EL CENSO',censo:c.k}},(c.v==='operado'?'Se operó':'Se difirió')+' (vinculado con el censo '+qrFmt(c.k)+')'); }); }catch(err){ try{ console.error(err); }catch(_){} } }
+    agChange('quirofano',e.id,{res:c.v==='operado'?{v:'operado',motivo:'',cx:qrTx(c.t)||up(e.cx||''),censo:c.k}:{v:'diferido',motivo:qrMot(c),censo:c.k}},(c.v==='operado'?'Se operó':'Se difirió')+' (vinculado con el censo '+qrFmt(c.k)+')'); }); }catch(err){ try{ console.error(err); }catch(_){} } }
+/* 16.27 · en cada censo que se sube (y en el repaso diario) las cirugías se cruzan con la agenda: la programada queda como realizada o diferida y enlazada con su censo; la pendiente de fecha que ya se operó toma su fecha;
+   y la realizada que era programada y no estaba en la agenda se agrega. Las urgencias no se agregan. Lo marcado a mano no se toca */
+const qrDn=f=>{ const m=/^(\d\d)\.(\d\d)\.(\d\d)$/.exec(String(f||'')); return m?Math.round(Date.UTC(2000+ +m[3],+m[2]-1,+m[1])/864e5):null; };
+const qrTx=t=>up(t||'').replace(/^\s*[1-3]\d{2}(?!\d)[\s\-–.:,;)]*/,'').trim();
+const qrMot=c=>{ const e=up(c.e||'').replace(/\s+/g,' ').trim(), t=qrTx(c.t), p=t.split(' · '); return /[A-ZÁÉÍÓÚÑ]{4}/.test(e)&&!/^(PRO|URG|AS\b|SALA)/.test(e)?e:p.length>1?p[p.length-1]:/;|FALTA|HIPERTENSI|ALERGIA|SUSPEND|DIFER| POR /.test(t)?t:'SUSPENDIDA EN EL CENSO'; };
+const qrDk=n=>new Date(n*864e5).toISOString().slice(0,10);
+const qrPal=t=>new Set(nz(t).toUpperCase().split(/[^A-Z]+/).filter(w=>(w.length>=5||/^(MRM|HTA|LAPE|RAB|RAP|SOB|SOD|SOI)$/.test(w))&&!/^(PROGRAMAD|URGENCIA|TOTAL|DEREC|IZQUIERD|RADICAL|BILATERAL|CIRUGIA|TUMOR|CANCER|PACIENTE)/.test(w)).map(w=>w.slice(0,6)));
+const qrParece=(a,b)=>{ const x=qrPal(a), y=qrPal(b); return [...x].some(w=>y.has(w)); };
+const qrMismo=(a,b)=>{ const W=t=>nz(t).toUpperCase().split(/[^A-ZÑ]+/).filter(w=>w.length>=3), x=W(a), y=new Set(W(b)); if(!x.length||!y.size) return true; const c=x.filter(w=>y.has(w)).length; return c>=2||c===1&&Math.min(x.length,y.size)<=2; };
+async function qrDia(ev,desde,rec){ if(rec) QR.rec=Object.assign({},QR.rec,rec); if(!can('editar_quirofano')||!Array.isArray(ev)) return null;
+  await agLoad('quirofano',true); const A=AG.quirofano; if(!A.loaded||A.err||Date.now()-A.at>60000) return null;
+  const C=qrCensos(), L=list('quirofano'), ord={cr:0,cp:1,cir:2}, P=new Map(), de=new Map(), cam=[], T={ok:0,dif:0,nu:0}, hoyN=qrDn(hoy());
+  ev.forEach(x=>{ const q=qrEk(x&&x.exp); if(q.length<5||!(x.o in ord)||x.op<desde) return; (P.get(q)||P.set(q,[]).get(q)).push(x); });
+  L.forEach(e=>{ const q=qrEk(e.exp); if(q) (de.get(q)||de.set(q,[]).get(q)).push(e); });
+  const pon=(e,set,a,t)=>{ cam.push({id:e.id,op:'set',set,a}); QR.done.add(e.id); T[t]++; Object.assign(e,JSON.parse(JSON.stringify(set))); };
+  const hecho=x=>({v:'operado',motivo:'',cx:up(x.t||'').slice(0,300),censo:x.k});
+  L.forEach(e=>{ const d0=qrDn(e.fecha); if(d0===null||d0<desde||d0>=hoyN||offE(e)||e.np) return; const mal=e.res&&e.res.v==='diferido'&&e.res.censo; if(e.res&&!mal) return; const q=qrEk(e.exp), H1=de.get(q)||[];
+    const E=(P.get(q)||[]).filter(x=>Math.abs(x.op-d0)<=(x.o==='cir'?0:1)&&!H1.some(z=>z!==e&&!offE(z)&&qrDn(z.fecha)===x.op)).sort((a,b)=>Math.abs(a.op-d0)-Math.abs(b.op-d0)||ord[a.o]-ord[b.o]), x=E[0], c=qrCenso(e);
+    if(mal){ if(x&&x.op===d0&&x.o==='cr') pon(e,{res:hecho(x)},'Se operó (corregido con el censo '+qrFmt(x.k)+')','ok'); return; }
+    if(x&&(x.op===d0||!(c&&c.v==='diferido'))) pon(e,{res:hecho(x)},'Se operó (vinculado con el censo '+qrFmt(x.k)+')','ok');
+    else if(c) pon(e,{res:c.v==='operado'?{v:'operado',motivo:'',cx:qrTx(c.t)||up(e.cx||''),censo:c.k}:{v:'diferido',motivo:qrMot(c),censo:c.k}},(c.v==='operado'?'Se operó':'Se difirió')+' (vinculado con el censo '+qrFmt(c.k)+')',c.v==='operado'?'ok':'dif'); });
+  const enProg=(q,n)=>{ const r=C[qrDk(n)]; if(!r) return false; if((r.cp||[]).some(z=>z&&qrEk(z.x)===q)) return true; return Object.keys(r.lig||{}).some(k=>k.indexOf('cp|')===0&&qrEk(r.lig[k].x)===q); };
+  P.forEach((X,q)=>{ const G=new Map(); X.forEach(x=>{ if(x.o==='cir') return; const u=nz(x.E||'').toUpperCase(), g=/PRO\w{0,2}GR|PROGA|PROGM/.test(u), ur=/URG/.test(u); if(x.o==='cr'&&!(g&&!ur)&&(ur&&!g||!enProg(q,x.op))) return; (G.get(x.op)||G.set(x.op,[]).get(x.op)).push(x); });
+    [...G.keys()].sort((a,b)=>a-b).forEach(op=>{ const V1=G.get(op).sort((a,b)=>ord[a.o]-ord[b.o]), x=V1[0], H1=de.get(q)||[]; if(op>=hoyN) return;
+      if(H1.some(z=>{ const d=qrDn(z.fecha); return d!==null&&(d===op||Math.abs(d-op)<=2&&!offE(z)&&!(z.res&&z.res.v==='diferido')); })) return;
+      const f=files().find(z=>qrEk(fileExp(z))===q); if(!f) return; const m=f.meta||{}; if(!qrMismo(m.nombre,x.nombre)) return;
+      const cx=[...new Set(V1.filter(z=>z.o===x.o).map(z=>up(z.t||'')).filter(Boolean))].join(' / ').slice(0,300), fecha=qrFmt(qrDk(op)), res=Object.assign(hecho(x),{cx}); if(!cx) return;
+      const pe=H1.find(z=>!z.fecha&&!z.res&&!offE(z)&&qrParece(z.cx,cx+' '+(x.ln||'')));
+      if(pe){ pon(pe,{fecha,res},'Se operó el '+fecha+' (vinculado con el censo '+qrFmt(x.k)+')','ok'); return; }
+      const set={exp:fileExp(f),nombre:up(m.nombre||x.nombre||''),dx:up(x.d||m.dx||'').slice(0,400),ads:up(String(m.adscrito||'').split('/')[0].trim()),clin:(()=>{ try{ return ppFileClins(f)[0]||''; }catch(_){ return ''; } })(),fecha,cx,cen:x.k,res}; try{ const d=ppRowD(f); if(d&&normDMY(d.fnac)) set.fnac=normDMY(d.fnac); }catch(_){}
+      Object.keys(set).forEach(k=>{ if(set[k]==='') delete set[k]; }); const e={id:newId('q')}; pon(e,set,'Agregada del censo '+qrFmt(x.k)+': era programada y se realizó','nu'); (de.get(q)||de.set(q,[]).get(q)).push(e); }); });
+  if(!cam.length) return T;
+  for(let i=0;i<cam.length;i+=40){ const lote=cam.slice(i,i+40); try{ agServer('quirofano',await gcall('hjmAgendaCambiar','quirofano',lote)); }
+    catch(err){ cam.slice(i).forEach(c=>QR.done.delete(c.id)); A.sello=null; try{ await agLoad('quirofano',true); }catch(_){} throw err; } }
+  return T; }
 function qrScanSoon(){ clearTimeout(QR.scanT); QR.scanT=setTimeout(qrScan,1200); }
 function qrFd(x){ const m=String((x&&x.p&&x.p.fecha)||'').match(/\d\d\.\d\d\.\d\d/)||String((x&&x.t)||'').match(/\d\d\.\d\d\.\d\d/); return m?m[0]:''; }
 function qrDocs(e){ if(QR.cache.has(e.id)) return; QR.cache.set(e.id,{loading:1});
@@ -28759,7 +28800,7 @@ function qrAct(a,e){ const c=QR.cache.get(e.id)||{};
   if(a==='vrep'||a==='vpost'){ const id=a==='vrep'?c.rep:c.post; if(!id||!c.fid) return true; if(typeof window.ppIsolatedOpen==='function') window.ppIsolatedOpen(c.fid,'archive',{viewRecord:{tp:a==='vrep'?'repCx':'notas',id}}); return true; }
   return false; }
 function renderAll(){ const __k=agPendKeep(); qrScanSoon(); try{ if(V.view&&document.body.classList.contains('pp-browse')) renderView(); }catch(e){ try{ console.error(e); }catch(_){} } agPendRestore(__k); try{ requestAnimationFrame(()=>document.querySelectorAll('.ag-pt').forEach(agPendFit)); }catch(_){} try{ navSync(); }catch(_){} try{ solButtons(); }catch(_){} }
-window.HJM_QX={noteSaved,rsSaved,noteGone,askFromSol,openAdd,openEntry,solEntry,navGo,agenda:AG,reload:()=>{ agLoad('quirofano',true); agLoad('comite',true); }};
+window.HJM_QX={noteSaved,rsSaved,noteGone,askFromSol,openAdd,openEntry,solEntry,navGo,agenda:AG,censoDia:qrDia,reload:()=>{ agLoad('quirofano',true); agLoad('comite',true); }};
 navBuild();
 let fr=0; const mo=new MutationObserver(recs=>{ if(fr) return;
   /* 13.17 · cambios solo dentro del Panel de Control: no tocan camas, censo ni la barra de secciones */
