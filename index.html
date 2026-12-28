@@ -399,7 +399,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.40">
+<meta name="application-version" content="16.41">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3205,7 +3205,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.40 · Fecha de publicación: 28.12.26</div>
+  <div class="app-footer-version">Versión 16.41 · Fecha de publicación: 28.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -15890,6 +15890,7 @@ function saveClinicalRecord(tp,printAfter=false,force=false,mode="save"){
  if(!accessRequire((mode==="edit"&&clinicalEditing[tp])?"editar_documentos":"crear_notas")||(printAfter&&!accessRequire("imprimir_documentos")))return;
 
   const d=data();if(warnMissing(d))return;
+  if(window.HJM_EXT&&window.HJM_EXT.notaAntes&&window.HJM_EXT.notaAntes(tp)===false)return;
   const payloads=[clinicalPayload(tp,1)];if(tp==="indicaciones"&&indicationsDouble)payloads.push(clinicalPayload(tp,2));
   {const miss=[...new Set(payloads.flatMap(p=>clinicalMissing(tp,p)))];if(miss.length){const L={fecha:"la fecha",hora:"la hora (HH:MM)",contenido:"el texto de la nota",dieta:"Dieta",soluciones:"Soluciones",medicamentos:"Medicamentos",cuidados:"Cuidados"};notify("Falta llenar: "+joinEs(miss.map(k=>L[k]||String(k)))+".","warn");return;}}   /* 13.25 · el aviso dice qué falta */
   if(payloads.length===2&&payloads[0].fecha===payloads[1].fecha&&payloads[0].hora===payloads[1].hora){notify("Las dos indicaciones tienen la misma fecha y hora. Cambia la fecha o la hora de una para guardarlas como registros separados.","warn");return;}
@@ -27779,6 +27780,12 @@ window.HJM_EXT=Object.assign(window.HJM_EXT||{},{
         f.addEventListener('click',e=>{ const x=e.target.closest&&e.target.closest('[data-cmx]'); if(x){ e.preventDefault(); CMP[x.dataset.cmx].splice(+x.dataset.i,1); comitePreview(); return; } const ad=e.target.closest&&e.target.closest('[data-cmadd]'); if(ad){ e.preventDefault(); cmpAbsorb(ad.dataset.cmadd,true); comitePreview(); } }); }
       } comiteSync(); } }catch(e){ try{ console.error(e); }catch(_){} }
 },
+  /* 16.41 · Lo escrito en Participantes o en Externo sin tocar «Agregar» también entra al guardar o imprimir; si el nombre no está registrado, avisa y no guarda sin él */
+  notaAntes(tp){ if(tp!=='notas') return true; const t=$i('cl-tipo'), box=$i('clComite'); if(!t||!box||box.hidden||!(isComite(t.value)||isResumen(t.value))) return true;
+    const a=$i('cl-cm-part'), b=$i('cl-cm-otros'), s=$i('cl-cm-otrosS'); comitePreview();
+    if((b&&b.value.trim())||(s&&s.value.trim())) cmpAbsorb('otros',true);
+    if(a&&a.value.trim()) cmpAbsorb('part',true);
+    comitePreview(); if(a&&a.value.trim()){ try{ a.focus(); }catch(_){} return false; } return true; },
   notaPayload(tp,slot,p){
     try{ if(tp==='notas'&&p&&isComite(p.tipo)&&$i('clComite')){
       const rv=id=>{ try{ return clinicalRichValue(id); }catch(_){ const e=$i(id); return e?e.innerHTML.trim():''; } };
@@ -28794,7 +28801,7 @@ function revAdd(key){ const R=RV[key]; if(!R) return; const d=dlg('dlgRevAdd'), 
     const A=agenda().filter(ok); let L=[]; try{ L=((CEN.cur&&CEN.cur.pac)||[]).filter(x=>!x.exc&&ok(x)).map(x=>({exp:x.exp,nombre:x.nombre,cama:x.cama,dx:x.dx})); }catch(_){}
     let O=[]; if(s) O=patientSearch(busca).filter(f=>!L.some(x=>nz(x.exp)===nz(fileExp(f)))).slice(0,12).map(f=>{ const p=f.meta||{}; return {exp:fileExp(f),nombre:p.nombre,cama:'',dx:p.dx}; });
     const r=$q('#raR'); r._A=A; r._L=L.concat(O);
-    r.innerHTML=(R.ag?`<div class="ra-h"><span>Programación de Quirófano</span><input id="raD" class="nu" inputmode="numeric" maxlength="8" value="${H(day)}" aria-label="Día de la programación"></div>`+(A.map((e,i)=>btn({exp:e.exp,nombre:e.nombre,cama:cam(e.exp),sub:[up(e.cx||''),TURNO[e.turno]||'',e.aut?'':'no autorizada'].filter(Boolean).join(' · ')},i,'a')).join('')||`<p class="ra-0">${s?'Sin coincidencias ese día.':'Sin cirugías ese día.'}</p>`):'')
+    r.innerHTML=(R.ag?`<div class="ra-h"><span>Programación de Quirófano</span><input id="raD" class="nu" data-date inputmode="numeric" maxlength="8" value="${H(day)}" aria-label="Día de la programación"></div>`+(A.map((e,i)=>btn({exp:e.exp,nombre:e.nombre,cama:cam(e.exp),sub:[up(e.cx||''),TURNO[e.turno]||'',e.aut?'':'no autorizada'].filter(Boolean).join(' · ')},i,'a')).join('')||`<p class="ra-0">${s?'Sin coincidencias ese día.':'Sin cirugías ese día.'}</p>`):'')
       +(L.length||!O.length?`<div class="ra-h"><span>En el censo</span></div>`:'')+(L.map((x,i)=>btn(x,i,'l')).join('')||(O.length?'':'<p class="ra-0">Sin coincidencias.</p>'))
       +(O.length?`<div class="ra-h"><span>Archivo clínico</span></div>`+O.map((x,i)=>btn(x,L.length+i,'l')).join(''):'');
     const di=$q('#raD'); if(di) di.oninput=()=>{ fmtDigits(di); const n=normDMY(di.value); if(n&&n!==day){ day=n; lista(); const z=$q('#raD'); z.focus(); z.setSelectionRange(8,8); } }; };
@@ -32478,15 +32485,17 @@ body.hjm-child .app-footer{display:none!important}
    Aplica a cualquier campo con data-date o con fantasma DD.MM.AA, en toda la app (también los que se crean después). */
 (function(){
   const esFecha=el=>el&&el.tagName==="INPUT"&&!/^(date|search|hidden|checkbox|radio)$/i.test(el.type||"")&&(el.hasAttribute("data-date")||/^DD\.MM\.AA$/i.test(el.getAttribute("placeholder")||""));
-  const prep=el=>{ if(!esFecha(el)) return; if(!el.getAttribute("placeholder")) el.setAttribute("placeholder","DD.MM.AA"); if(!el.getAttribute("inputmode")) el.setAttribute("inputmode","numeric"); if(!el.maxLength||el.maxLength<0||el.maxLength>8) el.maxLength=8; };
+  const prep=el=>{ if(!esFecha(el)) return; if(!el.getAttribute("placeholder")) el.setAttribute("placeholder","DD.MM.AA"); if(!el.getAttribute("inputmode")) el.setAttribute("inputmode","numeric"); if(el.maxLength!==10) el.maxLength=10; };   /* 16.41 · 10 para poder teclear el año con 4 cifras; el campo siempre queda en DD.MM.AA */
   document.addEventListener("input",e=>{
     const el=e.target; if(!esFecha(el)) return;
     if(/[.\/\- ]/.test(e.data||"")) el.value=el.value.replace(/(^|\D)(\d)(?=\D)/g,"$10$2");   /* 16.40 · «5/3/26» = 05.03.26 */
-    let d=String(el.value||"").replace(/\D/g,""); if(d.length===8&&/^(19|20)/.test(d.slice(4))) d=d.slice(0,4)+d.slice(6);
+    let d=String(el.value||"").replace(/\D/g,""); const p=el.selectionStart;
+    if(d.length>6&&/^insert(Composition)?Text$/.test(e.inputType||"")&&p!=null&&p<el.value.length){ el.value=el.value.slice(0,p-1)+el.value.slice(p); try{ el.setSelectionRange(p-1,p-1); }catch(_){} return; }   /* 16.41 · fecha completa: una cifra de más en medio no recorre las demás */
+    if((d.length===7||d.length===8)&&/^(19|20)/.test(d.slice(4))) d=d.slice(0,4)+d.slice(6);   /* 16.41 · «05/01/2027» = 05.01.27 */
     d=d.slice(0,6); const v=d.replace(/^(\d{2})(\d)/,"$1.$2").replace(/^(\d{2}\.\d{2})(\d)/,"$1.$2");
     if(v!==el.value){ el.value=v; try{ el.setSelectionRange(v.length,v.length); }catch(_){} }
   },true);
-  document.addEventListener("paste",e=>{ const el=e.target; if(!esFecha(el)) return; const t=((e.clipboardData||window.clipboardData).getData("text")||"").trim(), v=window.hjmDMY(t); if(v===t||!v) return; e.preventDefault(); el.value=v; el.dispatchEvent(new Event("input",{bubbles:true})); },true);   /* 16.40 */
+  document.addEventListener("paste",e=>{ const el=e.target; if(!esFecha(el)) return; const t=((e.clipboardData||window.clipboardData).getData("text")||"").trim(), v=typeof sheetDate==="function"&&sheetDate(t)||window.hjmDMY(t); if(v===t||!v) return; e.preventDefault(); el.value=v; el.dispatchEvent(new Event("input",{bubbles:true})); },true);   /* 16.40 */
   document.addEventListener("focusin",e=>prep(e.target),true);
   const todo=r=>{ try{ (r.querySelectorAll?r.querySelectorAll("input[data-date],input[placeholder]"):[]).forEach(prep); }catch(_){} };
   const go=()=>{ todo(document); try{ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType===1){ prep(n); todo(n); } }))).observe(document.body,{childList:true,subtree:true}); }catch(_){} };
