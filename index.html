@@ -399,7 +399,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.39">
+<meta name="application-version" content="16.40">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -867,6 +867,7 @@ aside{box-shadow:0 1px 2px rgba(25,26,29,.05)}
 .pickmenu button:hover{background:var(--accent-soft)}
 .pickmenu button[aria-selected="true"]{background:#3E3E3F;color:#fff}:where(html[data-theme="dark"]) .pickmenu button[aria-selected="true"]:not(:where(#holder,#holder *,.cp-page,.cp-page *,.alta-supp-page,.alta-supp-page *,.edu-page,.edu-page *,.prequx-note-sheet,.prequx-note-sheet *,#clinicalPrint,#clinicalPrint *)){background:#4D4D4D}
 @media print{.pickmenu{display:none}}
+.staff-pick button{min-height:40px;flex:none}.staff-pick button small{font-weight:500;color:var(--muted,#6B7280)}.staff-pick button[aria-selected="true"] small{color:inherit}
 
 
 .rel .rgrp{width:calc(50% - 6px);max-width:none;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,var(--c) 6%,var(--surface));border:1px solid color-mix(in srgb,var(--c) 22%,var(--line))}
@@ -3204,7 +3205,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.39 · Fecha de publicación: 28.12.26</div>
+  <div class="app-footer-version">Versión 16.40 · Fecha de publicación: 28.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -10395,35 +10396,46 @@ function setConsentDateCapture(value){
  refreshMirror('consInf');
  return digits.replace(/^(\d{2})(\d)/,'$1.$2').replace(/^(\d{2}\.\d{2})(\d)/,'$1.$2');
 }
+/* 16.40 · Llenado de formatos: lo escrito en una celda se lee, se guarda y se reabre con sus renglones; una sola rutina reajusta todas las capas visibles e impresas de la celda. */
+function cellText(sp){let out='';const walk=n=>n.childNodes.forEach(c=>{if(c.nodeType===3)out+=c.nodeValue;else if(c.nodeName==='BR')out+='\n';else{if(/^(DIV|P)$/.test(c.nodeName)&&out&&!out.endsWith('\n'))out+='\n';walk(c);}});walk(sp);return out.replace(/\n$/,'');}
+function putCellText(sp,v){v=String(v??'');if(v.includes('\n'))sp.innerText=v;else sp.textContent=v;}
+function refitCell(c){shrinkOne(c);if(c.classList.contains('fit'))fitOne(c);if(c.classList.contains('vj'))vjOne(c);if(c.classList.contains('fitdown')||c.classList.contains('bsfit'))fitDownOne(c);if(c.classList.contains('spl')&&!c.classList.contains('editing'))renderSplit(c);}
+/* un campo de un solo renglón no admite saltos: se cambian por espacio para que las palabras no se peguen */
+function fieldText(inp,v){v=String(v??'');return inp&&inp.tagName==='INPUT'?v.replace(/[ \t]*\r?\n[ \t]*/g,' '):v;}
+/* diagnóstico y adscrito repetidos en la misma hoja: si el formato tiene un solo cuadro para ese dato, todas sus celdas llevan lo mismo */
+function sameCellsSync(cell){const f=cell.dataset.sync;if(!(CAPTURE_FIELDS[current]||[]).includes(f))return;const v=cellText(cell.firstElementChild),ov=cell.hasAttribute('data-ov');BUILT[current].querySelectorAll('[data-sync="'+f+'"]').forEach(c=>{if(c===cell||c.dataset.part||c.dataset.sideDatePart||c.closest('.hf-mirror'))return;putCellText(c.firstElementChild,v);c.toggleAttribute('data-ov',ov);refitCell(c);});}
 function captureValue(key,field){
  if(key==='consInf'&&field==='fPlan')return consentDateValue();
  if(key==='repCx'&&field==='fPlan')return reportDateValue();
  if(key==='repCx'&&field==='diagnostico')return BUILT.repCx?.querySelector('[data-c="I27"] > span')?.innerText||'';
  if(key==='repCx'&&field==='cirugia')return BUILT.repCx?.querySelector('[data-c="H28"] > span')?.innerText||'';
- if(field.startsWith('@')){const sp=BUILT[key]?.querySelector('[data-side-local="'+field.slice(1)+'"] > span');return sp?(key==='repCx'?sp.innerText:sp.textContent)||'':'';}
- if(key==='consInf'&&field==='medico'){const ov=BUILT[key]&&[...BUILT[key].querySelectorAll('[data-sync="medico"][data-ov]')].find(c=>!c.closest('.emb,.hf-mirror'));return ov?ov.firstElementChild.textContent:($('medico').value||'');}
+ if(field.startsWith('@')){const sp=BUILT[key]?.querySelector('[data-side-local="'+field.slice(1)+'"] > span');return sp?cellText(sp):'';}
+ if(key==='consInf'&&field==='medico'){const ov=BUILT[key]&&[...BUILT[key].querySelectorAll('[data-sync="medico"][data-ov]')].find(c=>!c.closest('.emb,.hf-mirror'));return ov?cellText(ov.firstElementChild):($('medico').value||'');}
  const root=BUILT[key],cells=root?[...root.querySelectorAll('[data-sync="'+field+'"]')].filter(c=>!c.dataset.part&&!c.dataset.sideDatePart&&!c.closest('.hf-mirror')):[],own=cells.filter(c=>!c.closest('.emb')),override=(own.length||field!=='diagnostico'?own:cells).find(c=>c.hasAttribute('data-ov'));
- if(override)return override.firstElementChild.textContent;
+ if(override)return cellText(override.firstElementChild);
  return $(field)?.value||'';
 }
+/* 16.40 · La Receta sola no lleva diagnóstico: su cuadro aparece cuando la otra mitad es un Pase, que sí lo lleva (antes se escribía ahí y no llegaba a ninguna parte) */
+function noCellFor(key,field){return key==='receta'&&field==='diagnostico'&&![...(BUILT.receta?.querySelectorAll('[data-sync="diagnostico"]')||[])].some(c=>{const e=c.closest('.emb');return !e||e.style.display!=='none';});}
 function captureFieldHTML(key,field){
  const source=$(field),limit=+(source?.dataset.max||0),value=captureValue(key,field),id='capture-'+key+'-'+field.replace('@','');
  const date=field==='fecha'||field==='fPlan',multi=['diagnostico','cirugia','resumen','indicacion','@study','@bloodRisk','@icMotivo'].includes(field);
  const attrs='id="'+id+'" data-side-field="'+field+'"'+(date?' data-date inputmode="numeric" placeholder="DD.MM.AA"':'')+(field==='medico'?' list="hjm-adscritos" autocomplete="off"':'')+(['peso','hb','hto','plt','tp','inr','tpt'].includes(field)?' inputmode="decimal"':'');
- return '<label for="'+id+'"><span class="capture-label">'+(key==='consEspecial'?({fecha:'Fecha',diagnostico:'Diagnóstico',cirugia:'Procedimiento'}[field]||CAPTURE_LABELS[field]):CAPTURE_LABELS[field])+(limit?'<span class="cnt'+(value.length>limit?' over':'')+'" data-side-count>'+ (value.length?value.length+'/'+limit:'máx. '+limit)+'</span>':'')+'</span>'+(multi?'<textarea '+attrs+' rows="'+(field==='resumen'?8:field==='indicacion'||field==='diagnostico'?3:2)+'"'+(field==='resumen'?' class="capture-summary"':'')+'>'+esc(value)+'</textarea>':'<input '+attrs+' value="'+esc(value)+'">')+'</label>';
+ return '<label for="'+id+'"'+(noCellFor(key,field)?' style="display:none!important"':'')+'><span class="capture-label">'+(key==='consEspecial'?({fecha:'Fecha',diagnostico:'Diagnóstico',cirugia:'Procedimiento'}[field]||CAPTURE_LABELS[field]):CAPTURE_LABELS[field])+(limit?'<span class="cnt'+(value.length>limit?' over':'')+'" data-side-count>'+ (value.length?value.length+'/'+limit:'máx. '+limit)+'</span>':'')+'</span>'+(multi?'<textarea '+attrs+' rows="'+(field==='resumen'?8:field==='indicacion'||field==='diagnostico'?3:2)+'"'+(field==='resumen'?' class="capture-summary"':'')+'>'+esc(value)+'</textarea>':'<input '+attrs+' value="'+esc(value)+'">')+'</label>';
 }
 function capturePanelHTML(key){return CAPTURE_FIELDS[key]?'<div class="capture-panel" data-capture-format="'+key+'">'+CAPTURE_FIELDS[key].map(f=>key==='repCx'?reportCaptureFieldHTML(f):captureFieldHTML(key,f)).join('')+'</div>':'';}
 function captureCount(el){const c=el.closest('label')?.querySelector('[data-side-count]'),max=+($(el.dataset.sideField)?.dataset.max||0),n=el.value.length;if(c){c.textContent=n?n+'/'+max:'máx. '+max;c.classList.toggle('over',n>max);}}
 function syncCaptureControls(){
  document.querySelectorAll('[data-capture-format]').forEach(panel=>panel.querySelectorAll('[data-side-field]').forEach(el=>{
   const field=el.dataset.sideField,value=captureValue(panel.dataset.captureFormat,field);if(el.value!==value)el.value=value;
+  if(noCellFor(panel.dataset.captureFormat,field)!==(el.closest('label').style.display==='none'))el.closest('label').style.setProperty('display',noCellFor(panel.dataset.captureFormat,field)?'none':'','important');
   const counter=el.closest('label').querySelector('[data-side-count]'),max=+($(field)?.dataset.max||0);if(counter){counter.textContent=value.length?value.length+'/'+max:'máx. '+max;counter.classList.toggle('over',value.length>max);}
  }));
  const order=$('orderDiagnosis');if(order){const counter=order.closest('label').querySelector('.cnt');if(counter){const n=order.value.length,max=+$('diagnostico').dataset.max;counter.textContent=n?n+'/'+max:'máx. '+max;counter.classList.toggle('over',n>max);}}
 }
 function clearLinkedOverrides(field){
  const aliases=field==='fecha'?['fecha','mes','anio']:field==='fPlan'?['fPlan','fechaCx','mesCx','anioCx']:[field];
- Object.values(BUILT).forEach(root=>root.querySelectorAll('[data-sync]').forEach(cell=>{if(aliases.includes(cell.dataset.sync)&&!((cell.dataset.independentAdscrito||cell.dataset.sync==='medico'||cell.dataset.sync==='clinica')&&cell.hasAttribute('data-ov')))cell.removeAttribute('data-ov');}));
+ Object.values(BUILT).forEach(root=>root.querySelectorAll('[data-sync]').forEach(cell=>{if(aliases.includes(cell.dataset.sync)&&!((cell.dataset.independentAdscrito||cell.dataset.sync==='medico'||cell.dataset.sync==='clinica'||cell.dataset.sync==='residente')&&cell.hasAttribute('data-ov')))cell.removeAttribute('data-ov');}));
 }
 function bindCaptureCells(key,root){
  if(key==='repCx'){
@@ -10440,13 +10452,14 @@ function bindCaptureCells(key,root){
  if(key==='rx')root.querySelector('[data-x="B20"]')?.setAttribute('data-side-local','study');
  if(key==='bancoSangre')root.querySelectorAll('.c.ed').forEach(cell=>{if(Math.abs(parseFloat(cell.style.left)-84)<.1&&[161.95,552.35].some(y=>Math.abs(parseFloat(cell.style.top)-y)<.1))cell.dataset.sideLocal='bloodRisk';});
  if(key==='transfusion')root.querySelectorAll('[data-sync="hb"],[data-sync="hto"],[data-sync="plt"],[data-sync="tp"],[data-sync="inr"],[data-sync="tpt"]').forEach(cell=>cell.dataset.syncNumeric='1');
+ if(key==='defuncion')Object.entries({CK6:'dd',CS6:'mm',CZ6:'yyyy',CK30:'dd',CS30:'mm',CZ30:'yyyy'}).forEach(([ref,part])=>{const cell=root.querySelector('[data-x="'+ref+'"]');if(cell)cell.dataset.sideDatePart=part;});
  if(key==='defuncion')root.querySelectorAll('.c.ed').forEach(cell=>{if(Math.abs(parseFloat(cell.style.left)-52.5)<.1&&[152.2,526.3].some(y=>Math.abs(parseFloat(cell.style.top)-y)<.1))cell.firstElementChild.textContent='1ro Norte';});
 }
 function handleCaptureSheetInput(sp,cell){
- if(cell.dataset.reportLinked&&!cell.dataset.sideDatePart){const source=$(cell.dataset.reportLinked);source.value=sp.innerText.toUpperCase();clearLinkedOverrides(source.id);source.dispatchEvent(new Event('input',{bubbles:true}));return true;}
+ if(cell.dataset.reportLinked&&!cell.dataset.sideDatePart){const source=$(cell.dataset.reportLinked);source.value=fieldText(source,cellText(sp).toUpperCase());clearLinkedOverrides(source.id);source.dispatchEvent(new Event('input',{bubbles:true}));return true;}
 
  if(cell.dataset.sideLocal){
-  const value=sp.innerText.toUpperCase();BUILT[current].querySelectorAll('[data-side-local="'+cell.dataset.sideLocal+'"] > span').forEach(other=>{if(other!==sp)other.textContent=value;other.parentElement.setAttribute('data-ov','');shrinkOne(other.parentElement);});
+  const value=cellText(sp).toUpperCase();BUILT[current].querySelectorAll('[data-side-local="'+cell.dataset.sideLocal+'"] > span').forEach(other=>{if(other!==sp)putCellText(other,value);other.parentElement.setAttribute('data-ov','');refitCell(other.parentElement);});
   if(current==='interconsulta')shrinkOne(cell);
   syncCaptureControls();if(current==='repCx')renderFormat(current);else refreshMirror(current);return true;
  }
@@ -10472,19 +10485,21 @@ document.addEventListener('input',e=>{
  if(key==='consInf'&&field==='fPlan'){el.value=setConsentDateCapture(el.value);return;}
  if(field.startsWith('@')){
   const value=el.value.toUpperCase(),pos=el.selectionStart;el.value=value;el.setSelectionRange(pos,pos);
-  BUILT[key]?.querySelectorAll('[data-side-local="'+field.slice(1)+'"] > span').forEach(sp=>{sp.textContent=value;sp.parentElement.setAttribute('data-ov','');shrinkOne(sp.parentElement);});if(key==='repCx')renderFormat(key);else refreshMirror(key);return;
+  BUILT[key]?.querySelectorAll('[data-side-local="'+field.slice(1)+'"] > span').forEach(sp=>{putCellText(sp,value);sp.parentElement.setAttribute('data-ov','');refitCell(sp.parentElement);});if(key==='repCx')renderFormat(key);else refreshMirror(key);return;
  }
  if(field==='diagnostico'){
-  const main=String($('diagnostico').value||'').trim(),v=el.value.toUpperCase(),same=!v.trim()||v.trim()===main.toUpperCase();
-  BUILT[key]?.querySelectorAll('[data-sync="diagnostico"]').forEach(c=>{if(c.dataset.part||c.dataset.sideDatePart)return;const sp=c.firstElementChild;if(!sp)return;if(same){c.removeAttribute('data-ov');sp.textContent=main;}else{sp.textContent=v;c.setAttribute('data-ov','');}shrinkOne(c);if(c.classList.contains('fit'))fitOne(c);});
-  captureCount(el);if(key==='repCx'){try{renderFormat(key);}catch(_){}}else refreshMirror(key);if(same&&!v.trim())syncCaptureControls();try{dxSideBtn(el,!same);}catch(_){}return;
+  const main=String($('diagnostico').value||'').trim(),v=el.value.toUpperCase(),same=v.trim()===main.toUpperCase();   /* 16.40 · borrado = se queda vacío en este formato; no regresa el del Censo */
+  BUILT[key]?.querySelectorAll('[data-sync="diagnostico"]').forEach(c=>{if(c.dataset.part||c.dataset.sideDatePart)return;const sp=c.firstElementChild;if(!sp)return;if(same){c.removeAttribute('data-ov');sp.textContent=main;}else{putCellText(sp,v);c.setAttribute('data-ov','');}refitCell(c);});
+  captureCount(el);if(key==='repCx'){try{renderFormat(key);}catch(_){}}else refreshMirror(key);try{dxSideBtn(el,!same);}catch(_){}return;
  }
  if(field==='medico'||field==='clinica'){   /* 13.78 · solo en este formato */
-  const main=String($(field).value||'').trim(),v=el.value.toUpperCase(),same=!v.trim()||v.trim()===main.toUpperCase();
-  BUILT[key]?.querySelectorAll('[data-sync="'+field+'"]').forEach(c=>{if(c.dataset.part||c.dataset.sideDatePart)return;const sp=c.firstElementChild;if(!sp)return;if(same){c.removeAttribute('data-ov');sp.textContent=main;}else{sp.textContent=v;c.setAttribute('data-ov','');}shrinkOne(c);if(c.classList.contains('fit'))fitOne(c);});
+  const main=String($(field).value||'').trim(),v=el.value.toUpperCase(),same=v.trim()===main.toUpperCase();   /* 16.40 · borrado = se queda vacío en este formato; no regresa el del Censo */
+  BUILT[key]?.querySelectorAll('[data-sync="'+field+'"]').forEach(c=>{if(c.dataset.part||c.dataset.sideDatePart)return;const sp=c.firstElementChild;if(!sp)return;if(same){c.removeAttribute('data-ov');sp.textContent=main;}else{putCellText(sp,v);c.setAttribute('data-ov','');}refitCell(c);});
   refreshMirror(key);return;
  }
- const source=$(field);source.value=el.value;clearLinkedOverrides(field);source.dispatchEvent(new Event('input',{bubbles:true}));if(el.value!==source.value)el.value=source.value;
+ const source=$(field),pos=el.selectionStart,vacio=!el.value.trim()&&el.hasAttribute('data-date');source.value=fieldText(source,el.value);clearLinkedOverrides(field);source.dispatchEvent(new Event('input',{bubbles:true}));
+ if(vacio){dateParts(key,field).forEach(c=>{c.firstElementChild.textContent='';c.setAttribute('data-ov','');});if(key==='repCx')syncCaptureControls();refreshMirror(key);}   /* 16.40 · fecha borrada: la hoja no la cambia por la de hoy */
+ if(el.value!==source.value){const same=el.value.length===source.value.length;el.value=source.value;if(same&&pos!=null)try{el.setSelectionRange(pos,pos);}catch(_){}}
 });
 /* 13.78 · el Adscrito del panel de un formato ya no toca el del paciente: no se dispara el cambio del principal */
 
@@ -10744,8 +10759,8 @@ function openPick(sp,query=null){
   m.style.visibility="";
   const sel=m.querySelector('[aria-selected="true"]'); if(sel) sel.scrollIntoView({block:"nearest"});
 }
-document.addEventListener("click",e=>{ if(!e.target.closest(".pickmenu")&&!e.target.closest(".c.pick")) closePick(); });
-addEventListener("scroll",()=>{ if(Date.now()-_pickT>400) closePick(); },{passive:true});
+document.addEventListener("click",e=>{ if(!e.target.closest(".pickmenu")&&!e.target.closest(".c.pick")&&!($("staffPick")&&$("staffPick")._pickSpan===document.activeElement)) closePick(); });
+addEventListener("scroll",()=>{ if(Date.now()-_pickT>400&&!$("staffPick")) closePick(); },{passive:true});
 /* Pares Sí/No que se comportan como casillas excluyentes; el "No" viene marcado por defecto */
 const PAIRS={ solCx:[["AE56","AN52",1]], ordenHosp:[["AD24","AH24"],["AD25","AH25"],["AD26","AH26"],["AD27","AH27"],["OH_AN_SI","OH_AN_NO",1],["OH_PRE_SI","OH_PRE_NO",1]], bj:[["P19","T19",1]], defuncion:[["AC18","AJ18"],["AC42","AJ42"]], antibiotico:[["ANT9C","ANT9N",1]] };
 function pairOf(key,cell){ for(const [a,b,off] of (PAIRS[key]||[])){ if(cell===a) return {other:b,off:!!off}; if(cell===b) return {other:a,off:!!off}; } return null; }
@@ -11301,7 +11316,7 @@ function buildFormat(key){
   });
   (PAIRS[key]||[]).forEach(([a,n,off])=>{ if(off) return; const sp=wrap.querySelector(`.cb[data-cell="${n}"] > span`); if(sp){ sp.classList.add("on"); sp.dataset.defon="1"; } });
   const saved=SAVED_FMT[key]; if(saved&&saved.__half){ HALF[key]=saved.__half; HALF_AUTO[key]=!!saved.__auto; }
-  if(saved){ wrap.querySelectorAll(".c > span[data-i]").forEach(sp=>{const v=saved[sp.dataset.i]; if(v!==undefined){ if(sp.parentElement.dataset.x){ if(typeof v==="string"){ sp.textContent=v; sp.parentElement.setAttribute("data-ov",""); } } else if(typeof v==="object"){ sp.innerHTML=v.h; sp.classList.toggle("on",!!v.on); } else sp.textContent=v; }}); }
+  if(saved){ wrap.querySelectorAll(".c > span[data-i]").forEach(sp=>{const v=saved[sp.dataset.i]; if(v!==undefined){ if(sp.parentElement.dataset.x){ if(typeof v==="string"){ putCellText(sp,v); sp.parentElement.setAttribute("data-ov",""); } } else if(typeof v==="object"){ sp.innerHTML=v.h; sp.classList.toggle("on",!!v.on); } else sp.textContent=v; }}); }
   if(key==='consInf'&&saved)wrap.querySelectorAll('[data-independent-adscrito] > span').forEach(sp=>{const v=saved[sp.dataset.i];if(v&&typeof v==='object'&&typeof v.h==='string'){sp.innerHTML=v.h;sp.parentElement.setAttribute('data-ov','');}});
   if(key==='repCx'&&saved)wrap.querySelectorAll('[data-report-linked] > span[data-i]').forEach(sp=>{if(Object.prototype.hasOwnProperty.call(saved,sp.dataset.i))sp.parentElement.setAttribute('data-ov','');});
   (PICKS[key]||[]).forEach(pk=>{ const sp=pk.sync?wrap.querySelector(`.c[data-sync="${pk.sync}"] > span`):[...wrap.querySelectorAll(".c > span")].find(s=>(s.dataset.o||"").trim()===pk.match); if(!sp) return; const cell=sp.parentElement,hadSaved=!!(saved&&Object.prototype.hasOwnProperty.call(saved,sp.dataset.i)); cell.classList.add("pick"); sp.dataset.opts=JSON.stringify(pk.opts); if(pk.autoClinic){cell.dataset.autoClinic="1";if(!hadSaved)sp.textContent=clinicForAdscrito($("medico").value);} if(pk.editable){sp.setAttribute("contenteditable","true");cell.classList.add("pick-editable");const trigger=document.createElement("button");trigger.type="button";trigger.className="pick-trigger";trigger.setAttribute("aria-label",pk.aria||"Mostrar opciones disponibles");trigger.textContent="▼";cell.appendChild(trigger);}else sp.removeAttribute("contenteditable"); });
@@ -11346,7 +11361,7 @@ function buildEmbed(key,other){
   const saved=SAVED_FMT[key]||{};
   pos.querySelectorAll(".c > span").forEach((sp,i)=>{ if(!sp.classList.contains("tg")&&sp.parentElement.classList.contains("ed")) sp.setAttribute("contenteditable","true"); sp.dataset.i="e"+i; if(!sp.parentElement.dataset.x) sp.dataset.o=sp.innerHTML;
     const v=saved["e"+i]; if(v===undefined) return;
-    if(sp.parentElement.dataset.x){ if(typeof v==="string"){ sp.textContent=v; sp.parentElement.setAttribute("data-ov",""); } }
+    if(sp.parentElement.dataset.x){ if(typeof v==="string"){ putCellText(sp,v); sp.parentElement.setAttribute("data-ov",""); } }
     else if(typeof v==="object"){ sp.innerHTML=v.h; if(v.on) sp.classList.add("on"); } });
   return pos;
 }
@@ -11473,7 +11488,7 @@ function hydrateAltaCells(root,prefix){
     if(!sp.classList.contains("tg")&&cell.classList.contains("ed")) sp.setAttribute("contenteditable","true");
     sp.dataset.i=id;if(!cell.dataset.x)sp.dataset.o=sp.innerHTML;
     const v=saved[id];if(v===undefined)return;
-    if(cell.dataset.x&&typeof v==="string"){sp.textContent=v;cell.setAttribute("data-ov","");}
+    if(cell.dataset.x&&typeof v==="string"){putCellText(sp,v);cell.setAttribute("data-ov","");}
     else if(v&&typeof v==="object"){sp.innerHTML=v.h||"";sp.classList.toggle("on",!!v.on);cell.toggleAttribute("data-ov",!!v.ov);}
   });
 }
@@ -11722,18 +11737,93 @@ function dxPromoteShow(cell){
   const h=b.offsetHeight||28,w=b.offsetWidth||220;let top=r.bottom+4;if(top+h>innerHeight-4)top=r.top-h-4;
   b.style.top=Math.max(4,top)+'px';b.style.left=Math.max(4,Math.min(innerWidth-w-4,r.left))+'px';
 }
+/* 16.40 · Fechas escritas directamente en la hoja: al salir de la celda quedan DD.MM.AA (5/3/26, 05-03-2026, 050326, 5 de marzo de 2026…). Lo que no es una fecha real se deja como se escribió, solo en ese formato. */
+function sheetDate(t){
+  const s=String(t||"").trim().replace(/\s+del?\s+/gi," ");if(!s)return "";
+  if(/^\d{4}-\d{1,2}-\d{1,2}$/.test(s)){const i=window.hjmDMY(s);return i===s?"":i;}
+  if(!/^\d{1,2}\s*[.\/\- ]\s*(\d{1,2}|[a-zñáéíóú]{3,10})\.?\s*[.\/\- ]\s*(\d{2}|\d{4})$/i.test(s)&&!/^\d{6}(\d{2})?$/.test(s))return "";
+  const r=parseFullDate(s);if(!r)return "";const [d,m,y]=r.split(".").map(Number),yr=(/(\d{4})$/.exec(s)||[])[1],full=yr&&!/^\d{6}$/.test(s)?+yr:2000+y,x=new Date(Date.UTC(full,m-1,d));
+  return x.getUTCMonth()===m-1&&x.getUTCDate()===d?r:"";
+}
+const dateFieldOf=c=>c.dataset.sideDateField||c.dataset.sync;
+function sheetDateKind(cell){
+  const inp=$(dateFieldOf(cell)),part=cell.dataset.sideDatePart||cell.dataset.part;if(!inp||!inp.hasAttribute("data-date")||(current==="consInf"&&inp.id==="fPlan"))return "";
+  return !part||part==="full"||part==="dmy"?"full":part;
+}
+function dateParts(key,field){return BUILT[key]?[...BUILT[key].querySelectorAll(".c[data-sync]")].filter(c=>(c.dataset.sideDatePart||c.dataset.part)&&!/^(full|dmy)$/.test(c.dataset.sideDatePart||c.dataset.part)&&dateFieldOf(c)===field&&!c.closest(".hf-mirror")):[];}
+const partKind=c=>({monthName:"mm",yyyy:"yy"}[c.dataset.sideDatePart||c.dataset.part]||c.dataset.sideDatePart||c.dataset.part);
+function dateGroup(cell){   /* día, mes y año de la misma fecha (la hoja puede repetirla) */
+  const page=cell.closest(".sheet"),groups=[];let g=null;
+  dateParts(current,dateFieldOf(cell)).filter(c=>c.closest(".sheet")===page).forEach(c=>{if(!g||g.some(x=>partKind(x)===partKind(c)))groups.push(g=[]);g.push(c);});
+  return groups.find(x=>x.includes(cell))||[cell];
+}
+/* Fechas que no vienen de un campo: por número de celda (el mismo con que se guarda) */
+const DATE_CELLS={medNuc:["L10"],antibiotico:["L11"],ordenHosp:["L10","AB10","AR10","AC17",86],repCx:["AC26"],prequx:["A9"],cxSegura:["A7","A9"],referencia:["AJ8","AM56"],apertura:["AA10","AA13","AA21",17,21,25,30],medicamentos:[30],solCx:[177],transfusion:[48],defuncion:[24,73],indicaciones:[38],notaEvol:[23],
+  hFrontal:[27,41,50,59,65,71,77,83,89,95,101,107,113,119,125,131,137,143,149,155,161,167,174],altoCosto:[40,47,53,59,77,83,89,95,101,107,113],informe:Array.from({length:40},(_,i)=>17+i*5)};
+function isDateCell(cell){const l=/^qt/.test(current)?["Q1","Q2"]:DATE_CELLS[current],i=cell.firstElementChild.dataset.i;return !!l&&!cell.closest(".emb")&&(l.includes(cell.dataset.x)||l.includes(+i)&&String(+i)===i);}
+function fixDateText(sp){   /* cambia solo la fecha del inicio de cada renglón; conserva hora, notas y renglones */
+  let n=0;const w=document.createTreeWalker(sp,NodeFilter.SHOW_TEXT),nodes=[];while(w.nextNode())nodes.push(w.currentNode);
+  nodes.forEach(t=>{const m=/^(\s*(?:fecha[^:\d]*:\s*)?)(\d{1,2}\s?[.\/\-]\s?(?:\d{1,2}|[a-zñáéíóú]{3,10})\s?[.\/\-]\s?(?:\d{4}|\d{2})|\d{1,2} (?:de )?[a-zñáéíóú]{3,10} (?:del? )?\d{4}|\d{6}(?:\d{2})?(?=\s*$))(?![\d.\/\-])/i.exec(t.nodeValue);if(!m)return;const d=sheetDate(m[2]);if(d&&d!==m[2]){t.nodeValue=m[1]+d+t.nodeValue.slice(m[0].length);n++;}});
+  return n;
+}
+function commitSheetCell(cell){
+  if(!cell||!cell._wrote||!current||!BUILT[current]||!BUILT[current].contains(cell))return;cell._wrote=0;
+  const sp=cell.firstElementChild;
+  if(isStaffCell(cell)){closePick();const t=cellText(sp),i=t.indexOf("/"),first=(i<0?t:t.slice(0,i)).trim(),a=first?adsComplete(first):null;if(a&&a.nombre!==first){sp.textContent=a.nombre+(i<0?"":" "+t.slice(i));sp.dispatchEvent(new Event("input",{bubbles:true}));cell._wrote=0;}return;}
+  const kind=sheetDateKind(cell);
+  if(!kind){if(isDateCell(cell)&&fixDateText(sp)){sp.dispatchEvent(new Event("input",{bubbles:true}));cell._wrote=0;}return;}
+  const field=dateFieldOf(cell),inp=$(field),group=kind==="full"?[cell]:dateGroup(cell);let date="",empty=false;
+  if(kind==="full"){empty=!sp.textContent.trim();date=sheetDate(sp.textContent);}
+  else{
+    const cur=parts(inp.value)||(field==="fPlan"?parts($("fecha").value):null)||{},v={dd:cur.dd,mm:cur.mm,yy:cur.yy};
+    group.forEach(c=>{const t=c.firstElementChild.textContent.trim(),k=partKind(c);let x=t.replace(/\D/g,"");
+      if(k==="mm"&&t&&!x){const i=t.length<3?-1:MESES.findIndex(m=>normalizeStaffName(m).startsWith(normalizeStaffName(t)));x=i<0?"":String(i+1);}
+      if(k==="yy")x=x.length===4||x.length===2?x.slice(-2):"";else x=x&&x.length<3?x.padStart(2,"0"):"";v[k]=x;
+      if(c===cell&&x&&/^\d$/.test(t)&&k!=="yy")c.firstElementChild.textContent=x;});
+    empty=group.every(c=>!c.firstElementChild.textContent.trim());date=v.dd&&v.mm&&v.yy?sheetDate(v.dd+"."+v.mm+"."+v.yy):"";
+  }
+  if(!empty&&!date){refitCell(cell);refreshMirror(current);return;}
+  if(empty&&kind!=="full"&&!(CAPTURE_FIELDS[current]||[]).includes(field))return;
+  inp.value=date;clearLinkedOverrides(field);if(empty)group.forEach(c=>c.setAttribute("data-ov",""));
+  markDirty();refresh();
+}
+addEventListener("beforeprint",()=>{try{commitSheetCell(document.activeElement?.closest?.("#paper .c.ed"));}catch(_){}},true);
+/* 16.40 · Adscrito escrito en la hoja: la misma lista del campo «Adscrito», flotando fuera del formato. Lo que va después de «/» es libre. */
+function isStaffCell(cell){return !!cell&&cell.classList.contains("ed")&&(cell.dataset.sync==="medico"||cell.dataset.sync==="avMedico"||/^qt/.test(current||"")&&cell.dataset.x==="Q16");}
+function placeStaffPick(m){const r=m._pickSpan.parentElement.getBoundingClientRect(),vv=window.visualViewport,T=vv?vv.offsetTop:0,H=vv?vv.height:innerHeight,below=T+H-r.bottom-12,above=r.top-T-12;
+  if(r.bottom<T||r.top>T+H){closePick();return;}
+  m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+"px";m.style.maxHeight="none";const h=Math.min(m.scrollHeight+2,300),up=h>below&&above>below,mh=Math.max(60,Math.min(h,up?above:below));
+  m.style.maxHeight=mh+"px";m.style.top=(up?r.top-mh-4:r.bottom+4)+"px";}
+function openStaffPick(sp){
+  closePick();const t=cellText(sp),sl=t.indexOf("/"),sel=getSelection();
+  if(sl>=0&&sel.rangeCount&&sp.contains(sel.focusNode)){const r=document.createRange();r.setStart(sp,0);r.setEnd(sel.focusNode,sel.focusOffset);if(r.toString().includes("/"))return;}
+  const words=normalizeStaffName(sl<0?t:t.slice(0,sl)).split(" ").filter(Boolean),items=HJM_STAFF.adscritos.filter(x=>words.every(w=>normalizeStaffName(x.nombre).includes(w)));if(!items.length)return;
+  const m=document.createElement("div");m.className="pickmenu staff-pick";m.id="staffPick";m.setAttribute("role","listbox");m.setAttribute("aria-label","Adscritos");m._pickSpan=sp;
+  m.innerHTML=items.map((x,i)=>'<button type="button" role="option" tabindex="-1" id="staff-pick-'+i+'" aria-selected="false" data-name="'+esc(x.nombre)+'">'+esc(x.nombre)+(x.clinica?' <small>· '+esc(x.clinica)+'</small>':'')+'</button>').join("");
+  m.onmousedown=e=>e.preventDefault();
+  m.onclick=e=>{const b=e.target.closest("button");if(!b)return;const now=cellText(sp),i=now.indexOf("/");sp.textContent=b.dataset.name.trim()+(i<0?"":" "+now.slice(i));
+    sp.focus({preventScroll:true});const r=document.createRange();r.setStart(sp.firstChild,b.dataset.name.trim().length);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r);
+    m._done=1;sp._picked=1;sp.dispatchEvent(new Event("input",{bubbles:true}));closePick();};
+  document.body.appendChild(m);placeStaffPick(m);
+}
+["scroll","resize"].forEach(t=>{const f=()=>{const m=$("staffPick");if(m)placeStaffPick(m);};addEventListener(t,f,{passive:true,capture:true});window.visualViewport?.addEventListener(t,f,{passive:true});});
+$("paper").addEventListener("focusin",e=>{const c=e.target.closest&&e.target.closest(".c.ed");if(isStaffCell(c)&&!c.classList.contains("pick"))openStaffPick(c.firstElementChild);});
+$("paper").addEventListener("input",e=>{const c=e.target.closest&&e.target.closest(".c.ed");if(!isStaffCell(c)||c.classList.contains("pick"))return;const sp=c.firstElementChild;if(sp._picked){sp._picked=0;return;}if(document.activeElement===sp)setTimeout(()=>{if(document.activeElement===sp)openStaffPick(sp);},0);});
+$("paper").addEventListener("focusout",e=>{const m=$("staffPick");if(m&&m._pickSpan===e.target)closePick();});
 function onSheetInput(e){
   const sp=e.target.closest(".c > span"); if(!sp) return;
   const cell=sp.parentElement;
+  cell._wrote=1;
   if(cell.dataset.independentAdscrito){cell.setAttribute('data-ov','');shrinkOne(cell);syncCaptureControls();refreshMirror(current);return;}
   /* 13.78 · Adscrito y clínica escritos en un formato oficial son solo de ese formato: no cambian el adscrito ni la clínica a cargo del paciente (Censo / hoja de datos) */
-  if((cell.dataset.sync==='medico'||cell.dataset.sync==='clinica')&&!cell.dataset.part&&!cell.dataset.sideDatePart){const main=String($(cell.dataset.sync)?.value||'').trim(),txt=sp.textContent.trim();if(txt&&txt.toUpperCase()===main.toUpperCase())cell.removeAttribute('data-ov');else cell.setAttribute('data-ov','');shrinkOne(cell);if(cell.classList.contains('fit'))fitOne(cell);try{syncCaptureControls();}catch(_){}if(current)refreshMirror(current);return;}
+  if((cell.dataset.sync==='medico'||cell.dataset.sync==='clinica'||cell.dataset.sync==='residente')&&!cell.dataset.part&&!cell.dataset.sideDatePart){const main=String($(cell.dataset.sync)?.value||'').trim(),txt=sp.textContent.trim();if(txt&&txt.toUpperCase()===main.toUpperCase())cell.removeAttribute('data-ov');else cell.setAttribute('data-ov','');refitCell(cell);if(cell.dataset.sync==='medico')sameCellsSync(cell);try{syncCaptureControls();}catch(_){}if(current)refreshMirror(current);return;}
   if(cell.dataset.sync==='diagnostico'&&!cell.dataset.part&&!cell.dataset.sideDatePart){
     const main=String($('diagnostico')?.value||'').trim(),txt=sp.textContent.trim();
-    if(!txt||txt.toUpperCase()===main.toUpperCase()){cell.removeAttribute('data-ov');}else cell.setAttribute('data-ov','');
+    if(txt.toUpperCase()===main.toUpperCase()){cell.removeAttribute('data-ov');}else cell.setAttribute('data-ov','');
     shrinkOne(cell);if(cell.classList.contains('fit'))fitOne(cell);if(cell.classList.contains('vj'))vjOne(cell);if(cell.dataset.readable==="diagnosis"&&current!=="alta")fitPaper();
-    try{syncCaptureControls();}catch(_){}if(current)refreshMirror(current);dxPromoteShow(cell);return;
+    sameCellsSync(cell);try{syncCaptureControls();}catch(_){}if(current)refreshMirror(current);dxPromoteShow(cell);return;
   }
+  if(sheetDateKind(cell)){cell.setAttribute('data-ov','');refitCell(cell);refreshMirror(current);return;}   /* 16.40 · la fecha pasa al dato al terminar de escribirla */
   if(handleCaptureSheetInput(sp,cell))return;
   if(cell.dataset.sync&&$(cell.dataset.sync))clearLinkedOverrides(cell.dataset.sync);
   if(current==="ordenHosp"){
@@ -11755,7 +11845,10 @@ function onSheetInput(e){
       } else if(cell.dataset.syncNumeric){
         const match=sp.textContent.replace(",",".").match(/-?\d+(?:\.\d+)?/);
         inp.value=match?match[0]:""; synced=true;
-      } else { inp.value=inp.classList.contains("up")?sp.textContent.toUpperCase():sp.textContent; synced=true; }
+      } else if(inp.tagName==="SELECT"){   /* 16.40 · lista (sexo, estado civil, tipo de cirugía): solo cambia el dato si coincide con una opción; si no, queda escrito en este formato */
+        const k=normalizeStaffName(val), o=[...inp.options].find(x=>normalizeStaffName(x.value)===k||normalizeStaffName(x.textContent)===k);
+        if(!val||o){ inp.value=val?o.value:""; synced=true; }
+      } else { const t=fieldText(inp,cellText(sp)); inp.value=inp.classList.contains("up")?t.toUpperCase():t; synced=true; }
     }
     if(!synced) cell.setAttribute("data-ov","");
     refresh();
@@ -11777,6 +11870,7 @@ function onSheetKey(e){
       e.preventDefault();const next=index<0?(e.key==="ArrowDown"?0:options.length-1):(index+(e.key==="ArrowDown"?1:-1)+options.length)%options.length;
       options.forEach((b,i)=>b.setAttribute("aria-selected",String(i===next)));options[next].scrollIntoView({block:"nearest"});return;
     }
+    if(e.key==="Enter"&&menu.id==="staffPick"&&index<0){closePick();e.preventDefault();sp.blur();return;}
     if(e.key==="Enter"){e.preventDefault();if(index>=0)options[index].click();else if(options[0]){options[0].setAttribute("aria-selected","true");sp.setAttribute("aria-activedescendant",options[0].id);}return;}
   }
   if(e.key==="Enter"&&!sp.parentElement.classList.contains("w")){e.preventDefault();sp.blur();}
@@ -11808,6 +11902,7 @@ $("paper").addEventListener("focusin",e=>{
   if(cell&&input&&!String(input.value||"").trim())e.target.textContent="";
 });
 $("paper").addEventListener("focusout",e=>{
+  commitSheetCell(e.target.closest&&e.target.closest(".c.ed"));
   const c=e.target.closest&&e.target.closest(".c.spl"); if(c){ c.classList.remove("editing"); renderSplit(c); }
   const numeric=e.target.closest&&e.target.closest(".c[data-sync-numeric]");
   if(numeric&&current){renderFormat(current);updateFormatNotice(current);}
@@ -12665,7 +12760,7 @@ function collect(){
     BUILT[k].querySelectorAll(".c > span[data-i]").forEach(sp=>{
       const cell=sp.parentElement;
       if(cell.dataset.gen||sp.querySelector("[data-gen]")) return;      // el género sale de la hoja de datos
-      if(cell.dataset.x){ if(cell.hasAttribute("data-ov")) m[sp.dataset.i]=sp.textContent; }
+      if(cell.dataset.x){ if(cell.hasAttribute("data-ov")) m[sp.dataset.i]=cellText(sp); }
       else if(sp.innerHTML!==sp.dataset.o||sp.classList.contains("on")!==!!sp.dataset.defon) m[sp.dataset.i]={h:sp.innerHTML,on:sp.classList.contains("on")};
     });
     if(HALF[k]){ m.__half=HALF[k]; m.__auto=!!HALF_AUTO[k]; }
@@ -16483,13 +16578,11 @@ function syncOrderControls(){
 document.addEventListener("input",e=>{
  const field=e.target.closest&&e.target.closest("[data-order-diagnosis]");if(!field)return;
  const pos=field.selectionStart;field.value=field.value.toUpperCase();field.setSelectionRange(pos,pos);
- const main=String($("diagnostico").value||"").trim(),v=field.value,same=!v.trim()||v.trim()===main.toUpperCase();   /* v9.81 · local al formato: no cambia el diagnóstico del censo */
+ const main=String($("diagnostico").value||"").trim(),v=field.value,same=v.trim()===main.toUpperCase();   /* v9.81 · local al formato: no cambia el diagnóstico del censo */
  BUILT.ordenHosp?.querySelectorAll('[data-sync="diagnostico"]').forEach(c=>{const sp=c.firstElementChild;if(!sp)return;if(same){c.removeAttribute("data-ov");sp.textContent=main;}else{if(v.includes("\n"))sp.innerText=v;else sp.textContent=v;c.setAttribute("data-ov","");}try{shrinkOne(c);fitOne(c);}catch(_){}});   /* 16.35 · fitOne rehace el renglón visible e impreso, que es una capa aparte */
  try{syncCaptureControls();}catch(_){}
  try{refreshMirror("ordenHosp");}catch(_){} try{dxSideBtn(field,!same);}catch(_){}
 });
-/* Cuadro vacío: la hoja lleva el del Censo; al salir, el cuadro lo muestra también. */
-document.addEventListener("focusout",e=>{const t=e.target;if(t&&t.id==="orderDiagnosis"&&!t.value.trim())setTimeout(()=>{try{syncOrderControls();syncCaptureControls();}catch(_){}},0);},true);
 </script>
 <script type="text/hjm-init" id="hjm-censo-estadisticas">
 /* hjm-censo-js */
@@ -32388,10 +32481,12 @@ body.hjm-child .app-footer{display:none!important}
   const prep=el=>{ if(!esFecha(el)) return; if(!el.getAttribute("placeholder")) el.setAttribute("placeholder","DD.MM.AA"); if(!el.getAttribute("inputmode")) el.setAttribute("inputmode","numeric"); if(!el.maxLength||el.maxLength<0||el.maxLength>8) el.maxLength=8; };
   document.addEventListener("input",e=>{
     const el=e.target; if(!esFecha(el)) return;
+    if(/[.\/\- ]/.test(e.data||"")) el.value=el.value.replace(/(^|\D)(\d)(?=\D)/g,"$10$2");   /* 16.40 · «5/3/26» = 05.03.26 */
     let d=String(el.value||"").replace(/\D/g,""); if(d.length===8&&/^(19|20)/.test(d.slice(4))) d=d.slice(0,4)+d.slice(6);
     d=d.slice(0,6); const v=d.replace(/^(\d{2})(\d)/,"$1.$2").replace(/^(\d{2}\.\d{2})(\d)/,"$1.$2");
     if(v!==el.value){ el.value=v; try{ el.setSelectionRange(v.length,v.length); }catch(_){} }
   },true);
+  document.addEventListener("paste",e=>{ const el=e.target; if(!esFecha(el)) return; const t=((e.clipboardData||window.clipboardData).getData("text")||"").trim(), v=window.hjmDMY(t); if(v===t||!v) return; e.preventDefault(); el.value=v; el.dispatchEvent(new Event("input",{bubbles:true})); },true);   /* 16.40 */
   document.addEventListener("focusin",e=>prep(e.target),true);
   const todo=r=>{ try{ (r.querySelectorAll?r.querySelectorAll("input[data-date],input[placeholder]"):[]).forEach(prep); }catch(_){} };
   const go=()=>{ todo(document); try{ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{ if(n.nodeType===1){ prep(n); todo(n); } }))).observe(document.body,{childList:true,subtree:true}); }catch(_){} };
