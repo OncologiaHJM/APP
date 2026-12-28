@@ -399,7 +399,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.34">
+<meta name="application-version" content="16.35">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3203,7 +3203,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.34 · Fecha de publicación: 28.12.26</div>
+  <div class="app-footer-version">Versión 16.35 · Fecha de publicación: 28.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -10384,7 +10384,7 @@ function captureValue(key,field){
  if(key==='repCx'&&field==='cirugia')return BUILT.repCx?.querySelector('[data-c="H28"] > span')?.innerText||'';
  if(field.startsWith('@')){const sp=BUILT[key]?.querySelector('[data-side-local="'+field.slice(1)+'"] > span');return sp?(key==='repCx'?sp.innerText:sp.textContent)||'':'';}
  if(key==='consInf'&&field==='medico'){const ov=BUILT[key]&&[...BUILT[key].querySelectorAll('[data-sync="medico"][data-ov]')].find(c=>!c.closest('.emb,.hf-mirror'));return ov?ov.firstElementChild.textContent:($('medico').value||'');}
- const root=BUILT[key],override=root&&[...root.querySelectorAll('[data-sync="'+field+'"]')].find(c=>c.hasAttribute('data-ov')&&!c.dataset.part&&!c.dataset.sideDatePart&&!c.closest('.emb,.hf-mirror'));
+ const root=BUILT[key],cells=root?[...root.querySelectorAll('[data-sync="'+field+'"]')].filter(c=>!c.dataset.part&&!c.dataset.sideDatePart&&!c.closest('.hf-mirror')):[],own=cells.filter(c=>!c.closest('.emb')),override=(own.length||field!=='diagnostico'?own:cells).find(c=>c.hasAttribute('data-ov'));
  if(override)return override.firstElementChild.textContent;
  return $(field)?.value||'';
 }
@@ -10395,6 +10395,7 @@ function captureFieldHTML(key,field){
  return '<label for="'+id+'"><span class="capture-label">'+(key==='consEspecial'?({fecha:'Fecha',diagnostico:'Diagnóstico',cirugia:'Procedimiento'}[field]||CAPTURE_LABELS[field]):CAPTURE_LABELS[field])+(limit?'<span class="cnt'+(value.length>limit?' over':'')+'" data-side-count>'+ (value.length?value.length+'/'+limit:'máx. '+limit)+'</span>':'')+'</span>'+(multi?'<textarea '+attrs+' rows="'+(field==='resumen'?8:field==='indicacion'||field==='diagnostico'?3:2)+'"'+(field==='resumen'?' class="capture-summary"':'')+'>'+esc(value)+'</textarea>':'<input '+attrs+' value="'+esc(value)+'">')+'</label>';
 }
 function capturePanelHTML(key){return CAPTURE_FIELDS[key]?'<div class="capture-panel" data-capture-format="'+key+'">'+CAPTURE_FIELDS[key].map(f=>key==='repCx'?reportCaptureFieldHTML(f):captureFieldHTML(key,f)).join('')+'</div>':'';}
+function captureCount(el){const c=el.closest('label')?.querySelector('[data-side-count]'),max=+($(el.dataset.sideField)?.dataset.max||0),n=el.value.length;if(c){c.textContent=n?n+'/'+max:'máx. '+max;c.classList.toggle('over',n>max);}}
 function syncCaptureControls(){
  document.querySelectorAll('[data-capture-format]').forEach(panel=>panel.querySelectorAll('[data-side-field]').forEach(el=>{
   const field=el.dataset.sideField,value=captureValue(panel.dataset.captureFormat,field);if(el.value!==value)el.value=value;
@@ -10457,8 +10458,8 @@ document.addEventListener('input',e=>{
  }
  if(field==='diagnostico'){
   const main=String($('diagnostico').value||'').trim(),v=el.value.toUpperCase(),same=!v.trim()||v.trim()===main.toUpperCase();
-  BUILT[key]?.querySelectorAll('[data-sync="diagnostico"]').forEach(c=>{if(c.dataset.part||c.dataset.sideDatePart)return;const sp=c.firstElementChild;if(!sp)return;if(same){c.removeAttribute('data-ov');}else{sp.textContent=v;c.setAttribute('data-ov','');}shrinkOne(c);if(c.classList.contains('fit'))fitOne(c);});
-  if(key==='repCx'){try{renderFormat(key);}catch(_){}}else refreshMirror(key);if(same&&!v.trim())syncCaptureControls();try{dxSideBtn(el,!same);}catch(_){}return;
+  BUILT[key]?.querySelectorAll('[data-sync="diagnostico"]').forEach(c=>{if(c.dataset.part||c.dataset.sideDatePart)return;const sp=c.firstElementChild;if(!sp)return;if(same){c.removeAttribute('data-ov');sp.textContent=main;}else{sp.textContent=v;c.setAttribute('data-ov','');}shrinkOne(c);if(c.classList.contains('fit'))fitOne(c);});
+  captureCount(el);if(key==='repCx'){try{renderFormat(key);}catch(_){}}else refreshMirror(key);if(same&&!v.trim())syncCaptureControls();try{dxSideBtn(el,!same);}catch(_){}return;
  }
  if(field==='medico'||field==='clinica'){   /* 13.78 · solo en este formato */
   const main=String($(field).value||'').trim(),v=el.value.toUpperCase(),same=!v.trim()||v.trim()===main.toUpperCase();
@@ -11630,7 +11631,6 @@ function renderFormat(key){
     const txt=X.s(el.dataset.directSync?d[el.dataset.directSync]:vals[el.dataset.x]);
     if(sp.textContent!==txt){ if(txt.includes("\n")) sp.innerText=txt; else sp.textContent=txt; }
   });
-  if(key==="ordenHosp")clearOrderDiagnosisOverrides();
   fillCells([...BUILT[key].querySelectorAll("[data-x]:not(.summary-line-underlay)")].filter(el=>!el.closest(".emb,.alta-attach")),evalSheet(F,d));
   BUILT[key].querySelectorAll(".alta-attach").forEach(page=>fillCells([...page.querySelectorAll("[data-x]:not(.summary-line-underlay)")].filter(el=>!el.closest(".emb")),evalSheet(FORMATS[page.dataset.altaFmt],d)));
   BUILT[key].querySelectorAll(".emb").forEach(e=>fillCells(e.querySelectorAll("[data-x]:not(.summary-line-underlay)"),evalSheet(FORMATS[e.dataset.fmt],d)));
@@ -11721,7 +11721,6 @@ function onSheetInput(e){
   if(current==="ordenHosp"){
     const dateKey={L10:"elaboracion",AB10:"internamiento",AR10:"quirofano"}[cell.dataset.x];
     if(dateKey){ORDER_DATES[dateKey]=parseFullDate(sp.textContent)||sp.textContent.trim();cell.toggleAttribute("data-ov",!!ORDER_DATES[dateKey]);syncOrderControls();shrinkOne(cell);refreshMirror(current);return;}
-    if(cell.dataset.sync==="diagnostico")clearOrderDiagnosisOverrides();
   }
   if(cell.dataset.x){
     const f=cell.dataset.sync, inp=f&&$(f), val=sp.textContent.toUpperCase().trim();
@@ -16456,7 +16455,7 @@ $("residentGateForm").addEventListener("keydown",e=>{
 });
 
 /* v100 · Controles de Orden vinculados a las celdas y al diagnóstico central. */
-function clearOrderDiagnosisOverrides(){BUILT.ordenHosp?.querySelectorAll('[data-sync="diagnostico"]').forEach(cell=>cell.removeAttribute("data-ov"));}
+/* 16.35 · Lo escrito en «Diagnóstico» se queda en la Orden aunque se vuelva a dibujar, imprimir, guardar o reabrir: antes cada redibujado lo cambiaba por el del Censo. */
 function syncOrderControls(){
  const reason=$('orderReason');if(reason&&reason.value!==(ORDER_DATES.motivo||''))reason.value=ORDER_DATES.motivo||'';
  document.querySelectorAll("[data-order-date]").forEach(el=>{const value=ORDER_DATES[el.dataset.orderDate]||"";if(el.value!==value)el.value=value;});
@@ -16467,9 +16466,12 @@ document.addEventListener("input",e=>{
  const field=e.target.closest&&e.target.closest("[data-order-diagnosis]");if(!field)return;
  const pos=field.selectionStart;field.value=field.value.toUpperCase();field.setSelectionRange(pos,pos);
  const main=String($("diagnostico").value||"").trim(),v=field.value,same=!v.trim()||v.trim()===main.toUpperCase();   /* v9.81 · local al formato: no cambia el diagnóstico del censo */
- BUILT.ordenHosp?.querySelectorAll('[data-sync="diagnostico"]').forEach(c=>{const sp=c.firstElementChild;if(!sp)return;if(same){c.removeAttribute("data-ov");sp.textContent=main;}else{if(v.includes("\n"))sp.innerText=v;else sp.textContent=v;c.setAttribute("data-ov","");}try{shrinkOne(c);}catch(_){}});
+ BUILT.ordenHosp?.querySelectorAll('[data-sync="diagnostico"]').forEach(c=>{const sp=c.firstElementChild;if(!sp)return;if(same){c.removeAttribute("data-ov");sp.textContent=main;}else{if(v.includes("\n"))sp.innerText=v;else sp.textContent=v;c.setAttribute("data-ov","");}try{shrinkOne(c);fitOne(c);}catch(_){}});   /* 16.35 · fitOne rehace el renglón visible e impreso, que es una capa aparte */
+ try{syncCaptureControls();}catch(_){}
  try{refreshMirror("ordenHosp");}catch(_){} try{dxSideBtn(field,!same);}catch(_){}
 });
+/* Cuadro vacío: la hoja lleva el del Censo; al salir, el cuadro lo muestra también. */
+document.addEventListener("focusout",e=>{const t=e.target;if(t&&t.id==="orderDiagnosis"&&!t.value.trim())setTimeout(()=>{try{syncOrderControls();syncCaptureControls();}catch(_){}},0);},true);
 </script>
 <script type="text/hjm-init" id="hjm-censo-estadisticas">
 /* hjm-censo-js */
