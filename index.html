@@ -399,7 +399,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.32">
+<meta name="application-version" content="16.33">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3203,7 +3203,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.32 · Fecha de publicación: 28.12.26</div>
+  <div class="app-footer-version">Versión 16.33 · Fecha de publicación: 28.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -20604,12 +20604,15 @@ try{(function(){
   const DK=(e,tp)=>"hjm-draft:"+e+":"+tp, BASE={};
   const curP=tp=>{ try{ return JSON.stringify(clinicalPayload(tp,1)); }catch(_){ return ""; } };
   const DISC={};   /* 13.83 · «Cerrar sin guardar»: lo descartado ya no se vuelve a guardar como borrador ni se ofrece de nuevo */
-  const isDirty=tp=>{ const c=curP(tp); return !!c&&c!==(clinicalSnap[tp]||BASE[tp]||"")&&c!==DISC[tp]; };
+  let OFF=false;   /* 16.33 · regla de Jaime (28.12.26): tras «Salir sin guardar» esa nota ya no se guarda como borrador, aunque llegue texto tarde (p. ej. «Generar nota»), hasta volver a abrir una */
+  const isDirty=tp=>{ if(OFF) return false; const c=curP(tp); return !!c&&c!==(clinicalSnap[tp]||BASE[tp]||"")&&c!==DISC[tp]; };
   window.__hjmClinDirty=tp=>{ try{ return isDirty(tp); }catch(_){ return false; } };
   const dGet=(e,tp)=>{ try{ const o=JSON.parse(localStorage.getItem(DK(e,tp))||"null"); if(o&&Date.now()-o.ts<7*864e5) return o; if(o) localStorage.removeItem(DK(e,tp)); }catch(_){} return null; };
   let dT=0;
   const dDrop=(tp,e)=>{ try{ clearTimeout(dT); const c=curP(tp); if(c) DISC[tp]=c; }catch(_){} try{ localStorage.removeItem(DK(e||ek(),tp)); }catch(_){} const b=document.getElementById("clDraftBar"); if(b) b.remove(); };
-  window.__hjmDraftDrop=dDrop;
+  window.__hjmDraftDrop=(tp,e)=>{ dDrop(tp,e); OFF=true; };
+  window.__hjmDraftOn=()=>{ OFF=false; };
+  window.__hjmClinSucia=()=>{ try{ return !!currentClinical&&isDirty(currentClinical); }catch(_){ return false; } };
   const dSave=()=>{ try{ const tp=currentClinical, e=ek(); if(!tp||!e||!isDirty(tp)) return;
       let by=""; try{ by=String((typeof sessionUserName==="function"&&sessionUserName())||(typeof userName==="function"&&userName())||""); }catch(_){}
       const o={tp,e,ts:Date.now(),by,ed:clinicalEditing[tp]||"",p:clinicalPayload(tp,1)}; if(tp==="indicaciones"&&indicationsDouble){ try{ o.p2=clinicalPayload(tp,2); }catch(_){} }
@@ -20632,7 +20635,7 @@ try{(function(){
     }catch(_){} };
   window.__hjmDraftReoffer=tp=>{ try{ BASE[tp]=curP(tp); offer(tp); }catch(_){} };
   const sv=window.saveClinicalRecord; if(typeof sv==="function") window.saveClinicalRecord=function(tp,...a){ const r=sv.call(this,tp,...a); try{ if(r) dDrop(tp); }catch(_){} return r; };
-  const oc=window.openClinical; window.openClinical=function(tp,...a){ try{ if(currentClinical&&isDirty(currentClinical)) dSave(); }catch(_){} const r=oc.call(this,tp,...a); try{ BASE[tp]=curP(tp); offer(tp); }catch(_){} return r; };
+  const oc=window.openClinical; window.openClinical=function(tp,...a){ try{ if(currentClinical&&isDirty(currentClinical)) dSave(); }catch(_){} const r=oc.call(this,tp,...a); OFF=false; delete DISC[tp]; try{ BASE[tp]=curP(tp); offer(tp); }catch(_){} return r; };
   const ec=window.editClinical; window.editClinical=function(tp,id,...a){ try{ if(currentClinical&&isDirty(currentClinical)) dSave(); }catch(_){} return ec.call(this,tp,id,...a); };
   window.hjmUnsavedAsk=window.hjmUnsavedAsk||(tp=>new Promise(res=>{ let d=document.getElementById("dlgUnsaved"); if(!d){ d=document.createElement("dialog"); d.id="dlgUnsaved"; d.className="uns-dlg"; document.body.appendChild(d); }
       const w=tp==="indicaciones"?"las indicaciones":tp==="datos"?"la hoja de datos del paciente":"la nota";
@@ -25762,7 +25765,7 @@ function ppIsolatedChildBoot(){
       document.documentElement.classList.add('hjm-rdy');window.__hjmChildReady=true;
       parent.postMessage({type:'hjm-window-ready',token:cfg.token},(()=>{try{const o=parent.location.origin;return o&&o!=="null"?o:"*";}catch(_){return "*";}})());
     };
-    window.__hjmChildCanClose=async(opt)=>{const nav=!!(opt&&opt.nav);if(cfg.personalRecord&&cfg.personalRecord.action!=='view')return true;
+    window.__hjmChildCanClose=async(opt)=>{const nav=!!(opt&&opt.nav);window.__hjmSigue=false;if(cfg.personalRecord&&cfg.personalRecord.action!=='view')return true;
       document.activeElement&&document.activeElement.blur();
       if(cfg.key==='postop'){
         const record=(HIST.notas||[]).find(r=>r.id===cfg.noteId);
@@ -25771,12 +25774,12 @@ function ppIsolatedChildBoot(){
         return true;
       }
       if(currentClinical){const payload=JSON.stringify(clinicalPayload(currentClinical));if(payload!==window.__hjmClinicalOpening&&payload!==clinicalSnap[currentClinical]){const tp=currentClinical;let ch='stay';try{ch=await (parent.hjmUnsavedAsk||window.hjmUnsavedAsk)(tp);}catch(_){ch=confirm('Hay cambios sin guardar. ¿Cerrar sin guardar?')?'discard':'stay';}
-        if(ch==='stay')return false;
+        if(ch==='stay'){window.__hjmSigue=true;return false;}
         if(ch==='save'){if(!saveClinicalRecord(tp,false,false,clinicalEditing[tp]?'edit':'save'))return false;}
         else{try{window.__hjmDraftDrop&&window.__hjmDraftDrop(tp);}catch(_){}}}}
       if(!nav&&!current&&!currentClinical&&document.body.classList.contains('child-datos')){let cam=[];try{cam=window.__hjmDatosCambios?window.__hjmDatosCambios():[];}catch(_){}
         if(cam.length){let ch='stay';try{ch=await (parent.hjmUnsavedAsk||window.hjmUnsavedAsk)('datos');}catch(_){ch=confirm('Hay cambios sin guardar. ¿Cerrar sin guardar?')?'discard':'stay';}
-          if(ch==='stay')return false;
+          if(ch==='stay'){window.__hjmSigue=true;return false;}
           if(ch==='discard'){try{window.__hjmDatosRevertir&&window.__hjmDatosRevertir(cam);}catch(_){}return true;}
           /* 15.02 · paciente nuevo sin expediente o sin nombre: no se cierra (antes se cerraba y se perdía lo escrito) */
           if(ch==='save'&&cam.includes('nuevo')){const v=id=>String((document.getElementById(id)||{}).value||'').trim(),m=[];if(!v('expediente'))m.push('expediente');if(!(v('apPaterno')||v('nombres')))m.push('nombre');else{const nv=window.hjmNomValido||(parent&&parent.hjmNomValido);if(nv&&!nv([v('apPaterno'),v('apMaterno'),v('nombres')].join(' ')))m.push('un nombre válido (apellido y nombre, sin números)');}if(m.length){try{(parent.notify||notify)('Para guardar al paciente falta '+m.join(' y ')+'.','warn');}catch(_){}try{document.getElementById(m[0]==='expediente'?'expediente':'apPaterno').focus();}catch(_){}return false;}}}}
@@ -25876,6 +25879,7 @@ window.__ppBgSaving=()=>{ let n=0; try{ (window.__ppBgFrames||new Set()).forEach
 async function ppIsolatedClose(){
   if(!PPIW.active)return;
   if(!window.__hjmChildFormat&&dwOn()){ const w=dwChild(); if(w&&dwMode(w)!=='datos'){ try{ w.eval('back()'); }catch(_){ try{ w.document.getElementById('bandBack').onclick(); }catch(__){} } DW.sig=''; setTimeout(dwSync,60); return; } }
+  if(PPIW.forceNext){ try{ const w=PPIW.frame&&PPIW.frame.contentWindow; if(w&&w.__hjmClinSucia&&w.__hjmClinSucia()) PPIW.forceNext=false; }catch(_){} }   /* 16.33 · con una nota o indicación a medias siempre se pregunta */
   if(PPIW.forceNext){ PPIW.forceNext=false; PPIW.active=false; ++PPIW.token; try{ $('dlgPatientFormat').close(); }catch(_){} if(PPIW.frame){ try{ PPIW.frame.remove(); }catch(_){} PPIW.frame=null; } return; }   /* v8.31 · segundo toque: cerrar sin guardar */
   const d=$('dlgPatientFormat'), win=PPIW.frame&&PPIW.frame.contentWindow, tok=++PPIW.token, title=$('ppFormatWindowTitle').textContent;
   PPIW.active=false; try{ d.close(); }catch(_){}
@@ -25885,6 +25889,8 @@ async function ppIsolatedClose(){
   if(ok){ if(!PPIW.active&&PPIW.token===tok&&PPIW.frame)PPIW.frame.style.visibility='hidden'; return; }
   if(PPIW.active||PPIW.token!==tok){ try{ notify("No se pudo guardar "+title+". Ábrelo de nuevo para revisarlo.","err"); }catch(_){} return; }
   PPIW.active=true; PPIW.token=tok; try{ d.showModal(); }catch(_){} if(PPIW.frame)PPIW.frame.style.visibility='visible';
+  try{ win.__hjmDraftOn&&win.__hjmDraftOn(); }catch(_){}
+  let sigue=false; try{ sigue=!!win.__hjmSigue; win.__hjmSigue=false; }catch(_){} if(sigue){ PPIW.forceNext=false; $('ppFormatWindowStatus').textContent=''; return; }   /* 16.33 · «Cancelar» no es una falla al guardar: la siguiente × vuelve a preguntar */
   PPIW.forceNext=true; $('ppFormatWindowStatus').textContent='No se pudo guardar. La ventana se volvió a abrir para conservar los cambios: guarda de nuevo, o toca × otra vez para cerrar sin guardar.';
 }
 try{addEventListener('message',e=>{
