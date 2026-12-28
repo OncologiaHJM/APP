@@ -399,7 +399,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.31">
+<meta name="application-version" content="16.32">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3203,7 +3203,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.31 · Fecha de publicación: 27.12.26</div>
+  <div class="app-footer-version">Versión 16.32 · Fecha de publicación: 28.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -29606,9 +29606,12 @@ try{(function(){
     if(o.ok) return '<div class="aj-c ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><b>Se cargará en este paciente</b><button type="button" class="aj-u" '+o.no+'>Deshacer</button></div>';
     const t=/^Ninguna/.test(o.msg)?o.msg.replace(/\.$/,''):o.rev?(o.dice?(/^El nombre coincide/.test(o.msg)?'El nombre coincide, el expediente no':'El expediente no coincide'):'Confirma que sea suyo'):q?(m&&m[1]?'El expediente no coincide':'Es de otro paciente'):/otro expediente/.test(o.msg)?'El expediente no coincide':/No se (?:ley|pudo)/.test(o.msg)?'Confirma de quién es':'No coincide con el paciente';
     return '<div class="aj-c'+(o.ask?' ask':'')+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.8 20h18.4zM12 10v4.5M12 17.3v.2"/></svg><b>'+t+'</b>'+(q?'<div class="aj-2"><span><small>'+(/^Ninguna/.test(o.msg)?'El archivo dice':'La hoja dice')+'</small>'+e(q)+'</span><span><small>Paciente abierto</small>'+e(yo)+'</span></div>':'<p>'+e(/^Esta hoja trae otro expediente\.$/.test(o.msg)?'La hoja trae un expediente distinto al de '+yo+'.':o.msg)+'</p>')+'<button type="button" class="aj-b" '+o.si+'>'+(o.rev?'Sí es suyo':'Cargar de todos modos')+'</button></div>'; };
+  /* 16.32 · al cerrar el selector de archivos o la cámara sin elegir nada, el navegador lanza «cancel» en el campo y ese aviso sube hasta la ventana, que lo tomaba como Esc y se cerraba. Solo se detiene el de los campos de archivo */
+  document.addEventListener('cancel',e=>{ if(e.target instanceof HTMLInputElement&&e.target.type==='file') e.stopPropagation(); },true);
   const A=window.__hjmAddUI={ajCard,
     subir:IC_SUBE.replace('<svg','<svg class="res-upi"'),
-    entrada:(id,inp,dt,mt,sm)=>'<label class="res-drop" id="'+id+'"><span class="res-dic">'+IC_SUBE+'</span><b class="res-dt">'+dt+'</b><b class="res-mt">'+mt+'</b><b class="res-mas">Agregar más</b><small>'+sm+'</small><span class="res-pks"><span class="res-pick">Elegir archivos</span><button type="button" class="res-pick res-cam" title="Tomar foto" aria-label="Tomar foto">'+IC_CAM+'<span>Tomar foto</span></button></span><input type="file" id="'+inp+'" accept="application/pdf,image/*" multiple hidden></label>',
+    /* 16.32 · el «for» es obligatorio: sin él, la etiqueta activa su primer control, que es «Tomar foto», y «Elegir archivos» abría la cámara */
+    entrada:(id,inp,dt,mt,sm)=>'<label class="res-drop" id="'+id+'" for="'+inp+'"><span class="res-dic">'+IC_SUBE+'</span><b class="res-dt">'+dt+'</b><b class="res-mt">'+mt+'</b><b class="res-mas">Agregar más</b><small>'+sm+'</small><span class="res-pks"><span class="res-pick">Elegir archivos</span><button type="button" class="res-pick res-cam" title="Tomar foto" aria-label="Tomar foto">'+IC_CAM+'<span>Tomar foto</span></button></span><input type="file" id="'+inp+'" accept="application/pdf,image/*" multiple hidden></label>',
     link:(id,go,ti)=>'<div class="res-lk"><svg class="res-lki" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4l-1.1 1.1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.1-1.1"/></svg><input type="text" inputmode="url" id="'+id+'" placeholder="Pega aquí uno o varios links, o una imagen'+(camMovil()?'':' (Ctrl+V o ⌘+V)')+'" title="'+ti+'" autocomplete="off" aria-label="Uno o varios links"><button type="button" class="res-sm" id="'+go+'"><span>Leer</span></button></div>',
     arma(d,z,fnF,fnT){ let tm=0; const hay=e=>{ const x=[...(e.dataTransfer&&e.dataTransfer.types||[])]; return x.includes('Files')||x.includes('text/uri-list'); }, fuera=()=>{ clearTimeout(tm); z.classList.remove('on'); };
       ['dragenter','dragover'].forEach(k=>d.addEventListener(k,e=>{ if(!hay(e)) return; e.preventDefault(); z.classList.add('on'); clearTimeout(tm); tm=setTimeout(fuera,220); }));
@@ -31050,29 +31053,22 @@ try{(function(){
     say('El Archivo clínico tardó demasiado en abrir; vuelve a intentarlo desde «Agregar a Expediente».','warn'); }
   function lista(){ plMarco(); }
   const agregar=fs=>plFiles(fs);
-  function abrirAdd(){ if(!(canGem()&&canEdit())){ say('Tu usuario no tiene permiso para agregar al resumen.','warn'); return; } const a=addEnsure(); { const d=$i('dlgResHJM'); if(d&&a.parentNode!==d) d.appendChild(a); delete a.dataset.quick; delete a.dataset.gen; try{ G.pk++; gCard(null); }catch(_){} const h=a.querySelector('.res-head b'); if(h) h.textContent='Agregar'; $i('resSub').textContent=''; } S.files=[]; lista(); destino('res'); $i('resLink').value=''; lkBtnR(); $i('resSeg').hidden=true; $i('resAddMsg').textContent=''; if(!a.open) a.showModal(); setTimeout(()=>{ try{ if(matchMedia('(pointer:fine)').matches){ const x=$i('resLink'); if(x&&!x.closest('[hidden]')) x.focus({preventScroll:true}); } }catch(_){} },60);   /* 15.30 · regla del servicio: el campo queda listo para Ctrl+V */ }
+  /* 16.32 · regla del servicio: «Agregar» dentro del Resumen es la MISMA ventana que el «+» del paciente, con el paciente puesto y «Solo resumen» elegido */
+  function abrirAdd(){ if(!(canGem()&&canEdit())){ say('Tu usuario no tiene permiso para agregar al resumen.','warn'); return; } if(!mismo()){ say('El paciente aún no termina de cargar.','info'); return; } window.__hjmResAdd(S.id,{dest:'res'}); }
   const b64=f=>new Promise((ok,ko)=>{ const r=new FileReader(); r.onload=()=>ok(String(r.result).replace(/^data:[^,]*,/,'')); r.onerror=()=>ko(new Error('No se pudo leer '+f.name)); r.readAsDataURL(f); });
   /* 15.38 · regla del servicio: «Integrar al resumen» (dentro del Resumen) tampoco espera con la ventana abierta: se leen los archivos, la ventana se cierra y Gemini trabaja en segundo plano con el
      mini aviso inferior. Si el Resumen de ese paciente sigue abierto, las entradas se acomodan ahí (con Deshacer); si ya se cerró, se guardan directo en su resumen como el «Agregar» rápido.
      Misma llamada a Gemini que antes (una); solo si se cerró el Resumen se lee el expediente una vez para no pisar lo último guardado. */
-  async function integrar(){
-    { const a0=$i('dlgResAdd'); if(a0&&a0.dataset.gen&&!a0.dataset.quick) return gRes(); if(a0&&a0.dataset.quick) return integrarRapido(a0.dataset.quick); }
-    const b=$i('resAddGo'), m=$i('resAddMsg'); if(b.classList.contains('busy')||!S.files.length) return;
-    if(pesa(S.files)>MAXB){ b.classList.add('busy'); b.disabled=true; const k0=S.files; let l=k0; try{ l=await aligera(k0,t=>{ m.textContent=t; }); }catch(_){} finally{ b.classList.remove('busy'); b.disabled=!S.files.length; } if(S.files!==k0||!$i('dlgResAdd').open) return; S.files=l; lista(); m.textContent=''; }
-    if(pesa(S.files)>MAXB){ m.textContent='Aun optimizado pasa de 18 MB: agrégalo en dos partes.'; return; }
-    if(typeof window.hjmLongCall!=='function'){ m.textContent='Sin conexión con el servidor.'; return; }
-    if(!mismo()){ m.textContent='El paciente aún no termina de cargar.'; return; }
-    sync(); const {p,ed0}=pac(), id0=S.id, rs=juntos(), ex0=S.exp; const sp=b.querySelector('span');
+  async function integrar(files){
+    sync(); const {p,ed0}=pac(), id0=S.id, rs=juntos(), ex0=S.exp;
     const d0=(S.obj&&S.obj.datos)||{}, nm=String(d0.nombreCompleto||[d0.nombres,d0.apPaterno,d0.apMaterno].filter(Boolean).join(' ')||'el paciente').trim();
-    b.classList.add('busy'); b.disabled=true; sp.textContent='Leyendo documentos'; m.textContent='';
-    let archivos=[]; try{ for(const f of S.files) archivos.push({mime:f.type||'application/pdf',b64:await b64(f)}); }
-    catch(e){ m.textContent='No se pudo leer: '+String(e&&e.message||e); b.classList.remove('busy'); b.disabled=!S.files.length; sp.textContent='Integrar al resumen'; return; }
-    S.files=[]; lista(); b.classList.remove('busy'); sp.textContent='Integrar al resumen'; try{ $i('dlgResAdd').close(); }catch(_){}
     let TK=null; try{ TK=window.__hjmColaTarea?window.__hjmColaTarea('Agregando al resumen',nm):null; }catch(_){ TK=null; }
     if(!TK){ try{ notify('Agregando al resumen de '+nm+'… Puedes seguir trabajando: te aviso al terminar.','info',{ms:6000}); }catch(_){} }
     const say2=(t,k,o)=>{ if(TK){ TK.fin(t,k||'ok',o||{}); TK=null; return; } try{ say(t,k||'ok',o); }catch(_){} };
     const cuenta=(n,comp)=>{ const nu=n-comp; return [nu?(nu===1?'Se agregó 1 entrada':'Se agregaron '+nu+' entradas')+' en su lugar por fecha':'',comp?(comp===1?'se completó 1 entrada existente':'se completaron '+comp+' entradas existentes'):''].filter(Boolean).join(' y '); };
     try{
+      if(pesa(files)>MAXB){ files=await aligera(files); if(pesa(files)>MAXB) throw new Error('aun optimizado pasa de 18 MB; agrégalo en dos partes'); }
+      const archivos=[]; for(const f of files) archivos.push({mime:f.type||'application/pdf',b64:await b64(f)});
       const r=await window.hjmLongCall('hjmResumen',{modo:'entrada',archivos,resumen:rs,edad:ed0?ed0+' años':'',paciente:p});
       if(r&&Array.isArray(r.ajeno)&&r.ajeno.length){ say2('No se agregó nada al resumen de '+nm+': '+(r.ajeno.length===1?'el documento parece':'hay documentos que parecen')+' de otro paciente ('+r.ajeno.map(String).join('; ')+'). Revisa los archivos.','warn',{ms:15000}); return; }
       const pr=(r&&r.protocolo)||[], lb=(r&&r.laboratorios)||[], sinId=r&&r.sinId?' No se pudo confirmar el paciente en '+r.sinId+' documento(s): verifícalo.':'';
@@ -31129,7 +31125,7 @@ try{(function(){
   window.__hjmResAdd=(id,o)=>{ const PU=window.__hjmPuedeAdd(); if(!PU.res&&!PU.arch){ say('Tu usuario no tiene permiso para agregar al resumen ni al archivo clínico.','warn'); return; }
     if(typeof window.hjmLongCall!=='function'){ say('Sin conexión con el servidor.','warn'); return; }
     ensure(); const a=addEnsure(); if(a.parentNode!==document.body) document.body.appendChild(a);
-    const c0=RC.get(id), dd=PU.arch&&(!PU.res||(o&&o.dest==='arch'))?'arch':'res'; Q.id=id; Q.pr=null; if(dd==='res'){ Q.pr=(c0&&Date.now()-c0.t<60000)?Promise.resolve(c0):leer(id); Q.pr.catch(()=>{}); }
+    const c0=RC.get(id), dd=PU.arch&&(!PU.res||(o&&o.dest==='arch'))?'arch':'res'; Q.id=id; Q.pr=null; if(dd==='res'&&!mismo(id)){ Q.pr=(c0&&Date.now()-c0.t<60000)?Promise.resolve(c0):leer(id); Q.pr.catch(()=>{}); }
     delete a.dataset.gen; try{ G.pk++; gCard(null); }catch(_){} a.dataset.quick=id; S.files=[]; lista(); $i('resAddMsg').textContent=''; $i('resLink').value=''; lkBtnR(); $i('resSeg').hidden=!(PU.res&&PU.arch); destino(dd);
     if(!a.open) a.showModal(); if(o&&o.buscar){ plMarco(); const bq=$i('plDvb'); if(bq&&!bq.hidden){ bq.click(); return; } } setTimeout(()=>{ try{ if(matchMedia('(pointer:fine)').matches){ const x=$i('resLink'); if(x&&!x.closest('[hidden]')) x.focus({preventScroll:true}); } }catch(_){} },60);   /* 15.30 · regla del servicio: el campo queda listo para Ctrl+V */ };
   /* 15.00 · regla del servicio: «Agregar general» (botón «+» del encabezado). Es EXACTAMENTE la misma ventana «Agregar» (Resumen o Archivo, link de Drive, escáner, varias páginas, duplicados, etiquetas…),
@@ -31750,7 +31746,7 @@ try{(function(){
         catch(e){ it.arma=null; it.st='ok'; it.av=['No se pudo preparar: '+String(e&&e.message||e).replace(/\.$/,'')+'.']; it.host=null; plPinta(it); fallo.push(it); } }
     } finally{ PL.sub=false; b.classList.remove('busy'); }
     if(T!==PL.tk) return; plMarco();
-    if(res.length){ if(!a.dataset.quick&&!gEs()){ S.files=res.flatMap(x=>x.fs); b.disabled=false; await integrar(); return; }
+    if(res.length){
       const porP=new Map(); res.forEach(it=>{ if(!porP.has(it.pid)) porP.set(it.pid,[]); porP.get(it.pid).push(...it.fs); quita(it); });
       (async()=>{ for(const [id,fs] of porP){ try{ await integrarRapido(id,fs); }catch(_){} } })(); }
     if(var1.length){ plMarco(); await plVarios(var1); return; }
@@ -31769,6 +31765,7 @@ try{(function(){
     const a=$i('dlgResAdd'), m=$i('resAddMsg'); if(!(fs0||S.files).length) return;
     if(typeof window.hjmLongCall!=='function'){ m.textContent='Sin conexión con el servidor.'; return; }
     let files=(fs0||S.files).slice(); if(!fs0){ S.files=[]; lista(); a.close(); delete a.dataset.quick; }
+    if(mismo(id)) return integrar(files);   /* 16.32 · con el Resumen de ese paciente abierto entra ahí mismo, sobre lo escrito aunque no se haya guardado */
     const f0=(typeof DRIVE_FILES!=='undefined'&&DRIVE_FILES||[]).find(x=>x&&x.id===id), nm=String((f0&&f0.meta&&f0.meta.nombre)||'el paciente').trim();
     /* 14.93 · regla del servicio: el aviso de «Agregar al resumen» es el mini aviso inferior (marco y logo de Gemini) de «Cargando notas»; el resultado sale en ese mismo aviso */
     let TK=null; try{ TK=window.__hjmColaTarea?window.__hjmColaTarea('Agregando al resumen',nm):null; }catch(_){ TK=null; }
