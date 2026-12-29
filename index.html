@@ -399,7 +399,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.42">
+<meta name="application-version" content="16.43">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3205,7 +3205,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.42 · Fecha de publicación: 28.12.26</div>
+  <div class="app-footer-version">Versión 16.43 · Fecha de publicación: 28.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -20597,7 +20597,7 @@ try{(function(){
 try{(function(){
   const crab=()=>document.querySelector(".top > .seal.crab");
   const ok=()=>{ try{ return hasSelectedPatient(); }catch(_){ return false; } };
-  const sync=()=>{ const c=crab(); if(!c) return; const off=!ok(); c.classList.toggle("crab-off",off); if(off) c.setAttribute("aria-disabled","true"); else c.removeAttribute("aria-disabled"); c.tabIndex=off?-1:0; };
+  const sync=()=>{ const c=crab(); if(!c) return; const off=!ok(); if(c.classList.contains("crab-off")!==off) c.classList.toggle("crab-off",off); if((c.getAttribute("aria-disabled")==="true")!==off){ if(off) c.setAttribute("aria-disabled","true"); else c.removeAttribute("aria-disabled"); } const ti=off?"-1":"0"; if(c.getAttribute("tabindex")!==ti) c.setAttribute("tabindex",ti); };
   const stop=e=>{ const c=crab(); if(!c||!c.contains(e.target)) return; if(e.type==="keydown"&&e.key!=="Enter"&&e.key!==" ") return; if(!ok()){ e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation(); } };
   document.addEventListener("click",stop,true); document.addEventListener("keydown",stop,true);
   ["input","change","click","focusin"].forEach(t=>document.addEventListener(t,()=>setTimeout(sync,60),true));
@@ -26052,7 +26052,7 @@ function dwSt(w){ const d=$('dlgPatientFormat'); if(!d) return; let chip=$('pfwS
   else if(st==='conn') tx='Sin conexión';
   else if(DW.saved){ tx='Guardado · '+hm(DW.saved); k='ok saved'+(now-DW.saved<1600?' flash':''); }
   else tx='Al día en Drive';
-  const cls='sync-st pfw-sync '+k; if(chip.className!==cls) chip.className=cls; if(chip.textContent!==tx) chip.textContent=tx; chip.title=src.title||tx; try{ dwBtn(w); }catch(_){} }
+  const cls='sync-st pfw-sync '+k; if(chip.className!==cls) chip.className=cls; if(chip.textContent!==tx) chip.textContent=tx; const ct=src.title||tx; if(chip.title!==ct) chip.title=ct; try{ dwBtn(w); }catch(_){} }
 const DWIC={ok:'<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',busy:'<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/></svg>',dirty:'<svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg>',warn:'<svg viewBox="0 0 24 24"><path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><path d="M12 12v9m-3-3 3 3 3-3"/></svg>',err:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg>',conn:'<svg viewBox="0 0 24 24"><path d="m2 2 20 20M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.7M19 12.9a10 10 0 0 0-2-1.5M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 10.7 5M12 20h.01"/></svg>'};
 function dwBtn(w){ const b=document.querySelector('#ppEditorActions [data-dw-sv]'); if(!b||!w||!w.document) return;
   if(!w.__dwIn){ w.__dwIn=true; try{ w.document.addEventListener('input',e=>{ try{ if(e.isTrusted&&e.target&&e.target.type!=='search') DW.inAt=Date.now(); }catch(_){} },true); }catch(_){} }
@@ -26511,17 +26511,20 @@ function svdEditor(key){ const ea=$('ppEditorActions'); if(!ea||ea.hidden) retur
     let nv=ea.querySelector('[data-frame-action="clinicalSaveTop"],[data-frame-action="btnSaveFmt"]'); if(!nv) nv=ea.querySelector('.svd-new');
     if(!nv){ nv=document.createElement('button'); nv.type='button'; const sv=ea.querySelector('[data-svd]'); if(sv) sv.before(nv); else ea.prepend(nv); }
     let can=true; try{ can=canPerm(accessFormatCreateCap(key)); }catch(_){}
-    nv.setAttribute('data-frame-action',''); nv.dataset.dw='nuevo'; nv.dataset.permissionDisabled=String(!can); nv.disabled=!can; nv.className='editor-secondary svd-new'; nv.innerHTML=SVD_NEW_IC+'<span>Nueva</span>';
-    nv.title='Empezar '+(key==='indicaciones'?'unas indicaciones nuevas':key==='repCx'?'un reporte nuevo':'una nota nueva')+' desde cero'; nv.setAttribute('aria-label',nv.title); nv.onclick=svdNew; } }
+    /* 16.43 · esto corre 3 veces por segundo: solo se escribe lo que cambió. Antes el botón se rehacía siempre y el navegador recalculaba toda la página sin parar (ventana lenta) */
+    const at=(k,v)=>{ if(nv.getAttribute(k)!==v) nv.setAttribute(k,v); }, ti='Empezar '+(key==='indicaciones'?'unas indicaciones nuevas':key==='repCx'?'un reporte nuevo':'una nota nueva')+' desde cero';
+    at('data-frame-action',''); at('data-dw','nuevo'); at('data-permission-disabled',String(!can)); if(nv.disabled!==!can) nv.disabled=!can; at('class','editor-secondary svd-new');
+    if(!nv.__svdIc){ nv.__svdIc=true; nv.innerHTML=SVD_NEW_IC+'<span>Nueva</span>'; }
+    at('title',ti); at('aria-label',ti); if(nv.onclick!==svdNew) nv.onclick=svdNew; } }
 function svdFmt(key){ const d=$('dlgPatientFormat'); if(!d) return; const bar=d.querySelector('.pfw-actions'); if(!bar) return; const o=[...bar.querySelectorAll('[data-frame-action]')][2]; if(!o) return;
-  o.classList.add('svd-orig'); let nb=bar.querySelector('[data-svd]'); if(!nb){ nb=svdMake(o.dataset.frameAction||'btnSaveFmt'); o.after(nb); } }
+  if(!o.classList.contains('svd-orig')) o.classList.add('svd-orig'); let nb=bar.querySelector('[data-svd]'); if(!nb){ nb=svdMake(o.dataset.frameAction||'btnSaveFmt'); o.after(nb); } }
 function svdApply(){ const d=$('dlgPatientFormat'); if(!d||!d.open) return; if(d.classList.contains('pfw-datos')){ d.querySelectorAll('#ppEditorActions .svd-new').forEach(n=>n.remove()); return; } let key=''; try{ key=(window.__ppLastChrome&&window.__ppLastChrome.key)||d.dataset.pfwKey||''; }catch(_){}
   try{ svdEditor(key); }catch(e){ try{ console.error(e); }catch(_){} } try{ if(key&&key!=='datos') svdFmt(key); }catch(e){ try{ console.error(e); }catch(_){} } }
 function svdRun(){ const d=$('dlgPatientFormat'); if(!d||!d.open){ if(SVD.id){ SVD.saved=0; SVD.busy=false; SVD.id=''; } if(d&&d.classList.contains('pfw-svd')) d.classList.remove('pfw-svd'); return; } svdApply();
   const bar=d.querySelector('.pfw-actions'), o=bar&&[...bar.querySelectorAll('[data-frame-action]')][2], fb=bar&&bar.querySelector('[data-svd]');
-  if(fb&&o){ fb.dataset.svd=o.dataset.frameAction||'btnSaveFmt'; const h=!!o.hidden||!o.dataset.frameAction; if(fb.hidden!==h) fb.hidden=h; if(fb.disabled!==!!o.disabled) fb.disabled=!!o.disabled; }
+  if(fb&&o){ const fa=o.dataset.frameAction||'btnSaveFmt'; if(fb.dataset.svd!==fa) fb.dataset.svd=fa; const h=!!o.hidden||!o.dataset.frameAction; if(fb.hidden!==h) fb.hidden=h; if(fb.disabled!==!!o.disabled) fb.disabled=!!o.disabled; }
   const bs=[...d.querySelectorAll('[data-svd]')].filter(b=>!b.hidden&&!b.closest('[hidden]'));
-  d.classList.toggle('pfw-svd',bs.length>0); if(!bs.length) return;
+  if(d.classList.contains('pfw-svd')!==bs.length>0) d.classList.toggle('pfw-svd',bs.length>0); if(!bs.length) return;
   const w=svdChild(); if(!w) return;
   const src=w.document.querySelector('.sync-st'); let st=src?(['busy','dirty','warn','conn','ok'].find(c=>src.classList.contains(c))||'ok'):'ok';
   try{ if(st==='ok'&&(SAVING||DSN_N>0)) st='busy'; }catch(_){}
