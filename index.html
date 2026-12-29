@@ -399,7 +399,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.41">
+<meta name="application-version" content="16.42">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3205,7 +3205,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.41 · Fecha de publicación: 28.12.26</div>
+  <div class="app-footer-version">Versión 16.42 · Fecha de publicación: 28.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -11648,6 +11648,8 @@ function altaControlsHTML(newId){
   if(ALTA_COMPOSE.pase)html+=`<section class="alta-control-page" data-alta-control-page="pase"><div class="alta-control-card"><div class="alta-page-title"><span class="alta-kicker">Página adicional</span><h2>Pase</h2></div>${altaHalfHTML("pase")}${altaPassPresetsHTML("alta-pase")}${altaMode("pase")==="otro"?recPresetsHTML("alta-pase")+'<div class="alta-recent rcbox" data-tipo="receta" data-owner="alta-pase">'+recentsHTML("receta",newId,"alta-pase")+'</div>':""}</div></section>`;
   return html;
 }
+/* 16.42 · Fechas que la fórmula original llena con diagonales; su rótulo impreso no pide otra disposición: DD.MM.AA */
+const DOT_CELLS={medNuc:["L10"],antibiotico:["L11"],ordenHosp:["AC17"],referencia:["AJ8","AM56"],apertura:["AA10","AA13","AA21"]};
 function renderFormat(key){
   const paper=$("paper"), F=FORMATS[key];
   $("view-format").classList.toggle("alta-capture-workspace",key==="alta");
@@ -11658,15 +11660,16 @@ function renderFormat(key){
   if(paper.firstChild!==BUILT[key]) paper.replaceChildren(BUILT[key]);
   if(F.half&&BUILT[key].dataset.half!==halfMode(key)) applyHalf(key);
   const d=data(), active=document.activeElement;
-  const fillCells=(els,vals)=>els.forEach(el=>{
+  const fillCells=(els,vals,fk)=>els.forEach(el=>{
     const sp=el.firstElementChild;
     if(el.hasAttribute("data-ov")||sp===active) return;
-    const txt=X.s(el.dataset.directSync?d[el.dataset.directSync]:vals[el.dataset.x]);
+    let txt=X.s(el.dataset.directSync?d[el.dataset.directSync]:vals[el.dataset.x]);
+    if(DOT_CELLS[fk]&&DOT_CELLS[fk].includes(el.dataset.x)) txt=txt.replace(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/,"$1.$2.$3");
     if(sp.textContent!==txt){ if(txt.includes("\n")) sp.innerText=txt; else sp.textContent=txt; }
   });
-  fillCells([...BUILT[key].querySelectorAll("[data-x]:not(.summary-line-underlay)")].filter(el=>!el.closest(".emb,.alta-attach")),evalSheet(F,d));
-  BUILT[key].querySelectorAll(".alta-attach").forEach(page=>fillCells([...page.querySelectorAll("[data-x]:not(.summary-line-underlay)")].filter(el=>!el.closest(".emb")),evalSheet(FORMATS[page.dataset.altaFmt],d)));
-  BUILT[key].querySelectorAll(".emb").forEach(e=>fillCells(e.querySelectorAll("[data-x]:not(.summary-line-underlay)"),evalSheet(FORMATS[e.dataset.fmt],d)));
+  fillCells([...BUILT[key].querySelectorAll("[data-x]:not(.summary-line-underlay)")].filter(el=>!el.closest(".emb,.alta-attach")),evalSheet(F,d),key);
+  BUILT[key].querySelectorAll(".alta-attach").forEach(page=>fillCells([...page.querySelectorAll("[data-x]:not(.summary-line-underlay)")].filter(el=>!el.closest(".emb")),evalSheet(FORMATS[page.dataset.altaFmt],d),page.dataset.altaFmt));
+  BUILT[key].querySelectorAll(".emb").forEach(e=>fillCells(e.querySelectorAll("[data-x]:not(.summary-line-underlay)"),evalSheet(FORMATS[e.dataset.fmt],d),e.dataset.fmt));
   if(key==="alta"){applyAltaDates();syncAltaDateControls();syncAltaCaptureForm();}
   if(key==="prequx")refreshPrequxHeader(BUILT[key],d);
   if(key==="ordenHosp"){applyOrderDates();syncOrderControls();}
@@ -11758,7 +11761,7 @@ function dateGroup(cell){   /* día, mes y año de la misma fecha (la hoja puede
   return groups.find(x=>x.includes(cell))||[cell];
 }
 /* Fechas que no vienen de un campo: por número de celda (el mismo con que se guarda) */
-const DATE_CELLS={medNuc:["L10"],antibiotico:["L11"],ordenHosp:["L10","AB10","AR10","AC17",86],repCx:["AC26"],prequx:["A9"],cxSegura:["A7","A9"],referencia:["AJ8","AM56"],apertura:["AA10","AA13","AA21",17,21,25,30],medicamentos:[30],solCx:[177],transfusion:[48],defuncion:[24,73],indicaciones:[38],notaEvol:[23],
+const DATE_CELLS={bj:[52],medNuc:["L10"],antibiotico:["L11"],ordenHosp:["L10","AB10","AR10","AC17",86],repCx:["AC26"],prequx:["A9"],cxSegura:["A7","A9"],referencia:["AJ8","AM56"],apertura:["AA10","AA13","AA21",17,21,25,30],medicamentos:[30],solCx:[177],transfusion:[48],defuncion:[24,73],indicaciones:[38],notaEvol:[23],
   hFrontal:[27,41,50,59,65,71,77,83,89,95,101,107,113,119,125,131,137,143,149,155,161,167,174],altoCosto:[40,47,53,59,77,83,89,95,101,107,113],informe:Array.from({length:40},(_,i)=>17+i*5)};
 function isDateCell(cell){const l=/^qt/.test(current)?["Q1","Q2"]:DATE_CELLS[current],i=cell.firstElementChild.dataset.i;return !!l&&!cell.closest(".emb")&&(l.includes(cell.dataset.x)||l.includes(+i)&&String(+i)===i);}
 function fixDateText(sp){   /* cambia solo la fecha del inicio de cada renglón; conserva hora, notas y renglones */
@@ -16309,7 +16312,7 @@ function captureCurrentRecent(implicit){
  FMT_TOUCH={k:current||"",on:false};
 } finally { try{ window.HJM_EXT&&window.HJM_EXT.recentAfter&&window.HJM_EXT.recentAfter(__st); }catch(_){} }
 }
-function relTime(ts){ const m=Math.round((Date.now()-ts)/60000); if(m<1) return "ahora"; if(m<60) return "hace "+m+" min"; const h=Math.round(m/60); if(h<24) return "hace "+h+" h"; return new Date(ts).toLocaleDateString("es-MX",{day:"2-digit",month:"short"}); }
+function relTime(ts){ const m=Math.round((Date.now()-ts)/60000); if(m<1) return "ahora"; if(m<60) return "hace "+m+" min"; const h=Math.round(m/60); if(h<24) return "hace "+h+" h"; return tsDate(ts); }
 function savedBy(r){return (window.hjmAutor||String)(savedByRaw(r));}
 function savedByRaw(r){return [r&&r.createdBy&&r.createdBy.name,r&&r.by,r&&r.p&&r.p.residente,r&&r.p&&r.p.adscrito].map(v=>String(v||"").trim()).find(Boolean)||"Sin identificar";}
 
@@ -24591,7 +24594,7 @@ try{ if(run===STATS_RUN&&driveOK()&&isTechAdminRecord(userRecord(sessionUserName
  else{if(actor!==sessionUserName()||!accessRequire('imprimir_listas'))return;const rows=rd.map(row).sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre),'es'));printList(val,rows);say('Lista preparada para imprimir: '+rows.length+' pacientes.');}
  }catch(e){say('No se pudo completar: '+String(e.message||e));}finally{release();busy=false;refresh(true);}}
   function printList(q,rows){
-    const d=new Date(),p=n=>String(n).padStart(2,"0"), fecha=p(d.getDate())+"."+p(d.getMonth()+1)+"."+d.getFullYear();
+    const d=new Date(),p=n=>String(n).padStart(2,"0"), fecha=p(d.getDate())+"."+p(d.getMonth()+1)+"."+String(d.getFullYear()).slice(2);
     const body=rows.map((r,i)=>`<tr><td class="n">${i+1}</td><td>${esc(r.exp)}</td><td>${esc(r.nombre)}</td><td class="c">${esc(r.edad)}</td><td class="c">${esc(r.fn)}</td><td>${esc(r.dx)}</td></tr>`).join("");
     const html=`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Pacientes · ${esc(q)}</title><style>
       @page{size:letter landscape;margin:12mm}*{box-sizing:border-box}body{font:11px/1.35 Arial,Helvetica,sans-serif;color:#000;margin:0}
