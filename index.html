@@ -15,7 +15,7 @@
   en cada cambio; fechas DD.MM.AA; no tocar los formatos de impresión incrustados ni sus márgenes; guardar en segundo
   plano con la pantalla actualizada al instante.
 -->
-<script id="hjm1226-red">/* 12.26 · cuenta las llamadas al servidor en curso: la precarga del Resumen IA espera a que terminen las de pendientes y avisos */(function(){try{const f=window.fetch;window.__hjmNet=0;window.__hjmNetAt=Date.now();window.fetch=function(u){const g=/script\.google(usercontent)?\.com/.test(String(u&&u.url||u||""));if(g){window.__hjmNet++;window.__hjmNetAt=Date.now();}const r=f.apply(this,arguments);if(g){const d=()=>{window.__hjmNet=Math.max(0,window.__hjmNet-1);window.__hjmNetAt=Date.now();};r.then(d,d);}return r;};}catch(_){}})();</script>
+<script id="hjm1226-red">/* 12.26 · cuenta las llamadas al servidor en curso: la precarga del Resumen IA espera a que terminen las de pendientes y avisos */(function(){try{const f=window.fetch;window.__hjmNet=0;window.__hjmNetAt=Date.now();window.fetch=function(u){const g=/script\.google(usercontent)?\.com/.test(String(u&&u.url||u||""))&&!(window.__hjmPvMudo&&window.__hjmPvMudo());if(g){window.__hjmNet++;window.__hjmNetAt=Date.now();}const r=f.apply(this,arguments);if(g){const d=()=>{window.__hjmNet=Math.max(0,window.__hjmNet-1);window.__hjmNetAt=Date.now();};r.then(d,d);}return r;};}catch(_){}})();</script>
 <script id="hjm-v803-timers">
 (function(){ try{ const si=window.setInterval.bind(window); window.setInterval=function(fn,ms){ const a=[].slice.call(arguments,2); if(typeof fn!=="function"||!(+ms<60000)) return si.apply(window,arguments); let last=0;
   return si(function(){ if(document.hidden){ const n=Date.now(); if(n-last<60000) return; last=n; } else last=Date.now(); return fn.apply(this,a); },ms); }; }catch(_){} })();
@@ -216,6 +216,7 @@ B.enter=async function(){if(B.entering)return;if(!B.token()){B.gate({});return;}
   if(e.code==='cuota'||/urlfetch|demasiadas veces|too many times/i.test(String(e&&e.message||''))){B.entering=false;B.gate({msg:'No se puede iniciar sesión por ahora: el servidor de la app agotó sus conexiones diarias de Google y no puede verificar cuentas. Se reponen solas en menos de 24 horas. Quien ya tenía la sesión abierta puede seguir trabajando.',keep:true});return;}   /* 13.69 · la cuota agotada no es una sesión inválida */
   if(e.code==='token'&&__hjmQR.on){B.clear();B.entering=false;__hjmQR.vence();return;}
   if(e.code==='token'){B.clear();B.entering=false;B.gate({msg:'Tu sesión de Google no es válida o expiró. Vuelve a iniciar sesión.',keep:true});return;}
+  if(__hjmQR.on){__hjmQR.nf=(__hjmQR.nf||0)+1;if(__hjmQR.nf<3&&B.token()){setTimeout(()=>B.enter(),1500*__hjmQR.nf);return;}__hjmQR.nf=0;__hjmQR.fallo=1;}   /* 16.51 · con QR, una falla pasajera se reintenta sola dos veces antes de avisar */
   status('No se pudo verificar el acceso: '+(typeof friendly==='function'?friendly(e):e.message)+' Vuelve a intentarlo.');B.renderBtn();
  }finally{B.entering=false;}};
 B.refresh=async function(){if(!B.ses||!B.token())return;try{const s=await call('hjmSesion');B.apply(s,false);B.saveC(s);USERS_ERR='';}catch(e){if(e.code==='noautorizado')B.denied(e.message);else USERS_ERR='No se pudo actualizar la lista de usuarios ('+(typeof friendly==='function'?friendly(e):e.message)+').';}try{usersStateDraw();}catch(_){}};
@@ -398,7 +399,8 @@ async function entra(r){para(false);const x=Date.now()+VIDA,g={t:r.t,x,e:String(
 if(!Q.on)return;
 /* ---------- solo dentro de una sesión abierta con QR ---------- */
 Q.tk=n(()=>B.token())||'';
-Q.puerta=function(){const b=$('betaGBtn');if(!b||Q.blq)return;b.innerHTML='<button type="button" class="qr-re">Intentar de nuevo</button><button type="button" class="qr-sal">Cerrar sesión</button>';b.querySelector('.qr-re').onclick=()=>B.enter();b.querySelector('.qr-sal').onclick=()=>Q.fin('Sesión cerrada.');};
+/* 16.51 · los botones salen solo si de verdad falló; mientras se verifica la sesión nueva se ve «Verificando acceso…» */
+Q.puerta=function(){const b=$('betaGBtn');if(!b||Q.blq)return;if(B.token()&&!Q.fallo){b.innerHTML='';return;}b.innerHTML='<button type="button" class="qr-re">Intentar de nuevo</button><button type="button" class="qr-sal">Cerrar sesión</button>';b.querySelector('.qr-re').onclick=()=>{Q.fallo=0;b.innerHTML='';B.enter();};b.querySelector('.qr-sal').onclick=()=>Q.fin('Sesión cerrada.');};
 Q.toca=()=>{const t=Date.now();if(B.ses&&!Q.blq&&t-Q.uso>=OCIO){Q.bloquea('inactivo');return;}if(!Q.blq)Q.uso=t;};
 Q.vence=()=>Q.bloquea('vencio');
 Q.bloquea=async function(m){if(Q.blq||Q.saliendo)return;const T=m==='inactivo'?'Tu sesión se cerró por 10 minutos sin uso.':'Tu sesión terminó.';if(!B.ses){Q.fin(T+' Vuelve a ingresar.');return;}
@@ -650,7 +652,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.50">
+<meta name="application-version" content="16.51">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3127,6 +3129,7 @@ html body #recPanel .report-recents-list{max-height:min(56vh,440px,calc(100dvh -
 .res-dlg .res-pend.ro .pp-pi.ghost{display:none}
 @media print{.res-dlg .res-pend .pp-px{display:none}}
 </style>
+<style id="hjm1651">.pp-pi.pv-luz{border-radius:6px;animation:pvLuz 1.4s ease-out}@keyframes pvLuz{from{background:rgba(49,134,255,.2)}to{background:rgba(49,134,255,0)}}@media (prefers-reduced-motion:reduce){.pp-pi.pv-luz{animation:none}}</style>
 <style id="hjm1649">/* 16.49 · pendientes con el dedo: casilla y × con zona de toque amplia, en Hospitalizados y en el Resumen */
 @media (pointer:coarse){
 html:root body.pp-browse #pPanel #ppList .dlg-item .pp-pi .pp-pc{width:21px!important;height:21px!important;margin-top:7px;position:relative}
@@ -3473,7 +3476,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.50 · Fecha de publicación: 30.12.26</div>
+  <div class="app-footer-version">Versión 16.51 · Fecha de publicación: 30.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="234">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -13378,7 +13381,7 @@ async function call1(u,fn,args,ms){
   const t=ctl?setTimeout(()=>ctl.abort(),ms):0;
   try{
     let r, tk="";
-    try{ r=await fetch(u,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({t:(tk=apiKey()),q:window.__hjmQR&&__hjmQR.q?__hjmQR.q():undefined,u:HJM_BETA.who(),v:(document.querySelector('meta[name="application-version"]')||{}).content||"",fn,args}),credentials:"omit",redirect:"follow",signal:ctl?ctl.signal:undefined}); }
+    try{ r=await fetch(u,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({t:(tk=apiKey()),q:window.__hjmQR&&__hjmQR.q?__hjmQR.q():undefined,u:HJM_BETA.who(),v:(document.querySelector('meta[name="application-version"]')||{}).content||"",fn,args}),credentials:"omit",redirect:"follow",keepalive:fn==="hjmPendVivo"&&PV.ka===true,signal:ctl?ctl.signal:undefined}); }
     catch(_){ throw new Error(ctl&&ctl.signal.aborted?"tiempo":"red"); }
     let j; try{ j=await r.json(); }catch(_){ throw new Error(ctl&&ctl.signal.aborted?"tiempo":"respuesta"); }
     if(!j||!j.ok){ const er=new Error((j&&j.error)||"error"); er.code=j&&j.code; er.tk=tk; er.pendiente=!!(j&&j.pendiente); er.grupal=!!(j&&j.grupal); if(er.code==="token"||er.code==="noautorizado"){ try{ HJM_BETA.authError(er); }catch(_){} } if(er.code==="version"){ try{ hjmVersionAviso(er.message); }catch(_){} } throw er; }
@@ -14832,12 +14835,12 @@ const PP_PEND_LSK="hjm-pp-pend-v1"; let PP_PEND_C={}; try{ PP_PEND_C=JSON.parse(
 const PP_PQ_KEY="hjm-pp-pq-v1"; let PP_PQ={}; try{ PP_PQ=JSON.parse(LS.get(PP_PQ_KEY)||"{}")||{}; }catch(_){ PP_PQ={}; }
 const PP_PQ_BUSY=new Set(); let PP_PQ_REC=false;
 const ppPqStore=()=>{ try{ LS.set(PP_PQ_KEY,JSON.stringify(PP_PQ)); }catch(_){} };
-function ppPqRun(id){
+function ppPqRun(id){ if(pvOn()) return;
   const e=PP_PQ[id]; if(!e||PP_PQ_BUSY.has(id)) return; const f=DRIVE_FILES.find(x=>x&&x.id===id); if(!f) return;
   PP_PQ_BUSY.add(id); const ts=e.ts;
   ppApply(f,{pendientes:e.v},{quiet:true,keep:true,save:true,done:err=>{ PP_PQ_BUSY.delete(id); if(err) return; if(PP_PQ[id]&&PP_PQ[id].ts===ts){ delete PP_PQ[id]; ppPqStore(); } else if(PP_PQ[id]) ppPqRun(id); }});
 }
-function ppPqFlush(){
+function ppPqFlush(){ if(pvOn()) return;
   try{ if(navigator.onLine===false||!ppOn()||!DRIVE_FILES.length) return; }catch(_){ return; }
   if(!PP_PQ_REC){ PP_PQ_REC=true;   /* pendientes escritos antes de esta versión que nunca llegaron a Drive: se vuelven a poner en la cola */
     try{ DRIVE_FILES.forEach(f=>{ if(!f||!f.id||PP_PQ[f.id]) return; const loc=ppPendLocal(f); if(loc===undefined) return; const m=f.meta||{}; if(String(m.pendientes==null?"":m.pendientes)!==loc) PP_PQ[f.id]={v:loc,ts:Date.now()}; }); ppPqStore(); }catch(_){} }
@@ -14937,7 +14940,7 @@ function ppRowFn(f){ const d=ppRowS(f); return d&&d.fnac?String(d.fnac):""; }
 function ppFnHTML(f){ const v=ppRowFn(f); return `<span class="tag fn" data-fn data-sel>${v?"FN. "+esc(v):""}</span>`; }
 function ppRowEdad(f){ const d=ppRowS(f); if(!d) return ""; try{ return d.fnac?edad(d.fnac,todayStr()):""; }catch(_){ return ""; } }
 function ppEdadHTML(f){ const v=ppRowEdad(f); return `<span class="tag edad" data-edad data-sel>${v?esc(v)+" años":""}</span>`; }
-function ppRowPend(f){ if(PP_PQ[f.id]) return PP_PQ[f.id].v; const loc=ppPendLocal(f); if(loc!==undefined) return loc; const m=f.meta||{}; if(m.pendientes!==undefined&&m.pendientes!==null) return String(m.pendientes); const d=ppRowS(f); return d&&d.pendientes?String(d.pendientes):""; }
+function ppRowPend(f){ if(pvOn()){ const st=pvDe(f); return st?pvTexto(st):pvJson(f); } if(PP_PQ[f.id]) return PP_PQ[f.id].v; const loc=ppPendLocal(f); if(loc!==undefined) return loc; const m=f.meta||{}; if(m.pendientes!==undefined&&m.pendientes!==null) return String(m.pendientes); const d=ppRowS(f); return d&&d.pendientes?String(d.pendientes):""; }
 /* v3.13 · Pendientes como lista de casillas (como Samsung Notes): cada renglón es una viñeta con casilla; al marcarla se tacha.
    Se guarda en el mismo campo de texto de siempre: «• texto» = pendiente, «✔ texto» = terminado (los guardados antes con «• » siguen igual). */
 const PP_BUL="• ", PP_DONE="✔ ";
@@ -14951,30 +14954,152 @@ function ppPendACenso(v){ return ppPendParse(v).filter(r=>!r.d).map(r=>r.t).join
 window.__ppPendACenso=ppPendACenso;
 const ppPendCan=()=>{ try{ return canPerm("editar_pendientes"); }catch(_){ return true; } };
 function ppPendPrint(v){ return ppPendParse(v).filter(r=>!r.d).map(r=>PP_BUL+r.t.toLocaleUpperCase("es-MX")).join("\n"); }   /* el censo impreso solo lleva los pendientes sin terminar */
-function ppPendRow(d,t,ph){ return `<div class="pp-pi${d?" done":""}${String(t).trim()?"":" ghost"}"><input type="checkbox" class="pp-pc"${d?" checked":""}${ppPendCan()?"":" disabled"} aria-label="Marcar como terminado"><textarea class="pp-pt" rows="1" maxlength="120" spellcheck="false" autocomplete="off" enterkeyhint="enter"${ppPendCan()?"":" readonly"}${ph?` placeholder="${ph}"`:""} aria-label="Pendiente">${esc(t)}</textarea><button type="button" class="pp-px" tabindex="-1" aria-label="Borrar este pendiente" title="Borrar este pendiente"${ppPendCan()?"":" disabled"}${String(t).trim()?"":" hidden"}>×</button></div>`; }   /* renglón multilínea: se ajusta a su texto; × borra el renglón; sin texto, la casilla es fantasma */
+function ppPendRow(d,t,ph,i){ return `<div class="pp-pi${d?" done":""}${String(t).trim()?"":" ghost"}"${i?` data-rid="${esc(i)}" data-v="${esc(pvN(t))}"${d?` data-d="1"`:""}`:""}>`+`<input type="checkbox" class="pp-pc"${d?" checked":""}${ppPendCan()?"":" disabled"} aria-label="Marcar como terminado"><textarea class="pp-pt" rows="1" maxlength="120" spellcheck="false" autocomplete="off" enterkeyhint="enter"${ppPendCan()?"":" readonly"}${ph?` placeholder="${ph}"`:""} aria-label="Pendiente">${esc(t)}</textarea><button type="button" class="pp-px" tabindex="-1" aria-label="Borrar este pendiente" title="Borrar este pendiente"${ppPendCan()?"":" disabled"}${String(t).trim()?"":" hidden"}>×</button></div>`; }   /* renglón multilínea: se ajusta a su texto; × borra el renglón; sin texto, la casilla es fantasma */
 function ppPendFit(t){ try{ if(!t.offsetParent) return; t.style.height="auto"; if(t.scrollHeight) t.style.height=t.scrollHeight+"px"; }catch(_){} }
 /* 12.35 · Ajuste de alto en lote: una sola medición para todos los pendientes (antes forzaba un reflujo por cada renglón y trababa el cambio de pestaña) */
 function ppPendFitAll(root){ try{ const ts=[...root.querySelectorAll(".pp-pt")]; if(!ts.length) return; const vis=ts.filter(t=>t.offsetParent); vis.forEach(t=>{ t.style.height="auto"; }); const hs=vis.map(t=>t.scrollHeight); vis.forEach((t,i)=>{ if(hs[i]) t.style.height=hs[i]+"px"; }); }catch(_){} }
 function ppPendRows(rows){ const a=rows.filter(r=>!r.d), z=rows.filter(r=>r.d); if(!a.length||String(a[a.length-1].t).trim()) a.push({d:false,t:""}); return a.concat(z); }
-function ppPendBuild(rows){ return ppPendRows(rows).map((r,i)=>ppPendRow(r.d,r.t,i===0?"Pendientes":"")).join(""); }
-function ppPendRead(c){ return [...c.querySelectorAll(".pp-pi")].map(r=>({d:r.querySelector(".pp-pc").checked,t:r.querySelector(".pp-pt").value})); }
+function ppPendBuild(rows){ return ppPendRows(rows).map((r,i)=>ppPendRow(r.d,r.t,i===0?"Pendientes":"",r.i)).join(""); }
+function ppPendRead(c){ return [...c.querySelectorAll(".pp-pi")].map(r=>({d:r.querySelector(".pp-pc").checked,t:r.querySelector(".pp-pt").value,i:r.dataset.rid})); }
 
-function ppPendHTML(f){return `<div class="pp-pend" data-pendbox><div class="pp-pl" data-pend="${f.id}" role="group" aria-label="Pendientes">${ppPendBuild(ppPendParse(ppRowPend(f)))}</div></div><div class="pp-row-actions"><button type="button" data-pqa="file" class="pp-file" title="Expediente clínico" aria-label="Expediente clínico del paciente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v1M3 7v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2H3z"/></svg></button><button type="button" data-pqa="resumen" class="pp-res" title="Resumen" aria-label="Resumen del paciente">${(()=>{try{return window.__gmIco?window.__gmIco():"";}catch(_){return "";}})()||'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/></svg>'}</button></div>`;}
+function ppPendHTML(f){return `<div class="pp-pend" data-pendbox><div class="pp-pl" data-pend="${f.id}" role="group" aria-label="Pendientes">${ppPendBuild(ppPendFilas(f))}</div></div><div class="pp-row-actions"><button type="button" data-pqa="file" class="pp-file" title="Expediente clínico" aria-label="Expediente clínico del paciente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v1M3 7v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2H3z"/></svg></button><button type="button" data-pqa="resumen" class="pp-res" title="Resumen" aria-label="Resumen del paciente">${(()=>{try{return window.__gmIco?window.__gmIco():"";}catch(_){return "";}})()||'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/></svg>'}</button></div>`;}
 
 function ppPendSave(c){
- clearTimeout(c._pt); c._pt=0; const f=DRIVE_FILES.find(x=>x&&x.id===c.dataset.pend); if(!f) return; let v=ppPendSer(ppPendOrd(ppPendRead(c))); if(v.length>PP_PMAX) v=v.slice(0,v.lastIndexOf("\n",PP_PMAX)); if(v===ppPendNorm(ppRowPend(f))) return;
+ clearTimeout(c._pt); c._pt=0; if(pvOn()){ pvLee(c); return; } const f=DRIVE_FILES.find(x=>x&&x.id===c.dataset.pend); if(!f) return; let v=ppPendSer(ppPendOrd(ppPendRead(c))); if(v.length>PP_PMAX) v=v.slice(0,v.lastIndexOf("\n",PP_PMAX)); if(v===ppPendNorm(ppRowPend(f))) return;
  if(!accessRequire("editar_pendientes")) return;
  ppPendCacheSet(f.id,v); const d0=PP_CEN_LAST.get(f.id); if(d0) PP_CEN_LAST.set(f.id,Object.assign({},d0,{pendientes:v}));
  PP_PQ[f.id]={v,ts:Date.now()}; ppPqStore(); ppPendMirror(f,c); ppPqRun(f.id); }
-function ppPendSoon(c,ms){ clearTimeout(c._pt); c._pt=setTimeout(()=>ppPendSave(c),ms||900); }
+function ppPendSoon(c,ms){ if(pvOn()){ pvLee(c); return; } clearTimeout(c._pt); c._pt=setTimeout(()=>ppPendSave(c),ms||900); }
 /* 16.49 · la lista de Hospitalizados y el Resumen muestran siempre lo mismo; nunca se repinta donde se está escribiendo */
-function ppPendMirror(f,no){ try{ const w=ppPendNorm(ppRowPend(f)); const q='[data-pend="'+CSS.escape(f.id)+'"]'; document.querySelectorAll("#ppList "+q+",#resPend"+q).forEach(c=>{ if(c===no||c._pt||c.contains(document.activeElement)) return; if(ppPendSer(ppPendRead(c))!==w) ppPendSet(c,ppPendParse(w)); }); }catch(_){} }
+function ppPendMirror(f,no){ try{ if(pvOn()&&pvDe(f)){ pvPinta(f,no); return; } const w=ppPendNorm(ppRowPend(f)); const q='[data-pend="'+CSS.escape(f.id)+'"]'; document.querySelectorAll("#ppList "+q+",#resPend"+q).forEach(c=>{ if(c===no||c._pt||c.contains(document.activeElement)) return; if(ppPendSer(ppPendRead(c))!==w) ppPendSet(c,ppPendFilas(f)); }); }catch(_){} }
 function ppPendSet(c,rows){ c.innerHTML=ppPendBuild(rows); ppPendFitAll(c); try{ ppPendDoneSync(c); }catch(_){} }
 function ppPendTidy(c){ const now=ppPendRead(c), rows=ppPendRows(now.filter(r=>String(r.t).trim())); if(now.length!==rows.length||now.some((r,i)=>r.d!==rows[i].d||r.t!==rows[i].t)) ppPendSet(c,rows); }
 /* siempre hay un renglón vacío para seguir agregando, justo antes de lo terminado */
 function ppPendGhost(c){ const a=[...c.querySelectorAll(".pp-pi")].filter(r=>!r.querySelector(".pp-pc").checked), l=a[a.length-1]; if(l&&!l.querySelector(".pp-pt").value.trim()) return l;
  if(l) l.insertAdjacentHTML("afterend",ppPendRow(false,"")); else c.insertAdjacentHTML("afterbegin",ppPendRow(false,"","Pendientes")); return l?l.nextElementSibling:c.firstElementChild; }
 let PP_ED=0, PP_PTR=false, PP_PG=false;
+/* 16.51 · Pendientes del pase en vivo. Antes se subía la lista completa del paciente cada vez y ganaba el último: si dos personas escribían a la vez, se borraba lo de una.
+   Ahora cada renglón tiene identidad propia y se manda solo lo que cambió; el servidor (Codigo.gs 235) junta lo de todos. Lo escrito se guarda en este equipo hasta que el servidor lo confirma.
+   Modelo por paciente: i = identidad, t/d/o = texto, terminado y lugar en pantalla; b/bd/bo = lo último confirmado por el servidor; e = lo que va en camino; x = borrado aquí. */
+const PV_LSK="hjm-pv-v1", PV={m:new Map(),s:0,n:Date.now(),c:Math.random().toString(36).slice(2,12),busy:false,otra:false,off:false,at:0,mov:0,uso:0,mal:0,t:0,mudo:false};
+window.__hjmPvMudo=()=>PV.mudo;
+const pvOn=()=>!PV.off&&!window.__hjmChildFormat&&STORE==="drive"&&!(parseInt(window.__srvV,10)<235);
+const pvN=s=>String(s==null?"":s).replace(/\s+/g," ").trim().replace(/^[•✔✓☑☐▪◦]+\s*/,"").toLocaleUpperCase("es-MX");
+const pvK=f=>{ const k=String(f&&f.name||"").trim().replace(/\.json$/i,""); return /^JCF[A-Za-z0-9_-]{1,60}$/.test(k)?k:""; };
+const pvArch=k=>DRIVE_FILES.find(f=>f&&pvK(f)===k);
+function pvH(s){ let h=5381; for(let i=0;i<s.length;i++) h=((h*33)^s.charCodeAt(i))>>>0; return h.toString(36); }
+/* misma identidad que calcula el servidor a partir del texto guardado */
+function pvFilas(txt){ const v={}, out=[]; String(txt==null?"":txt).split(/\r?\n/).forEach(l=>{ const d=/^\s*[✔✓☑]/.test(l), t=pvN(l); if(!t) return; const h=pvH(t); v[h]=(v[h]||0)+1; out.push({i:"b"+h+(v[h]>1?"."+v[h]:""),t,d,o:(out.length+1)*1024}); }); return out; }
+function pvUne(b,s,t){ if(s===t||t===b) return s; if(s===b) return t;
+  const df=x=>{ let p=0,q=0; const m=Math.min(b.length,x.length); while(p<m&&b[p]===x[p]) p++; while(q<m-p&&b[b.length-1-q]===x[x.length-1-q]) q++; return {a:p,z:b.length-q,n:x.slice(p,x.length-q)}; }, A=df(s), B=df(t);
+  if(A.a===A.z&&B.a===B.z&&A.a===B.a){ if(A.n.startsWith(B.n)) return s; if(B.n.startsWith(A.n)) return t; return pvN(b.slice(0,A.a)+A.n+" "+B.n+b.slice(A.a)); }
+  if(A.z<=B.a) return pvN(b.slice(0,A.a)+A.n+b.slice(A.z,B.a)+B.n+b.slice(B.z));
+  if(B.z<=A.a) return pvN(b.slice(0,B.a)+B.n+b.slice(B.z,A.a)+A.n+b.slice(A.z));
+  if(s.includes(t)) return s; if(t.includes(s)) return t; return pvN(s+" / "+t); }
+const pvJson=f=>{ const d=ppRowS(f); if(d&&d.pendientes!==undefined) return String(d.pendientes||""); const m=f.meta||{}; return m.pendientes==null?"":String(m.pendientes); };
+function pvDe(f,crea){ const k=pvK(f); if(!k) return null; let st=PV.m.get(k); if(!st&&crea){ st={r:new Map()}; pvFilas(pvJson(f)).forEach(r=>st.r.set(r.i,Object.assign(r,{b:r.t,bd:r.d,bo:r.o}))); PV.m.set(k,st); } return st||null; }
+const pvVivas=st=>[...st.r.values()].filter(r=>!r.x&&r.t).sort((a,b)=>(a.d-b.d)||(a.o-b.o)||(a.i<b.i?-1:1));
+const pvTexto=st=>pvVivas(st).map(r=>(r.d?PP_DONE:PP_BUL)+r.t).join("\n");
+const pvSucia=r=>r.x?r.b!==undefined:r.b===undefined?!!r.t:(r.t!==r.b||r.d!==r.bd||r.o!==r.bo);
+const pvHay=()=>{ for(const st of PV.m.values()) for(const r of st.r.values()) if(pvSucia(r)) return true; return false; };
+function pvGuarda(){ try{ const o={}; PV.m.forEach((st,k)=>{ const rs=[...st.r.values()]; if(rs.some(pvSucia)) o[k]={ts:Date.now(),r:rs.map(r=>{ const c=Object.assign({},r); delete c.e; return c; })}; }); if(Object.keys(o).length) LS.set(PV_LSK,JSON.stringify(o)); else LS.del(PV_LSK); }catch(_){} }
+try{ if(!window.__hjmChildFormat){ const o=JSON.parse(LS.get(PV_LSK)||"{}")||{}; Object.keys(o).forEach(k=>{ if(Date.now()-(o[k].ts||0)<14*864e5&&Array.isArray(o[k].r)) PV.m.set(k,{r:new Map(o[k].r.filter(r=>r&&r.i).map(r=>[r.i,r]))}); }); } }catch(_){}
+/* renglones para pintar, siempre con su identidad */
+function ppPendFilas(f){ if(pvOn()){ const st=pvDe(f); return st?pvVivas(st):pvFilas(pvJson(f)); } return ppPendParse(ppRowPend(f)); }
+/* lo escrito en pantalla pasa al modelo. Solo cuenta lo que la persona cambió: si el renglón sigue como se pintó, manda el modelo */
+function pvLee(c){
+  const f=DRIVE_FILES.find(x=>x&&x.id===c.dataset.pend); if(!f||!pvK(f)) return; const els=[...c.querySelectorAll(".pp-pi")];
+  const camb=els.filter(e=>pvN(e.querySelector(".pp-pt").value)!==(e.dataset.v||"")||(e.querySelector(".pp-pc").checked?"1":"")!==(e.dataset.d||"")); if(!camb.length) return;
+  if(!accessRequire("editar_pendientes")) return;
+  const st=pvDe(f,true), nuevos=[];
+  camb.forEach(e=>{ const v=pvN(e.querySelector(".pp-pt").value), d=e.querySelector(".pp-pc").checked, a=e.dataset.v||""; let i=e.dataset.rid;
+    if(!i){ if(!v) return; i="n"+Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-5); e.dataset.rid=i; }
+    let r=st.r.get(i); if(!r){ if(!v) { e.dataset.v=""; return; } r={i,t:"",d,o:null}; st.r.set(i,r); nuevos.push(e); r.t=v; } else if(v!==a){ r.t=r.x?v:r.t===a?v:v?pvUne(a,r.t,v):""; }
+    r.x=0; if((d?"1":"")!==(e.dataset.d||"")&&r.d!==d){ r.d=d; if(r.o!=null){ let m=0; st.r.forEach(q=>{ if(q!==r&&q.d===d&&!q.x&&q.t) m=Math.max(m,q.o||0); }); r.o=m+1024; } }
+    e.dataset.v=v; e.dataset.d=d?"1":""; });
+  nuevos.forEach(e=>{ const r=st.r.get(e.dataset.rid), val=(x,dir)=>{ for(;x;x=x[dir]){ const q=st.r.get(x.dataset&&x.dataset.rid||""); if(q&&q.o!=null&&q.d===r.d&&!q.x) return q.o; } return null; }, p=val(e.previousElementSibling,"previousElementSibling"), n=val(e.nextElementSibling,"nextElementSibling"); r.o=p!=null&&n!=null?(p+n)/2:p!=null?p+1024:n!=null?n-1024:1024; });
+  pvCambio(f,st,c);
+}
+/* la × y «Borrar» en un renglón: solo así se borra */
+function pvQuita(row,c){ if(!pvOn()) return; const i=row&&row.dataset.rid; if(!i) return; const f=DRIVE_FILES.find(x=>x&&x.id===c.dataset.pend); if(!f||!accessRequire("editar_pendientes")) return; const st=pvDe(f,true); if(!st) return; const r=st.r.get(i); if(r){ if(r.b===undefined&&!r.e) st.r.delete(i); else r.x=1; pvCambio(f,st,c); } }
+function pvCambio(f,st,c){ PV.uso=Date.now(); pvGuarda(); pvPinta(f,c); pvForma(f,st); pvPronto(350); }
+/* el paciente abierto en la Hoja de datos lleva el mismo texto, sin contar como cambio sin guardar */
+function pvForma(f,st){ try{ const h=$("pendientes"), ex=String(($("expediente")||{}).value||"").trim(); if(!h||!ex||expKey(ex)!==expKey(ppExp(f))) return; const v=pvTexto(st); if(h.value!==v) h.value=v; if(LOADED_BASE&&LOADED_BASE.datos&&LOADED_BASE.k===expKey(ex)) LOADED_BASE.datos.pendientes=v; }catch(_){} }
+/* pone en pantalla lo que cambió, renglón por renglón, sin mover el cursor ni cerrar el teclado */
+function pvPinta(f,salvo,luz){
+  const st=pvDe(f); if(!st) return; const q='[data-pend="'+CSS.escape(f.id)+'"]', L=pvVivas(st);
+  document.querySelectorAll("#ppList "+q+",#resPend"+q).forEach(c=>{ if(c===salvo) return;
+    const act=c.contains(document.activeElement)?document.activeElement.closest(".pp-pi"):null, y0=act?act.getBoundingClientRect().top:0, M=new Map(); let toca=false;
+    c.querySelectorAll(".pp-pi[data-rid]").forEach(e=>M.set(e.dataset.rid,e)); const vivos=new Set(L.map(r=>r.i));
+    M.forEach((e,i)=>{ if(vivos.has(i)) return; const v=pvN(e.querySelector(".pp-pt").value); if(e===act){ if(!v){ e.dataset.v=""; return; } if(v!==(e.dataset.v||"")) return; } if(!v&&!e.dataset.v) return; if(e===act){ const t=e.querySelector(".pp-pt"); t.value=""; delete e.dataset.rid; e.dataset.v=""; e.dataset.d=""; e.classList.remove("done"); e.querySelector(".pp-pc").checked=false; e.classList.add("ghost"); e.querySelector(".pp-px").hidden=true; } else e.remove(); M.delete(i); toca=true; });
+    const fila=(r,e)=>{ const t=e.querySelector(".pp-pt"), k=e.querySelector(".pp-pc"), v=pvN(t.value); let ch=false;
+      if(v!==r.t&&v===(e.dataset.v||"")&&!(e===act&&PV.comp)){ const a=t.value, s=t.selectionStart, z=t.selectionEnd; t.value=r.t; e.dataset.v=r.t; ch=true;
+        if(document.activeElement===t){ const n=r.t; let p=0,q2=0; const m=Math.min(a.length,n.length); while(p<m&&a[p]===n[p]) p++; while(q2<m-p&&a[a.length-1-q2]===n[n.length-1-q2]) q2++; const mv=x=>x<=p?x:x>=a.length-q2?x+n.length-a.length:Math.min(x,n.length-q2); try{ t.setSelectionRange(mv(s),mv(z)); }catch(_){} } }
+      if(k.checked!==r.d&&(k.checked?"1":"")===(e.dataset.d||"")){ k.checked=r.d; e.classList.toggle("done",r.d); e.dataset.d=r.d?"1":""; ch=true; }
+      if(ch){ e.classList.remove("ghost"); e.querySelector(".pp-px").hidden=false; ppPendFit(t); toca=true; if(luz) pvLuz(e); } };
+    const orden=L.map(r=>{ let e=M.get(r.i); if(!e){ const x=document.createElement("template"); x.innerHTML=ppPendRow(r.d,r.t,"",r.i); e=x.content.firstElementChild; e._n=1; M.set(r.i,e); } else fila(r,e); return e; });
+    /* se acomoda alrededor del renglón donde está el cursor: ese nunca se mueve, porque moverlo cerraría el teclado */
+    const g=[...c.querySelectorAll(".pp-pi")].filter(e=>!orden.includes(e)), nd=orden.filter((e,j)=>!L[j].d), meta=nd.concat(g,orden.filter((e,j)=>L[j].d));
+    if(act&&g.includes(act)){ const pv=[...c.children].slice(0,[...c.children].indexOf(act)).reverse().find(e=>nd.includes(e)); if(pv&&nd.indexOf(pv)<nd.length-1){ meta.splice(meta.indexOf(act),1); meta.splice(meta.indexOf(pv)+1,0,act); } }
+    const piv=act&&meta.includes(act)?meta.indexOf(act):-1, mete=(e,ref)=>{ if(e.nextElementSibling===ref&&e.parentNode===c) return; c.insertBefore(e,ref); toca=true; };
+    if(piv>=0){ for(let j=piv-1;j>=0;j--) mete(meta[j],meta[j+1]); let ref=null; for(let j=meta.length-1;j>piv;j--){ mete(meta[j],ref); ref=meta[j]; } } else { let ref=null; for(let j=meta.length-1;j>=0;j--){ mete(meta[j],ref); ref=meta[j]; } }
+    if(!toca) return; orden.forEach(e=>{ if(e._n){ delete e._n; ppPendFit(e.querySelector(".pp-pt")); if(luz) pvLuz(e); } });
+    ppPendGhost(c); const pr=c.querySelector(".pp-pt"); c.querySelectorAll(".pp-pt[placeholder]").forEach(t=>{ if(t!==pr) t.removeAttribute("placeholder"); });
+    if(act&&PV_ANCLA){ const dy=act.getBoundingClientRect().top-y0; if(Math.abs(dy)>1){ const b=c.closest(".res-body"); if(b) b.scrollTop+=dy; else scrollBy(0,dy); } }
+    try{ ppPendDoneSync(c); }catch(_){} });
+}
+const PV_ANCLA=(()=>{ try{ return !CSS.supports("overflow-anchor","auto"); }catch(_){ return false; } })();   /* iPhone: el navegador no conserva solo el lugar en pantalla */
+function pvLuz(e){ e.classList.remove("pv-luz"); void e.offsetWidth; e.classList.add("pv-luz"); setTimeout(()=>e.classList.remove("pv-luz"),1500); }
+/* llega lo del servidor: se combina con lo que se haya escrito aquí mientras viajaba */
+function pvRecibe(k,R){ let st=PV.m.get(k); const nuevo=!st; if(!st){ st={r:new Map()}; PV.m.set(k,st); } let aj=nuevo; const rem=new Map(R.map(x=>[x[0],{t:String(x[1]),d:!!x[2],o:Number(x[3])}]));
+  [...st.r.values()].forEach(r=>{ const s=rem.get(r.i), e=r.e; delete r.e;
+    if(s){ const b=e?(e.x?undefined:e.t):r.b;
+      if(r.x&&!(e&&e.x)){ /* borrado aquí después de enviar */ }
+      else if(r.x){ r.x=0; r.t=s.t; r.d=s.d; r.o=s.o; aj=true; }   /* otra persona lo cambió mientras se borraba: se conserva */
+      else { const t=r.t===b||b===undefined?s.t:s.t===b?r.t:pvUne(b,s.t,r.t); if(t!==r.t||r.d!==s.d||r.o!==s.o) aj=true; r.t=t; if(r.d===(e?e.d:r.bd)) r.d=s.d; if(r.o===(e?e.o:r.bo)) r.o=s.o; }
+      r.b=s.t; r.bd=s.d; r.bo=s.o; rem.delete(r.i); }
+    else if(r.b===undefined&&!e) return;   /* aún no se manda */
+    else if(!r.x&&r.t&&(e?r.t!==e.t:r.t!==r.b)){ r.b=undefined; }   /* se borró allá pero aquí se seguía escribiendo: no se pierde */
+    else { st.r.delete(r.i); aj=true; } });
+  rem.forEach((s,i)=>{ st.r.set(i,{i,t:s.t,d:s.d,o:s.o,b:s.t,bd:s.d,bo:s.o}); aj=true; });
+  const f=pvArch(k); if(f){ if(aj) pvPinta(f,null,!nuevo); pvForma(f,st); } return aj; }
+const pvVe=()=>{ try{ if(document.hidden) return false; const c=$("resPend"); if(c&&c.offsetParent) return true; return document.body.classList.contains("pp-browse")&&PP_VIEW==="cama"; }catch(_){ return false; } };
+/* ritmo: 1.2 s con alguien escribiendo; 3 s al usar la app; 10 s si nadie la toca; nada con la pantalla oculta */
+function pvRitmo(){ const a=Date.now(); if(PV.mal) return Math.min(30000,2000*Math.pow(2,PV.mal)); if(a-Math.max(PV.uso,PV.mov)<20000) return 1200; if(a-CEN_RT_USO<60000) return 3000; return 10000; }
+function pvPronto(ms){ const x=Date.now()+(PV.mal?Math.max(ms,2000):ms); if(PV.t&&PV.tx<=x) return; clearTimeout(PV.t); PV.tx=x; PV.t=setTimeout(()=>{ PV.t=0; pvVuelta(); },Math.max(0,x-Date.now())); }
+function pvOps(marca,fin){ const ops=[]; PV.m.forEach((st,k)=>{ if(!pvArch(k)||(!fin&&st.nt>Date.now())) return; const r=[]; st.r.forEach(x=>{ if(!pvSucia(x)) return; if(marca) x.e={t:x.t,d:x.d,o:x.o,x:x.x?1:0}; r.push({i:x.i,t:x.t,d:x.d?1:0,o:x.o,b:x.b||"",bd:x.bd?1:0,bo:x.bo==null?null:x.bo,x:x.x?1:0}); }); if(r.length&&ops.length<60) ops.push({k,r}); }); return ops; }
+async function pvVuelta(){
+  if(PV.busy){ PV.otra=true; return; }
+  let listo=false; try{ listo=pvOn()&&ppOn()&&DRIVE_FILES.length&&navigator.onLine!==false&&apiKey()&&window.HJM_BETA&&HJM_BETA.ses&&!(window.__hjmQR&&(__hjmQR.blq||__hjmQR.saliendo)); }catch(_){}
+  if(!listo){ if(!PV.off) pvPronto(3000); return; }
+  const ops=pvOps(false).length?pvOps(true):[]; if(!ops.length&&!pvVe()){ pvPronto(3000); return; }
+  PV.busy=true; PV.otra=false; const n=++PV.n;
+  try{
+    let r; PV.mudo=true; const p=call1(apiUrl(),"hjmPendVivo",[{s:PV.s,c:PV.c,n,ops}],25000); PV.mudo=false; r=await p;
+    if(!r||typeof r!=="object"||!r.p) throw new Error("respuesta");
+    PV.mal=0; NET_BAD=0; NET_OK_AT=Date.now(); let mov=false; Object.keys(r.p).forEach(k=>{ const st=PV.m.get(k); if(r.p[k]===0) pvFalta(k,st); else if(st) st.nf=st.nt=0; if(r.p[k]&&Array.isArray(r.p[k].r)){ if(pvRecibe(k,r.p[k].r)&&PV.s) mov=true; } }); PV.s=Number(r.s)||0; if(mov) PV.mov=Date.now();
+    PV.m.forEach(st=>st.r.forEach(x=>{ delete x.e; })); pvGuarda(); PV.aviso=false;
+    if(r.v&&!PV.volc) pvVolcar(r.v);
+  }catch(e){ PV.mudo=false; PV.m.forEach(st=>st.r.forEach(x=>{ delete x.e; }));
+    if(e&&e.code==="accion"){ PV.off=true; pvRegresa(); PV.busy=false; return; }
+    PV.mal=Math.min(5,PV.mal+1); if(e&&e.code==="permiso") PV.mal=5;
+    if(PV.mal>=3&&pvHay()&&!PV.aviso){ PV.aviso=true; notify("Los pendientes no se han podido subir. Quedan guardados en este equipo y se suben solos al volver la señal.","warn"); } }
+  PV.busy=false; pvPronto(PV.otra||(!PV.mal&&pvOps(false).length)?250:pvRitmo());
+}
+/* el servidor no encuentra el archivo del paciente: se reintenta cada vez más espaciado (10 s a 5 min) y se avisa una vez */
+function pvFalta(k,st){ if(!st) return; st.nf=(st.nf||0)+1; st.nt=Date.now()+Math.min(300000,5000*Math.pow(2,st.nf)); if(st.nf===3){ const f=pvArch(k); notify("No se encontró el archivo de "+(ppExp(f)||"este paciente")+". Sus pendientes quedan guardados en este equipo; actualiza la lista.","warn"); } }
+async function pvVolcar(k){ PV.volc=true; try{ const r=await call("hjmPendVolcar",k); if(r&&r.archivo&&r.archivo.id&&r.archivo.modified) upsertDriveFile(r.archivo); }catch(_){} PV.volc=false; }
+/* servidor anterior al 235: se sigue como antes, con la lista completa */
+function pvRegresa(){ PV.m.forEach((st,k)=>{ const f=pvArch(k); if(!f||![...st.r.values()].some(pvSucia)) return; const v=pvTexto(st); ppPendCacheSet(f.id,v); PP_PQ[f.id]={v,ts:Date.now()}; }); ppPqStore(); LS.del(PV_LSK); PV.m.clear(); ppPqFlush(); }
+/* lo que la versión anterior dejó sin subir en este equipo: se suma, no reemplaza */
+function pvHereda(){ if(PV.her||!pvOn()||!(parseInt(window.__srvV,10)>=235)||!DRIVE_FILES.length) return; PV.her=true; try{ Object.keys(PP_PQ).forEach(id=>{ const e=PP_PQ[id], f=DRIVE_FILES.find(x=>x&&x.id===id); if(f&&pvK(f)&&e&&Date.now()-e.ts<864e5){ const st=pvDe(f,true); let m=0; st.r.forEach(r=>{ m=Math.max(m,r.o||0); }); pvFilas(e.v).forEach(r=>{ if(![...st.r.values()].some(q=>q.t===r.t)){ r.o=m+=1024; st.r.set(r.i,r); } }); } }); PP_PQ={}; PP_PEND_C={}; ppPqStore(); LS.del(PP_PEND_LSK); pvGuarda(); }catch(_){} }
+/* al cerrar o cambiar de app sale lo que falte, sin esperar respuesta */
+function pvAdios(){ try{ if(!pvOn()||!apiKey()) return; const ops=pvOps(false,true); if(!ops.length) return; pvGuarda(); PV.ka=true; PV.mudo=true; call1(apiUrl(),"hjmPendVivo",[{s:PV.s,c:PV.c,n:++PV.n,ops,fin:1}],25000).catch(()=>{}); }catch(_){} finally{ PV.ka=false; PV.mudo=false; } }
+if(!window.__hjmChildFormat){
+  setTimeout(()=>pvPronto(0),1500); setInterval(()=>{ pvHereda(); if(!PV.t&&!PV.busy&&!PV.off) pvPronto(500); else if(PV.t&&PV.tx-Date.now()>3500&&!PV.mal&&Date.now()-CEN_RT_USO<3000) pvPronto(300); },2000);
+  addEventListener("online",()=>{ PV.mal=0; pvPronto(300); }); document.addEventListener("visibilitychange",()=>{ if(document.hidden) pvAdios(); else pvPronto(100); }); addEventListener("pagehide",pvAdios);
+  document.addEventListener("compositionstart",()=>{ PV.comp=true; },true); document.addEventListener("compositionend",()=>{ PV.comp=false; },true);
+}
 function ppHospitalMetaHTML(p,f){const meta=ppMetaMod(p,true);return meta?meta.replace(/<\/span>$/,ppIngHTML(f)+"</span>"):'<span class="pmeta">'+ppIngHTML(f)+"</span>";}
 function ppIngHTML(f){ const v=ppRowIng(f); return `<span class="pp-ing" data-ing><i>Ingreso</i><b>${v?esc(v):"—"}</b></span>`; }
 function ppRowPaint(f){ ppPendMirror(f); const el=document.querySelector('#ppList [data-id="'+f.id+'"]'); if(!el) return;
@@ -15686,8 +15811,8 @@ const enter=(c,row,t)=>{ PP_ED=Date.now(); if(t.readOnly) return; if(!t.value.tr
   mark(row); mark(nx); ppPendGhost(c); foc(nx,0); ppPendSoon(c); };
 /* Borrar al inicio del renglón: vacío, se quita; con texto, se une al de arriba */
 const back=(c,row,t)=>{ if(t.readOnly||t.selectionStart!==0||t.selectionEnd!==0) return false; const pv=row.previousElementSibling, txt=t.value.trim(); PP_ED=Date.now();
-  if(!txt){ if(pv) foc(pv); else { const nx=row.nextElementSibling; if(!nx||done(nx)) return false; foc(nx,0); } row.remove(); ppPendGhost(c); ppPendSoon(c); return true; }
-  if(!pv||done(row)||done(pv)) return false; const p=pv.querySelector(".pp-pt"), a=p.value.trimEnd(), j=a?a+" ":""; if((j+txt).length>120) return true; p.value=j+txt; row.remove(); mark(pv); ppPendGhost(c); foc(pv,j.length); ppPendSoon(c); return true; };
+  if(!txt){ if(pv) foc(pv); else { const nx=row.nextElementSibling; if(!nx||done(nx)) return false; foc(nx,0); } pvQuita(row,c); row.remove(); ppPendGhost(c); ppPendSoon(c); return true; }
+  if(!pv||done(row)||done(pv)) return false; const p=pv.querySelector(".pp-pt"), a=p.value.trimEnd(), j=a?a+" ":""; if((j+txt).length>120) return true; p.value=j+txt; pvQuita(row,c); row.remove(); mark(pv); ppPendGhost(c); foc(pv,j.length); ppPendSoon(c); return true; };
 /* texto con saltos de línea (pegado, dictado o teclado del celular que mete el Enter en el texto): un renglón por línea */
 const lines=(c,row,t,val,pos)=>{ const ps=val.split(/\r?\n/); let k=0, rest=0, at=row, cur=row; for(let i=0,q=0;i<ps.length;i++){ if(pos>=q){ k=i; rest=Math.max(0,q+ps[i].length-pos); } q+=ps[i].length+1; }
   t.value=up(i0(ps[0])); mark(row); const d=done(row); ps.slice(1).forEach((x,i)=>{ const y=up(bul(x)); if(!y&&i+1!==k) return; at=add(at,y); if(d){ at.querySelector(".pp-pc").checked=true; at.classList.add("done"); } mark(at); if(i+1===k) cur=at; });
@@ -15723,7 +15848,7 @@ R.addEventListener("mousedown",e=>{ if(e.button!==0) return; const box=e.target.
   for(const r of rows){ const b=r.getBoundingClientRect(); if(b.height&&y<=b.bottom){ row=r; break; } } row=row||gh; const t=row.querySelector(".pp-pt"); if(!t) return;
   e.preventDefault(); try{ t.focus({preventScroll:true}); const n=t.value.length; t.setSelectionRange(n,n); }catch(_){} });
 R.addEventListener("click",e=>{ const x=e.target.closest&&e.target.closest(".pp-px"); if(!x) return; const row=x.closest(".pp-pi"), c=ppPCont(row); if(!c||!ppPendCan()) return; if(e.isTrusted&&e.detail){ const q=x.getBoundingClientRect(); if(e.clientX<q.left-1||e.clientX>q.right+1||e.clientY<q.top-1||e.clientY>q.bottom+1){ foc(row); return; } }   /* un toque cercano que el celular «jala» hacia la × no borra */
- const own=row.contains(document.activeElement), nx=row.nextElementSibling||row.previousElementSibling; if(own&&nx) foc(nx); row.remove(); ppPendGhost(c); ppPendSave(c); try{ ppPendDoneSync(c); }catch(_){} });
+ const own=row.contains(document.activeElement), nx=row.nextElementSibling||row.previousElementSibling; if(own&&nx) foc(nx); pvQuita(row,c); row.remove(); ppPendGhost(c); ppPendSave(c); try{ ppPendDoneSync(c); }catch(_){} });
 R.addEventListener("paste",e=>{ const t=e.target; if(!ppIsPT(t)) return; const tx=(e.clipboardData&&e.clipboardData.getData("text"))||""; if(!/\r?\n/.test(tx)) return; const c=ppPCont(t), row=t.closest(".pp-pi"); if(!c||!row||t.readOnly) return; e.preventDefault(); PP_ED=Date.now();
   const a=t.value.slice(0,t.selectionStart), b=t.value.slice(t.selectionEnd), m=tx.split(/\r?\n/).map(bul).filter(Boolean).join("\n"); lines(c,row,t,a+m+b,(a+m).length); });
 /* 16.49 · al salir se guarda de inmediato; los renglones vacíos se quitan un momento después, para que la tarjeta no se mueva bajo el dedo o el cursor */
@@ -31579,7 +31704,7 @@ try{(function(){
       const cached=RC.get(id), fresh=cached&&!difDrive(id,cached)&&(Date.now()-cached.t<60000||(igualDrive(id,cached)&&listaFresca()));
       if(cached){ mostrar(id,cached,f,m); if(fresh) autoGen(); if(!fresh){ estado('Actualizando…'); const v0=String(cached.o.datos.resumenHJM||'')+'\u0001'+String(cached.o.datos.labsHJM||''); leer(id).then(c2=>{ if(!c2||!S.open||S.id!==c2.rid) return; const v1=String(c2.o.datos.resumenHJM||'')+'\u0001'+String(c2.o.datos.labsHJM||''); if(v1!==v0&&!S.dirty&&!S.prev){ mostrar(id,c2,f,m); } else { S.obj=c2.o; indBtn(); if(v1!==v0) alDiaAbierto(c2.rid,String(c2.o.datos.resumenHJM||''),String(c2.o.datos.labsHJM||'')); } /* 16.34 · la ventana abierta siempre tiene el foco, así que la copia nueva nunca se pintaba y lo siguiente que se escribía borraba lo que otro equipo había agregado */ if($i('resState')&&$i('resState').textContent==='Actualizando…') estado(''); autoGen(); }).catch(()=>{ if($i('resState')&&$i('resState').textContent==='Actualizando…') estado(''); }); } }
       else { const c=await leer(id); if(!S.open) return; if(!c) throw new Error('No se pudo leer el expediente del paciente.'); mostrar(id,c,f,m); autoGen(); }
-      try{ const c=$i('resPend'), f2=(DRIVE_FILES||[]).find(x=>x&&x.id===id)||f; if(c&&f2){ c.dataset.pend=f2.id; ppPendSet(c,ppPendParse(ppRowPend(f2))); const ok=typeof canPerm!=='function'||canPerm('editar_pendientes'); c.querySelectorAll('.pp-pt').forEach(t=>{ t.readOnly=!ok; }); c.querySelectorAll('.pp-pc').forEach(t=>{ t.disabled=!ok; }); c.classList.toggle('ro',!ok); } }catch(_){} /* 12.22 · Pendientes ligados a Hospitalizados */
+      try{ const c=$i('resPend'), f2=(DRIVE_FILES||[]).find(x=>x&&x.id===id)||f; if(c&&f2){ c.dataset.pend=f2.id; ppPendSet(c,ppPendFilas(f2)); const ok=typeof canPerm!=='function'||canPerm('editar_pendientes'); c.querySelectorAll('.pp-pt').forEach(t=>{ t.readOnly=!ok; }); c.querySelectorAll('.pp-pc').forEach(t=>{ t.disabled=!ok; }); c.classList.toggle('ro',!ok); } }catch(_){} /* 12.22 · Pendientes ligados a Hospitalizados */
     }catch(e){ say('No se pudo abrir el resumen: '+String(e&&e.message||e),'warn'); S.open=false; S.id=''; if(d.open) d.close(); }
     finally{ S.busy=false; }
   }
