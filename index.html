@@ -648,7 +648,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.55">
+<meta name="application-version" content="16.56">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3473,7 +3473,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.55 · Fecha de publicación: 30.12.26</div>
+  <div class="app-footer-version">Versión 16.56 · Fecha de publicación: 30.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="234">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -10858,7 +10858,7 @@ document.addEventListener('input',e=>{
   BUILT[key]?.querySelectorAll('[data-sync="diagnostico"]').forEach(c=>{if(c.dataset.part||c.dataset.sideDatePart)return;const sp=c.firstElementChild;if(!sp)return;if(same){c.removeAttribute('data-ov');sp.textContent=main;}else{putCellText(sp,v);c.setAttribute('data-ov','');}refitCell(c);});
   captureCount(el);if(key==='repCx'){try{renderFormat(key);}catch(_){}}else refreshMirror(key);try{dxSideBtn(el,!same);}catch(_){}return;
  }
- if(field==='medico'||field==='clinica'){   /* 13.78 · solo en este formato */
+ if(field==='medico'||field==='clinica'||(field==='resumen'&&key==='antibiotico')){   /* 13.78 · solo en este formato · 16.56 · también el resumen del proceso infeccioso */
   const main=String($(field).value||'').trim(),v=el.value.toUpperCase(),same=v.trim()===main.toUpperCase();   /* 16.40 · borrado = se queda vacío en este formato; no regresa el del Censo */
   BUILT[key]?.querySelectorAll('[data-sync="'+field+'"]').forEach(c=>{if(c.dataset.part||c.dataset.sideDatePart)return;const sp=c.firstElementChild;if(!sp)return;if(same){c.removeAttribute('data-ov');sp.textContent=main;}else{putCellText(sp,v);c.setAttribute('data-ov','');}refitCell(c);});
   refreshMirror(key);return;
@@ -11128,7 +11128,7 @@ function openPick(sp,query=null){
 document.addEventListener("click",e=>{ if(!e.target.closest(".pickmenu")&&!e.target.closest(".c.pick")&&!($("staffPick")&&$("staffPick")._pickSpan===document.activeElement)) closePick(); });
 addEventListener("scroll",()=>{ if(Date.now()-_pickT>400&&!$("staffPick")) closePick(); },{passive:true});
 /* Pares Sí/No que se comportan como casillas excluyentes; el "No" viene marcado por defecto */
-const PAIRS={ solCx:[["AE56","AN52",1]], ordenHosp:[["AD24","AH24"],["AD25","AH25"],["AD26","AH26"],["AD27","AH27"],["OH_AN_SI","OH_AN_NO",1],["OH_PRE_SI","OH_PRE_NO",1]], bj:[["P19","T19",1]], defuncion:[["AC18","AJ18"],["AC42","AJ42"]], antibiotico:[["ANT9C","ANT9N",1]] };
+const PAIRS={ solCx:[["AE56","AN52",1]], ordenHosp:[["AD24","AH24"],["AD25","AH25"],["AD26","AH26"],["AD27","AH27"],["OH_AN_SI","OH_AN_NO",1],["OH_PRE_SI","OH_PRE_NO",1]], bj:[["P19","T19",1]], defuncion:[["AC18","AJ18"],["AC42","AJ42"]], antibiotico:[["ANT9C","ANT9N",1],["ANT21S","ANT21N",1]] };
 function pairOf(key,cell){ for(const [a,b,off] of (PAIRS[key]||[])){ if(cell===a) return {other:b,off:!!off}; if(cell===b) return {other:a,off:!!off}; } return null; }
 /* Un solo editor por resumen, conservando debajo las lineas y dimensiones del formato impreso. */
 function customizeSummaryAreas(key,wrap){
@@ -11157,6 +11157,8 @@ function customizeSummaryAreas(key,wrap){
     if(sheet){ const box=document.createElement("div"); box.className="c w big fit ed summary-unified"; box.style.cssText="left:10.5pt;top:354.35pt;width:504pt;height:52.60pt;font-family:var(--f0);font-size:8pt;font-weight:700;justify-content:flex-start;align-items:stretch;text-align:left;padding:2pt 3pt"; box.dataset.x="_direct_resumen"; box.dataset.sync="resumen"; box.dataset.directSync="resumen"; box.dataset.addedControl="summary"; box.innerHTML="<span></span>"; sheet.appendChild(box); }
     [[147,"ANT9C"],[252,"ANT9N"]].forEach(([left,id])=>{ const cell=at(sheet,211.2,left); if(!cell) return; cell.className="c e cb"; cell.dataset.cell=id; cell.removeAttribute("data-x"); cell.removeAttribute("data-sync"); cell.innerHTML='<span class="tg"></span>'; });
     [[21,"ANT12P"],[115.5,"ANT12E"],[231,"ANT12C"]].forEach(([left,id])=>{ if(!sheet) return; const cell=document.createElement("div"); cell.className="c e cb"; cell.style.cssText=`left:${left}pt;top:418.95pt;width:10.5pt;height:11.1pt;font-family:var(--f0);font-size:8pt;font-weight:700;justify-content:center;align-items:center;text-align:center`; cell.dataset.cell=id; cell.dataset.checkGroup="ANT12"; cell.dataset.addedControl=id; cell.innerHTML='<span class="tg"></span>'; sheet.appendChild(cell); });
+    /* 16.56 · casillas que faltaban: 20 «Aún no se tiene resultado» y 21 hipersensibilidad sí / no */
+    [[462,565.65,"ANT20P"],[325.5,603.95,"ANT21S"],[378,603.95,"ANT21N"]].forEach(([left,top,id])=>{ if(!sheet) return; const cell=document.createElement("div"); cell.className="c e cb"; cell.style.cssText=`left:${left}pt;top:${top}pt;width:10.5pt;height:11.1pt;font-family:var(--f0);font-size:8pt;font-weight:700;justify-content:center;align-items:center;text-align:center`; cell.dataset.cell=id; cell.dataset.addedControl=id; cell.innerHTML='<span class="tg"></span>'; sheet.appendChild(cell); });
   }
   if(key==="transfusion"){
     const sheet=wrap.querySelector(".sheet"), secondComponent=sheet&&at(sheet,412.15,0);
@@ -12198,6 +12200,7 @@ function onSheetInput(e){
     shrinkOne(cell);if(cell.classList.contains('fit'))fitOne(cell);if(cell.classList.contains('vj'))vjOne(cell);if(cell.dataset.readable==="diagnosis"&&current!=="alta")fitPaper();
     sameCellsSync(cell);try{syncCaptureControls();}catch(_){}if(current)refreshMirror(current);dxPromoteShow(cell);return;
   }
+  if(cell.dataset.sync==='resumen'&&(current==='antibiotico'||cell.hasAttribute('data-gem'))){cell.setAttribute('data-ov','');refitCell(cell);try{syncCaptureControls();}catch(_){}refreshMirror(current);return;}   /* 16.56 · el resumen hecho para un formato (justificar estudio, procedimiento, proceso infeccioso) se corrige solo ahí; no cambia el Padecimiento actual */
   if(sheetDateKind(cell)){cell.setAttribute('data-ov','');refitCell(cell);refreshMirror(current);return;}   /* 16.40 · la fecha pasa al dato al terminar de escribirla */
   if(handleCaptureSheetInput(sp,cell))return;
   if(cell.dataset.sync&&$(cell.dataset.sync))clearLinkedOverrides(cell.dataset.sync);
@@ -30059,7 +30062,7 @@ try{(function(){
 <script>
 /* 10.95 · Llenado automático con Gemini en los formatos de Ingreso: llena solo los campos VACÍOS de la Hoja de Datos con lo que dice el JSON del paciente (reglas F17.2/F17.2b de notion-hjm). */
 try{(function(){
-  const GRUPO=new Set(["informe","hFrontal","hCaritas","hc","medicamentos","consInf","consEspecial","marcaje","cxSegura","prequx","bj","cj","transfusion","consTransf","rx"]);
+  const GRUPO=new Set(["informe","hFrontal","hCaritas","hc","medicamentos","consInf","consEspecial","marcaje","cxSegura","prequx","bj","cj","transfusion","consTransf","rx","antibiotico"]);
   const RESUMEN=new Set(["rx","bj","cj"]), TRANSF=new Set(["transfusion","consTransf"]);
   const CAMPOS_TRANSF=["hb","hto","plt","tp","inr","tpt","indicacion","peso","grupoRh","gestas","partos","cesareas","abortos"];
   const CAMPOS=["diagnostico","censoEstatus","censoCirugias","censoQT","censoMT","censoLabs","pendientes","resumen","cirugia","tipoCx","fPlan","indicacion","hb","hto","plt","tp","inr","tpt","peso","gestas","partos","cesareas","abortos","fIngreso","f1vez","grupoRh","alergias","otrasEnfHF","otrasEnfHC","edoCivil","religion","ocupacion","escolaridad","lugarNac","bjPato","internamiento","hta","dm","tumores","qtrt","app","efCabeza","efTorax","efAbdomen"];
@@ -30067,6 +30070,85 @@ try{(function(){
   const ico=()=>{ try{ return window.__gmIco?window.__gmIco():''; }catch(_){ return ''; } };
   const say0=(m,k,o)=>{ try{ notify(m,k||'ok',o||{}); }catch(_){} };
   const LBL='Llenado automático';
+  /* 16.56 · reglas del servicio (Jaime, 30.12.26): el resumen corto depende del formato: en Rayos X describe el caso y justifica el estudio escrito; en BJ y CJ describe el caso para la cirugía o procedimiento.
+     Solicitud de Transfusión = laboratorios más recientes. Solicitud de Antibiótico = diagnóstico oncológico e infeccioso, antibiótico actual (la misma lista de Indicaciones) y últimos laboratorios; una sola llamada a Gemini. */
+  const pintar=()=>{ try{ if(typeof current==='string'&&current){ renderFormat(current); fitPaper(); } }catch(_){} };
+  const txtDe=c=>c&&c.firstElementChild?c.firstElementChild.textContent.replace(/\s+/g,' ').trim():'';
+  function ctxRes(){ const root=BUILT[current], q=s=>txtDe(root&&root.querySelector(s)), v=id=>String(($(id)||{}).value||'').trim();
+    if(current==='rx') return {formato:'rx',estudio:q('[data-side-local="study"]').slice(0,200)};
+    const m=root?[...root.querySelectorAll('.sheet > .c.ed:not([data-sync])')].filter(c=>{ const y=parseFloat(c.style.top); return y>230&&y<460; }).map(txtDe).filter(Boolean).join(' · '):'';
+    return {formato:current,procedimiento:v('cirugia').slice(0,200),fecha:v('fPlan'),muestra:m.slice(0,300)}; }
+  /* último valor de cada laboratorio con su fecha: Laboratorios del resumen, LABS del censo y notas (solo renglones con fecha); máximo 90 días. No usa Gemini ni servidor. */
+  const RG={Hb:[2,25],Hto:[5,75],Plt:[1,2500],TP:[5,200],INR:[.5,25],TTPa:[10,250],Leu:[0,500],Neu:[0,500],Linf:[0,500],Cr:[.1,30],PCT:[0,1000]};
+  function ultLabs(){ const out={}, hoy=cenIngDay(todayStr()), plano=h=>{ const t=document.createElement('template'); t.innerHTML=String(h||'').replace(/<br\s*\/?>|<\/?(?:li|div|p|ul|ol|tr|table)\b[^>]*>/gi,'\n'); return t.content.textContent; };
+    const lee=(txt,min)=>{ let car=null; String(txt||'').split(/\n|\/\//).forEach(l=>{ if(!l.trim()) return; const D=[]; let m; const rx=/(?:^|[^\d.\/])(\d{1,2}[.\/-]\d{1,2}[.\/-](?:\d{4}|\d{2}))(?!\d)/g; while((m=rx.exec(l))){ const d=cenIngDay(m[1].replace(/[\/-]/g,'.')); D.push({d,i:m.index,j:m.index+m[0].length}); }
+        const S=D.length?D.map((x,n)=>({d:x.d,s:l.slice(x.j,n+1<D.length?D[n+1].i:l.length)})):car!=null?[{d:car,s:l}]:[], ant=car; if(D.length) car=null;
+        S.forEach(x=>{ if(!(x.d<=hoy&&hoy-x.d<=90*864e5)) return; let s=x.s; const im=s.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').search(CEN_LAB_IMG); if(im>=0) s=s.slice(0,im); const P=cenLabPares(s);
+          if(P.size<min){ if(D.length===1&&/\bLAB|\bBH\b|\bQS\b|PARACL/i.test(l)) car=x.d; else if(!D.length&&!P.size) car=null; if(D.length||!P.size) return; }
+          else if(!D.length) car=ant; else if(D.length===1&&/\bLAB|PARACL/i.test(l)) car=x.d;
+          P.forEach((v,k)=>{ if(!RG[k]) return; let n=parseFloat(String(v).replace(/[<>]/g,'')); if((k==='Plt'&&n>=3000)||(k==='Leu'&&n>=1000)){ n=+(n/1000).toFixed(1); v=String(n); } if(!(n>=RG[k][0]&&n<=RG[k][1])) return; if(!out[k]||x.d>out[k].d) out[k]={v:String(v),d:x.d}; }); }); }); };
+    lee(($('labsHJM')||{}).value,1); lee(($('censoLabs')||{}).value,1);
+    try{ (HIST.notas||[]).filter(r=>r&&r.p&&!isCx(r)).map(r=>({p:r.p,d:cenIngDay(r.p.fecha)})).filter(x=>x.d>=hoy-90*864e5).sort((a,b)=>b.d-a.d).slice(0,15).forEach(x=>Object.values(x.p).forEach(v=>{ if(typeof v==='string'&&v.length>20) lee(plano(v),2); })); }catch(_){}
+    return out; }
+  const fdm=d=>{ const x=new Date(d); return [x.getUTCDate(),x.getUTCMonth()+1,x.getUTCFullYear()%100].map(n=>String(n).padStart(2,'0')).join('.'); };
+  const fechas=(L,ks,nom)=>{ const G=new Map(); ks.forEach(k=>{ if(!L[k]) return; const f=L[k].d; if(!G.has(f)) G.set(f,[]); G.get(f).push(nom&&nom[k]||k); }); return [...G.entries()].sort((a,b)=>b[0]-a[0]).map(([d,a])=>a.join(', ')+' del '+fdm(d)).join('; '); };
+  function labsTransf(){ const M={hb:'Hb',hto:'Hto',plt:'Plt',tp:'TP',inr:'INR',tpt:'TTPa'}, L=ultLabs(), old={}, f=new Set(); let n=0;
+    const pon=(k,v)=>{ const el=$(k); el.value=v; el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true})); };
+    Object.keys(M).forEach(k=>{ const x=L[M[k]], el=$(k); if(!x||!el) return; f.add(k); const v=x.v.replace(/[<>]/g,''); if(String(el.value||'').trim()===v) return; old[k]=el.value; pon(k,v); n++; });
+    if(n) try{ Object.keys(old).forEach(k=>clearLinkedOverrides(k)); }catch(_){}
+    return {n,f,undo:()=>Object.keys(old).forEach(k=>pon(k,old[k])),txt:()=>'Laboratorios más recientes: '+fechas(L,Object.values(M),{TTPa:'TPT'})+'.'}; }
+  /* —— Solicitud de Antibiótico —— */
+  async function runAbx(b,ui,say){
+    const root=BUILT.antibiotico, sheet=root&&root.querySelector('.sheet'); if(!sheet) return;
+    const near=(a,x)=>Math.abs(parseFloat(a)-x)<.1, cel=(top,left)=>[...sheet.querySelectorAll(':scope > .c')].find(c=>near(c.style.top,top)&&near(c.style.left,left)&&!c.classList.contains('cb')), val=id=>String(($(id)||{}).value||'').trim();
+    const C={inf:cel(169.9,147),res:sheet.querySelector('.summary-unified'),dx:sheet.querySelector('[data-sync="diagnostico"]'),a1:cel(288.75,10.5),d1:cel(288.75,168),t1:cel(288.75,325.5),a2:cel(302.85,10.5),d2:cel(302.85,168),t2:cel(302.85,325.5),leu:cel(453.15,115.5),neu:cel(467.8,84),lin:cel(482.45,84),dep:cel(497.1,168),pct:cel(511.75,105),fol:cel(565.65,21),sit:cel(565.65,157.5),cul:cel(552.5,294),cual:cel(615.05,73.61)};
+    const ck=id=>sheet.querySelector('.cb[data-cell="'+id+'"] > span'), old=[], oldK=[];
+    const pon=(c,t)=>{ if(!c||!c.firstElementChild) return; old.push({c,h:c.firstElementChild.textContent,ov:c.hasAttribute('data-ov')}); putCellText(c.firstElementChild,t); c.setAttribute('data-ov',''); refitCell(c); };
+    const libre=ids=>ids.every(i=>!(ck(i)&&ck(i).classList.contains('on'))), marca=(id,g)=>{ const s=ck(id); if(!s||!libre(g)) return; oldK.push(s); s.classList.add('on'); }, dxPropio=!!(C.dx&&C.dx.hasAttribute('data-ov')&&txtDe(C.dx));
+    /* 1 · lo que ya está capturado, sin Gemini */
+    const falta=[], L=ultLabs(), A=window.__hjmAbx, act=A?A.calcula(HIST.indicaciones,HIST.altas,A.num(todayStr())).act.filter(x=>x.dias>0):[];
+    const fila=act.map(x=>({n:x.n.toUpperCase(),d:A.dosis(HIST.indicaciones,x.n),t:x.dias+(x.dias===1?' DÍA':' DÍAS')+' (INICIO '+A.txt(x.i)+')'})), f2=fila.slice(1), une=k=>f2.map(x=>x[k]||'—').join(' + ');
+    const ponLocal=()=>{
+      if(fila.length){ pon(C.a1,fila[0].n); pon(C.d1,fila[0].d); pon(C.t1,fila[0].t); pon(C.a2,f2.length?une('n'):''); pon(C.d2,f2.length?une('d'):''); pon(C.t2,f2.length?(f2.length===1?f2[0].t:f2.map(x=>x.t.replace(/^(\d+) DÍAS? \(INICIO (.*)\)$/,'$1 D ($2)')).join(' + ')):''); if(fila.some(x=>!x.d)) falta.push('dosis del antibiótico actual'); }
+      else falta.push('antibiótico actual (no hay en las indicaciones de los últimos 3 días)');
+      const dif=x=>x.v+(parseFloat(x.v)>=20?' %':' MIL/µL');
+      if(L.Leu) pon(C.leu,L.Leu.v+' MIL/µL ('+fdm(L.Leu.d)+')'); if(L.Neu) pon(C.neu,dif(L.Neu)+' ('+fdm(L.Neu.d)+')'); if(L.Linf) pon(C.lin,dif(L.Linf)+' ('+fdm(L.Linf.d)+')'); if(L.PCT) pon(C.pct,L.PCT.v+' NG/ML ('+fdm(L.PCT.d)+')');
+      const kg=parseFloat(val('peso').replace(',','.')), ed=parseInt(edad(val('fnac'),todayStr()),10), g=val('genero');
+      if(L.Cr&&kg>=25&&kg<=300&&ed>=18&&g){ const r=(140-ed)*kg/(72*parseFloat(L.Cr.v.replace(/[<>]/g,'')))*(g==='MASCULINO'?1:.85); if(r>0&&r<400) pon(C.dep,Math.round(r)+' ML/MIN'); }
+      else falta.push('depuración de creatinina ('+(!L.Cr?'sin creatinina reciente':!(kg>=25)?'falta el peso':'faltan edad o género')+')');
+      [['Leu','leucocitos'],['Neu','neutrófilos'],['Linf','linfocitos'],['PCT','procalcitonina']].forEach(([k,n])=>{ if(!L[k]) falta.push(n); });
+      const al=val('alergias').toUpperCase(), nk=al.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+      if(/^(NEGAD[AO]S?|NIEGA|NINGUNA|NO|SIN ALERGIAS)\b[^A-Z]*(CONOCIDAS?|ALERGIAS|A MEDICAMENTOS)?[^A-Z]*$/.test(nk)) marca('ANT21N',['ANT21S','ANT21N']);
+      else if(nk&&(/PENICIL|SULFA|CEFALOSPOR|BETALACT|QUINOLON|MACROLID|AMINOGLUC|CARBAPENEM|ANTIBIOTIC/.test(nk)||(A&&(nk.match(/[A-Z]{5,}/g)||[]).some(w=>A.busca(w))))){ marca('ANT21S',['ANT21S','ANT21N']); if(!txtDe(C.cual)) pon(C.cual,al); }
+      else falta.push('hipersensibilidad a antimicrobianos');
+    };
+    let pac={}, exp0='', ed0=''; try{ const c=collect(); pac={datos:c.datos,historial:c.historial}; exp0=String(c.datos.expediente||''); ed0=edad(c.datos.fnac,todayStr()); }catch(_){}
+    const hay=pac.historial&&Object.keys(pac.historial).some(k=>Array.isArray(pac.historial[k])&&pac.historial[k].length), sp=b.querySelector('span'); let got={}, err='';
+    const fin=(m,k)=>{ try{ syncCaptureControls(); fitPaper(); refreshMirror('antibiotico'); }catch(_){}
+      say(m,k,{ms:20000,actions:old.length||oldK.length?[{label:'Deshacer',fn:()=>{ old.slice().reverse().forEach(o=>{ putCellText(o.c.firstElementChild,o.h); if(!o.ov) o.c.removeAttribute('data-ov'); refitCell(o.c); }); oldK.forEach(s=>s.classList.remove('on')); try{ syncCaptureControls(); if(current==='antibiotico') renderFormat(current); }catch(_){} }},{label:'Aceptar',fn:()=>{}}]:[]}); };
+    b.classList.add('busy'); b.disabled=true; if(sp) sp.textContent='Leyendo expediente con Gemini';
+    try{
+      if(hay) try{
+        const campos=['resumenCorto','dxOncologico','dxInfeccioso','tipoInfeccion','tipoManejo','cultivoFolio','cultivoSitio','cultivoResultado','cultivoEstado'];
+        const r=await window.hjmLongCall('hjmLlenadoIngreso',{campos,edad:ed0?ed0+' años':'',paciente:pac,dxIA:false,contexto:{formato:'antibiotico',antibioticos:fila.map(x=>[x.n,x.d,x.t].filter(Boolean).join(', ')).join('; ').slice(0,400),laboratorios:Object.keys(RG).filter(k=>L[k]).map(k=>k+' '+L[k].v+' ('+fdm(L[k].d)+')').join(', ')}},{step:()=>{ if(sp) sp.textContent='Reintentando'; if(ui&&ui.step) ui.step('Reintentando'); }});
+        got=(r&&r.campos)||{}; try{ window.__hjmStatsBump&&window.__hjmStatsBump('ia'); }catch(_){}
+      }catch(e){ err=String(e&&e.message||e); }
+      if(String(($('expediente')||{}).value||'')!==exp0||BUILT.antibiotico!==root){ say('Se descartó el llenado porque cambiaste de paciente.','warn'); return; }
+      ponLocal();
+      const t=k=>String(got[k]||'').trim();
+      const dxo=t('dxOncologico')||String((pac.datos||{}).dxOncIA||'').trim().toLocaleUpperCase('es-MX'); if(dxo&&!dxPropio) pon(C.dx,dxo); else if(!dxo&&!txtDe(C.dx)) falta.unshift('diagnóstico principal');
+      if(t('dxInfeccioso')){ if(!txtDe(C.inf)) pon(C.inf,t('dxInfeccioso')); } else if(!txtDe(C.inf)) falta.unshift('diagnóstico infectológico');
+      if(t('resumenCorto')) pon(C.res,t('resumenCorto')); else if(!err) falta.unshift('resumen clínico');
+      const ti=t('tipoInfeccion'), tm=t('tipoManejo'), ce=t('cultivoEstado');
+      if(/^COMUNITARIA/.test(ti)) marca('ANT9C',['ANT9C','ANT9N']); else if(/^NOSOCOMIAL/.test(ti)) marca('ANT9N',['ANT9C','ANT9N']);
+      if(/PROFIL/.test(tm)) marca('ANT12P',['ANT12P','ANT12E','ANT12C']); else if(/EMP/.test(tm)) marca('ANT12E',['ANT12P','ANT12E','ANT12C']); else if(/CULTIVO/.test(tm)) marca('ANT12C',['ANT12P','ANT12E','ANT12C']);
+      if(libre(['ANT9C','ANT9N'])) falta.push('tipo de infección'); if(libre(['ANT12P','ANT12E','ANT12C'])) falta.push('tipo de manejo');
+      if(t('cultivoFolio')&&!txtDe(C.fol)) pon(C.fol,t('cultivoFolio')); if(t('cultivoSitio')&&!txtDe(C.sit)) pon(C.sit,t('cultivoSitio')); if(t('cultivoResultado')&&!txtDe(C.cul)) pon(C.cul,t('cultivoResultado')); else if(/PROCESO/.test(ce)&&!txtDe(C.cul)) marca('ANT20P',['ANT20P']);
+      if(!txtDe(cel(643.2,31.5))) falta.push('antimicrobiano solicitado (lo decide el médico)');
+      fin((err?'Se llenó lo ya capturado, pero el resumen y los diagnósticos no: '+err.replace(/\.$/,'')+'. ':!hay?'El paciente no tiene notas guardadas; solo se llenó lo ya capturado. ':'Solicitud llenada. Revísala antes de imprimir. ')+(falta.length?'Falta: '+falta.join(', ')+'.':''),'warn');
+    }catch(e){ fin('No se pudo hacer el llenado automático: '+String(e&&e.message||e),'warn'); }
+    finally{ b.classList.remove('busy'); b.disabled=false; if(sp) sp.textContent=LBL; }
+  }
   function mkBtn(){ const b=document.createElement('button'); b.type='button'; b.className='btn gm-fill'; b.title='Llena con Gemini los campos vacíos de la Hoja de Datos a partir del expediente (sin nombre, expediente ni fecha de nacimiento)'; b.innerHTML=ico()+'<span>'+LBL+'</span>'; return b; }
   function syncMain(){ const r=$('btnReset'); if(!r) return; let b=$('btnGemFill'); if(!b){ if(!can()) return; b=mkBtn(); b.id='btnGemFill'; r.after(b); b.addEventListener('click',()=>run(b)); } b.hidden=!(typeof current==='string'&&GRUPO.has(current)&&can()); }
   const vacio=id=>{ const el=$(id); return !!el&&!String(el.value||'').trim(); };
@@ -30075,25 +30157,28 @@ try{(function(){
     if(b.classList.contains('busy')) return;
     if(!can()){ say('Tu usuario no tiene el permiso «Generar nota con Gemini».','warn'); return; }
     if(typeof window.hjmLongCall!=='function'){ say('Sin conexión con el servidor.','warn'); return; }
-    const fem=String(($('genero')||{}).value||'')!=='MASCULINO', modoRes=!all&&typeof current==='string'&&RESUMEN.has(current);
+    if(!all&&current==='antibiotico') return runAbx(b,ui,say);
+    const fem=String(($('genero')||{}).value||'')!=='MASCULINO', esTr=!all&&typeof current==='string'&&TRANSF.has(current), modoRes=!all&&typeof current==='string'&&RESUMEN.has(current);
     const celdasRes=()=>[...($('paper')||document).querySelectorAll('.c[data-sync="resumen"]')].filter(c=>c.firstElementChild);
     if(modoRes&&!celdasRes().length){ say('Este formato no tiene apartado de resumen.','warn'); return; }
+    const lt=esTr?labsTransf():null;   /* 16.56 · primero los laboratorios más recientes ya capturados, sin Gemini */
     const pedir=modoRes?['resumenCorto']:(!all&&typeof current==='string'&&TRANSF.has(current)?CAMPOS_TRANSF:CAMPOS).filter(k=>vacio(k==='pendientes'?'censoPendientes':k)&&(fem||!['gestas','partos','cesareas','abortos'].includes(k)));
+    if(lt&&!pedir.length){ if(!lt.f.size){ say('No hay laboratorios con fecha en el expediente y los demás datos ya están llenos.','info'); return; } pintar(); say(lt.txt()+(lt.n?'':' Ya estaban en la solicitud.'),'ok',{ms:15000,actions:lt.n?[{label:'Deshacer',fn:()=>{ lt.undo(); pintar(); }},{label:'Aceptar',fn:()=>{}}]:[]}); return; }
     if(!pedir.length){ say(!all&&TRANSF.has(current)?'Los datos de la transfusión ya están llenos. Solo se llenan los vacíos; lo escrito no se cambia.':'No hay campos vacíos en la Hoja de Datos. Solo se llenan los vacíos; lo escrito no se cambia.','info'); return; }
     let pac={}, exp0='', ed0='';
     try{ const c=collect(); pac={datos:c.datos,historial:c.historial}; exp0=String(c.datos.expediente||''); ed0=edad(c.datos.fnac,todayStr()); }catch(_){}
-    if(!pac.historial||!Object.keys(pac.historial).some(k=>Array.isArray(pac.historial[k])&&pac.historial[k].length)){ say('El paciente no tiene notas guardadas en su expediente: no hay de dónde llenar los campos.','warn'); return; }
+    if(!pac.historial||!Object.keys(pac.historial).some(k=>Array.isArray(pac.historial[k])&&pac.historial[k].length)){ if(lt&&lt.f.size){ pintar(); say(lt.txt(),'ok',{ms:15000}); return; } say('El paciente no tiene notas guardadas en su expediente: no hay de dónde llenar los campos.','warn'); return; }
     const sp=b.querySelector('span'); b.classList.add('busy'); b.disabled=true; if(sp) sp.textContent='Leyendo expediente con Gemini';
     try{
-      const r=await window.hjmLongCall('hjmLlenadoIngreso',{campos:pedir,edad:ed0?ed0+' años':'',paciente:pac},{step:()=>{ if(sp) sp.textContent='Reintentando'; if(ui&&ui.step) ui.step('Reintentando'); }});
+      const r=await window.hjmLongCall('hjmLlenadoIngreso',{campos:pedir,edad:ed0?ed0+' años':'',paciente:pac,contexto:modoRes?ctxRes():undefined},{step:()=>{ if(sp) sp.textContent='Reintentando'; if(ui&&ui.step) ui.step('Reintentando'); }});
       try{ if(r&&r.dxia&&window.__hjmDxiaRecibe) window.__hjmDxiaRecibe(r.dxia); }catch(_){}
       if(String(($('expediente')||{}).value||'')!==exp0){ say('Se descartó el llenado porque cambiaste de paciente.','warn'); return; }
       const got=(r&&r.campos)||{}, prev={};
       if(modoRes){ const txt=String(got.resumenCorto||'').trim(); if(!txt){ say('Gemini no encontró en el expediente información suficiente para el resumen corto.','info'); return; }
         const cs=celdasRes(), old=cs.map(c=>({c,t:c.firstElementChild.textContent,ov:c.hasAttribute('data-ov')}));
         const poner=(c,t)=>{ setCellText(c,t); try{ if(c.classList.contains('fit')) fitOne(c); if(c.classList.contains('vj')) vjOne(c); }catch(_){} };
-        cs.forEach(c=>poner(c,txt)); try{ refreshMirror(current); }catch(_){}
-        say('Resumen corto escrito con Gemini en este formato ('+txt.split(/\s+/).length+' palabras). Revísalo antes de imprimir.','warn',{ms:15000,actions:[{label:'Deshacer',fn:()=>{ old.forEach(o=>{ poner(o.c,o.t); if(!o.ov) o.c.removeAttribute('data-ov'); }); try{ refreshMirror(current); }catch(_){} }},{label:'Aceptar',fn:()=>{}}]});
+        cs.forEach(c=>{ poner(c,txt); c.setAttribute('data-gem',''); }); try{ refreshMirror(current); }catch(_){}
+        say('Resumen corto escrito con Gemini en este formato ('+txt.split(/\s+/).length+' palabras). '+(current==='rx'&&!ctxRes().estudio?'Escribe el estudio solicitado y vuelve a presionar para que lo justifique.':'Revísalo antes de imprimir.'),'warn',{ms:15000,actions:[{label:'Deshacer',fn:()=>{ old.forEach(o=>{ poner(o.c,o.t); if(!o.ov){ o.c.removeAttribute('data-ov'); o.c.removeAttribute('data-gem'); } }); try{ refreshMirror(current); }catch(_){} }},{label:'Aceptar',fn:()=>{}}]});
         try{ window.__hjmStatsBump&&window.__hjmStatsBump('ia'); }catch(_){}
         return; }
       if(got.pendientes!=null){ const t=window.__ppPendACenso(got.pendientes); if(t&&!got.censoPendientes) got.censoPendientes=t; delete got.pendientes; }   /* 16.49 · van a los pendientes del Censo; los de Hospitalizados (pase de visita) no se llenan solos */
@@ -30101,10 +30186,11 @@ try{(function(){
 
       const n=Object.keys(prev).length;
       try{ if(typeof current==='string'&&current){ renderFormat(current); fitPaper(); } }catch(_){}
-      if(!n){ say('Gemini no encontró en el expediente datos para los campos vacíos.','info'); return; }
-      say('Se llenaron '+n+' de '+pedir.length+' campos vacíos con Gemini. Revísalos antes de imprimir.','warn',{ms:15000,actions:[{label:'Deshacer',fn:()=>{ Object.keys(prev).forEach(k=>{ const el=$(k); if(!el) return; el.value=prev[k]; el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true})); }); try{ renderFormat(current); fitPaper(); }catch(_){} }},{label:'Aceptar',fn:()=>{}}]});
+      const ltx=lt&&lt.f.size?lt.txt()+' ':'';
+      if(!n&&!(lt&&lt.n)){ say(ltx+'Gemini no encontró en el expediente datos para los campos vacíos.','info'); return; }
+      say(ltx+(n?'Se llenaron '+n+' de '+pedir.length+' campos vacíos con Gemini. Revísalos antes de imprimir.':'Gemini no encontró datos para los campos vacíos.'),'warn',{ms:15000,actions:[{label:'Deshacer',fn:()=>{ if(lt) lt.undo(); Object.keys(prev).forEach(k=>{ const el=$(k); if(!el) return; el.value=prev[k]; el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true})); }); try{ renderFormat(current); fitPaper(); }catch(_){} }},{label:'Aceptar',fn:()=>{}}]});
       try{ window.__hjmStatsBump&&window.__hjmStatsBump('ia'); }catch(_){}
-    }catch(e){ say('No se pudo hacer el llenado automático: '+String(e&&e.message||e),'warn'); }
+    }catch(e){ if(lt&&lt.n) pintar(); say((lt&&lt.n?lt.txt()+' Lo demás no se pudo llenar: ':'No se pudo hacer el llenado automático: ')+String(e&&e.message||e),'warn'); }
     finally{ b.classList.remove('busy'); b.disabled=false; if(sp) sp.textContent=LBL; }
   }
   /* 11.06 · «Llenar desde nota de ingreso»: Hoja de datos (todas las pestañas) y ventana Agregar paciente. Llena los vacíos de todas las pestañas, incluido el Censo. */
@@ -35775,7 +35861,16 @@ try{(function(){
     const act=[], prev=[]; E.forEach(x=>{ if(vig&&x.f===u.d&&u.fin.has(x.n)&&ab.get(x.n)===x) act.push({n:x.n,i:x.i,dias:hoy-x.i+1}); else { const al=A.find(y=>y>=x.i&&y<x.f), f=al!=null?al:x.f; prev.push({n:x.n,i:x.i,f,dias:f-x.i+1}); } });
     act.sort((a,b)=>b.i-a.i||a.n.localeCompare(b.n)); prev.sort((a,b)=>b.f-a.f||b.i-a.i||a.n.localeCompare(b.n));
     return {act,prev,ult:u.d}; }
-  window.__hjmAbx={calcula,num,txt,busca};
+  /* 16.56 · dosis, vía y frecuencia del antibiótico tal como están en la indicación más reciente que lo lleva */
+  function dosis(inds,nombre){ const base=String(nombre).split('/')[0];
+    const V=(inds||[]).filter(r=>r&&r.p&&!isCx(r)).map(r=>({d:num(r.p.fecha),h:normalizeClinicalTime(r.p.hora)||'00:00',p:r.p})).filter(x=>x.d!=null).sort((a,b)=>b.d-a.d||(a.h<b.h?1:-1));
+    for(const x of V) for(const h of [x.p.soluciones,x.p.medicamentos,x.p.cuidados]) for(const l of lineas(h)){ if(FUERA.test(l)&&!PLAN.test(l)) continue; const F=[], rx=/[A-Z][A-Z]+/g; let m; while((m=rx.exec(l))){ const n=busca(m[0]); if(n&&!(F.length&&F[F.length-1].n===n)) F.push({n,i:m.index}); }
+      const k=F.findIndex(f=>f.n.split('/')[0]===base); if(k<0) continue; const s=l.slice(F[k].i,(F[k+1]||{}).i);
+      const c=/(\d+(?:[.,]\d+)?(?: ?\/ ?\d+(?:[.,]\d+)?)?) ?(MILIGRAMOS|GRAMOS?|MG|GRS?|G|MCG|MILLONES(?: DE)?(?: UI| UNIDADES)?|MUI|UI)\b/.exec(s), v=/\b(IV|I\.V|VO|V\.O|IM|VIA ORAL|ORAL|INTRAVENOS[OA])\b/.exec(s), f=/\b(?:C ?\/|C|CADA) ?(\d{1,2}) ?(?:H|HR|HRS|HORAS?)\b/.exec(s);
+      const u=c?c[2].replace(/^MILIGRAMOS$/,'MG').replace(/^(GRAMOS?|GRS?)$/,'G'):'', vv=v?v[1].replace(/\./g,'').replace(/^(VIA ORAL|ORAL)$/,'VO').replace(/^INTRAVENOS.$/,'IV'):'';
+      const t=[c?c[1].replace(/ /g,'').replace(',','.')+' '+u:'',vv,f?'CADA '+ +f[1]+' H':/\bDOSIS UNICA\b/.test(s)?'DOSIS ÚNICA':''].filter(Boolean).join(' '); if(t) return t; }
+    return ''; }
+  window.__hjmAbx={calcula,num,txt,busca,dosis};
   const can=()=>{ try{ return canPerm('generar_gemini'); }catch(_){ return false; } }, dd=n=>n+(n===1?' día':' días');
   function abre(){ if(!can()){ try{ notify('Tu usuario no tiene el permiso de funciones de IA.','warn'); }catch(_){} return; }
     const r=calcula(HIST.indicaciones,HIST.altas,num(todayStr())), v=id=>String(($(id)||{}).value||'').trim(), nm=['apPaterno','apMaterno','nombres'].map(v).filter(Boolean).join(' ');
