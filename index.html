@@ -648,7 +648,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.56">
+<meta name="application-version" content="16.57">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3473,7 +3473,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.56 · Fecha de publicación: 30.12.26</div>
+  <div class="app-footer-version">Versión 16.57 · Fecha de publicación: 30.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="234">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -11159,6 +11159,10 @@ function customizeSummaryAreas(key,wrap){
     [[21,"ANT12P"],[115.5,"ANT12E"],[231,"ANT12C"]].forEach(([left,id])=>{ if(!sheet) return; const cell=document.createElement("div"); cell.className="c e cb"; cell.style.cssText=`left:${left}pt;top:418.95pt;width:10.5pt;height:11.1pt;font-family:var(--f0);font-size:8pt;font-weight:700;justify-content:center;align-items:center;text-align:center`; cell.dataset.cell=id; cell.dataset.checkGroup="ANT12"; cell.dataset.addedControl=id; cell.innerHTML='<span class="tg"></span>'; sheet.appendChild(cell); });
     /* 16.56 · casillas que faltaban: 20 «Aún no se tiene resultado» y 21 hipersensibilidad sí / no */
     [[462,565.65,"ANT20P"],[325.5,603.95,"ANT21S"],[378,603.95,"ANT21N"]].forEach(([left,top,id])=>{ if(!sheet) return; const cell=document.createElement("div"); cell.className="c e cb"; cell.style.cssText=`left:${left}pt;top:${top}pt;width:10.5pt;height:11.1pt;font-family:var(--f0);font-size:8pt;font-weight:700;justify-content:center;align-items:center;text-align:center`; cell.dataset.cell=id; cell.dataset.addedControl=id; cell.innerHTML='<span class="tg"></span>'; sheet.appendChild(cell); });
+    /* 16.57 · cultivos: la primera línea de folio y de sitio también se escribe; «Aún no se tiene resultado» lleva casilla visible en lugar del paréntesis */
+    [[21,552.5],[157.5,552.5]].forEach(([left,top])=>{ const mo=at(sheet,565.65,left); if(!mo||at(sheet,top,left)) return; const c=mo.cloneNode(true); c.style.top=top+"pt"; c.dataset.addedControl="cultivo"; mo.before(c); });
+    const pr=at(sheet,565.65,294), pc=at(sheet,565.65,472.5), pb=sheet&&sheet.querySelector('.cb[data-cell="ANT20P"]');
+    if(pr&&pc&&pb){ pr.firstElementChild.textContent="Aún no se tiene resultado"; pr.style.paddingRight="4pt"; pc.firstElementChild.textContent=""; pb.classList.add("sq"); pb.style.top="565.65pt"; pb.style.height="13.15pt"; }
   }
   if(key==="transfusion"){
     const sheet=wrap.querySelector(".sheet"), secondComponent=sheet&&at(sheet,412.15,0);
@@ -30101,7 +30105,7 @@ try{(function(){
   async function runAbx(b,ui,say){
     const root=BUILT.antibiotico, sheet=root&&root.querySelector('.sheet'); if(!sheet) return;
     const near=(a,x)=>Math.abs(parseFloat(a)-x)<.1, cel=(top,left)=>[...sheet.querySelectorAll(':scope > .c')].find(c=>near(c.style.top,top)&&near(c.style.left,left)&&!c.classList.contains('cb')), val=id=>String(($(id)||{}).value||'').trim();
-    const C={inf:cel(169.9,147),res:sheet.querySelector('.summary-unified'),dx:sheet.querySelector('[data-sync="diagnostico"]'),a1:cel(288.75,10.5),d1:cel(288.75,168),t1:cel(288.75,325.5),a2:cel(302.85,10.5),d2:cel(302.85,168),t2:cel(302.85,325.5),leu:cel(453.15,115.5),neu:cel(467.8,84),lin:cel(482.45,84),dep:cel(497.1,168),pct:cel(511.75,105),fol:cel(565.65,21),sit:cel(565.65,157.5),cul:cel(552.5,294),cual:cel(615.05,73.61)};
+    const C={inf:cel(169.9,147),res:sheet.querySelector('.summary-unified'),dx:sheet.querySelector('[data-sync="diagnostico"]'),a1:cel(288.75,10.5),d1:cel(288.75,168),t1:cel(288.75,325.5),a2:cel(302.85,10.5),d2:cel(302.85,168),t2:cel(302.85,325.5),leu:cel(453.15,115.5),neu:cel(467.8,84),lin:cel(482.45,84),dep:cel(497.1,168),pct:cel(511.75,105),fol:cel(552.5,21),sit:cel(552.5,157.5),cul:cel(552.5,294),cual:cel(615.05,73.61)};
     const ck=id=>sheet.querySelector('.cb[data-cell="'+id+'"] > span'), old=[], oldK=[];
     const pon=(c,t)=>{ if(!c||!c.firstElementChild) return; old.push({c,h:c.firstElementChild.textContent,ov:c.hasAttribute('data-ov')}); putCellText(c.firstElementChild,t); c.setAttribute('data-ov',''); refitCell(c); };
     const libre=ids=>ids.every(i=>!(ck(i)&&ck(i).classList.contains('on'))), marca=(id,g)=>{ const s=ck(id); if(!s||!libre(g)) return; oldK.push(s); s.classList.add('on'); }, dxPropio=!!(C.dx&&C.dx.hasAttribute('data-ov')&&txtDe(C.dx));
