@@ -399,7 +399,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.46">
+<meta name="application-version" content="16.47">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3205,7 +3205,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.46 · Fecha de publicación: 29.12.26</div>
+  <div class="app-footer-version">Versión 16.47 · Fecha de publicación: 29.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="169">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -14744,7 +14744,11 @@ function renderPP(){
 /* ---------- v8.46 · Solo Técnico, pestaña Todos: pacientes que aparecen en censos pero no tienen archivo JSON en la app ---------- */
 let PP_NJ_OPEN=false, NJ_DESC=null, NJ_DESC_LOADING=false, PP_NJ_SHOWD=false;
 const njKey=e=>String(e||"").replace(/[^0-9A-Za-z]/g,"").replace(/^0+/,"");   /* v9.84 · «234567|» = «234567» */
-function njDescLoad(){ if(NJ_DESC||NJ_DESC_LOADING) return; NJ_DESC_LOADING=true; gcall("hjmNjDescartes").then(d=>{ NJ_DESC=d&&typeof d==="object"?d:{}; }).catch(()=>{ NJ_DESC={}; }).finally(()=>{ NJ_DESC_LOADING=false; try{ renderPP(); }catch(_){} }); }
+/* 16.47 · descartar o volver a mostrar: solo cuenta si la lista que regresa el servidor ya trae el cambio */
+async function njDescSet(exp,mot,quitar){ const d=await gcall("hjmNjDescartar",exp,mot,!!quitar); if(!d||typeof d!=="object"||!!d[njKey(exp)]===!!quitar) throw new Error("el servidor no confirmó el cambio"); NJ_DESC=d; return true; }
+async function njDescDeshacer(exp){ try{ await njDescSet(exp,"",true); renderPP(); }catch(err){ try{ notify("No se pudo deshacer: el expediente "+exp+" sigue descartado. "+(err&&err.message||err),"error"); }catch(_){} } }
+let NJ_DESC_ERR=0;
+function njDescLoad(){ if(NJ_DESC||NJ_DESC_LOADING||Date.now()-NJ_DESC_ERR<60000) return; NJ_DESC_LOADING=true; gcall("hjmNjDescartes").then(d=>{ NJ_DESC=d&&typeof d==="object"?d:{}; }).catch(()=>{ NJ_DESC_ERR=Date.now(); }).finally(()=>{ NJ_DESC_LOADING=false; try{ renderPP(); }catch(_){} }); }
 function pendingTechnicalSession(){
   const ses=window.HJM_BETA?.ses;
   return isTechnicalAdmin()&&!(ses&&(ses.compartida||ses.suplanta||ses.tecnico!==true));
@@ -14773,7 +14777,7 @@ function admissionIndex(actor){
 }
 window.__hjmPendAdmPaint=()=>{try{if(document.getElementById("ppPendingPanels"))renderPendingPanels();}catch(_){}};
 function pendingAdmissionHTML(){
-  return '<details class="pp-nj" id="ppAdmissions" '+(admissionOpen?'open':'')+' ontoggle="pendingAdmissionToggle(this)"><summary>Pacientes creados sin nota de ingreso</summary><div class="pp-nj-s" data-admissions></div></details>';
+  return '<details class="pp-nj" id="ppAdmissions" '+(admissionOpen?'open':'')+' ontoggle="window.pendingAdmissionToggle&&pendingAdmissionToggle(this)"><summary>Pacientes creados sin nota de ingreso</summary><div class="pp-nj-s" data-admissions></div></details>';
 }
 async function pendingAdmissionToggle(panel){
   if(!panel.isConnected)return;
@@ -14847,13 +14851,17 @@ async function pendingAdmissionToggle(panel){
       const label=hide?"Volver a mostrar":"Descartar";if(btn.textContent!==label)btn.textContent=label;btn.classList.toggle("pp-nj-vm",hide);
       const okAct=()=>pendingVisible()&&sessionUserName()===actor;
       const legacySet=on=>{const saved=new Set(JSON.parse(localStorage.getItem(storeKey)||"[]"));if(on)saved.add(f.id);else saved.delete(f.id);localStorage.setItem(storeKey,JSON.stringify([...saved]));};
-      tag.onclick=e=>{if(!(e.target.closest&&e.target.closest("[data-njtx]")))return;e.preventDefault();e.stopPropagation();if(!okAct()||!SIG)return;SIG.set("sin",f.id,false);repaint();};
-      sb.onclick=()=>{if(!okAct()||!SIG)return;SIG.set("sin",f.id,true);repaint();
-        try{notify("Exp. "+exp+" marcado «Sin ingreso»: pasó al final de la lista.","ok",{actions:[{label:"Deshacer",fn:()=>{SIG.set("sin",f.id,false);repaint();}}]});}catch(_){}};
+      /* 16.47 · regla del servicio: el renglón se mueve al instante, pero el aviso verde solo sale cuando la marca ya quedó en Drive y se aplica en la lista; si no se guardó, aviso de error y el renglón regresa a como estaba */
+      const marca=async(ks,on)=>{const desde=HN.has(f.id)?HN.get(f.id).ms:0,p=Promise.all(ks.map(k=>SIG.guardar(k,f.id,on,desde)));repaint();let ok=false;try{ok=(await p).every(Boolean);}catch(_){}repaint();
+        const s2=stOf(f.id),puesta=ks.every(k=>!!s2[k]===on),q=ks[0]==="sin"?"«Sin ingreso»":"«Descartar»";
+        try{if(!ok)notify("No se pudo guardar "+(on?q:"el cambio")+" del Exp. "+exp+": quedó como estaba. Revisa tu conexión y vuelve a intentarlo.","error",{actions:[{label:"Reintentar",fn:()=>{marca(ks,on);}}]});
+        else if(on&&puesta)notify("Exp. "+exp+(ks[0]==="sin"?" marcado «Sin ingreso»":" descartado")+": pasó al final de la lista.","ok",{actions:[{label:"Deshacer",fn:()=>{marca(ks,false);}}]});}catch(_){}};
+      tag.onclick=e=>{if(!(e.target.closest&&e.target.closest("[data-njtx]")))return;e.preventDefault();e.stopPropagation();if(!okAct()||!SIG)return;marca(["sin"],false);};
+      sb.onclick=()=>{if(!okAct()||!SIG)return;marca(["sin"],true);};
       btn.onclick=()=>{if(!okAct())return;
-        if(hide){const was={sin,desc:st.desc};if(SIG){if(was.sin)SIG.set("sin",f.id,false);if(was.desc)SIG.set("desc",f.id,false);}else legacySet(false);repaint();return;}
-        if(SIG)SIG.set("desc",f.id,true);else legacySet(true);repaint();
-        try{notify("Exp. "+exp+" descartado: pasó al final de la lista.","ok",{actions:[{label:"Deshacer",fn:()=>{if(SIG)SIG.set("desc",f.id,false);else legacySet(false);repaint();}}]});}catch(_){}};
+        if(hide){const was={sin,desc:st.desc};if(SIG)marca([was.sin&&"sin",was.desc&&"desc"].filter(Boolean),false);else{legacySet(false);repaint();}return;}
+        if(SIG){marca(["desc"],true);return;}legacySet(true);repaint();
+        try{notify("Exp. "+exp+" descartado: pasó al final de la lista.","ok",{actions:[{label:"Deshacer",fn:()=>{legacySet(false);repaint();}}]});}catch(_){}};
       want.push(r);
     }
     {const cur=Array.from(active.rows);if(want.length!==cur.length||want.some((r,i)=>cur[i]!==r))want.forEach(r=>active.appendChild(r));
@@ -14936,14 +14944,17 @@ document.addEventListener("click",e=>{ const t=e.target.closest&&e.target.closes
   PP_NJ_LIM=t.hasAttribute("data-njmore")?Math.max(10,PP_NJ_LIM)+10:10; try{ renderPendingPanels(); }catch(_){ try{ renderPP(); }catch(__){} } },true);
 document.addEventListener("click",e=>{ const t=e.target.closest&&e.target.closest("[data-njsin],[data-njsinx]"); if(!t) return; e.preventDefault(); e.stopPropagation();
   const SIG=window.__hjmSinIng; if(!SIG) return; const exp=t.dataset.njsin||t.dataset.njsinx, on=!!t.dataset.njsin, id="e_"+njKey(exp); if(id==="e_") return;
-  SIG.set("sin",id,on); try{ renderPP(); }catch(_){}
-  if(on) try{ notify("Expediente "+exp+" marcado «Sin ingreso»: pasó al final de la lista.","ok",{actions:[{label:"Deshacer",fn:()=>{ SIG.set("sin",id,false); try{ renderPP(); }catch(_){} }}]}); }catch(_){} },true);
+  /* 16.47 · el aviso sale cuando la marca ya quedó en Drive; si falla, el renglón regresa a como estaba */
+  const marca=async on=>{ const p=SIG.guardar("sin",id,on), rr=()=>{ try{ renderPP(); }catch(_){} }; rr(); let ok=false; try{ ok=await p; }catch(_){} if(!ok) rr();
+    try{ if(!ok) notify("No se pudo guardar "+(on?"«Sin ingreso»":"el cambio")+" del expediente "+exp+": quedó como estaba. Revisa tu conexión y vuelve a intentarlo.","error",{actions:[{label:"Reintentar",fn:()=>{ marca(on); }}]});
+      else if(on&&SIG.state(id).sin) notify("Expediente "+exp+" marcado «Sin ingreso»: pasó al final de la lista.","ok",{actions:[{label:"Deshacer",fn:()=>{ marca(false); }}]}); }catch(_){} };
+  marca(on); },true);
 document.addEventListener("click",async e=>{ const t=e.target.closest&&e.target.closest("[data-njdesc],[data-njundo],[data-njshowd]"); if(!t) return; e.preventDefault(); e.stopPropagation();
   if(t.hasAttribute("data-njshowd")){ PP_NJ_SHOWD=!PP_NJ_SHOWD; try{ renderPP(); }catch(_){} return; }
   const exp=t.dataset.njdesc||t.dataset.njundo, quitar=!!t.dataset.njundo; t.disabled=true;
-  try{ NJ_DESC=await gcall("hjmNjDescartar",exp,quitar?"":"Descartado a mano desde la lista",quitar)||{}; try{ renderPP(); }catch(_){}
-    if(!quitar) notify("Expediente "+exp+" descartado: pasó al final de la lista.","ok",{actions:[{label:"Deshacer",fn:async()=>{ try{ NJ_DESC=await gcall("hjmNjDescartar",exp,"",true)||{}; renderPP(); }catch(_){} }}]});
-  }catch(err){ t.disabled=false; notify((err&&err.code)==="accion"?"Falta actualizar Codigo.gs a la versión 40.":"No se pudo descartar: "+(err&&err.message||err),"error"); } },true);
+  try{ await njDescSet(exp,quitar?"":"Descartado a mano desde la lista",quitar); try{ renderPP(); }catch(_){}
+    if(!quitar) notify("Expediente "+exp+" descartado: pasó al final de la lista.","ok",{actions:[{label:"Deshacer",fn:()=>njDescDeshacer(exp)}]});
+  }catch(err){ t.disabled=false; notify((err&&err.code)==="accion"?"Falta actualizar Codigo.gs a la versión 40.":(quitar?"No se pudo volver a mostrar: ":"No se pudo descartar: ")+(err&&err.message||err),"error"); } },true);
 /* 13.18 · «Cargar ingreso» en «pacientes en censos sin archivo»: crea al paciente con los datos del censo (misma ventana que «Crear», para verificar) y, en cuanto queda guardado, abre «Cargar notas e indicaciones» de ese paciente. Si ya existe un archivo con ese expediente, no crea otro: abre la ventana directo */
 function njIngTras(exp){ const k=njKey(exp); if(!k) return; const tok={k}; window.__njIngTok=tok; const t0=Date.now(); let closedAt=0;
   const find=()=>uniqueFiles(DRIVE_FILES||[]).find(f=>njKey(expOf(f))===k);
@@ -15038,16 +15049,16 @@ function njEncolar(exp,nom,bulk){
   const prom=CQ.p.catch(()=>{}).then(async()=>{ if(bulk&&CQ.stop) return {cancel:true}; njCrearBtn(bk,"Creando…"); try{ if(h&&h.inicia) h.inicia(); }catch(_){}
     if(uniqueFiles(DRIVE_FILES||[]).some(f=>njKey(expOf(f))===bk)) return {ya:true};
     const r=await njConsenso(exp); if(r.dudas.length) return {rev:r};
-    const desc=async mot=>{ try{ NJ_DESC=await gcall("hjmNjDescartar",exp,mot,false)||{}; }catch(_){} };
-    if(r.unir&&r.unir.tipo==="archivo"){ await desc("Mismo paciente que el Exp. "+r.unir.e+" (ya tiene archivo)"); return {unido:r.unir}; }
+    const desc=async mot=>{ try{ return await njDescSet(exp,mot.slice(0,120),false); }catch(_){ return false; } };   /* 16.47 · si no se pudo descartar, el aviso lo dice */
+    if(r.unir&&r.unir.tipo==="archivo"){ const dz=await desc("Mismo paciente que el Exp. "+r.unir.e+" (ya tiene archivo)"); return {unido:r.unir,noDesc:!dz}; }
     if(r.unir&&r.unir.tipo==="censo"){ const ku=njKey(r.unir.e); let f=uniqueFiles(DRIVE_FILES||[]).find(x=>njKey(expOf(x))===ku);
       if(!f){ const r2=await njConsenso(r.unir.e,{sinOtros:true}); if(r2.dudas.length) return {rev:r2}; f=await njIngAuto(r2.p,r.unir.e,{genero:r2.sexo}); if(!f) throw new Error("faltan datos en el censo del Exp. "+r.unir.e); }
-      await desc("Mismo paciente que el Exp. "+r.unir.e+" ("+r.unir.n+" censos contra "+r.unir.yo+")"); return {f,unido:r.unir}; }
+      const dz=await desc("Mismo paciente que el Exp. "+r.unir.e+" ("+r.unir.n+" censos contra "+r.unir.yo+")"); return {f,unido:r.unir,noDesc:!dz}; }
     const f=await njIngAuto(r.p,exp,{genero:r.sexo}); if(!f) throw new Error("faltan datos en el censo"); return {f}; });
   CQ.p=prom.catch(()=>{});
   try{ if(typeof window.__hjmColaCrear==="function") h=window.__hjmColaCrear(exp,nom,prom,bulk); }catch(_){}
   prom.then(res=>{ njCrearBtn(bk,null); if(res&&res.cancel) return;
-    if(res&&res.unido&&!bulk){ try{ notify(res.unido.tipo==="archivo"?"Exp. "+exp+" es el mismo paciente que el Exp. "+res.unido.e+", que ya tiene archivo: no se creó otro y pasó al final de la lista.":"Exp. "+exp+" es el mismo paciente que el Exp. "+res.unido.e+" (aparece en más censos): se creó con el "+res.unido.e+" y este pasó al final de la lista.","ok",{ms:9000}); }catch(_){} }
+    if(res&&res.unido&&!bulk){ try{ notify(res.unido.tipo==="archivo"?"Exp. "+exp+" es el mismo paciente que el Exp. "+res.unido.e+", que ya tiene archivo: no se creó otro"+(res.noDesc?", pero no se pudo descartar y sigue en la lista. Usa «Descartar».":" y pasó al final de la lista."):"Exp. "+exp+" es el mismo paciente que el Exp. "+res.unido.e+" (aparece en más censos): se creó con el "+res.unido.e+(res.noDesc?", pero este no se pudo descartar y sigue en la lista. Usa «Descartar».":" y este pasó al final de la lista."),res.noDesc?"warn":"ok",{ms:9000}); }catch(_){} }
     if(res&&res.rev){ njRevSet(exp,res.rev.dudas.join("; ")); if(bulk) return; }   /* 14.47 · la discordancia queda en el renglón del paciente (Descartar / Revisar), ya no en el mini aviso */
     else if(res&&(res.f||res.unido||res.ya)) njRevSet(exp,null);
     if(bulk&&CQ.bulk&&CQ.bulk.hecho%10) return;
@@ -15069,8 +15080,8 @@ async function njRevAbrir(exp,b){ if(b){ b.disabled=true; b.textContent="Abriend
   finally{ if(b&&b.isConnected){ b.disabled=false; b.textContent="Revisar"; } } }
 async function njRevDesc(exp,b){ if(b) b.disabled=true;
   const rvm=((njRevAll()[njKey(exp)]||{}).m||"").trim(), mot=rvm?("Discordancia: "+rvm):"Descartado a mano (no se creó solo)";
-  try{ NJ_DESC=await gcall("hjmNjDescartar",exp,mot.length>120?mot.slice(0,119)+"…":mot,false)||{}; njRevSet(exp,null); try{ renderPP(); }catch(_){}
-    try{ notify("Expediente "+exp+" descartado: pasó al final de la lista.","ok",{actions:[{label:"Deshacer",fn:async()=>{ try{ NJ_DESC=await gcall("hjmNjDescartar",exp,"",true)||{}; renderPP(); }catch(_){} }}]}); }catch(_){} }
+  try{ await njDescSet(exp,mot.length>120?mot.slice(0,119)+"…":mot,false); njRevSet(exp,null); try{ renderPP(); }catch(_){}
+    try{ notify("Expediente "+exp+" descartado: pasó al final de la lista.","ok",{actions:[{label:"Deshacer",fn:()=>njDescDeshacer(exp)}]}); }catch(_){} }
   catch(err){ if(b) b.disabled=false; try{ notify("No se pudo descartar: "+(err&&err.message||err),"error"); }catch(_){} } }
 document.addEventListener("click",e=>{ const t=e.target.closest&&e.target.closest("[data-njrvd],[data-njrvr]"); if(!t) return; e.preventDefault(); e.stopPropagation(); if(t.disabled) return;
   if(t.dataset.njrvr) njRevAbrir(t.dataset.njrvr,t); else njRevDesc(t.dataset.njrvd,t); },true);
@@ -16688,7 +16699,7 @@ function cenSinPrevioHTML(per,cen){
 }
 try{document.addEventListener("click",e=>{ const a=e.target&&e.target.closest&&e.target.closest("[data-sinpalta],[data-sinpok]"); if(!a) return; if(!accessCensusWrite()) return;
   const alta=a.hasAttribute("data-sinpalta"), x=(CEN._sinp||[])[+(alta?a.dataset.sinpalta:a.dataset.sinpok)]; if(!x) return; a.disabled=true;
-  if(alta&&x.f){ const now0=Date.now(), prev=String(x.r.cama||"").trim().toUpperCase(); a.textContent="Liberando…"; try{ const snap=cenMetaSnap(x.f.id); if(snap) cenUndoPushMeta(x.f.id,snap,"cama CE"); }catch(_){} ppApply(x.f,{cama:"CE",camaPrevia:prev,hospOnco:""},{quiet:true}); try{ notify("Listo: "+(x.r.nombre||x.r.exp)+" queda en consulta externa (CE), sin alta, porque no estaba en el censo de ayer.","ok",{ms:6000}); }catch(_){} }
+  if(alta&&x.f){ const now0=Date.now(), prev=String(x.r.cama||"").trim().toUpperCase(); a.textContent="Liberando…"; try{ const snap=cenMetaSnap(x.f.id); if(snap) cenUndoPushMeta(x.f.id,snap,"cama CE"); }catch(_){} ppApply(x.f,{cama:"CE",camaPrevia:prev,hospOnco:""},{quiet:true,done:err=>{ if(err){ try{ cenRender(); }catch(_){} return; } try{ notify("Listo: "+(x.r.nombre||x.r.exp)+" queda en consulta externa (CE), sin alta, porque no estaba en el censo de ayer.","ok",{ms:6000}); }catch(_){} }}); }   /* 16.47 · «Listo» solo cuando ya se guardó; si falla, ppApply avisa y regresa el valor */
   else { try{ const hoy=cenDot(cenPeriod().next), o=JSON.parse(localStorage.getItem("cenSinPrevioOk")||"{}"); Object.keys(o).forEach(k=>{ if(k!==hoy) delete o[k]; }); o[hoy]=(o[hoy]||[]).concat(String(x.r.exp).trim()); localStorage.setItem("cenSinPrevioOk",JSON.stringify(o)); }catch(_){} }
   setTimeout(()=>{ try{ cenRender(); }catch(_){} },300); });
 }catch(e){try{console.error(e);}catch(_){}}
@@ -16788,10 +16799,11 @@ try{(function(){
     CENRV.arm=""; CENRV.done=CENRV.done||new Set(); if(CENRV.done.has(k)) return; CENRV.done.add(k); setTimeout(()=>CENRV.done.delete(k),20000); const f=uniqueFiles(DRIVE_FILES).find(z=>z.id===x.r.k); if(!f){ try{ notify("No se encontró el expediente en Drive; usa «Corregir».","warn"); }catch(_){} return; }
     const now0=Date.now(), prev=String(x.r.cama||(f.meta&&f.meta.cama)||"").trim().toUpperCase();
     try{ const snap=cenMetaSnap(f.id); if(snap) cenUndoPushMeta(f.id,snap,{alta:"alta",ce:"cama CE",rip:"cama RIP"}[x.qa]||x.qa); }catch(_){}
-    if(x.qa==="alta"){ ppApply(f,{cama:"CE",altaEn:new Date(now0).toISOString(),camaPrevia:prev,defEn:"",hospOnco:""},{quiet:true}); try{ cenFreezeRow(f,"E",now0,prev); }catch(_){} }
-    else if(x.qa==="ce") ppApply(f,{cama:"CE",camaPrevia:prev,hospOnco:""},{quiet:true});
-    else if(x.qa==="rip") ppApply(f,{cama:"RIP",camaPrevia:prev,hospOnco:""},{quiet:true});
-    rr(); try{ notify("Listo: "+(x.r.nombre||x.r.exp)+". Puedes deshacerlo con «Deshacer».","ok"); }catch(_){} setTimeout(rr,400); setTimeout(rr,1500); },true);
+    const fin=err=>{ if(err){ CENRV.done.delete(k); rr(); return; } try{ notify("Listo: "+(x.r.nombre||x.r.exp)+". Puedes deshacerlo con «Deshacer».","ok"); }catch(_){} };   /* 16.47 · «Listo» solo cuando ya se guardó; si falla, ppApply avisa y regresa el valor */
+    if(x.qa==="alta"){ ppApply(f,{cama:"CE",altaEn:new Date(now0).toISOString(),camaPrevia:prev,defEn:"",hospOnco:""},{quiet:true,done:fin}); try{ cenFreezeRow(f,"E",now0,prev); }catch(_){} }
+    else if(x.qa==="ce") ppApply(f,{cama:"CE",camaPrevia:prev,hospOnco:""},{quiet:true,done:fin});
+    else if(x.qa==="rip") ppApply(f,{cama:"RIP",camaPrevia:prev,hospOnco:""},{quiet:true,done:fin});
+    rr(); setTimeout(rr,400); setTimeout(rr,1500); },true);
   let tm=0; document.addEventListener("input",e=>{ const t=e.target; if(!t||!t.matches||!t.matches("[data-rvq]")) return; clearTimeout(tm); tm=setTimeout(()=>{ CENRV.q=t.value; const pos=t.selectionStart; rr(); setTimeout(()=>{ const n=document.querySelector("[data-rvq]"); if(n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(_){} } },30); },300); },true);
   document.addEventListener("change",e=>{ const t=e.target; if(!t||!t.matches) return; if(t.matches("[data-rvcat]")){ CENRV.cat=t.value; rr(); }  },true);
 })();
@@ -25032,7 +25044,7 @@ async function xSync(st){
       }
       st.d=st.keep(st.merge(merged,st.d));
       if(st.ver===ver) st.dirty=false; else { st.dirty=true; st.again=true; }
-      st.err=""; st.ok=true; xPersist(st); break;
+      st.sv=ver; st.err=""; st.ok=true; xPersist(st); break;
     }
   }catch(e){ st.err="No se pudo sincronizar ("+friendly(e)+"). Se reintenta solo."; }
   finally{ st.busy=false; cmRefreshUI(); if(st.again){ st.again=false; xSyncSoon(st,400); } if(st===SI&&st.ok){ SI.at=Date.now(); try{ window.__hjmPendAdmPaint&&window.__hjmPendAdmPaint(); }catch(_){} } if((st===AV||st===AVV)&&st.ok) setTimeout(()=>{ try{ avPrefetch(); avPopCheck(); }catch(_){} },30); if(st===AV) window.__hjmAvisosOk=Date.now(); }
@@ -25271,10 +25283,20 @@ setInterval(()=>{ try{ cmFabSync(); }catch(_){} },1500);
 addEventListener("online",()=>{ [CH,AV,AVV].forEach(st=>{ if(st.dirty) xSyncSoon(st,500); }); });
 wrap("applyGateUser",()=>{ setTimeout(()=>{ try{ PEEK_TS=Date.now(); xSync(AV); xSync(AVV); xSync(CH); }catch(_){} },150); });
 window.__hjmMsg={CH,AV,AVV,x:st=>xSync(st),sync:()=>xSyncAll(),cola:()=>avQueue()};
+async function siEspera(ver){ const t0=Date.now(), zz=ms=>new Promise(r=>setTimeout(r,ms)); let n=0; await zz(330);
+  while(Date.now()-t0<200000){ if((SI.sv||0)>=ver) return true; if(SI.busy){ await zz(200); continue; } if(n++) return false; clearTimeout(SI.t); await xSync(SI); }
+  return false; }
 window.__hjmSinIng={
   state:id=>{ xLoad(SI); const me=meK(), s=SI.d.s[id], d=(SI.d.u[me]||{})[id]; return {sin:!!(s&&s.v),por:s&&s.v?nameK(s.by||"",s.by||""):"",desc:!!(d&&d.v),sinTs:s?+s.ts||0:0,descTs:d?+d.ts||0:0}; },
-  set:(kind,id,on)=>{ if(!siOk(id)) return; xLoad(SI); const me=meK(); if(!me) return; const m=kind==="sin"?SI.d.s:(SI.d.u[me]=SI.d.u[me]||{}), p=m[id];
-    if(!p&&!on) return; if(p&&!p.v===!on) return; m[id]={v:on?1:0,ts:Math.max(Date.now(),(p&&+p.ts||0)+1)}; if(kind==="sin") m[id].by=me; xTouch(SI); },
+  /* 16.47 · «desde»: fecha de la hospitalización actual. Una marca anterior a ella ya no cuenta (reingreso), así que volver a marcar tiene que renovar su fecha; antes se daba por «ya marcado» y no se guardaba nada */
+  set:(kind,id,on,desde)=>{ if(!siOk(id)) return; xLoad(SI); const me=meK(); if(!me) return; const m=kind==="sin"?SI.d.s:(SI.d.u[me]=SI.d.u[me]||{}), p=m[id], d=+desde||0;
+    if(!p&&!on) return; if(p&&!p.v===!on&&!(on&&(+p.ts||0)<d)) return; m[id]={v:on?1:0,ts:Math.max(Date.now(),(p&&+p.ts||0)+1,on?d:0)}; if(kind==="sin") m[id].by=me; xTouch(SI); },
+  /* 16.47 · marca y espera a que quede en Drive: true = guardado. Si no se pudo, el renglón vuelve a como estaba. Usa la misma sincronización de siempre, sin llamadas aparte */
+  guardar:async(kind,id,on,desde)=>{ if(!siOk(id)||!meK()) return false; xLoad(SI); const mapa=()=>kind==="sin"?SI.d.s:(SI.d.u[meK()]||{}), antes=mapa()[id];
+    window.__hjmSinIng.set(kind,id,on,desde); const mia=mapa()[id]; if(!mia) return !on;
+    if(!SI.dirty) return true; if(await siEspera(SI.ver)) return true;
+    const hoy=mapa()[id]; if(mia!==antes&&hoy&&hoy.ts===mia.ts){ const x={v:on?0:1,ts:mia.ts+1}, by=(antes&&antes.by)||mia.by; if(by) x.by=by; mapa()[id]=x; SI.dirty=true; SI.ver++; xPersist(SI); }
+    return false; },
   sync:force=>{ if(force||!SI.at||Date.now()-SI.at>20000){ SI.at=Date.now(); try{ xSync(SI); }catch(_){} } }
 };
 /* ---- 12.02 · Configuración › Avisos (solo el Técnico): título, negritas, cursiva, subrayado, listas e imágenes ---- */
