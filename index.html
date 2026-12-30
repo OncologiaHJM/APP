@@ -648,7 +648,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.59">
+<meta name="application-version" content="16.60">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3473,7 +3473,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.59 · Fecha de publicación: 30.12.26</div>
+  <div class="app-footer-version">Versión 16.60 · Fecha de publicación: 30.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="234">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -11276,6 +11276,7 @@ function customizeUrgencyLabReplica(wrap){
 
 function customizeRequestedFormats(key,wrap){
   if(key==="labsUrg")customizeUrgencyLabReplica(wrap);
+  if(key==="consInf")["A23","A24"].forEach(x=>{const c=wrap.querySelector('.sheet > .c[data-c="'+x+'"]');if(c){c.style.textAlign="left";c.style.justifyContent="flex-start";}});   /* 16.60 · los tres renglones de beneficios van a la izquierda */
   if(key==="solCx"){   /* 16.58 · las casillas se dibujan con un solo recuadro cerrado (los trazos salían desfasados y parecían dos cuadros encimados) */
     const L=[...wrap.querySelectorAll(".sheet .ln")].map(e=>({e,x:parseFloat(e.style.left),y:parseFloat(e.style.top),v:!!e.style.borderLeft})), z=(a,b)=>Math.abs(a-b)<2.1;
     [[67.12,82.88,112.42,128.82],[97.88,113.62,112.42,128.82],[145.12,160.88,238.27,257.92],[238.12,253.88,238.27,257.92],[316.12,331.88,238.27,257.92],[435.38,451.88,238.27,257.92],[113.62,129.38,263.04,282.77],[145.12,160.88,263.04,282.77],[498.38,514.12,155.32,213.61]].forEach(([a,b,t,f])=>L.forEach(({e,x,y,v})=>{
@@ -30164,6 +30165,39 @@ try{(function(){
     }catch(e){ fin('No se pudo hacer el llenado automático: '+String(e&&e.message||e),'warn'); }
     finally{ b.classList.remove('busy'); b.disabled=false; if(sp) sp.textContent=LBL; }
   }
+  /* —— Consentimiento Informado (16.60 · Jaime, 30.12.26): beneficios, riesgos y complicaciones, y pronóstico según el procedimiento, el paciente y su patología. Una llamada a Gemini. —— */
+  async function runCons(b,ui,say){
+    const root=BUILT.consInf; if(!root) return;
+    const cel=x=>root.querySelector('.sheet > .c[data-c="'+x+'"]'), BEN=['A22','A23','A24'].map(cel), RIE=['A27','A28','A29'].map(cel), PRO=[cel('L34')], val=id=>String(($(id)||{}).value||'').trim();
+    if([...BEN,...RIE,...PRO].some(c=>!c||!c.firstElementChild)){ say('El formato aún no termina de cargar. Intenta de nuevo.','warn'); return; }
+    let pac={}, exp0='', ed0=''; try{ const c=collect(); pac={datos:c.datos,historial:c.historial}; exp0=String(c.datos.expediente||''); ed0=edad(c.datos.fnac,todayStr()); }catch(_){}
+    const proc=()=>txtDe(root.querySelector('[data-sync="cirugia"]'))||val('cirugia'), hay=pac.historial&&Object.keys(pac.historial).some(k=>Array.isArray(pac.historial[k])&&pac.historial[k].length);
+    if(!proc()&&!hay){ say('Escribe el procedimiento y vuelve a presionar: de él dependen los beneficios, las complicaciones y el pronóstico.','warn'); return; }
+    /* reparte el texto en los renglones del apartado; si no cabe ni a 8 pt, quita del final conceptos completos (en riesgos conserva «MUERTE») */
+    const reparte=(cs,t,fin)=>{ const k=FORMATS.consInf.k, ctx=document.createElement('canvas').getContext('2d'), P=t.split(/\s*,\s*/).filter(Boolean);
+      const ult=fin&&P.length>1&&fin.test(P[P.length-1])?P.pop():'';
+      for(;;){ const w=(P.join(', ')+(ult?(P.length?', ':'')+ult:'')).split(/\s+/);
+        for(let z=9;z>=8;z-=.25){ ctx.font=getComputedStyle(cs[0]).fontWeight+' '+z/k*4/3+'px Arial'; const L=[]; let i=0; cs.forEach(c=>{ let l=''; while(i<w.length){ const n=l?l+' '+w[i]:w[i]; if(l&&ctx.measureText(n).width>c.clientWidth-4) break; l=n; i++; } L.push(l); }); if(i>=w.length&&L.every((l,j)=>ctx.measureText(l).width<=cs[j].clientWidth-2)) return L; }
+        if(P.length<2) return null; P.pop(); } };
+    const old=[], pon=(cs,t,fin)=>{ const L=reparte(cs,t,fin); if(!L) return false; cs.forEach((c,i)=>{ old.push({c,h:c.firstElementChild.textContent,ov:c.hasAttribute('data-ov')}); putCellText(c.firstElementChild,L[i]); c.setAttribute('data-ov',''); refitCell(c); }); return true; };
+    const sp=b.querySelector('span'), prev={}; b.classList.add('busy'); b.disabled=true; if(sp) sp.textContent='Leyendo expediente con Gemini';
+    try{
+      const hoja=['diagnostico','cirugia','fPlan'].filter(k=>vacio(k)&&!(k==='cirugia'&&proc()));
+      const r=await window.hjmLongCall('hjmLlenadoIngreso',{campos:['consBeneficios','consRiesgos','consPronostico'].concat(hoja),edad:ed0?ed0+' años':'',paciente:pac,dxIA:false,contexto:{formato:'consInf',procedimiento:proc().slice(0,200),fecha:val('fPlan')}},{step:()=>{ if(sp) sp.textContent='Reintentando'; if(ui&&ui.step) ui.step('Reintentando'); }});
+      if(String(($('expediente')||{}).value||'')!==exp0||BUILT.consInf!==root){ say('Se descartó el llenado porque cambiaste de paciente.','warn'); return; }
+      try{ window.__hjmStatsBump&&window.__hjmStatsBump('ia'); }catch(_){}
+      const got=(r&&r.campos)||{}, t=k=>String(got[k]||'').replace(/[.;,\s]+$/,'').trim(), falta=[];
+      hoja.forEach(k=>{ if(!t(k)||!vacio(k)) return; const el=$(k); prev[k]=el.value; el.value=t(k); el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true})); });
+      if(Object.keys(prev).length) pintar();
+      if(!t('consBeneficios')||!pon(BEN,t('consBeneficios'))) falta.push('beneficios');
+      if(!t('consRiesgos')||!pon(RIE,t('consRiesgos'),/MUERTE/)) falta.push('riesgos y complicaciones');
+      if(!t('consPronostico')||!pon(PRO,t('consPronostico'))) falta.push('pronóstico');
+      try{ markDirty(); FMT_TOUCH={k:'consInf',on:true}; fitPaper(); refreshMirror('consInf'); }catch(_){}
+      const n=old.length||Object.keys(prev).length;
+      say(falta.length===3?(proc()?'Gemini no devolvió los beneficios, las complicaciones ni el pronóstico; se dejó el texto habitual.':'No se encontró el procedimiento en el expediente. Escríbelo y vuelve a presionar.'):'Consentimiento llenado para '+proc()+'. Revísalo antes de imprimir.'+(falta.length?' Quedó el texto habitual en: '+falta.join(', ')+'.':''),'warn',{ms:20000,actions:n?[{label:'Deshacer',fn:()=>{ old.slice().reverse().forEach(o=>{ putCellText(o.c.firstElementChild,o.h); if(!o.ov) o.c.removeAttribute('data-ov'); refitCell(o.c); }); Object.keys(prev).forEach(k=>{ const el=$(k); el.value=prev[k]; el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true})); }); if(current==='consInf') pintar(); }},{label:'Aceptar',fn:()=>{}}]:[]});
+    }catch(e){ say('No se pudo hacer el llenado automático: '+String(e&&e.message||e),'warn'); }
+    finally{ b.classList.remove('busy'); b.disabled=false; if(sp) sp.textContent=LBL; }
+  }
   function mkBtn(){ const b=document.createElement('button'); b.type='button'; b.className='btn gm-fill'; b.title='Llena con Gemini los campos vacíos de la Hoja de Datos a partir del expediente (sin nombre, expediente ni fecha de nacimiento)'; b.innerHTML=ico()+'<span>'+LBL+'</span>'; return b; }
   function syncMain(){ const r=$('btnReset'); if(!r) return; let b=$('btnGemFill'); if(!b){ if(!can()) return; b=mkBtn(); b.id='btnGemFill'; r.after(b); b.addEventListener('click',()=>run(b)); } b.hidden=!(typeof current==='string'&&GRUPO.has(current)&&can()); }
   const vacio=id=>{ const el=$(id); return !!el&&!String(el.value||'').trim(); };
@@ -30173,6 +30207,7 @@ try{(function(){
     if(!can()){ say('Tu usuario no tiene el permiso «Generar nota con Gemini».','warn'); return; }
     if(typeof window.hjmLongCall!=='function'){ say('Sin conexión con el servidor.','warn'); return; }
     if(!all&&current==='antibiotico') return runAbx(b,ui,say);
+    if(!all&&current==='consInf') return runCons(b,ui,say);
     const fem=String(($('genero')||{}).value||'')!=='MASCULINO', esTr=!all&&typeof current==='string'&&TRANSF.has(current), modoRes=!all&&typeof current==='string'&&RESUMEN.has(current);
     const celdasRes=()=>[...($('paper')||document).querySelectorAll('.c[data-sync="resumen"]')].filter(c=>c.firstElementChild);
     if(modoRes&&!celdasRes().length){ say('Este formato no tiene apartado de resumen.','warn'); return; }
