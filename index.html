@@ -648,7 +648,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.62">
+<meta name="application-version" content="16.63">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3473,7 +3473,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.62 · Fecha de publicación: 30.12.26</div>
+  <div class="app-footer-version">Versión 16.63 · Fecha de publicación: 30.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="234">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -6291,6 +6291,9 @@ table.cenlist .cen-btn[data-cl="ver"]:hover{background:#17578F!important;border-
   dialog.ar-view{width:98vw!important;height:95vh!important;border-radius:12px}
   dialog.ar-view .av-frame{overflow-x:hidden}
 }
+/* 16.63 · regla de Jaime (30.12.26): la ventana de las últimas indicaciones ocupa solo el ancho de la hoja (8.5 in y un margen), no toda la pantalla; también cuando se abre dentro de la ventana de la nota */
+html body dialog.ar-view.av-hoja{width:min(98vw,880px)!important}
+@media (min-width:900px){html body #dlgPatientFormat.pfw-viewing.pfw-hoja{width:880px}}
 
 /* v3.42 · Todos / Expedientes: sin los tres puntos */
 html body #pPanel #ppList[data-view="recientes"] .pp-kebab,html body #pPanel #ppList[data-view="recientes"] .dlg-item>.pp-kebab{display:none!important}
@@ -13080,36 +13083,38 @@ function popFit(){ try{ const h=$("popHost"), d=h&&h.querySelector(".pop"), a=d&
     if(hu&&(hu.d!==top||!top.open)) suelta();
     if(!top||!av){ if(hu&&!huT) huT=setTimeout(suelta,500); return; }
     clearTimeout(huT); huT=0; if(ro&&!top.__avRo){ top.__avRo=1; ro.observe(top); }
-    const a=av.getBoundingClientRect(), n=Math.ceil(innerHeight-a.top)+6; if(!a.height||a.height>178||hu&&hu.n===n&&hu.w===innerHeight) return;
+    const a=av.getBoundingClientRect(), n=Math.ceil(innerHeight-a.top)+6; if(!a.height||n>210||hu&&hu.n===n&&hu.w===innerHeight) return;
     if(!hu){ const r=top.getBoundingClientRect(); if(r.bottom<=a.top-4||r.right<=a.left||r.left>=a.right||top.__avNo===n+"x"+innerWidth) return;
       const g=k=>[top.style.getPropertyValue(k),top.style.getPropertyPriority(k)]; hu={d:top,b:g("bottom"),m:g("max-height"),t:Math.max(0,Math.min(12,Math.round(r.top))),s:sobra(top)}; }
     hu.n=n; hu.w=innerHeight; top.style.setProperty("--avh",Math.max(0,n+hu.t-24)+"px"); top.style.setProperty("bottom",n+"px","important"); top.style.setProperty("max-height","calc(100dvh - "+(n+hu.t)+"px)","important");
     if(sobra(top)>hu.s+2){ suelta(); top.__avNo=n+"x"+innerWidth; }
   }catch(_){} }
-  const hijoAv=()=>{ try{ const w=!window.__hjmChildFormat&&typeof PPIW!=="undefined"&&PPIW.active&&PPIW.frame&&PPIW.frame.contentWindow, x=w&&w.document; if(!x) return false; const h=x.getElementById("popHost"); return !!(x.querySelector(".toast,.res-ok")||h&&!h.classList.contains("centered")&&h.querySelector(":scope>.pop")); }catch(_){ return false; } };
+  /* 16.63 · alto que ocupan los avisos de la nota abierta en su ventana (iframe), medido desde abajo de la pantalla: los de la ventana principal van encima, no en el mismo lugar */
+  const hijoAv=()=>{ try{ const w=!window.__hjmChildFormat&&typeof PPIW!=="undefined"&&PPIW.active&&PPIW.frame&&PPIW.frame.contentWindow, n=w&&w.__hjmAvAlto||0; if(!n) return 0; const r=PPIW.frame.getBoundingClientRect(); return r.height?Math.max(0,Math.round(innerHeight-r.bottom))+n:0; }catch(_){ return 0; } };
+  /* 16.63 · regla de Jaime (30.12.26), reemplaza «uno a la vez» (15.88): si sale un aviso mientras hay otro, el nuevo va ARRIBA del que ya estaba, sin taparse, y al irse uno los demás bajan. Caben hasta 3 (2 en celular o con una ventana abierta); si no caben, los de menor importancia esperan (av-tapa). El orden de la lista es la importancia; el lugar en la pila lo da el orden de llegada */
+  let pila=[];
   function lay(){ popFit(); try{ let top=null; try{ top=window.__hjmTopModal&&window.__hjmTopModal(); if(top&&top.closest("#popHost")) top=null; }catch(_){} const B=top?{b:8,sa:true}:base(), y=B.b;
-    /* 15.88 · regla del servicio: los avisos de abajo ya no se apilan. Se ve uno a la vez, en el mismo lugar: aviso corto > aviso > pregunta > cola; los demás esperan su turno (av-tapa) */
     const G=i=>document.getElementById(i), hay=e=>!!(e&&e.offsetHeight), tapa=(e,t)=>{ if(e&&e.classList.contains("av-tapa")!==!!t) e.classList.toggle("av-tapa",!!t); };
-    const ic=G("idCola"), h=G("popHost"), ts=[...document.querySelectorAll(".res-ok,.toast")].sort((a,b)=>b.classList.contains("res-ok")-a.classList.contains("res-ok")), VN=G("hjmVerAv"); if(VN) pon(VN,y,B.sa); if(ic) pon(ic,y,B.sa); ts.forEach(t=>pon(t,y,B.sa));
-    const cen=!!(h&&h.classList.contains("centered")); if(h){ if(cen){ h.style.removeProperty("bottom"); tapa(h,false); } else pon(h,y,B.sa); }
-    /* 15.98 · regla del servicio: TODOS los avisos comparten lugar, diseño y turno en todas las vistas. Los que solo informan de trabajo de fondo no salen mientras hay una ventana abierta */
-    const J=G("hjmJobs"), pas=["chPeek","hjmIntegra","hjmOffMini","hjmCamaMini","betaAna"].map(G);
-    [G("dxAsk"),G("hjmMergeNote"),J,...pas].forEach(e=>{ if(e) pon(e,y,B.sa); });
-    /* 16.54 · la nota abierta en su ventana (iframe) también toma turno: mientras muestra un aviso, los de la ventana principal esperan */
-    const hijo=hijoAv(); if(window.__hjmChildFormat&&parent!==window) setTimeout(()=>{ try{ parent.__hjmAvLay&&parent.__hjmAvLay(); }catch(_){} },0);
-    ts.forEach((t,i)=>tapa(t,hijo||i>0)); let av=hijo?null:ts[0]||null, g=hijo||!!av;
-    [cen||!(h&&h.querySelector(":scope>.pop"))?null:h,G("dxAsk"),G("hjmMergeNote"),J&&J.querySelector(".hjm-job.ok,.hjm-job.err")?J:null,ic&&ic.classList.contains("on")?ic:null,J&&!J.querySelector(".hjm-job.ok,.hjm-job.err")?J:null].forEach(e=>{ if(!hay(e)) return; tapa(e,g); if(!g) av=e; g=true; });
-    pas.forEach(e=>{ if(!hay(e)) return; tapa(e,g||!!top); if(!g&&!top){ av=e; g=true; } });
-    if(hay(VN)){ tapa(VN,g||!!top); if(!g&&!top) av=VN; }   /* 16.54 · «Hay una versión nueva» era el único fuera del turno y se encimaba */
-    hueco(top,av);
-    const pie=!top&&av&&document.body.classList.contains("hn-compact")?av.offsetHeight+8+"px":""; if(document.body.style.getPropertyValue("--avp")!==pie){ if(pie) document.body.style.setProperty("--avp",pie); else document.body.style.removeProperty("--avp"); }   /* el final de la página se puede ver completo aunque haya aviso */
+    const ic=G("idCola"), h=G("popHost"), J=G("hjmJobs"), VN=G("hjmVerAv"), jf=!!(J&&J.querySelector(".hjm-job.ok,.hjm-job.err")), cen=!!(h&&h.classList.contains("centered")), ts=[...document.querySelectorAll(".res-ok,.toast")].sort((a,b)=>b.classList.contains("res-ok")-a.classList.contains("res-ok"));
+    if(h&&cen){ h.style.removeProperty("bottom"); tapa(h,false); }
+    /* 15.98 · los que solo informan de trabajo de fondo no salen mientras hay una ventana abierta */
+    const pas=["chPeek","hjmIntegra","hjmOffMini","hjmCamaMini","betaAna"].map(G).concat(VN), L=[...ts,cen||!(h&&h.querySelector(":scope>.pop"))?null:h,G("dxAsk"),G("hjmMergeNote"),jf?J:null,ic&&ic.classList.contains("on")?ic:null,jf?null:J].filter(hay);
+    if(top) pas.forEach(e=>{ if(hay(e)) tapa(e,true); }); else L.push(...pas.filter(hay));
+    const hijo=hijoAv(), y0=hijo?hijo+8:y, sa=hijo?false:B.sa, max=top||innerWidth<=640?2:3, tope=top?170:Math.max(170,innerHeight*.45); let alto=0; const ve=[];
+    L.forEach(e=>{ const n=e.offsetHeight; if(!ve.length||ve.length<max&&alto+n<=tope){ ve.push(e); alto+=n+8; tapa(e,false); } else tapa(e,true); });
+    const antes=pila; pila=antes.filter(e=>ve.includes(e)).concat(ve.filter(e=>!antes.includes(e)).reverse());
+    const quieto=top||pila.some(e=>!antes.includes(e)); let v=y0; pila.forEach(e=>{ e.classList.toggle("av-baja",!quieto&&antes.includes(e)&&e.__avY>v); e.__avY=v; pon(e,v,sa); v+=e.offsetHeight+8; });
+    /* 16.63 · primero se acomoda y luego se avisa a la ventana principal (si esta es la nota abierta) */
+    const av=pila[pila.length-1]||null, mio=av?v-8:0; if(window.__hjmChildFormat&&parent!==window&&window.__hjmAvAlto!==mio){ window.__hjmAvAlto=mio; setTimeout(()=>{ try{ parent.__hjmAvLay&&parent.__hjmAvLay(); }catch(_){} },0); }
+    hueco(top,hijo?null:av);
+    const pie=!top&&av&&document.body.classList.contains("hn-compact")?alto+"px":""; if(document.body.style.getPropertyValue("--avp")!==pie){ if(pie) document.body.style.setProperty("--avp",pie); else document.body.style.removeProperty("--avp"); }   /* el final de la página se puede ver completo aunque haya aviso */
   }catch(_){} }
   window.__hjmAvLay=lay;
   let ro=null; try{ ro=new ResizeObserver(()=>lay()); }catch(_){}
   const vig=()=>{ ["idCola","popHost","dxAsk","hjmMergeNote","hjmJobs","chPeek","hjmIntegra","hjmOffMini","hjmCamaMini","betaAna","hjmVerAv"].forEach(id=>{ const e=document.getElementById(id); if(e&&ro&&!e.__avRo){ e.__avRo=1; ro.observe(e); } }); lay(); };
   addEventListener("resize",()=>lay());
   window.__hjmAvVig=vig;
-  const ini=()=>{ vig(); setInterval(()=>{ if(!document.hidden) vig(); },1500); };
+  const ini=()=>{ vig(); try{ new MutationObserver(m=>{ if(m.some(x=>[...x.addedNodes].some(e=>e.id&&!e.__avRo&&/^(idCola|popHost|dxAsk|hjmMergeNote|hjmJobs|chPeek|hjmIntegra|hjmOffMini|hjmCamaMini|betaAna|hjmVerAv)$/.test(e.id)))) vig(); }).observe(document.body,{childList:true}); }catch(_){}   /* 16.63 · un aviso recién creado se acomoda antes de verse; antes tardaba hasta 1.5 s y ahí se encimaba */ setInterval(()=>{ if(!document.hidden) vig(); },1500); };
   if(document.body) ini(); else document.addEventListener("DOMContentLoaded",ini,{once:true});
 }catch(_){} })();
 /* 14.17 · regla del servicio: todo aviso (toast, notify, cambio de diagnóstico, avisos flotantes) se ve SIEMPRE encima de cualquier ventana abierta. Las ventanas modales viven en la capa superior; el aviso se vuelve popover y se sube encima de la más reciente cada vez que se abre o cierra una. Los que tienen botones se meten en esa ventana para que se puedan tocar. */
@@ -19387,7 +19392,8 @@ function arViewPop(tp,id,ext){
   if(r&&(kind==="fmt"||kind==="alta")){ arFmtView(tp,id,r); return; }
   if(!r||!r.p){ try{ notify("No se encontró el registro.","warn"); }catch(_){} return; }
   try{ html=kind==="cl"?clinicalPrintHTML(tp,r.p,ext?ext.d:data()):arGenericHTML(tp,r); }catch(_){ if(ext){ try{ notify("No se pudo mostrar el documento.","warn"); }catch(__){} return; } html=arGenericHTML(tp,r); }
-  let d=$("dlgArView"); if(!d){ d=document.createElement("dialog"); d.id="dlgArView"; d.className="ar-view"; document.body.appendChild(d); }
+  let d=$("dlgArView"); if(!d){ d=document.createElement("dialog"); d.id="dlgArView"; document.body.appendChild(d); }
+  d.className="ar-view"+(tp==="indicaciones"?" av-hoja":"");   /* 16.63 · indicaciones: la ventana mide lo que la hoja */
   const ttl=(kind==="cl"&&r.p.tipo)?String(r.p.tipo):((CAT[tp]&&CAT[tp].tt)||(FORMATS[tp]&&FORMATS[tp].title)||"Documento");
   d.innerHTML=`<div class="av-head"><div class="av-t"><b>${esc(ttl)}</b><small>${esc(r.t||"")} · ${esc(hjmAuthorshipText(r))}</small></div><div class="av-b">${ext?"":`${!canPerm("editar_documentos")||isCx(r)?"":rbBtn("edit","Editar","data-ave")}${tp==="notas"&&kind==="cl"&&window.hjmBlankBtn&&window.hjmNotaBlancoOk&&hjmNotaBlancoOk(r.p.tipo)&&canPerm("imprimir_documentos")?hjmBlankBtn("data-avbl"):""}${rbBtn("print","Imprimir","data-avp")}${kind==="cl"&&window.hjmDriveBtn?hjmDriveBtn(`data-doc-drive="${tp}|${esc(id)}"`):""}`}<button type="button" class="av-x" data-avx aria-label="Cerrar">×</button></div></div><iframe class="av-frame" title="Vista previa de ${esc(ttl)}"></iframe>`;
   const fr=d.querySelector("iframe");
@@ -19478,7 +19484,7 @@ async function arFmtView(tp,id,r){
  if(!(window.__hjmChildFormat?.personalRecord?.id===id&&hjmOwnsRecord((HIST[tp]||[]).find(r=>r.id===id)))&&!accessRequire("ver_archivo"))return;
 
   const key=tp==="altas"?"alta":tp, ttl=(CAT[key]&&CAT[key].tt)||(FORMATS[key]&&FORMATS[key].title)||"Documento";
-  let d=$("dlgArView"); if(!d){ d=document.createElement("dialog"); d.id="dlgArView"; d.className="ar-view"; document.body.appendChild(d); }
+  let d=$("dlgArView"); if(!d){ d=document.createElement("dialog"); d.id="dlgArView"; document.body.appendChild(d); } d.className="ar-view";
   d.innerHTML=`<div class="av-head"><div class="av-t"><b>${esc(ttl)}</b><small>${esc(r.t||"")} · ${esc(hjmAuthorshipText(r))}</small></div><div class="av-b">${!canPerm("editar_documentos")||isCx(r)?"":rbBtn("edit","Editar","data-ave")}${BLANKS[key]&&canPerm("imprimir_documentos")&&window.hjmBlankBtn?hjmBlankBtn("data-avbl"):""}${rbBtn("print","Imprimir","data-avp")}${(tp==="repCx"||tp==="altas")&&!isCx(r)&&window.hjmDriveBtn?hjmDriveBtn(`data-pdf-drive="${tp}|${esc(id)}"`):""}<button type="button" class="av-x" data-avx aria-label="Cerrar">×</button></div></div><iframe class="av-frame" title="Vista previa de ${esc(ttl)}"></iframe>`;
   const fr=d.querySelector("iframe"); let ready=false;
   d.onclick=e=>{ if(e.target.closest("[data-avx]")||e.target===d){ d.close(); return; } if(e.target.closest("[data-avbl]")){ if(window.hjmBlankPrint) hjmBlankPrint(tp,id); return; } if(e.target.closest("[data-avp]")){ if(ready){ try{ fr.contentWindow.focus(); fr.contentWindow.print(); }catch(_){} } return; } if(e.target.closest("[data-ave]")){ d.close(); if(tp==="notas"&&r.postop&&current==="repCx"){if(window.__hjmChildFormat&&window.__hjmOpenPostopInPlace){Promise.resolve(window.__hjmOpenPostopInPlace("edit",id)).then(ok=>{if(ok===false)arAct(tp,id,"view",null);}).catch(()=>arAct(tp,id,"view",null));return;}ppIsolatedOpen("","postop",{noteId:id});return;} arAct(tp,id,"view",null); } };
@@ -30426,13 +30432,15 @@ try{(function(){
   const isEd=el=>!!(el&&el.nodeType===1&&(el.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))&&!el.closest('dialog.ar-view'));
   document.addEventListener('focusin',e=>{ if(isEd(e.target)) lastEd=e.target; },true);
   document.addEventListener('selectionchange',()=>{ try{ const s=getSelection(); if(s&&s.rangeCount){ const n=s.anchorNode, el=n&&(n.nodeType===1?n:n.parentElement); const ed=el&&el.closest&&el.closest('[contenteditable],input,textarea'); if(ed&&isEd(ed)) lastRg=s.getRangeAt(0).cloneRange(); } }catch(_){} });
-  const tell=open=>{ try{ parent.postMessage({type:'hjm-window-view',open:!!open},(()=>{try{const o=parent.location.origin;return o&&o!=="null"?o:"*";}catch(_){return "*";}})()); }catch(_){} };
+  const tell=(open,hoja)=>{ try{ parent.postMessage({type:'hjm-window-view',open:!!open,hoja:!!hoja},(()=>{try{const o=parent.location.origin;return o&&o!=="null"?o:"*";}catch(_){return "*";}})()); }catch(_){} };
   function keep(){ const a=isEd(document.activeElement)?document.activeElement:lastEd; let rg=null; try{ if(a&&a.isContentEditable&&lastRg&&a.contains(lastRg.startContainer)) rg=lastRg; }catch(_){}
     const ss=a&&typeof a.selectionStart==='number'?[a.selectionStart,a.selectionEnd]:null;
     const sc=[]; document.querySelectorAll('*').forEach(el=>{ if(el.scrollTop||el.scrollLeft) sc.push([el,el.scrollTop,el.scrollLeft]); });
     saved={a,rg,ss,sc,y:scrollY,x:scrollX}; }
   function back(){ const s=saved; saved=null; if(!s) return;
-    requestAnimationFrame(()=>{ try{ s.sc.forEach(([el,t,l])=>{ if(el.isConnected){ el.scrollTop=t; el.scrollLeft=l; } }); scrollTo(s.x,s.y); }catch(_){}
+    const lugar=()=>{ try{ s.sc.forEach(([el,t,l])=>{ if(el.isConnected){ el.scrollTop=t; el.scrollLeft=l; } }); scrollTo(s.x,s.y); }catch(_){} };
+    if(s.hoja){ const v=()=>requestAnimationFrame(lugar); addEventListener('resize',v,{once:true}); setTimeout(()=>removeEventListener('resize',v),600); }   /* 16.63 · la ventana recupera su ancho: se vuelve al mismo renglón */
+    requestAnimationFrame(()=>{ lugar();
       try{ if(s.a&&s.a.isConnected&&s.a!==document.body){ s.a.focus({preventScroll:true}); } }catch(_){}
       try{ if(s.ss&&s.a&&s.a.isConnected) s.a.setSelectionRange(s.ss[0],s.ss[1]); }catch(_){}
       try{ if(s.rg){ const g=getSelection(); g.removeAllRanges(); g.addRange(s.rg); } }catch(_){}
@@ -30440,12 +30448,12 @@ try{(function(){
   function deco(d){ const h=d.querySelector('.av-head'); if(!h||h.querySelector('.av-back')) return;
     const b=document.createElement('button'); b.type='button'; b.className='av-back'; b.setAttribute('data-avx',''); b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Volver'; h.appendChild(b); }
   const so=HTMLDialogElement.prototype.showModal;
-  HTMLDialogElement.prototype.showModal=function(){ if(this.classList&&this.classList.contains('ar-view')&&!this.open){ if(!saved) keep(); deco(this); tell(true);
+  HTMLDialogElement.prototype.showModal=function(){ if(this.classList&&this.classList.contains('ar-view')&&!this.open){ if(!saved) keep(); deco(this); const hoja=this.classList.contains('av-hoja'); saved.hoja=hoja; tell(true,hoja);
       if(!this.__hjmBack){ this.__hjmBack=true; this.addEventListener('close',()=>{ tell(false); back(); }); new MutationObserver(()=>deco(this)).observe(this,{childList:true}); } }
     return so.apply(this,arguments); };
 })();}catch(e){try{console.error(e);}catch(_){}}
-try{document.addEventListener('close',e=>{ if(e.target&&e.target.id==='dlgPatientFormat') e.target.classList.remove('pfw-viewing'); },true);}catch(_){}
-try{addEventListener('message',e=>{ try{ if(!e.data||e.data.type!=='hjm-window-view'||typeof PPIW==='undefined'||!PPIW.frame||e.source!==PPIW.frame.contentWindow) return; const d=document.getElementById('dlgPatientFormat'); if(d) d.classList.toggle('pfw-viewing',!!e.data.open); }catch(_){} });}catch(e){try{console.error(e);}catch(_){}}
+try{document.addEventListener('close',e=>{ if(e.target&&e.target.id==='dlgPatientFormat') e.target.classList.remove('pfw-viewing','pfw-hoja'); },true);}catch(_){}
+try{addEventListener('message',e=>{ try{ if(!e.data||e.data.type!=='hjm-window-view'||typeof PPIW==='undefined'||!PPIW.frame||e.source!==PPIW.frame.contentWindow) return; const d=document.getElementById('dlgPatientFormat'); if(d){ d.classList.toggle('pfw-viewing',!!e.data.open); d.classList.toggle('pfw-hoja',!!(e.data.open&&e.data.hoja)); } }catch(_){} });}catch(e){try{console.error(e);}catch(_){}}
 </script>
 <script>
 /* 12.04 · «Mostrar todos» en el Censo vacío por un filtro */
@@ -34871,6 +34879,7 @@ html[data-theme="dark"] dialog.res-add.res-arch .res-drop.on{border-color:#B8973
 /* 14.93 · resultado de tareas en el mini aviso inferior */
 #idCola .ic-fin .ic-t{white-space:normal}
 /* 15.88 · un solo aviso a la vez y la cola en una sola fila */
+.av-baja{transition:bottom .2s ease-out!important}@media (prefers-reduced-motion:reduce){.av-baja{transition:none!important}}
 .av-tapa{visibility:hidden!important;pointer-events:none!important}.av-tapa *{visibility:hidden!important;pointer-events:none!important}
 #idCola{max-width:min(92vw,600px);box-sizing:border-box}
 #idCola .ic-act .ic-t{flex:1 1 auto}
@@ -35719,7 +35728,7 @@ html:root body #dxAsk:not(#_) :is(.dxa-no,.dxa-si) b{font-size:11.5px!important;
 @media (max-width:800px){html:root body:not(:has(dialog[open])) :is(#betaAna,#hjmIntegra,#hjmCamaMini,#hjmOffMini,#hjmMergeNote,#hjmJobs,#dxAsk,#chPeek,.toast.toast,.pophost:not(.centered)):not(#_){max-width:calc(100vw - 160px)!important}html:root body .pophost:not(.centered) .pop{max-width:100%}}
 @media (max-width:640px){html:root body:not(:has(dialog[open])) :is(#betaAna,#hjmIntegra,#hjmCamaMini,#hjmOffMini,#hjmMergeNote,#hjmJobs,#dxAsk,#chPeek,.toast.toast,.pophost:not(.centered)):not(#_){left:10px!important;transform:none!important;max-width:calc(100vw - 92px)!important}html:root body:not(:has(dialog[open])) .toast.toast{animation:none!important}}
 @media (prefers-reduced-motion:reduce){html:root body :is(#hjmIntegra,#hjmCamaMini,#hjmOffMini) .sp:not(#_),html:root body #betaAna:not(#_)::before{animation-duration:2s}}
-/* 16.54 · regla de Jaime (30.12.26): UN solo diseño, un solo lugar y un solo turno para TODOS los avisos, el de «Hay una versión nueva»: tarjeta blanca, borde gris fino, icono de línea, título, detalle en gris, botón azul marino y ×. Sin marcos ni botones de colores: el tipo lo dice el icono (azul listo, ámbar revisa, rojo error). Un aviso nuevo se agrega aquí y en window.__hjmAvLay; no lleva estilo propio */
+/* 16.54 · regla de Jaime (30.12.26): UN solo diseño, un solo lugar y una sola pila (16.63: el nuevo va arriba del que ya estaba, nunca encima) para TODOS los avisos, el de «Hay una versión nueva»: tarjeta blanca, borde gris fino, icono de línea, título, detalle en gris, botón azul marino y ×. Sin marcos ni botones de colores: el tipo lo dice el icono (azul listo, ámbar revisa, rojo error). Un aviso nuevo se agrega aquí y en window.__hjmAvLay; no lleva estilo propio */
 html:root body{--avk:#1f2d3d;--avs:#5f7489;--avg:#fff;--avl:#d5dee8;--avm:#1F3864;--avmt:#fff;--avh1:#16294a;--avw:#B26A00;--ave:#B4232E;--avsh:0 10px 30px rgba(20,40,70,.18);
 --iok:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M8 12.3l2.8 2.8L16 9.6'/%3E%3C/svg%3E");
 --iwa:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4L2.8 19.5h18.4zM12 10v4.2M12 17v.01'/%3E%3C/svg%3E");
