@@ -648,7 +648,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.57">
+<meta name="application-version" content="16.58">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3473,7 +3473,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.57 · Fecha de publicación: 30.12.26</div>
+  <div class="app-footer-version">Versión 16.58 · Fecha de publicación: 30.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="234">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -11273,6 +11273,13 @@ function customizeUrgencyLabReplica(wrap){
 
 function customizeRequestedFormats(key,wrap){
   if(key==="labsUrg")customizeUrgencyLabReplica(wrap);
+  if(key==="solCx"){   /* 16.58 · las casillas se dibujan con un solo recuadro cerrado (los trazos salían desfasados y parecían dos cuadros encimados) */
+    const L=[...wrap.querySelectorAll(".sheet .ln")].map(e=>({e,x:parseFloat(e.style.left),y:parseFloat(e.style.top),v:!!e.style.borderLeft})), z=(a,b)=>Math.abs(a-b)<2.1;
+    [[67.12,82.88,112.42,128.82],[97.88,113.62,112.42,128.82],[145.12,160.88,238.27,257.92],[238.12,253.88,238.27,257.92],[316.12,331.88,238.27,257.92],[435.38,451.88,238.27,257.92],[113.62,129.38,263.04,282.77],[145.12,160.88,263.04,282.77],[498.38,514.12,155.32,213.61]].forEach(([a,b,t,f])=>L.forEach(({e,x,y,v})=>{
+      if(v&&(z(x,a)||z(x,b))&&z(y,t)){ e.style.top=t+"pt"; e.style.height=(f-t+.75).toFixed(2)+"pt"; }
+      if(!v&&z(x,a)&&y>t-.5&&y<f+.5&&parseFloat(e.style.width)<18){ e.style.left=a+"pt"; e.style.width=(b-a+.75).toFixed(2)+"pt"; }
+    }));
+  }
   const num=(el,name)=>parseFloat(el&&el.style[name]||0);
   if(key==='repCx'){
     [['D10','MASCULINO'],['F10','FEMENINO']].forEach(([ref,gender])=>{
@@ -11474,6 +11481,7 @@ function prepareDiagnosisGeometry(cell){
   if(key==='repCx')bands=[box(Math.max(x,155.5),y,x+w-Math.max(x,155.5),h)];
   // El cuadro histológico es un párrafo dentro de la tabla, no renglones flotantes.
   if(key==='hFrontal')bands=[box(x,y,w,h,true,'top')];
+  if(key==='antibiotico')bands[0].pad=1.6;   /* 16.58 · dos renglones sin tocar la línea de arriba */
   const minX=Math.min(...bands.map(b=>b.left)),minY=Math.min(...bands.map(b=>b.top));
   const maxX=Math.max(...bands.map(b=>b.left+b.width)),maxY=Math.max(...bands.map(b=>b.top+b.height));
   cell.style.left=minX+'pt';cell.style.top=minY+'pt';cell.style.width=(maxX-minX)+'pt';cell.style.height=(maxY-minY)+'pt';
@@ -11495,7 +11503,7 @@ function layoutDiagnosis(el){
     const inkOffset=(size-fontA-fontD)/2+fontA-ascent;
     const words=text.replace(/\n+/g,' \n ').split(' ').filter(Boolean),lines=[];let i=0;
     for(const band of bands){
-      const available=Math.max(0,band.height-1.25),count=band.multi?Math.floor((available+.3)/step):(inkH<=available?1:0);
+      const available=Math.max(0,band.height-1.25-(band.pad||0)),count=band.multi?Math.floor((available+.3)/step):(inkH<=available?1:0);
       const start=lines.length;
       for(let j=0;j<count&&i<words.length;j++){
         let line='';const width=band.width-4;
@@ -11508,7 +11516,7 @@ function layoutDiagnosis(el){
           let part='';for(const ch of words[i]){if(part&&_cv.measureText(part+ch).width*.1875>width)break;part+=ch;}
           line=part;words[i]=words[i].slice(part.length);if(!words[i])i++;break;
         }
-        lines.push({text:line,left:band.left-originX+2,width,top:band.top-originY+.25+j*step-inkOffset});
+        lines.push({text:line,left:band.left-originX+2,width,top:band.top-originY+.25+(band.pad||0)+j*step-inkOffset});
       }
       const used=lines.length-start;
       if(used){
@@ -16889,7 +16897,7 @@ function captureCurrentRecent(implicit){
   if(current==="pase"&&halfMode("pase")==="otro") captureRecent("receta","pase");
   if(current==="alta"&&ALTA_COMPOSE.receta){captureRecent("receta","alta-receta");if(ALTA_COMPOSE.pase&&altaMode("pase")==="otro")captureRecent("receta","alta-pase");}
  FMT_TOUCH={k:current||"",on:false};
-} finally { try{ window.HJM_EXT&&window.HJM_EXT.recentAfter&&window.HJM_EXT.recentAfter(__st); }catch(_){} }
+} finally { try{ if(!implicit&&window.HJM_EXT&&window.HJM_EXT.recentAfter)window.HJM_EXT.recentAfter(__st); }catch(_){} }   /* 16.58 · «¿Agregar a la programación de quirófano?» solo tras Guardar o Imprimir, nunca al cerrar */
 }
 function relTime(ts){ const m=Math.round((Date.now()-ts)/60000); if(m<1) return "ahora"; if(m<60) return "hace "+m+" min"; const h=Math.round(m/60); if(h<24) return "hace "+h+" h"; return tsDate(ts); }
 function savedBy(r){return (window.hjmAutor||String)(savedByRaw(r));}
