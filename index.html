@@ -648,7 +648,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.61">
+<meta name="application-version" content="16.62">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3473,7 +3473,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.61 · Fecha de publicación: 30.12.26</div>
+  <div class="app-footer-version">Versión 16.62 · Fecha de publicación: 30.12.26</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="234">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -30140,7 +30140,7 @@ try{(function(){
     const pon=(c,t)=>{ if(!c||!c.firstElementChild) return; old.push({c,h:c.firstElementChild.textContent,ov:c.hasAttribute('data-ov')}); putCellText(c.firstElementChild,t); c.setAttribute('data-ov',''); refitCell(c); };
     const libre=ids=>ids.every(i=>!(ck(i)&&ck(i).classList.contains('on'))), marca=(id,g)=>{ const s=ck(id); if(!s||!libre(g)) return; oldK.push(s); s.classList.add('on'); }, dxPropio=!!(C.dx&&C.dx.hasAttribute('data-ov')&&txtDe(C.dx));
     /* 1 · lo que ya está capturado, sin Gemini */
-    const falta=[], L=ultLabs(), A=window.__hjmAbx, act=A?A.calcula(HIST.indicaciones,HIST.altas,A.num(todayStr())).act.filter(x=>x.dias>0):[];
+    const falta=[], L=ultLabs(), A=window.__hjmAbx, act=A?A.calcula(HIST.indicaciones,HIST.altas,A.num(todayStr()),null,HIST.notas).act.filter(x=>x.dias>=0):[];
     const fila=act.map(x=>({n:x.n.toUpperCase(),d:A.dosis(HIST.indicaciones,x.n),t:x.dias+(x.dias===1?' DÍA':' DÍAS')+' (INICIO '+A.txt(x.i)+')'})), f2=fila.slice(1), une=k=>f2.map(x=>x[k]||'—').join(' + ');
     const ponLocal=()=>{
       if(fila.length){ pon(C.a1,fila[0].n); pon(C.d1,fila[0].d); pon(C.t1,fila[0].t); pon(C.a2,f2.length?une('n'):''); pon(C.d2,f2.length?une('d'):''); pon(C.t2,f2.length?(f2.length===1?f2[0].t:f2.map(x=>x.t.replace(/^(\d+) DÍAS? \(INICIO (.*)\)$/,'$1 D ($2)')).join(' + ')):''); if(fila.some(x=>!x.d)) falta.push('dosis del antibiótico actual'); }
@@ -31769,9 +31769,9 @@ try{(function(){
       return v&&(!e||v.ms>=e.ms)?{r:v.r,ext:{r:v.r,d:data()}}:e?{r:e.r,ext:{r:e.r,d:Object.assign({},o.datos,{nombreCompleto:window.__hjmPacDatos(o.datos).nm})}}:null; }catch(_){ return null; } }
   function indBtn(){ const b=$i('resInd'); if(!b) return; const u=ultInd(); b.hidden=!u; const ax=$i('resAbx'); if(ax){ ax.hidden=!(u&&canGem()&&window.__hjmAbx); } if(u){ const p=u.r.p, fh=[p.fecha||String(u.r.t||'').split(' ')[0],p.hora?p.hora+' h':''].filter(Boolean).join(' · '); b.title='Ver últimas indicaciones'+(fh?' ('+fh+')':''); } }
   /* 16.59 · la misma ventana «Antibióticos» de Indicaciones, con el paciente del Resumen: lo ya leído de su archivo y, si está cargado en esta ventana, también lo suyo. Sin llamadas */
-  function verAbx(){ const o=S.obj, A=window.__hjmAbx; if(!o||!o.datos||!A) return; const h=o.historial||{}, F=histFrom({indicaciones:h.indicaciones,altas:h.altas}), viva=hasSelectedPatient()&&expKey(String(data().expediente||''))===expKey(S.exp);
+  function verAbx(){ const o=S.obj, A=window.__hjmAbx; if(!o||!o.datos||!A) return; const h=o.historial||{}, F=histFrom({indicaciones:h.indicaciones,altas:h.altas,notas:h.notas}), viva=hasSelectedPatient()&&expKey(String(data().expediente||''))===expKey(S.exp);
     const une=k=>{ const H=viva?(HIST[k]||[]):[], ids=new Set(H.map(x=>x.id)); return H.concat((F[k]||[]).filter(x=>!ids.has(x.id))); };
-    A.abre({ind:une('indicaciones'),alt:une('altas'),nm:window.__hjmPacDatos(o.datos).nm||'',exp:S.exp}); }
+    A.abre({ind:une('indicaciones'),alt:une('altas'),not:une('notas'),nm:window.__hjmPacDatos(o.datos).nm||'',exp:S.exp}); }
   function verInd(){ const u=ultInd(); if(u) arViewPop('indicaciones',u.r.id,u.ext); else indBtn(); }
   const estado=t=>{ const s=$i('resState'); if(s) s.textContent=t||''; };
   function sync(){ const ed=$i('resEd'), el=$i('resLab'); if(!ed||!el||!S.id) return; const md=toMd(ed), lb=toMd(el); if(md===S.md&&lb===S.lb) return; S.md=md; S.lb=lb; S.dirty=true; estado('Guardando…'); clearTimeout(S.t); S.t=setTimeout(()=>guardar(),2500); }
@@ -35878,8 +35878,10 @@ html[data-theme="dark"] body dialog#dlgAbx{border-color:#4D535B}
 </style>
 <script>
 /* 16.55 · regla del servicio: «Antibióticos» junto a Medicamentos en Indicaciones (con permiso de IA). La lista se calcula aquí mismo con las indicaciones guardadas, sin canceladas: no llama al servidor ni a Gemini.
-   Inicio = primer día indicado (o el «día N» / «inicio dd.mm.aa» escrito junto al antibiótico, si es anterior); término = último día indicado; el día de inicio cuenta como día 1.
-   Más de 3 días sin indicaciones, o un alta de por medio, separan dos esquemas del mismo antibiótico. */
+   Más de 3 días sin indicaciones, o un alta de por medio, separan dos esquemas del mismo antibiótico.
+   16.62 · reglas del servicio (Jaime, 30.12.26): el día de inicio es el día 0, y las fechas salen por consenso de todo lo escrito, no solo del primer o último día indicado.
+   Inicio: gana la fecha con más peso: «FI dd.mm.aa» de cada día de indicaciones (3), fecha suelta junto al antibiótico (2), lo que dicen las notas («se inicia…», «ayer se inició…» 2, «octavo día de…» 1.5), «(N)» o «día N» (1.5) y el primer día indicado (1).
+   Término: fecha de término escrita; si no, el día en que indicaciones o notas dicen que se suspendió; si no, el día del cambio por otro antibiótico; si no, el último día indicado. Un alta con indicaciones en los 2 días siguientes no cuenta como egreso. */
 try{(function(){
   const DIA=864e5, PI='Piperacilina/Tazobactam', TS='Trimetoprima/Sulfametoxazol';
   const D={PIPERACILINA:PI,PIPTAZO:PI,PIPETAZO:PI,TAZOCIN:PI,MEROPENEM:'Meropenem',MERREM:'Meropenem',IMIPENEM:'Imipenem',ERTAPENEM:'Ertapenem',INVANZ:'Ertapenem',DORIPENEM:'Doripenem',
@@ -35904,38 +35906,81 @@ try{(function(){
   /* fecha «dd.mm.aa» → día (número entero, sin horas ni horario de verano) */
   const num=f=>{ const m=/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})/.exec(String(f||'')); if(!m||+m[2]<1||+m[2]>12||+m[1]<1||+m[1]>31) return null; return Math.round(Date.UTC(+m[3]<100?2000+ +m[3]:+m[3],+m[2]-1,+m[1])/DIA); };
   const txt=n=>{ const d=new Date(n*DIA); return [d.getUTCDate(),d.getUTCMonth()+1,d.getUTCFullYear()%100].map(x=>String(x).padStart(2,'0')).join('.'); };
-  /* día de inicio escrito junto al antibiótico; null si no hay */
-  function escrito(s,dia){ let m=/(?:\bF\.? ?I\.?|\bINICI\w*|\bDESDE)(?: (?:DE|EL|TRATAMIENTO|TX|DIA|FECHA))*\W{0,3}(\d{1,2})[.\/-](\d{1,2})(?:[.\/-](\d{2,4}))?\b/.exec(s), n=null;
-    if(m){ const y=new Date(dia*DIA).getUTCFullYear(); n=num(m[1]+'.'+m[2]+'.'+(m[3]||y)); if(n!=null&&!m[3]&&n>dia) n=num(m[1]+'.'+m[2]+'.'+(y-1)); }
-    if(n==null){ m=/(?:^|[^A-Z])(?<!\b(?:AL|POR|CADA|X|VEZ|VECES|UNA|UN) )(?:DIA|D) ?[#:+]? ?(\d{1,2})(?![\d.,-]|\/(?!(?:3|5|7|8|10|14|21|28|42)\b)| ?(?:MG|G|GR|GRS|ML|CC|UI|MCG|TAB\w*|CAPS?\w*|VECES|%)\b)/.exec(s)||/\b(\d{1,2}) ?(?:ER|DO|TO|MO|VO|NO|O|°|º) DIA\b/.exec(s)||/\b(?:LLEVA|CURSA|CUMPLE) (?:CON )?(\d{1,2}) DIAS?\b/.exec(s); if(m&&+m[1]>0) n=dia-(+m[1])+1; }
-    return n!=null&&n<=dia&&n>dia-90?n:null; }
-  /* antibióticos de una indicación: Map nombre → día de inicio escrito (o null) */
-  function deInd(p,dia){ const R=new Map();
-    [p.soluciones,p.medicamentos,p.cuidados].forEach(h=>lineas(h).forEach(l=>{ if(FUERA.test(l)&&!PLAN.test(l)) return;
-      const F=[], rx=/[A-Z][A-Z]+/g; let m; while((m=rx.exec(l))){ const w=m[0], i=IN.find(x=>x[0].test(w)); if(i){ const a=F[F.length-1]; if(a){ if(a.n!==PI&&a.n.indexOf('/')<0) a.n+='/'+i[1]; } else if(i[1]==='Tazobactam') F.push({n:PI,i:m.index}); continue; }
-        if(/^CILASTATINA/.test(w)) continue; const n=busca(w); if(!n) continue; const a=F[F.length-1]; if(a&&a.n===n) continue; F.push({n,i:m.index}); }
-      F.forEach((f,k)=>{ const s=F.length===1?l:l.slice(f.i,(F[k+1]||{}).i), e=escrito(s,dia); if(!R.has(f.n)||(e!=null&&(R.get(f.n)==null||e<R.get(f.n)))) R.set(f.n,e); }); }));
+  /* 16.62 · fechas escritas junto al antibiótico. Devuelve {i:[[día,peso]…],t:día de término o null} */
+  const MES='ENE FEB MAR ABR MAY JUN JUL AGO SEP OCT NOV DIC'.split(' '), FX='(\\d{1,2})[.\\/ -]{1,2}(\\d{1,2})(?:[.\\/ -]{1,2}(\\d{4}|\\d{2})(?![\\d]))?(?!\\d| ?(?:MG|G|GR|GRS|ML|CC|UI|MCG|H|HR|HRS|HORAS|DIAS)\\b)';
+  const RFI=new RegExp('(?:\\bF\\.? ?[I1L]\\.?|\\bINICI\\w*|\\bDESDE)(?: (?:DE|EL|TRATAMIENTO|TX|DIA|FECHA))*\\W{0,3}'+FX), RFT=new RegExp('(?:\\bF\\.? ?T\\.?|\\bTERMIN\\w*|\\bHASTA|\\bULTIM[OA] (?:DIA|DOSIS)|\\bSUSPENDER)(?: (?:DE|EL|TRATAMIENTO|TX|DIA|FECHA))*\\W{0,3}'+FX);
+  const limpia=s=>s.replace(/\b(\d{1,2})[ .\/-]*(?:DE )?(ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|OCT|NOV|DIC)(?:[A-Z]*)\b[ .\/-]*(?:DEL? )?(\d{4}|\d{2})?(?!\d)/g,(x,d,m,y)=>d+'.'+(MES.indexOf(m)+1)+(y?'.'+y:'')+' ').replace(/\b(F\.? ?I\.?\W{0,3})(\d\d)(\d\d)(\d\d)\b/g,'$1$2.$3.$4');
+  function fdia(m,dia){ const y=new Date(dia*DIA).getUTCFullYear(), f=y=>num(m[1]+'.'+m[2]+'.'+y); let n=f(m[3]||y); if(n!=null&&!m[3]){ if(n>dia+30) n=f(y-1); else if(n<dia-330) n=f(y+1); } return n; }
+  function escrito(s,dia){ s=limpia(s); const i=[]; let t=null, m=RFT.exec(s);
+    if(m){ const n=fdia(m,dia); if(n!=null&&n>dia-90&&n<=dia+30) t=n; s=s.slice(0,m.index)+' '+s.slice(m.index+m[0].length); }
+    const va=(n,w)=>{ if(n!=null&&n<=dia+3&&n>dia-90){ i.push([n,w]); return true; } };
+    m=RFI.exec(s); let ok=m&&va(fdia(m,dia),3); if(!ok){ m=/(?:^|[^\d.\/])(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4}|\d{2})(?!\d)/.exec(s); ok=m&&va(fdia(m,dia),2); }
+    m=/(?:^|[^A-Z])(?<!\b(?:AL|POR|CADA|X|VEZ|VECES|UNA|UN) )(?:DIA|D) ?[#:+]? ?(\d{1,2})(?![\d.,-]|\/(?!(?:3|5|7|8|10|14|21|28|42)\b)| ?(?:MG|G|GR|GRS|ML|CC|UI|MCG|TAB\w*|CAPS?\w*|VECES|%)\b)/.exec(s)||/\b(\d{1,2}) ?(?:ER|DO|TO|MO|VO|NO|O|°|º) DIA\b/.exec(s)||/\b(?:LLEVA|CURSA|CUMPLE) (?:CON )?(\d{1,2}) DIAS?\b/.exec(s)||/\( ?\+?(\d{1,2}) ?\)(?! ?(?:TAB|CAP|AMP|DOSIS))/.exec(s);
+    if(m) va(dia-(+m[1]),1.5);
+    return {i,t}; }
+  /* renglón que solo trae la fecha de inicio: pertenece al renglón anterior */
+  const renglones=h=>lineas(h).reduce((a,l)=>{ if(a.length&&l.length<40&&/^\W*(F\.? ?[IT]\b|INICI|FECHA DE (INICIO|TERMINO)|DIA \d)/.test(l)&&!nombres(l).length) a[a.length-1]+=' '+l; else a.push(l); return a; },[]);
+  function nombres(l){ const F=[], rx=/[A-Z][A-Z]+/g; let m; while((m=rx.exec(l))){ const w=m[0], i=IN.find(x=>x[0].test(w)); if(i){ const a=F[F.length-1]; if(a){ if(a.n!==PI&&a.n.indexOf('/')<0) a.n+='/'+i[1]; a.j=m.index+w.length; } else if(i[1]==='Tazobactam') F.push({n:PI,i:m.index,j:m.index+w.length}); continue; }
+      if(/^CILASTATINA/.test(w)) continue; const n=busca(w); if(!n) continue; const a=F[F.length-1]; if(a&&a.n===n) continue; F.push({n,i:m.index,j:m.index+w.length}); } return F; }
+  const SUSP=/\b(SUSP(ENDER|ENDE|ENDIDO|ENDIDA|ENDEMOS)?|RETIRAR|FIN DE|(CONCLUYO|COMPLETO|FINALIZO|TERMINO) (EL |SU |CON )?(ESQUEMA|TRATAMIENTO|MANEJO))\b/;
+  const suma=(R,n,e)=>{ const o=R.get(n); if(!o) R.set(n,e); else { o.i=o.i.concat(e.i); if(e.t!=null) o.t=e.t; } };
+  /* antibióticos de una indicación: Map nombre → fechas escritas; R.z = los que manda suspender */
+  function deInd(p,dia){ const R=new Map(); R.z=new Set();
+    [p.soluciones,p.medicamentos,p.cuidados].forEach(h=>renglones(h).forEach(l=>{ const F=nombres(l); if(FUERA.test(l)&&!PLAN.test(l)){ if(SUSP.test(l)) F.forEach(f=>R.z.add(f.n)); return; }
+      const E=F.map((f,k)=>escrito(F.length===1?l:l.slice(f.i,(F[k+1]||{}).i),dia)), u=E[E.length-1];
+      F.forEach((f,k)=>suma(R,f.n,E[k].i.length||F.length===1||!u.i.length||E.slice(0,-1).some(x=>x.i.length)?E[k]:{i:u.i.slice(),t:u.t})); }));   /* «A + B, FI…»: la fecha es de los dos */
     return R; }
   /* inds y altas = registros del historial; hoy = número de día. Devuelve {act,prev,ult} */
   /* 16.59 · nutrición parenteral de una indicación (también en Dieta): total, periférica o por marca es un solo renglón. No cuentan los cuidados del catéter, los trámites ni «sin / fin de» */
   const NP='Nutrición parenteral', NPX=/\b(N\.? ?P\.? ?[TP]\b|(NUTRI\w*|ALIMENTACION|APOYO|SOPORTE|DIETA) (\w+ ){0,2}PARENTERAL|PARENTERAL (TOTAL|PERIFERICA)|(PERI)?OLIMEL|(SMOF|PERI)?KABIVEN|OLICLINOMEL|CLINIMIX)/;
   const NPNO=/\b((INTERCONSULTA|IC|TRAMIT\w+|SOLICITUD|REQUISITAR|PENDIENTE|CANDIDAT[OA]|CATETER|CVC|LUMEN|FIN|TERMINO|RETIRO) (\w+ ){0,4}|(SIN|NO|SI|PARA|TERMINA(R|DA)?) (\w+ ){0,2})$/;
-  function deNP(p,dia){ let hay=false, ini=null; [p.dieta,p.soluciones,p.medicamentos,p.cuidados].forEach(h=>lineas(h).forEach(l=>{ const m=NPX.exec(l); if(!m) return; const an=l.slice(0,m.index).split(/[,;:.+()]/).pop().trim(), cl=an+' '+m[0]+l.slice(m.index+m[0].length).split(/[,;.+(]/)[0]; if((FUERA.test(cl)&&!PLAN.test(cl))||NPNO.test(an?an+' ':'')) return;
-      hay=true; const e=escrito(l.slice(m.index),dia); if(e!=null&&(ini==null||e<ini)) ini=e; })); return hay?new Map([[NP,ini]]):new Map(); }
-  function calcula(inds,altas,hoy,de){ de=de||deInd;
+  function deNP(p,dia){ const R=new Map(); R.z=new Set(); [p.dieta,p.soluciones,p.medicamentos,p.cuidados].forEach(h=>renglones(h).forEach(l=>{ const m=NPX.exec(l); if(!m) return; const an=l.slice(0,m.index).split(/[,;:.+()]/).pop().trim(), cl=an+' '+m[0]+l.slice(m.index+m[0].length).split(/[,;.+(]/)[0]; if((FUERA.test(cl)&&!PLAN.test(cl))||NPNO.test(an?an+' ':'')){ if(SUSP.test(cl)&&!/CATETER|CVC|LUMEN/.test(cl)) R.z.add(NP); return; }
+      suma(R,NP,escrito(l.slice(m.index),dia)); })); return R; }
+  /* 16.62 · lo que dicen las notas: {ini:[{n,d,w}],fin:[{n (null = «el antibiótico»),d}]}. La misma frase copiada en varias notas cuenta una vez, con la fecha de la primera */
+  const ORD={PRIMER:1,PRIMERO:1,SEGUNDO:2,TERCER:3,TERCERO:3,CUARTO:4,QUINTO:5,SEXTO:6,SEPTIMO:7,OCTAVO:8,NOVENO:9,DECIMO:10,UNDECIMO:11,DUODECIMO:12}, ORX='(\\d{1,2}|'+Object.keys(ORD).join('|')+')';
+  const NI=/\b(INICI(?:O|A|AN|AMOS|ARON|ANDO|ANDOSE)|COMENZO|COMIENZA)\b/, NF=/\b(SUSPENDE|SUSPENDEN|SUSPENDEMOS|SUSPENDIO|SUSPENDIERON|SUSPENDIENDO|DECID\w+ SUSPENDER|SE RETIR[AO]|(?:CONCLUY[EO]|COMPLET[AO]|FINALIZ[AO]|TERMIN[AO])(?= (?:\w+ ){0,3}(?:ESQUEMA|TRATAMIENTO|MANEJO|DIAS)))\b/;
+  const ND=new RegExp('\\b'+ORX+' ?(?:ER|DO|TO|MO|VO|NO|O|°|º)? DIA\\b|\\bDIA '+ORX+'\\b(?![.\\/-]\\d)|\\b(\\d{1,2}) DIAS (?=DE |CON )'), CUE=new RegExp(NI.source+'|'+NF.source+'|'+ND.source+'|\\bDESDE\\b|\\bF\\.? ?I\\b|INICIAD');
+  const OTRA=/[,;:]|\b(CONTIN\w+|MANTI?EN\w+|DIETA|VIA ORAL|ESTANCIA|POST?\w*QUIRURG\w*|POST?OPERA\w*|HOSPITALI\w*|NO)\b/;
+  function deNotas(notas,np){ const out={ini:[],fin:[]}, ya=new Set(), men=f=>{ if(!np) return nombres(f); const r=[], rx=new RegExp(NPX.source,'g'); let m; while((m=rx.exec(f))) r.push({n:NP,i:m.index,j:m.index+m[0].length}); return r; };
+    const V=(notas||[]).filter(r=>r&&r.p&&!isCx(r)).map(r=>({d:num(r.p.fecha),h:normalizeClinicalTime(r.p.hora)||'00:00',p:r.p})).filter(x=>x.d!=null).sort((a,b)=>a.d-b.d||(a.h<b.h?-1:1));
+    V.forEach(x=>[x.p.contenido,x.p.resumen,x.p.dictamen].forEach(h=>{ if(typeof h!=='string'||!h) return; lineas(h).join('\n').split(/\.(?=\s|$)|\n|;/).forEach(f=>{ f=f.trim(); if(f.length<12||f.length>900||!CUE.test(f)) return; const M=men(f), gen=/\bANTI(BIOTIC|MICROBIAN)\w*/.exec(f); if((!M.length&&!gen)||ya.has(f)) return; ya.add(f);
+      const hy=/\b(AYER|DIA (PREVIO|ANTERIOR)|GUARDIA PREVIA)\b/.test(f)?1:0, cerca=(a,b)=>b>=a&&b-a<=90&&!OTRA.test(f.slice(a,b));
+      const s=NI.exec(f), t=NF.exec(f), o=ND.exec(f), pas=m=>m&&hy&&/(IO|ARON|IERON|ZO)$/.test(m[1])?1:0, ay=pas(s), az=pas(t);   /* «ayer» solo cuenta con el verbo en pasado */
+      M.forEach((k,q)=>{ const ant=q&&/^[^,.;]{0,6}(?:\/| Y | \+ | MAS )[^,.;]{0,12}$/.test(f.slice(M[q-1].j,k.i)), a0=ant?M[q-1]:k; k.i0=ant?a0.i0:k.i;   /* «A/B», «A y B»: comparten lo dicho del primero */
+        const e=RFI.exec(limpia(f.slice(k.j,Math.min((M[q+1]||{i:k.j+60}).i,k.j+60)))), fd=e?fdia(e,x.d):null; if(fd!=null&&fd<=x.d+1&&fd>x.d-90){ out.ini.push({n:k.n,d:fd,w:2}); return; }
+        if(s&&cerca(s.index+s[0].length,k.i0)&&!/\bNO (SE )?$/.test(f.slice(0,s.index))) out.ini.push({n:k.n,d:x.d-ay,w:2});
+        if(o){ const v=o[1]||o[2]||o[3], n=ORD[v]||+v; if(n>0&&(cerca(o.index+o[0].length,k.i0)||/^( TOTAL)? (EN|CURSANDO|CON) (SU )?$/.test(f.slice(k.j,o.index)))) out.ini.push({n:k.n,d:x.d-n,w:1.5}); }
+        if(t&&cerca(t.index+t[0].length,k.i0)&&!/\bNO (SE )?$/.test(f.slice(0,t.index))) out.fin.push({n:k.n,d:x.d-az}); });
+      if(!np&&!M.length&&t&&gen&&cerca(t.index+t[0].length,gen.index)) out.fin.push({n:null,d:x.d-az}); }); }));
+    return out; }
+  function calcula(inds,altas,hoy,de,notas){ de=de||deInd;
     const V=(inds||[]).filter(r=>r&&r.p&&!isCx(r)).map(r=>({d:num(r.p.fecha),h:normalizeClinicalTime(r.p.hora)||'00:00',ts:r.ts||0,p:r.p})).filter(x=>x.d!=null&&x.d<=hoy+3).sort((a,b)=>a.d-b.d||(a.h<b.h?-1:a.h>b.h?1:a.ts-b.ts));
     if(!V.length) return {act:[],prev:[],ult:null};
-    const A=(altas||[]).filter(r=>r&&!isCx(r)).map(r=>num((r.p&&r.p.fecha)||r.t)).filter(n=>n!=null&&n<=hoy);
-    const dias=[]; V.forEach(x=>{ const s=de(x.p,x.d); let g=dias[dias.length-1]; if(!g||g.d!==x.d) dias.push(g={d:x.d,s:new Map(),fin:null}); s.forEach((e,n)=>{ const o=g.s.get(n); g.s.set(n,o==null?e:e==null?o:Math.min(o,e)); }); g.fin=s; });
-    const E=[], ab=new Map();   /* ab: esquema abierto de cada antibiótico */
-    dias.forEach((g,i)=>{ const a=dias[i-1]; if(a&&(g.d-a.d>4||A.some(x=>x>=a.d&&x<g.d))) ab.clear();
+    let NT={ini:[],fin:[]}; try{ NT=deNotas(notas,de===deNP); }catch(e){ console.error(e); }
+    const A=(altas||[]).filter(r=>r&&!isCx(r)).map(r=>num((r.p&&r.p.fecha)||r.t)).filter(n=>n!=null&&n<=hoy&&!V.some(v=>v.d>n&&v.d<=n+2)).sort((a,b)=>a-b);
+    const dias=[]; V.forEach(x=>{ const s=de(x.p,x.d); let g=dias[dias.length-1]; if(!g||g.d!==x.d) dias.push(g={d:x.d,s:new Map(),z:new Set(),fin:null}); s.forEach((e,n)=>suma(g.s,n,{i:e.i.slice(),t:e.t})); s.z.forEach(n=>g.z.add(n)); g.fin=s; });
+    const sep=(a,b)=>b.d-a.d>4||A.some(x=>x>=a.d&&x<b.d), FI=e=>{ const f=e.i.filter(v=>v[1]===3); return f.length?Math.min(...f.map(v=>v[0])):null; }, usual=x=>{ const c=new Map(); x.e.forEach(v=>{ if(v.w===3) c.set(v.d,(c.get(v.d)||0)+1); }); let r=null, m=0; c.forEach((k,d)=>{ if(k>m){ m=k; r=d; } }); return r; };
+    const E=[], ab=new Map();   /* ab: esquema abierto de cada antibiótico; o = primer día indicado, f = último, k = días indicados, e = fechas propuestas con su peso */
+    dias.forEach((g,i)=>{ const a=dias[i-1]; if(a&&sep(a,g)) ab.clear();
       [...ab.keys()].forEach(n=>{ if(!g.s.has(n)) ab.delete(n); });
-      g.s.forEach((e,n)=>{ let x=ab.get(n); if(!x){ const pv=[...E].reverse().find(y=>y.n===n);
-          if(pv&&e!=null&&e<=pv.f&&e>=pv.i-1) x=pv;   /* el médico escribió que es el mismo esquema */
-          else { x={n,i:g.d,f:g.d}; if(e!=null&&(!pv||e>pv.f)) x.i=e; E.push(x); } ab.set(n,x); }
-        x.f=g.d; }); });
+      g.s.forEach((e,n)=>{ let x=ab.get(n); const fi=FI(e);
+        if(x&&fi!=null&&x.k>=3&&fi>=x.f){ const u=usual(x); if(fi!==u&&!dias.slice(i+1).some(y=>{ const q=y.s.get(n); return q&&FI(q)===u&&u!=null; })) x=null; }   /* fecha de inicio nueva después de varios días: empezó otro esquema */
+        if(!x){ const pv=[...E].reverse().find(y=>y.n===n), pi=pv?(usual(pv)==null?pv.o:Math.min(pv.o,usual(pv))):0;
+          if(pv&&!ab.has(n)&&fi!=null&&fi<=pv.f&&fi>=pi-1&&!(usual(pv)==null?false:fi>usual(pv)+1&&fi>=pv.f)) x=pv;   /* el médico escribió que es el mismo esquema */
+          else { x={n,o:g.d,f:g.d,k:0,e:[],t:null,pv}; E.push(x); } ab.set(n,x); }
+        x.f=g.d; x.k++; if(e.t!=null) x.t=e.t; const v=new Map(); e.i.forEach(([d,w])=>{ if(!(v.get(d)>=w)) v.set(d,w); }); v.forEach((w,d)=>x.e.push({d,w})); }); });
+    /* inicio por consenso; empate = lo más cercano al primer día indicado o, sin «FI», lo que se escribió primero */
+    E.forEach(x=>{ const C=new Map(), min=x.pv?x.pv.f:-1e9, pon=(d,w)=>{ if(d<=min-(w===3?0:-1)&&d!==x.o&&d<min) return; if(d>x.f+3) return; const sin=dias.filter(g=>g.d>d&&g.d<x.o).length; if(sin>=(w===3?5:2)) w/=4; C.set(d,(C.get(d)||0)+w); };
+      pon(x.o,1); x.e.forEach(v=>pon(v.d,v.w)); NT.ini.filter(v=>v.n===x.n&&v.d>=x.o-7&&v.d<=x.o+2).forEach(v=>pon(v.d,v.w));
+      let m=0; C.forEach((w,d)=>{ if(w>m||(w===m&&m>=3&&Math.abs(d-x.o)<Math.abs(x.i-x.o))){ m=w; x.i=d; } }); });
     const u=dias[dias.length-1], alta=A.some(x=>x>=Math.min(u.d,hoy)), vig=!alta&&hoy-u.d<=3;
-    const act=[], prev=[]; E.forEach(x=>{ if(vig&&x.f===u.d&&u.fin.has(x.n)&&ab.get(x.n)===x) act.push({n:x.n,i:x.i,dias:hoy-x.i+1}); else { const al=A.find(y=>y>=x.i&&y<x.f), f=al!=null?al:x.f; prev.push({n:x.n,i:x.i,f,dias:f-x.i+1}); } });
+    /* término por consenso */
+    const fin=x=>{ const L=Math.max(x.f,x.i), nx=dias.find(g=>g.d>x.f&&!g.s.has(x.n)), sg=nx&&!sep({d:x.f},nx)?nx:null, al=A.find(a=>a>=x.f&&a<=x.f+3), top=sg?sg.d:al!=null?al:L;
+      if(x.t!=null&&x.t>=Math.max(x.i,L-1)&&x.t<=Math.max(top,L)) return x.t;
+      const z=dias.filter(g=>g.z.has(x.n)).map(g=>g.d).concat(NT.fin.filter(v=>v.n===x.n||v.n===null).map(v=>v.d)).filter(d=>d>=L&&d<=top); if(z.length) return Math.min(...z);
+      if(sg&&de!==deNP){ const c=E.filter(y=>y.o===sg.d&&y.n!==x.n).map(y=>y.i); if(c.length){ const n=Math.min(...c); if(n<L&&n>=L-2&&n>x.i) return n; if(n>L+1) return n-1; } }
+      return sg?L:top; };
+    const act=[], prev=[]; E.forEach(x=>{ if(vig&&x.f===u.d&&u.fin.has(x.n)&&ab.get(x.n)===x) act.push({n:x.n,i:x.i,dias:hoy-x.i}); else { const f=fin(x); prev.push({n:x.n,i:x.i,f,dias:Math.max(0,f-x.i)}); } });
     act.sort((a,b)=>b.i-a.i||a.n.localeCompare(b.n)); prev.sort((a,b)=>b.f-a.f||b.i-a.i||a.n.localeCompare(b.n));
     return {act,prev,ult:u.d}; }
   /* 16.56 · dosis, vía y frecuencia del antibiótico tal como están en la indicación más reciente que lo lleva */
@@ -35950,14 +35995,14 @@ try{(function(){
   window.__hjmAbx={calcula,num,txt,busca,dosis,deNP,abre:o=>abre(o)};
   const can=()=>{ try{ return canPerm('generar_gemini'); }catch(_){ return false; } }, dd=n=>n+(n===1?' día':' días');
   function abre(o){ if(!can()){ try{ notify('Tu usuario no tiene el permiso de funciones de IA.','warn'); }catch(_){} return; }
-    const I=o?o.ind:HIST.indicaciones, L=o?o.alt:HIST.altas, hoy=num(todayStr()), r=calcula(I,L,hoy), np=calcula(I,L,hoy,deNP), v=id=>String(($(id)||{}).value||'').trim(), nm=o?o.nm:['apPaterno','apMaterno','nombres'].map(v).filter(Boolean).join(' '), xp=o?o.exp:v('expediente');
+    const I=o?o.ind:HIST.indicaciones, L=o?o.alt:HIST.altas, N=o?o.not:HIST.notas, hoy=num(todayStr()), r=calcula(I,L,hoy,null,N), np=calcula(I,L,hoy,deNP,N), v=id=>String(($(id)||{}).value||'').trim(), nm=o?o.nm:['apPaterno','apMaterno','nombres'].map(v).filter(Boolean).join(' '), xp=o?o.exp:v('expediente');
     let d=$('dlgAbx'); if(!d){ d=document.createElement('dialog'); d.id='dlgAbx'; d.className='res-dlg'; d.setAttribute('aria-labelledby','abxT'); d.addEventListener('click',e=>{ if(e.target===d||e.target.closest('.res-x')) d.close(); }); document.body.appendChild(d); }
-    const li=(x,t,tt)=>'<li title="'+esc(tt)+'"><b>'+esc(x.n)+'</b><strong>'+(x.dias>0?dd(x.dias):'Por iniciar')+'</strong><span>'+t+'</span></li>';
+    const li=(x,t,tt)=>'<li title="'+esc(tt)+'"><b>'+esc(x.n)+'</b><strong>'+(x.dias>=0?dd(x.dias):'Por iniciar')+'</strong><span>'+t+'</span></li>';
     const blo=(r,no,pv)=>{ let h=''; if(r.act.length) h+='<h4>'+(r.act.length>1?'Actuales':'Actual')+'</h4><ul class="abx-act">'+r.act.map(x=>li(x,'Fecha de inicio: '+txt(x.i),'')).join('')+'</ul>'; else h+='<p class="abx-no">'+no+'</p>';
     if(r.prev.length) h+='<h4>'+pv+'</h4><ul>'+r.prev.map(x=>li(x,'Fecha de término: '+txt(x.f),'Del '+txt(x.i)+' al '+txt(x.f))).join('')+'</ul>';
       return h; };
     let h=r.ult==null?'<p class="abx-no">Este paciente aún no tiene indicaciones guardadas.</p>':'<h3>Antibióticos</h3>'+blo(r,r.prev.length?'Sin antibiótico actual.':'No hay antibióticos en las indicaciones guardadas.','Previos')+'<h3>Nutrición parenteral</h3>'+blo(np,np.prev.length?'Sin nutrición parenteral actual.':'No hay nutrición parenteral en las indicaciones guardadas.','Previa');
-    if(r.ult!=null) h+='<p class="abx-pie">Según las indicaciones guardadas; las más recientes son del '+txt(r.ult)+'. El día de inicio cuenta como día 1.</p>';
+    if(r.ult!=null) h+='<p class="abx-pie">Según las fechas escritas en indicaciones y notas; las indicaciones más recientes son del '+txt(r.ult)+'. El día de inicio cuenta como día 0.</p>';
     d.innerHTML='<div class="res-head">'+((window.__gmIco&&window.__gmIco())||'')+'<div class="res-pac"><b id="abxT">Antibióticos y nutrición parenteral</b><small><span>'+esc(nm||'Paciente')+'</span>'+(xp?'<span>Exp. '+esc(xp)+'</span>':'')+'</small></div><button type="button" class="res-x" aria-label="Cerrar">×</button></div><div class="abx-in">'+h+'</div>';
     if(!d.open) d.showModal(); }
   document.addEventListener('mousedown',e=>{ if(e.target.closest&&e.target.closest('.abx-b')) e.preventDefault(); },true);
