@@ -648,7 +648,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.71">
+<meta name="application-version" content="16.72">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3473,7 +3473,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.71 · Fecha de publicación: 01.01.27</div>
+  <div class="app-footer-version">Versión 16.72 · Fecha de publicación: 02.01.27</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="239">Código del servidor: versión por confirmar al conectar</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -17999,7 +17999,7 @@ const CEN_TXT_IDX=[6,10,11,12,13,14];
 /* v3.82 · Anchos por columna, letra de 11–13 px y desborde accesible.
    La misma planificación se aplica al censo editable y al diálogo histórico. */
 function cenScreenPlan(samples,available,actions,measure){
-  const room=Math.max(240,Math.floor(available)), action=actions?30:0;
+  const room=Math.max(240,Math.floor(available)), action=actions?(actions>1?+actions:30):0;
   let chosen;
   const start=room>=1600?13:room>=1200?12:11.5;
   for(let fs=start;fs>=11;fs-=.5){
@@ -18035,7 +18035,7 @@ function cenScreenLayout(w){
     t.querySelectorAll("tbody tr[data-k]").forEach(tr=>{
       CEN_COLS.forEach((c,i)=>{const td=tr.children[i+(action?1:0)];if(!td)return;const el=td.querySelector("textarea,input,.vt")||td;samples[i].push(el.value!==undefined?el.value:el.textContent||"");});
     });
-    const plan=cenScreenPlan(samples,available,action,(text,fs)=>{ctx.font="700 "+fs+"px "+family;return ctx.measureText(text).width;});
+    const plan=cenScreenPlan(samples,available,action&&t.closest("#cenWrap")&&win.matchMedia&&win.matchMedia("(pointer:coarse)").matches?86:action,(text,fs)=>{ctx.font="700 "+fs+"px "+family;return ctx.measureText(text).width;});
     t.style.setProperty("font-size",plan.font+"px","important");
     t.style.setProperty("width",plan.width+"px","important");
     t.style.setProperty("min-width",plan.width+"px","important");
@@ -18689,7 +18689,7 @@ async function cenPrintByName(name,quiet){
 }
 
 /* Estatus en la tabla: multiselector flotante (mismas opciones que en la hoja de datos) */
-function cenEstPop(td,k){ const old=document.getElementById("cenEstPop"); if(old){ old.remove(); if(old._k===k) return; }
+function cenEstPop(td,k){ const old=document.getElementById("cenEstPop"); if(old){ if(old._close) old._close(); else old.remove(); if(old._k===k) return; }
   const row=(CEN.cur&&CEN.cur.pac||[]).find(x=>x.k===k); if(!row) return;
   const pop=document.createElement("div"); pop.id="cenEstPop"; pop._k=k; pop.className="estpop"; const host=document.createElement("div"); host.className="estsel"; pop.appendChild(host); document.body.appendChild(pop);
   const tr=td.closest("tr"), inp={value:row.est||"",defaultValue:"",dispatchEvent(){ },};
@@ -18697,9 +18697,15 @@ function cenEstPop(td,k){ const old=document.getElementById("cenEstPop"); if(old
   const hid=document.createElement("input"); hid.type="hidden"; hid.value=row.est||"";
   cenEstChips(host,hid);
   hid.addEventListener("input",()=>{ fake.value=hid.value; cenCommit(fake); });
-  const r=td.getBoundingClientRect(); pop.style.cssText="position:fixed;z-index:60;left:"+Math.max(8,Math.min(r.left,innerWidth-300))+"px;top:"+Math.max(8,Math.min(r.bottom+4,innerHeight-300))+"px;max-height:calc(100dvh - 16px);overflow:auto";
-  const off=e=>{ if(!pop.contains(e.target)&&!td.contains(e.target)){ pop.remove(); document.removeEventListener("mousedown",off,true); } }; setTimeout(()=>document.addEventListener("mousedown",off,true),0);
-  document.addEventListener("keydown",function esc(e){ if(e.key==="Escape"){ pop.remove(); document.removeEventListener("keydown",esc); } }); }
+  /* 16.72 · se mide ya dibujada: siempre completa dentro de la pantalla, abajo o arriba de la celda; con el teclado abierto se acomoda en lo que queda libre */
+  const r=td.getBoundingClientRect(), vv=window.visualViewport; pop.style.cssText="position:fixed;z-index:2147483000;left:8px;top:8px;box-sizing:border-box;width:min(316px,calc(100vw - 16px));max-width:none;overflow:auto;overscroll-behavior:contain";
+  const put=()=>{ const X=vv?vv.offsetLeft:0, Y=vv?vv.offsetTop:0, W=vv?Math.min(vv.width,document.documentElement.clientWidth):innerWidth, H=vv?vv.height:innerHeight; pop.style.maxHeight=Math.max(120,H-16)+"px"; const w=pop.offsetWidth, h=pop.offsetHeight;
+    let y=r.bottom+4; if(y+h>Y+H-8) y=r.top-h-4>=Y+8?r.top-h-4:Y+H-h-8; pop.style.left=Math.round(Math.max(X+8,Math.min(r.left,X+W-w-8)))+"px"; pop.style.top=Math.round(Math.max(Y+8,y))+"px"; };
+  const close=()=>{ pop.remove(); document.removeEventListener("pointerdown",off,true); document.removeEventListener("keydown",onK,true); removeEventListener("resize",put); if(vv){ vv.removeEventListener("resize",put); vv.removeEventListener("scroll",put); } },
+    off=e=>{ if(!pop.contains(e.target)&&!td.contains(e.target)) close(); },
+    onK=e=>{ if(e.key!=="Escape") return; e.preventDefault(); e.stopPropagation(); const f=pop.querySelector(".estfree"); if(f) f.value=""; close(); try{ td.focus({preventScroll:true}); }catch(_){} };
+  pop._close=close; put(); hid.addEventListener("input",()=>setTimeout(put,0)); addEventListener("resize",put); if(vv){ vv.addEventListener("resize",put); vv.addEventListener("scroll",put); }
+  document.addEventListener("keydown",onK,true); setTimeout(()=>{ if(pop.isConnected) document.addEventListener("pointerdown",off,true); },0); }
 
 /* Copiar fila: una línea separada por tabuladores (CAMA … ESTATUS), lista para pegar en la hoja de cálculo del censo */
 function cenCopyRow(k){ const row=(CEN.cur&&CEN.cur.pac||[]).find(x=>x.k===k); if(!row) return; const btn={classList:{add(){},remove(){}}};
@@ -18782,8 +18788,8 @@ function cenMenu(btn,full,exc){
   const G=t=>`<div class="cen-hm-g" role="presentation">${t}</div>`, ICAL='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>';   /* 13.01 · menú agrupado: Paciente · Cambiar · Copiar · Salida */
   el.innerHTML=(full?G("Paciente"):"")+DT+(full&&CW?I(CEN_IC.edit,"Editar datos del paciente","edit"):"")+(!CW?(full?G("Copiar")+I(CEN_IC.copy,"Copiar fila","copy")+I(CEN_IC.copy,"Copiar nombre y expediente","copy2"):""):full?G("Cambiar")+I(PP_ICO.bed,"Cama","cama")+I(PP_ICO.ads,"Adscrito","ads")+I(PP_ICO.clin,"Clínica","clin")+I(ICAL,"Fecha de ingreso","ing")+G("Copiar")+I(CEN_IC.copy,"Copiar fila","copy")+I(CEN_IC.copy,"Copiar nombre y expediente","copy2")+G("Salida")+I(PP_ICO.out,"Dar de alta","alta","danger")+I(PP_ICO.def,"Defunción","def","danger")+I(CEN_IC.del,"Borrar del censo","quitar","danger"):I(exc?PP_ICO.out:CEN_IC.del,exc?"Volver al censo":"Borrar del censo",exc?"volver":"quitar",exc?"":"danger"));
   document.body.appendChild(el); const r=btn.getBoundingClientRect(), w=el.offsetWidth, h=el.offsetHeight; let x=Math.min(Math.max(8,r.left),innerWidth-w-8), y=r.bottom+4; if(y+h>innerHeight-8) y=Math.max(8,r.top-h-4); el.style.left=Math.round(x)+"px"; el.style.top=Math.round(y)+"px";
-  const off=e=>{ if(!el.contains(e.target)) close(); }, close=()=>{ el.remove(); document.removeEventListener("pointerdown",off,true); removeEventListener("scroll",close,true); };
-  document.addEventListener("pointerdown",off,true); addEventListener("scroll",close,true);
+  const off=e=>{ if(!el.contains(e.target)) close(); }, onK=e=>{ if(!el.isConnected){ document.removeEventListener("keydown",onK,true); return; } if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); close(); try{ btn.focus({preventScroll:true}); }catch(_){} } }, onS=e=>{ if(!el.contains(e.target)) close(); }, close=()=>{ el.remove(); document.removeEventListener("pointerdown",off,true); removeEventListener("scroll",onS,true); document.removeEventListener("keydown",onK,true); };   /* 16.72 · Escape cierra el menú y regresa al botón */
+  document.addEventListener("pointerdown",off,true); addEventListener("scroll",onS,true); document.addEventListener("keydown",onK,true);
   el.onclick=e=>{ const a=e.target.closest("[data-act]"); if(!a) return; close(); const act=a.dataset.act;
     if(act==="datos") return cenOpenDatos(k);
     if(act==="edit") return cenOpenEditor(k);
@@ -36278,6 +36284,23 @@ html.hjm-hija body .cl-ia:not(:has([data-dxia-mf]:not([hidden]))){display:none!i
 @media screen{html body #altaCapture .alta-diagnosis textarea{field-sizing:content;height:auto;min-height:60px;max-height:240px}
 @supports not (field-sizing:content){@media (max-width:900px){html body #altaCapture .alta-diagnosis textarea{min-height:104px}}}}
 @media print{html body #dlgPatientFormat .pfw-ra{display:none!important}}
+/* 16.72 · Censo en celular y tableta: botones del tamaño del dedo (con ratón no cambia nada) */
+@media screen and (pointer:coarse){
+html body #cenWrap table.cen td.kbc.kbc,html body #cenWrap table.cen th.kbc.kbc{width:86px;min-width:86px}
+html body #cenWrap table.cen td.kbc.kbc .kbw{display:inline-grid;grid-auto-flow:column;grid-template-rows:38px 38px;gap:4px!important;padding:2px 0;align-items:stretch}
+html body #cenWrap table.cen td.kbc.kbc .kbw>.kb.kb{width:39px!important;height:38px!important;border-radius:9px!important;touch-action:manipulation}
+html body #cenWrap table.cen td.kbc.kbc .kbw>.kb.pp-kebab.pp-kebab{grid-row:1/-1;height:80px!important}
+html body #cenWrap table.cen td.kbc.kbc .kb.kb svg{width:20px;height:20px}
+html body #cenWrap table.cen thead tr.t1.t1 th{height:48px}
+html body #cenHistoryFloat#cenHistoryFloat button{width:40px;height:34px;border-radius:8px}
+html body #cenHistoryFloat#cenHistoryFloat svg{width:19px;height:19px}
+html body #cenHistoryFloat#cenHistoryFloat>button::after{inset:-4px -1px}
+.estpop .estsel{gap:12px}.estpop .estgrp-r{gap:8px}
+.estpop .estchip{height:40px;padding:0 14px;font-size:13px;touch-action:manipulation}
+.estpop .estfree.estfree{min-height:40px;font-size:16px}
+html body #cenWrap .rev-ed.rev-ed .rv-add{width:40px;height:40px}
+html body #cenWrap .rev-ed.rev-ed .rv-x::after{inset:-8px -3px -8px -8px}
+}
 </style>
 </body>
 </html>
