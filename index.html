@@ -648,7 +648,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.75">
+<meta name="application-version" content="16.76">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3473,7 +3473,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.75 · Fecha de publicación: 02.01.27</div>
+  <div class="app-footer-version">Versión 16.76 · Fecha de publicación: 02.01.27</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="239">Código del servidor: versión por confirmar al conectar</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -36246,10 +36246,11 @@ try{(function(){
     const I=o?o.ind:HIST.indicaciones, L=o?o.alt:HIST.altas, N=o?o.not:HIST.notas, hoy=num(todayStr()), r=calcula(I,L,hoy,null,N), np=calcula(I,L,hoy,deNP,N), v=id=>String(($(id)||{}).value||'').trim(), nm=o?o.nm:['apPaterno','apMaterno','nombres'].map(v).filter(Boolean).join(' '), xp=o?o.exp:v('expediente');
     let d=$('dlgAbx'); if(!d){ d=document.createElement('dialog'); d.id='dlgAbx'; d.className='res-dlg'; d.setAttribute('aria-labelledby','abxT'); d.addEventListener('click',e=>{ if(e.target===d||e.target.closest('.res-x')) d.close(); }); document.body.appendChild(d); }
     const li=(x,t,tt)=>'<li title="'+esc(tt)+'"><b>'+esc(x.n)+'</b><strong>'+(x.dias>=0?dd(x.dias):'Por iniciar')+'</strong><span>'+t+'</span></li>';
-    const blo=(r,no,pv)=>{ let h=''; if(r.act.length) h+='<h4>'+(r.act.length>1?'Actuales':'Actual')+'</h4><ul class="abx-act">'+r.act.map(x=>li(x,'Fecha de inicio: '+txt(x.i),'')).join('')+'</ul>'; else h+='<p class="abx-no">'+no+'</p>';
-    if(r.prev.length) h+='<h4>'+pv+'</h4><ul>'+r.prev.map(x=>li(x,'Fecha de término: '+txt(x.f),'Del '+txt(x.i)+' al '+txt(x.f))).join('')+'</ul>';
-      return h; };
-    let h=r.ult==null?'<p class="abx-no">Este paciente aún no tiene indicaciones guardadas.</p>':'<h3>Antibióticos</h3>'+blo(r,r.prev.length?'Sin antibiótico actual.':'No hay antibióticos en las indicaciones guardadas.','Previos')+'<h3>Nutrición parenteral</h3>'+blo(np,np.prev.length?'Sin nutrición parenteral actual.':'No hay nutrición parenteral en las indicaciones guardadas.','Previa');
+    /* 16.76 · regla del servicio (Jaime, 02.01.27): la nutrición parenteral actual va justo debajo de los antibióticos actuales; la previa, siempre después de todos los antibióticos */
+    const act=(r,no)=>{ let h=''; if(r.act.length) h+='<h4>'+(r.act.length>1?'Actuales':'Actual')+'</h4><ul class="abx-act">'+r.act.map(x=>li(x,'Fecha de inicio: '+txt(x.i),'')).join('')+'</ul>'; else h+='<p class="abx-no">'+no+'</p>'; return h; };
+    const pre=(r,t)=>r.prev.length?t+'<ul>'+r.prev.map(x=>li(x,'Fecha de término: '+txt(x.f),'Del '+txt(x.i)+' al '+txt(x.f))).join('')+'</ul>':'';
+    const ha=()=>'<h3>Antibióticos</h3>'+act(r,r.prev.length?'Sin antibiótico actual.':'No hay antibióticos en las indicaciones guardadas.'), hn=()=>'<h3>Nutrición parenteral</h3>'+act(np,np.prev.length?'Sin nutrición parenteral actual.':'No hay nutrición parenteral en las indicaciones guardadas.');
+    let h=r.ult==null?'<p class="abx-no">Este paciente aún no tiene indicaciones guardadas.</p>':np.act.length?ha()+hn()+pre(r,'<h3>Antibióticos previos</h3>')+pre(np,'<h3>Nutrición parenteral previa</h3>'):ha()+pre(r,'<h4>Previos</h4>')+hn()+pre(np,'<h4>Previa</h4>');
     if(r.ult!=null) h+='<p class="abx-pie">Según las fechas escritas en indicaciones y notas; las indicaciones más recientes son del '+txt(r.ult)+'. El día de inicio cuenta como día 0.</p>';
     d.innerHTML='<div class="res-head">'+((window.__gmIco&&window.__gmIco())||'')+'<div class="res-pac"><b id="abxT">Antibióticos y nutrición parenteral</b><small><span>'+esc(nm||'Paciente')+'</span>'+(xp?'<span>Exp. '+esc(xp)+'</span>':'')+'</small></div><button type="button" class="res-x" aria-label="Cerrar">×</button></div><div class="abx-in">'+h+'</div>';
     if(!d.open) d.showModal(); }
