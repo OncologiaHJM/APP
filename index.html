@@ -631,7 +631,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
     "Los títulos de las vistas van en la barra superior donde aparecía Selecciona un Paciente; en Censo las fechas Guardia y Censo van a la derecha del título.",
     "En Hospitalizados, Adscrito, Clínica e Ingreso con su fecha forman una única columna, en ese orden. No crear una columna separada de Ingreso.",
     "Los formatos se abren en ventanas sin recargar, vaciar ni modificar la posición del fondo de Hospitalizados o del buscador. La nota posoperatoria vinculada usa la misma ventana del reporte cuando este ya está en ventana.",
-    "Los formatos oficiales se agrupan por tipo de documento (FMT_VIEW), con el mismo orden y color en el índice de la Hoja de datos y en el acceso rápido; Cirugía y Egreso suman accesos a los de uso múltiple («También se usan aquí»). Reporte de cirugía, grupo Cirugía y Solicitud de cirugía usan icono de bisturí.",
+    "Los formatos oficiales se agrupan por uso (FMT_VIEW): cada solicitud va junto a su consentimiento y lo más impreso va primero, con el mismo orden y color en el índice de la Hoja de datos y en el acceso rápido; Cirugía y Egreso suman accesos a los de uso múltiple («También se usan aquí»). Reporte de cirugía, grupo Cirugía y Solicitud de cirugía usan icono de bisturí.",
     "Verificar cambios de interfaz en PC, móvil y Z Fold desplegado: sin texto superpuesto, datos recortados, desbordamiento ni scroll independiente por celda.",
     "Impresión del censo: preferir una hoja carta horizontal, máximo dos para la tabla; reverso en una hoja carta vertical. Conservar toda la información y el formato original, ajustar columnas y texto sin deformar la tipografía.",
     "Abrir Reporte de cirugía inicia un reporte nuevo, sin cargar automáticamente el anterior. Solo se recupera un reporte guardado al elegirlo expresamente en Reportes previos o Archivo clínico.",
@@ -648,7 +648,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.72">
+<meta name="application-version" content="16.73">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3473,7 +3473,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.72 · Fecha de publicación: 02.01.27</div>
+  <div class="app-footer-version">Versión 16.73 · Fecha de publicación: 02.01.27</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="239">Código del servidor: versión por confirmar al conectar</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -11107,25 +11107,26 @@ const INDEX=[
 ];
 /* 16.69 · Orden por tipo de documento (Jaime, 01.01.27): una sola lista para el índice de la Hoja de datos y el acceso rápido. Cada formato vive en un grupo; `also` son accesos a los de uso múltiple.
    INDEX sigue siendo el catálogo de formatos y de sus títulos (ventanas, archivo, impresión); aquí solo van el orden y los nombres cortos que se ven en las listas. */
+/* 16.73 · regla del servicio (Jaime, 02.01.27): Laboratorio primero e Imagen después, sin patología; los consentimientos van junto a su solicitud (Imagen, Transfusión, Cirugía) y ya no forman grupo; BJ y CJ en Cirugía; Laminillas en Solicitudes.
+   Dentro de cada grupo manda lo más impreso en diciembre de 2026 (Estadísticas), sin separar lo que se imprime junto: Folio A y B, Transfusión y su consentimiento, Solicitud de Cirugía y Cons. Informado, BJ y CJ (cada par queda en el mismo renglón del panel, que es de tres columnas). Las Hojas de ingreso siguen su orden de siempre porque se imprimen juntas. */
 const FMT_VIEW=[
- {id:"lab",t:"Laboratorio",k:["labsUrg","folio","folioB","bancoSangre","hemocultivo"]},
- {id:"cons",t:"Consentimientos",k:["consInf","consTransf","consEspecial","contrastados","consInterv"],n:{consInf:"Informado",consTransf:"Transfusión",consEspecial:"Especial",contrastados:"Estudios Contrastados",consInterv:"Intervencionismo"}},
- {id:"img",t:"Imagen y patología",k:["rx","bj","cj","medNuc","laminillas"]},
- {id:"cx",t:"Cirugía",k:["solCx","prequx","marcaje","cxSegura"],also:["consInf","consTransf","bj","cj","transfusion","ordenHosp"]},
- {id:"sol",t:"Solicitudes y recetas",k:["receta","interconsulta","transfusion","antibiotico","ordenHosp","altoCosto","apertura"]},
- {id:"hoja",t:"Hojas del expediente",k:["informe","hFrontal","hCaritas","hc","medicamentos","notaEvol","indicaciones"]},
- {id:"egr",t:"Egreso",k:["pase","referencia","altaVol","defuncion"],also:["receta"]},
+ {id:"lab",t:"Laboratorio",k:["folio","folioB","labsUrg","hemocultivo","bancoSangre"]},
+ {id:"img",t:"Imagen",k:["rx","contrastados","consInterv","medNuc"]},
+ {id:"sol",t:"Solicitudes y recetas",k:["interconsulta","receta","ordenHosp","transfusion","consTransf","antibiotico","apertura","laminillas","altoCosto"]},
+ {id:"cx",t:"Cirugía",k:["solCx","consInf","cxSegura","bj","cj","marcaje","prequx","consEspecial"],also:["transfusion","consTransf","ordenHosp"]},
+ {id:"hoja",t:"Hojas de ingreso",k:["informe","hFrontal","hCaritas","hc","medicamentos","notaEvol","indicaciones"]},
+ {id:"egr",t:"Egreso",k:["referencia","pase","defuncion","altaVol"],also:["receta"]},
  {id:"imp",t:"Hojas para imprimir",fold:"Ver las hojas",k:["directDietaSeca","directDietaGrasa","directDrenajes","directCuidDrenaje","directCateter","directMama","directRecetaBlanco"]}
 ];
-const FMT_VIEW_N={bj:"BJ · Histopatología",cj:"CJ · Citología",folio:"Laboratorios Folio A",apertura:"Apertura FONSABI",transfusion:"Transfusión",antibiotico:"Antibiótico",hemocultivo:"Hemocultivo",laminillas:"Laminillas",bancoSangre:"Banco de Sangre",altoCosto:"Alto Costo",consInf:"Cons. Informado",consTransf:"Cons. Transfusión"};
+const FMT_VIEW_N={bj:"BJ · Histopatología",cj:"CJ · Citología",folio:"Laboratorios Folio A",apertura:"Apertura FONSABI",transfusion:"Transfusión",antibiotico:"Antibiótico",hemocultivo:"Hemocultivo",laminillas:"Laminillas",bancoSangre:"Banco de Sangre",altoCosto:"Alto Costo",consInf:"Cons. Informado",consTransf:"Cons. Transfusión",consEspecial:"Cons. Especial",contrastados:"Cons. Estudios Contrastados",consInterv:"Cons. Intervencionismo"};
 const fmtViewFull=k=>{for(const g of INDEX)for(const [j,t] of g[3])if(j===k)return t;return k;};
 const fmtViewName=(k,g)=>(g&&g.n&&g.n[k])||FMT_VIEW_N[k]||fmtViewFull(k);
 const fmtViewOf=k=>FMT_VIEW.find(g=>g.k.includes(k));
 /* un formato nuevo del catálogo que aún no tenga grupo no se pierde: cae en «Solicitudes y recetas» */
-INDEX.forEach(g=>g[3].forEach(([k])=>{if(k&&k!=="__subtitle__"&&!fmtViewOf(k))FMT_VIEW[4].k.push(k);}));
+INDEX.forEach(g=>g[3].forEach(([k])=>{if(k&&k!=="__subtitle__"&&!fmtViewOf(k))FMT_VIEW.find(x=>x.id==="sol").k.push(k);}));
 const FMT_VIEW_I={lab:'<path d="M9 3h6M10 3v7L5 19q-1 2 2 2h10q3 0 2-2l-5-9V3M8 15h8"/>',cons:'<path d="M14 3H5v18h14V8zM14 3v5h5M8 13h8M8 17h4M14 19l5-5 2 2-5 5"/>',img:'<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M12 5v14M10 8c-4-3-4 8-1 8h1zM14 8c4-3 4 8 1 8h-1z"/>',cx:'<path d="m11 10 3 3-9 9-3-3Z"/><path d="m11 10 4-6q3-3 7-2-1 5-7 11Z"/>',sol:'<path d="M4 5h16v14H4zM4 7l8 6 8-6"/>',hoja:'<path d="M8 3h12v16H8zM4 7v14h12M11 8h6M11 12h6"/>',egr:'<path d="M13 3H5v18h14v-7M13 3v5h5M10 13h12M18 9l4 4-4 4"/>',imp:'<path d="M6 9V3h12v6M6 18H3v-8h18v8h-3M6 14h12v7H6z"/>',qt:'<path d="M9 2h6v4l2 3v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l2-3zM7 13h10"/>'};
 const fmtViewIco=id=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+FMT_VIEW_I[id]+'</svg>';
-const INDEX_FREQUENT=new Set(["rx","labsUrg","folio","transfusion","receta","interconsulta","solCx","consInf","bj","cj","pase"]);
+const INDEX_FREQUENT=new Set(["folio","rx","interconsulta","receta","labsUrg","consInf","solCx","transfusion","consTransf","bj"])/* 16.73 · los 10 que más imprime el servicio (diciembre de 2026) */;
 const indexFrequentIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.6 6.2.9-4.5 4.4 1.1 6.2-5.5-2.9-5.5 2.9 1.1-6.2L3.6 9.5l6.2-.9Z"/></svg>';
 const idxChevron='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 const grp=g=>{
@@ -11135,7 +11136,7 @@ const grp=g=>{
   if(g.also) h+=`<div class="gx-also"><small>También se usan aquí</small>${g.also.map(k=>`<button type="button" class="gx-chip gx-${fmtViewOf(k).id}" data-fmt="${k}" aria-label="${fmtViewFull(k)}">${{bj:"BJ",cj:"CJ",ordenHosp:"Orden Hosp."}[k]||fmtViewName(k)}</button>`).join("")}</div>`;
   return `<section class="grp gx gx-${g.id}"><h3><i class="gx-i">${fmtViewIco(g.id)}</i>${g.t}</h3><div class="list">${h}</div></section>`;
 };
-$("index").innerHTML=`<div class="col">${["lab","img","sol","egr"].map(id=>grp(FMT_VIEW.find(g=>g.id===id))).join("")}</div><div class="col">${["cons","cx","hoja","imp"].map(id=>grp(FMT_VIEW.find(g=>g.id===id))).join("")}<section class="grp gx gx-qt"><button type="button" class="fmt ready" data-chemo-menu><i class="gx-i">${fmtViewIco("qt")}</i><span class="fmt-name">Quimioterapias</span></button></section></div>`;
+$("index").innerHTML=`<div class="col">${["lab","img","sol","imp"].map(id=>grp(FMT_VIEW.find(g=>g.id===id))).join("")}<section class="grp gx gx-qt"><button type="button" class="fmt ready" data-chemo-menu><i class="gx-i">${fmtViewIco("qt")}</i><span class="fmt-name">Quimioterapias</span></button></section></div><div class="col">${["cx","hoja","egr"].map(id=>grp(FMT_VIEW.find(g=>g.id===id))).join("")}</div>`;
 $("index").addEventListener("click",e=>{ const t=e.target.closest("[data-idx-toggle]"); if(!t) return; const box=t.nextElementSibling, open=t.getAttribute("aria-expanded")!=="true"; t.setAttribute("aria-expanded",String(open)); if(box) box.hidden=!open; });
 function openChemoSearch(select){
  const dlg=document.createElement("dialog");dlg.className="chemo-picker";dlg.setAttribute("aria-label","Quimioterapias");
@@ -34120,22 +34121,23 @@ try{(function(){
   if(window.__hjmChildFormat) return;
   const LSK='hjm-ing-idx-v1'; let IDX={}; try{ IDX=JSON.parse(localStorage.getItem(LSK)||'{}')||{}; }catch(_){ IDX={}; }
   let ST=0; const save=()=>{ clearTimeout(ST); ST=setTimeout(()=>{ try{ const ks=Object.keys(IDX); if(ks.length>4000) ks.slice(0,ks.length-4000).forEach(k=>delete IDX[k]); localStorage.setItem(LSK,JSON.stringify(IDX)); }catch(_){} },1200); };
-  const RX=/"tipo"\s*:\s*"\s*(?:nota\s+(?:de\s+)?)?ingreso\s*"/i;
+  const RX=/"tipo"\s*:\s*"(?:\s*(?:nota\s+(?:de\s+)?)?ingreso\s*"|[^"]*(?:primera\s+vez|historia\s+cl[ií]nica|resumen\s+sesi[oó]n))/i;   /* 16.73 · la Nota de Primera Vez también cuenta */
   const can=()=>{ try{ return typeof canPerm==='function'&&canPerm('cargar_ingreso'); }catch(_){ return false; } };
   const files=()=>{ try{ return DRIVE_FILES||[]; }catch(_){ return []; } };
-  function put(id,mod,c){ if(!id||typeof c!=='string'||c.indexOf('"datos"')<0) return; const v=RX.test(c), m=String(mod||''), o=IDX[id]; if(o&&o.v===v&&o.m===m) return; IDX[id]={m,v}; save(); try{ upd(id); }catch(_){} }
+  function put(id,mod,c){ if(!id||typeof c!=='string'||c.indexOf('"datos"')<0) return; const v=RX.test(c), m=String(mod||''), o=IDX[id]; if(o&&o.v===v&&o.m===m&&o.r===2) return; IDX[id]={m,v,r:2}; save(); try{ upd(id); }catch(_){} }
   window.__hjmIngVio=(fn,args,v)=>{
     if(fn==='hjmReadFull'&&v&&v.id) put(v.id,v.modified,v.content);
     else if(fn==='hjmLeerVarios'&&Array.isArray(v)) v.forEach(r=>{ if(r&&r.id&&!r.error) put(r.id,r.modified,r.content); });
     else if(fn==='hjmSave'&&v&&v.id&&/^JCF/i.test(String(args&&args[1]||''))) put(v.id,v.modified,typeof args[2]==='string'?args[2]:'');
   };
-  /* true = tiene nota de ingreso · false = no tiene (archivo sin cambios desde que se revisó) · null = no se sabe */
-  function st(id){ const e=IDX[id]; if(!e) return null; if(e.v) return true; const f=files().find(x=>x&&x.id===id); return f&&String(f.modified||'')===e.m?false:null; }
+  /* true = tiene nota de ingreso o de primera vez · false = no tiene · null = no se sabe
+     16.73 · primero la marca que ya trae la lista (meta.nk: i = ingreso, h = primera vez), la misma de Base de datos y «sin nota de ingreso»: sin leer el expediente. Sin marca, lo revisado en este equipo (r:2 = ya contando Primera Vez) */
+  function st(id){ const e=IDX[id]; if(e&&e.v) return true; const f=files().find(x=>x&&x.id===id), M=window.__hjmNkMix, v=f&&f.meta&&f.meta.nk, k=M?M.nk(id,v):v; if(typeof k==='string') return /[ih]/.test(k); return e&&e.r===2&&f&&String(f.modified||'')===e.m?false:null; }
   window.__hjmIngMark=(id,v)=>{ if(!id) return; if(v===true){ IDX[id]={m:(IDX[id]&&IDX[id].m)||'',v:true}; } else delete IDX[id]; save(); try{ upd(id); }catch(_){} };
   window.__hjmIngSt=st;
   const ico=()=>{ try{ return window.__dvIco?window.__dvIco():''; }catch(_){ return ''; } };
   const E=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  const btn=(id,anim)=>'<button type="button" class="pff-res pff-ing'+(anim?' pff-in':'')+'" data-pff-ing="'+E(id)+'" title="Pega el link del Google Doc y carga la nota de ingreso e indicaciones de este paciente">'+ico()+'<span>Cargar notas</span></button>';
+  const btn=(id,anim)=>'<button type="button" class="pff-res pff-ing'+(anim?' pff-in':'')+'" data-pff-ing="'+E(id)+'" title="Pega el link del Google Doc y carga la nota de ingreso e indicaciones de este paciente">'+ico()+'<span>Cargar ingreso</span></button>';
   const INF=new Map();
   function want(id,low){ if(!id||st(id)!==null) return; const t=INF.get(id); if(t&&Date.now()-t<15000) return; INF.set(id,Date.now());
     try{ const p=typeof window.__hjmReadBatched==='function'?window.__hjmReadBatched(id,!!low):null; if(p&&p.then) p.then(()=>{ INF.delete(id); }).catch(()=>{ INF.delete(id); }); }catch(_){ INF.delete(id); } }
