@@ -648,7 +648,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.73">
+<meta name="application-version" content="16.74">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3473,7 +3473,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.73 · Fecha de publicación: 02.01.27</div>
+  <div class="app-footer-version">Versión 16.74 · Fecha de publicación: 02.01.27</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="239">Código del servidor: versión por confirmar al conectar</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -11109,16 +11109,17 @@ const INDEX=[
    INDEX sigue siendo el catálogo de formatos y de sus títulos (ventanas, archivo, impresión); aquí solo van el orden y los nombres cortos que se ven en las listas. */
 /* 16.73 · regla del servicio (Jaime, 02.01.27): Laboratorio primero e Imagen después, sin patología; los consentimientos van junto a su solicitud (Imagen, Transfusión, Cirugía) y ya no forman grupo; BJ y CJ en Cirugía; Laminillas en Solicitudes.
    Dentro de cada grupo manda lo más impreso en diciembre de 2026 (Estadísticas), sin separar lo que se imprime junto: Folio A y B, Transfusión y su consentimiento, Solicitud de Cirugía y Cons. Informado, BJ y CJ (cada par queda en el mismo renglón del panel, que es de tres columnas). Las Hojas de ingreso siguen su orden de siempre porque se imprimen juntas. */
+/* 16.74 · regla del servicio (Jaime, 02.01.27): nombres completos, sin abreviar («Solicitud de Antibiótico», «Consentimiento de Transfusión»). Filas del panel: Interconsulta, Receta y Transfusión; después su consentimiento y Orden de Hospitalización. En Cirugía, BJ y CJ van en la tercera fila. */
 const FMT_VIEW=[
  {id:"lab",t:"Laboratorio",k:["folio","folioB","labsUrg","hemocultivo","bancoSangre"]},
  {id:"img",t:"Imagen",k:["rx","contrastados","consInterv","medNuc"]},
- {id:"sol",t:"Solicitudes y recetas",k:["interconsulta","receta","ordenHosp","transfusion","consTransf","antibiotico","apertura","laminillas","altoCosto"]},
- {id:"cx",t:"Cirugía",k:["solCx","consInf","cxSegura","bj","cj","marcaje","prequx","consEspecial"],also:["transfusion","consTransf","ordenHosp"]},
+ {id:"sol",t:"Solicitudes y recetas",k:["interconsulta","receta","transfusion","consTransf","ordenHosp","antibiotico","apertura","laminillas","altoCosto"]},
+ {id:"cx",t:"Cirugía",k:["solCx","consInf","cxSegura","marcaje","prequx","consEspecial","bj","cj"],also:["transfusion","consTransf","ordenHosp"]},
  {id:"hoja",t:"Hojas de ingreso",k:["informe","hFrontal","hCaritas","hc","medicamentos","notaEvol","indicaciones"]},
  {id:"egr",t:"Egreso",k:["referencia","pase","defuncion","altaVol"],also:["receta"]},
  {id:"imp",t:"Hojas para imprimir",fold:"Ver las hojas",k:["directDietaSeca","directDietaGrasa","directDrenajes","directCuidDrenaje","directCateter","directMama","directRecetaBlanco"]}
 ];
-const FMT_VIEW_N={bj:"BJ · Histopatología",cj:"CJ · Citología",folio:"Laboratorios Folio A",apertura:"Apertura FONSABI",transfusion:"Transfusión",antibiotico:"Antibiótico",hemocultivo:"Hemocultivo",laminillas:"Laminillas",bancoSangre:"Banco de Sangre",altoCosto:"Alto Costo",consInf:"Cons. Informado",consTransf:"Cons. Transfusión",consEspecial:"Cons. Especial",contrastados:"Cons. Estudios Contrastados",consInterv:"Cons. Intervencionismo"};
+const FMT_VIEW_N={bj:"BJ · Histopatología",cj:"CJ · Citología",folio:"Laboratorios Folio A",labsUrg:"Laboratorios de Urgencias",hemocultivo:"Solicitud de Hemocultivo",bancoSangre:"Laboratorios de Banco de Sangre",contrastados:"Consentimiento de Estudios Contrastados",consInterv:"Consentimiento de Intervencionismo",transfusion:"Solicitud de Transfusión",consTransf:"Consentimiento de Transfusión",ordenHosp:"Orden de Hospitalización",antibiotico:"Solicitud de Antibiótico",apertura:"Hoja de Apertura FONSABI",laminillas:"Solicitud de Laminillas",altoCosto:"Solicitud de Alto Costo",consEspecial:"Consentimiento Especial"};
 const fmtViewFull=k=>{for(const g of INDEX)for(const [j,t] of g[3])if(j===k)return t;return k;};
 const fmtViewName=(k,g)=>(g&&g.n&&g.n[k])||FMT_VIEW_N[k]||fmtViewFull(k);
 const fmtViewOf=k=>FMT_VIEW.find(g=>g.k.includes(k));
@@ -11130,10 +11131,10 @@ const INDEX_FREQUENT=new Set(["folio","rx","interconsulta","receta","labsUrg","c
 const indexFrequentIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.6 6.2.9-4.5 4.4 1.1 6.2-5.5-2.9-5.5 2.9 1.1-6.2L3.6 9.5l6.2-.9Z"/></svg>';
 const idxChevron='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 const grp=g=>{
-  const fm=k=>{const fr=INDEX_FREQUENT.has(k);return `<button type="button" class="fmt ready${fr?" fmt-frequent":""}" data-fmt="${k}" aria-label="${fmtViewFull(k)}${fr?", más usado":""}"><span class="fmt-name">${fmtViewName(k,g)}</span>${fr?`<span class="fmt-frequent-mark" title="Más usado">${indexFrequentIcon}</span>`:""}</button>`;};
+  const fm=k=>{const fr=INDEX_FREQUENT.has(k);return `<button type="button" class="fmt ready${fr?" fmt-frequent":""}" data-fmt="${k}" aria-label="${fmtViewName(k,g)}${fr?", más usado":""}"><span class="fmt-name">${fmtViewName(k,g)}</span>${fr?`<span class="fmt-frequent-mark" title="Más usado">${indexFrequentIcon}</span>`:""}</button>`;};
   let h=g.k.map(fm).join("");
   if(g.fold) h=`<button type="button" class="index-subtitle index-toggle" data-idx-toggle aria-expanded="false"><span>${g.fold}</span>${idxChevron}</button><div class="index-sub-items" hidden>${h}</div>`;
-  if(g.also) h+=`<div class="gx-also"><small>También se usan aquí</small>${g.also.map(k=>`<button type="button" class="gx-chip gx-${fmtViewOf(k).id}" data-fmt="${k}" aria-label="${fmtViewFull(k)}">${{bj:"BJ",cj:"CJ",ordenHosp:"Orden Hosp."}[k]||fmtViewName(k)}</button>`).join("")}</div>`;
+  if(g.also) h+=`<div class="gx-also"><small>También se usan aquí</small>${g.also.map(k=>`<button type="button" class="gx-chip gx-${fmtViewOf(k).id}" data-fmt="${k}" aria-label="${fmtViewName(k)}">${fmtViewName(k)}</button>`).join("")}</div>`;
   return `<section class="grp gx gx-${g.id}"><h3><i class="gx-i">${fmtViewIco(g.id)}</i>${g.t}</h3><div class="list">${h}</div></section>`;
 };
 $("index").innerHTML=`<div class="col">${["lab","img","sol","imp"].map(id=>grp(FMT_VIEW.find(g=>g.id===id))).join("")}<section class="grp gx gx-qt"><button type="button" class="fmt ready" data-chemo-menu><i class="gx-i">${fmtViewIco("qt")}</i><span class="fmt-name">Quimioterapias</span></button></section></div><div class="col">${["cx","hoja","egr"].map(id=>grp(FMT_VIEW.find(g=>g.id===id))).join("")}</div>`;
@@ -27191,7 +27192,7 @@ const PP_FREQUENT=(()=>{
  function formatButton(key,label,i){return '<button type="button" data-pff-key="'+key+'" class="pff-tone-'+(i%4)+'">'+ppFrequentIcon(key)+'<span>'+esc(label)+'</span></button>';}
  function groupContent(g){
   const ico=k=>['consInf','consTransf','consEspecial','contrastados','consInterv'].includes(k)?fmtViewIco('cons'):fmtViewOf(k).id==='lab'?fmtViewIco('lab'):k==='medNuc'?fmtViewIco('img'):['marcaje','cxSegura'].includes(k)?fmtViewIco('cx'):g.id==='imp'&&k!=='directRecetaBlanco'?fmtViewIco('imp'):ppFrequentIcon(k);
-  const grid=(ks,o)=>'<div class="pff-grid pff-formats">'+ks.map(k=>'<button type="button" data-pff-key="'+k+'" class="pff-v gx-'+fmtViewOf(k).id+(INDEX_FREQUENT.has(k)?' pff-fr':'')+'" aria-label="'+esc(fmtViewFull(k))+'">'+ico(k)+'<span>'+esc(fmtViewName(k,o))+'</span></button>').join('')+'</div>';
+  const grid=(ks,o)=>'<div class="pff-grid pff-formats">'+ks.map(k=>'<button type="button" data-pff-key="'+k+'" class="pff-v gx-'+fmtViewOf(k).id+(INDEX_FREQUENT.has(k)?' pff-fr':'')+'" aria-label="'+esc(fmtViewName(k,o))+'">'+ico(k)+'<span>'+esc(fmtViewName(k,o))+'</span></button>').join('')+'</div>';
   return (g.id==='imp'?'<div class="pff-section">Solo impresión · Sin campos de llenado</div>':'')+grid(g.items,g.g)+(g.also.length?'<div class="pff-section pff-also">También se usan aquí</div>'+grid(g.also):'');
  }
  function draw(focus=true){
