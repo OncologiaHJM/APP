@@ -631,7 +631,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
     "Los títulos de las vistas van en la barra superior donde aparecía Selecciona un Paciente; en Censo las fechas Guardia y Censo van a la derecha del título.",
     "En Hospitalizados, Adscrito, Clínica e Ingreso con su fecha forman una única columna, en ese orden. No crear una columna separada de Ingreso.",
     "Los formatos se abren en ventanas sin recargar, vaciar ni modificar la posición del fondo de Hospitalizados o del buscador. La nota posoperatoria vinculada usa la misma ventana del reporte cuando este ya está en ventana.",
-    "Ingreso es el último grupo del acceso rápido. Reporte de cirugía, grupo Cirugía y Solicitud de cirugía usan icono de bisturí; Egreso y Gabinete tienen colores distintos.",
+    "Los formatos oficiales se agrupan por tipo de documento (FMT_VIEW), con el mismo orden y color en el índice de la Hoja de datos y en el acceso rápido; Cirugía y Egreso suman accesos a los de uso múltiple («También se usan aquí»). Reporte de cirugía, grupo Cirugía y Solicitud de cirugía usan icono de bisturí.",
     "Verificar cambios de interfaz en PC, móvil y Z Fold desplegado: sin texto superpuesto, datos recortados, desbordamiento ni scroll independiente por celda.",
     "Impresión del censo: preferir una hoja carta horizontal, máximo dos para la tabla; reverso en una hoja carta vertical. Conservar toda la información y el formato original, ajustar columnas y texto sin deformar la tipografía.",
     "Abrir Reporte de cirugía inicia un reporte nuevo, sin cargar automáticamente el anterior. Solo se recupera un reporte guardado al elegirlo expresamente en Reportes previos o Archivo clínico.",
@@ -648,7 +648,7 @@ La especificación ampliada está en el JSON hjm-app-contract que sigue. No impr
   "mantenimiento": "Estas equivalencias son especificaciones del proyecto para futuros cambios. No son texto clínico ni contenido para imprimir. Conservar claves internas compatibles al cambiar nombres visibles."
 }
 </script>
-<meta name="application-version" content="16.68">
+<meta name="application-version" content="16.69">
 <style id="hjm1480-guardar">
 /* 14.80 · Botón Guardar dinámico en la ventana de la Hoja de datos (reusa .hs-sv de 13.16) y sin «Nuevo paciente» en la Hoja de datos (se crea desde Hospitalizados o Archivo Clínico) */
 #dlgPatientFormat.pfw-datos #pfwSync{display:none!important}
@@ -3473,7 +3473,7 @@ window.addEventListener("load",function(){setTimeout(end,8000);});setTimeout(end
   </div>
 
   <footer class="app-footer" aria-label="Información de la aplicación">
-  <div class="app-footer-version">Versión 16.68 · Fecha de publicación: 01.01.27</div>
+  <div class="app-footer-version">Versión 16.69 · Fecha de publicación: 01.01.27</div>
   <div class="app-footer-version app-footer-srv" id="srvVerLine" data-esperado="234">Código del servidor: versión por confirmar al conectar · esta app espera la 127</div>
     <p class="app-footer-legal"><span class="legal-risk">El uso de esta aplicación es responsabilidad de cada usuario.</span><span class="legal-platform">Aplicación de prueba en espera de autorización por la División Médica del Hospital Juárez de México. Herramienta de apoyo de uso interno: no es expediente clínico ni lo sustituye.</span></p>
     <p id="hjmOffInfo" role="status" hidden></p>
@@ -11085,20 +11085,37 @@ const INDEX=[
  ["Hospitalización","g-hosp",1,[["interconsulta","Interconsulta"],["receta","Receta"],["transfusion","Solicitud de Transfusión"],["consTransf","Consentimiento Transfusión"],["antibiotico","Solicitud de Antibiótico"],["ordenHosp","Orden Hospitalización"],["referencia","Referencia"],["apertura","Hoja de Apertura"],["notaEvol","Nota de Evolución"],["indicaciones","Indicaciones Médicas"],["laminillas","Solicitud de Laminillas"],["altoCosto","Solicitud Alto Costo"]]],
  ["Egreso","g-egr",0,[["pase","Pase"],["defuncion","Aviso de Defunción"],["altaVol","Alta Voluntaria"],["__subtitle__","Indicaciones de alta"],["directDietaSeca","Dieta Seca"],["directDietaGrasa","Dieta Baja Grasa"],["directDrenajes","Hoja de Gastos"],["directCuidDrenaje","Cuidados de Drenaje"],["directCateter","Cuidados de Catéter"],["directMama","Ejercicios Post Mastectomía"],["directRecetaBlanco","Receta Blanco"]]]
 ];
+/* 16.69 · Orden por tipo de documento (Jaime, 01.01.27): una sola lista para el índice de la Hoja de datos y el acceso rápido. Cada formato vive en un grupo; `also` son accesos a los de uso múltiple.
+   INDEX sigue siendo el catálogo de formatos y de sus títulos (ventanas, archivo, impresión); aquí solo van el orden y los nombres cortos que se ven en las listas. */
+const FMT_VIEW=[
+ {id:"lab",t:"Laboratorio",k:["labsUrg","folio","folioB","bancoSangre","hemocultivo"]},
+ {id:"cons",t:"Consentimientos",k:["consInf","consTransf","consEspecial","contrastados","consInterv"],n:{consInf:"Informado",consTransf:"Transfusión",consEspecial:"Especial",contrastados:"Estudios Contrastados",consInterv:"Intervencionismo"}},
+ {id:"img",t:"Imagen y patología",k:["rx","bj","cj","medNuc","laminillas"]},
+ {id:"cx",t:"Cirugía",k:["solCx","prequx","marcaje","cxSegura"],also:["consInf","consTransf","bj","cj","transfusion","ordenHosp"]},
+ {id:"sol",t:"Solicitudes y recetas",k:["receta","interconsulta","transfusion","antibiotico","ordenHosp","altoCosto","apertura"]},
+ {id:"hoja",t:"Hojas del expediente",k:["informe","hFrontal","hCaritas","hc","medicamentos","notaEvol","indicaciones"]},
+ {id:"egr",t:"Egreso",k:["pase","referencia","altaVol","defuncion"],also:["receta"]},
+ {id:"imp",t:"Hojas para imprimir",fold:"Ver las hojas",k:["directDietaSeca","directDietaGrasa","directDrenajes","directCuidDrenaje","directCateter","directMama","directRecetaBlanco"]}
+];
+const FMT_VIEW_N={bj:"BJ · Histopatología",cj:"CJ · Citología",folio:"Laboratorios Folio A",apertura:"Apertura FONSABI",transfusion:"Transfusión",antibiotico:"Antibiótico",hemocultivo:"Hemocultivo",laminillas:"Laminillas",bancoSangre:"Banco de Sangre",altoCosto:"Alto Costo",consInf:"Cons. Informado",consTransf:"Cons. Transfusión"};
+const fmtViewFull=k=>{for(const g of INDEX)for(const [j,t] of g[3])if(j===k)return t;return k;};
+const fmtViewName=(k,g)=>(g&&g.n&&g.n[k])||FMT_VIEW_N[k]||fmtViewFull(k);
+const fmtViewOf=k=>FMT_VIEW.find(g=>g.k.includes(k));
+/* un formato nuevo del catálogo que aún no tenga grupo no se pierde: cae en «Solicitudes y recetas» */
+INDEX.forEach(g=>g[3].forEach(([k])=>{if(k&&k!=="__subtitle__"&&!fmtViewOf(k))FMT_VIEW[4].k.push(k);}));
+const FMT_VIEW_I={lab:'<path d="M9 3h6M10 3v7L5 19q-1 2 2 2h10q3 0 2-2l-5-9V3M8 15h8"/>',cons:'<path d="M14 3H5v18h14V8zM14 3v5h5M8 13h8M8 17h4M14 19l5-5 2 2-5 5"/>',img:'<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M12 5v14M10 8c-4-3-4 8-1 8h1zM14 8c4-3 4 8 1 8h-1z"/>',cx:'<path d="m11 10 3 3-9 9-3-3Z"/><path d="m11 10 4-6q3-3 7-2-1 5-7 11Z"/>',sol:'<path d="M4 5h16v14H4zM4 7l8 6 8-6"/>',hoja:'<path d="M8 3h12v16H8zM4 7v14h12M11 8h6M11 12h6"/>',egr:'<path d="M13 3H5v18h14v-7M13 3v5h5M10 13h12M18 9l4 4-4 4"/>',imp:'<path d="M6 9V3h12v6M6 18H3v-8h18v8h-3M6 14h12v7H6z"/>',qt:'<path d="M9 2h6v4l2 3v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l2-3zM7 13h10"/>'};
+const fmtViewIco=id=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+FMT_VIEW_I[id]+'</svg>';
 const INDEX_FREQUENT=new Set(["rx","labsUrg","folio","transfusion","receta","interconsulta","solCx","consInf","bj","cj","pase"]);
 const indexFrequentIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.6 6.2.9-4.5 4.4 1.1 6.2-5.5-2.9-5.5 2.9 1.1-6.2L3.6 9.5l6.2-.9Z"/></svg>';
 const idxChevron='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
-const grp=([g,cls,wide,items])=>{
-  const fm=([k,tt])=>k?`<button type="button" class="fmt ready${INDEX_FREQUENT.has(k)?" fmt-frequent":""}" data-fmt="${k}"${INDEX_FREQUENT.has(k)?` aria-label="${tt}, más usado"`:""}><span class="fmt-name">${tt}</span>${INDEX_FREQUENT.has(k)?`<span class="fmt-frequent-mark" title="Más usado">${indexFrequentIcon}</span>`:""}</button>`:`<button type="button" class="fmt" disabled title="Próximamente">${tt}</button>`;
-  let h="",sub=false;
-  for(const it of items){
-    if(it[0]==="__subtitle__"){ sub=true; h+=`<button type="button" class="index-subtitle index-toggle" data-idx-toggle aria-expanded="false"><span>${it[1]}</span>${idxChevron}</button><div class="index-sub-items" hidden>`; }
-    else h+=fm(it);
-  }
-  if(sub) h+="</div>";
-  return `<section class="grp ${cls}"><h3>${g}</h3><div class="list">${h}</div></section>`;
+const grp=g=>{
+  const fm=k=>{const fr=INDEX_FREQUENT.has(k);return `<button type="button" class="fmt ready${fr?" fmt-frequent":""}" data-fmt="${k}" aria-label="${fmtViewFull(k)}${fr?", más usado":""}"><span class="fmt-name">${fmtViewName(k,g)}</span>${fr?`<span class="fmt-frequent-mark" title="Más usado">${indexFrequentIcon}</span>`:""}</button>`;};
+  let h=g.k.map(fm).join("");
+  if(g.fold) h=`<button type="button" class="index-subtitle index-toggle" data-idx-toggle aria-expanded="false"><span>${g.fold}</span>${idxChevron}</button><div class="index-sub-items" hidden>${h}</div>`;
+  if(g.also) h+=`<div class="gx-also"><small>También se usan aquí</small>${g.also.map(k=>`<button type="button" class="gx-chip gx-${fmtViewOf(k).id}" data-fmt="${k}" aria-label="${fmtViewFull(k)}">${{bj:"BJ",cj:"CJ",ordenHosp:"Orden Hosp."}[k]||fmtViewName(k)}</button>`).join("")}</div>`;
+  return `<section class="grp gx gx-${g.id}"><h3><i class="gx-i">${fmtViewIco(g.id)}</i>${g.t}</h3><div class="list">${h}</div></section>`;
 };
-$("index").innerHTML=`<div class="col">${[INDEX[0],INDEX[3]].map(grp).join("")}</div><div class="col">${[INDEX[1],INDEX[2],INDEX[4]].map(grp).join("")}<section class="grp g-hosp"><button type="button" class="fmt ready" data-chemo-menu>Quimioterapias</button></section></div>`;
+$("index").innerHTML=`<div class="col">${["lab","img","sol","egr"].map(id=>grp(FMT_VIEW.find(g=>g.id===id))).join("")}</div><div class="col">${["cons","cx","hoja","imp"].map(id=>grp(FMT_VIEW.find(g=>g.id===id))).join("")}<section class="grp gx gx-qt"><button type="button" class="fmt ready" data-chemo-menu><i class="gx-i">${fmtViewIco("qt")}</i><span class="fmt-name">Quimioterapias</span></button></section></div>`;
 $("index").addEventListener("click",e=>{ const t=e.target.closest("[data-idx-toggle]"); if(!t) return; const box=t.nextElementSibling, open=t.getAttribute("aria-expanded")!=="true"; t.setAttribute("aria-expanded",String(open)); if(box) box.hidden=!open; });
 function openChemoSearch(select){
  const dlg=document.createElement("dialog");dlg.className="chemo-picker";dlg.setAttribute("aria-label","Quimioterapias");
@@ -12463,7 +12480,7 @@ const RELATED=[
   {label:"Transfusión",cls:"g-hosp",keys:["transfusion","consTransf"]},
   {label:"Consentimientos de estudios",cls:"g-gab",keys:["contrastados","consInterv"]},
 ];
-const CAT={}; INDEX.forEach(([g,cls,w,items])=>items.forEach(([k,tt])=>{ if(k) CAT[k]={g,cls,tt}; }));
+const CAT={}; INDEX.forEach(([g,cls,w,items])=>items.forEach(([k,tt])=>{ if(k) CAT[k]={g:(fmtViewOf(k)||{t:g}).t,cls,tt}; }));
 chemoKeys.forEach(k=>CAT[k]={g:"Quimioterapias",cls:"g-hosp",tt:FORMATS[k].title});
 CAT.repCx={g:"Archivo Clínico",cls:"g-cx",tt:"Reporte de Cirugía"};CAT.alta={g:"Archivo Clínico",cls:"g-egr",tt:"Nota de Alta"};
 /* Marcados predefinidos (Folio Ziad = Folio A con estos estudios marcados) */
@@ -27107,7 +27124,9 @@ const PP_FREQUENT=(()=>{
  function pffFit(){try{[['.pff-pt b',[13.5,13,12.5,12]],['.pff-pt small',[12,11.5]]].forEach(([q,t])=>{const e=pop&&pop.querySelector(q);if(!e)return;const pon=v=>e.style.setProperty('--pf',v+'px');e.style.whiteSpace='nowrap';const v=t.find(x=>{pon(x);return e.scrollWidth<=e.clientWidth;});e.style.whiteSpace='';pon(v||(q.endsWith('b')?t[1]:t[t.length-1]));});}catch(_){}}
  /* 16.45 · fondo ligeramente desenfocado: vive justo antes del panel y se desvanece solo cuando el panel ya no está */
  function velo(){let v=document.getElementById('ppFrequentVeil');if(!v){v=document.createElement('div');v.id='ppFrequentVeil';v.setAttribute('aria-hidden','true');document.body.appendChild(v);}return v;}
- const groups=()=>INDEX.map(([label,cls,wide,items],i)=>({id:String(i),label:i===1?'Ingreso':label,icon:['rx','paja','surgery','interconsulta','pase'][i],items:items.filter(([k])=>k!=='__subtitle__'&&!['notaEvol','indicaciones'].includes(k)&&(Object.hasOwn(FORMATS,k)||PRINT_ONLY_FORMATS.has(k)))})).map(g=>{const ex={'2':[['transfusion','Solicitud de Transfusión'],['consTransf','Consentimiento Transfusión'],['ordenHosp','Orden Hospitalización']],'4':[['receta','Receta'],['referencia','Referencia']]}[g.id];if(ex)g.items=g.items.concat(ex.filter(([k])=>Object.hasOwn(FORMATS,k)&&!g.items.some(([j])=>j===k)));return g;}).sort((a,b)=>['0','3','2','1','4'].indexOf(a.id)-['0','3','2','1','4'].indexOf(b.id)); /* 12.70 · orden y formatos repetidos solo en el acceso rápido */
+ /* 16.69 · mismos grupos y orden que el índice de la Hoja de datos (FMT_VIEW); «Nota de Evolución» e «Indicaciones Médicas» ya están arriba como Notas médicas e Indicaciones */
+ const pffHay=k=>!['notaEvol','indicaciones'].includes(k)&&(Object.hasOwn(FORMATS,k)||PRINT_ONLY_FORMATS.has(k));
+ const groups=()=>FMT_VIEW.map(g=>({id:g.id,label:g.t,g,items:g.k.filter(pffHay),also:(g.also||[]).filter(pffHay)}));
  function close(focus=false){anchor=null;if(pop)setTimeout(()=>{if(!pop)document.getElementById('ppFrequentVeil')?.remove();},220);pop?.remove();pop=null;fnLeida=null;if(trigger){trigger.setAttribute('aria-expanded','false');if(focus&&trigger.isConnected)trigger.focus({preventScroll:true});}trigger=null;patientId='';group=null;}
  function position(){if(!pop)return;const w=pop.offsetWidth,h=pop.offsetHeight;
   /* v4.21 · La ventana se ancla UNA vez (al abrir, con el tamaño de la ventana principal) y todas las ventanas siguientes (grupos de formatos) se abren en el mismo sitio; ya no depende del botón, que puede volver a dibujarse. */
@@ -27115,13 +27134,13 @@ const PP_FREQUENT=(()=>{
   if(!anchor)return;pop.style.left=Math.max(8,Math.min(anchor.left,innerWidth-w-8))+'px';pop.style.top=Math.max(8,Math.min(anchor.top,innerHeight-h-8))+'px';}
  function formatButton(key,label,i){return '<button type="button" data-pff-key="'+key+'" class="pff-tone-'+(i%4)+'">'+ppFrequentIcon(key)+'<span>'+esc(label)+'</span></button>';}
  function groupContent(g){
-  const grid=items=>'<div class="pff-grid pff-formats">'+items.map(([k,t],i)=>formatButton(k,t,i)).join('')+'</div>';
-  if(g.id!=='4')return grid(g.items);
-  return '<div class="pff-section">Documentos de egreso</div>'+grid(g.items.filter(([k])=>!PRINT_ONLY_FORMATS.has(k)))+'<section class="pff-print-only"><div class="pff-section"><b>Hojas para imprimir</b><small>Solo impresión · Sin campos de llenado</small></div>'+grid(g.items.filter(([k])=>PRINT_ONLY_FORMATS.has(k)))+'</section>';
+  const ico=k=>['consInf','consTransf','consEspecial','contrastados','consInterv'].includes(k)?fmtViewIco('cons'):fmtViewOf(k).id==='lab'?fmtViewIco('lab'):k==='medNuc'?fmtViewIco('img'):['marcaje','cxSegura'].includes(k)?fmtViewIco('cx'):g.id==='imp'&&k!=='directRecetaBlanco'?fmtViewIco('imp'):ppFrequentIcon(k);
+  const grid=(ks,o)=>'<div class="pff-grid pff-formats">'+ks.map(k=>'<button type="button" data-pff-key="'+k+'" class="pff-v gx-'+fmtViewOf(k).id+(INDEX_FREQUENT.has(k)?' pff-fr':'')+'" aria-label="'+esc(fmtViewFull(k))+'">'+ico(k)+'<span>'+esc(fmtViewName(k,o))+'</span></button>').join('')+'</div>';
+  return (g.id==='imp'?'<div class="pff-section">Solo impresión · Sin campos de llenado</div>':'')+grid(g.items,g.g)+(g.also.length?'<div class="pff-section pff-also">También se usan aquí</div>'+grid(g.also):'');
  }
  function draw(focus=true){
   const g=groups().find(x=>x.id===group);
-  pop.innerHTML='<div class="pff-title">'+(g?'<button type="button" data-pff-back class="pff-ht" title="Volver" aria-label="Volver a documentos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>':'')+(g?'<b>'+esc(g.label)+'</b>':(()=>{const f=(DRIVE_FILES||[]).find(x=>x&&x.id===patientId),m=(f&&f.meta)||{},nm=String(m.nombre||'Paciente').toLocaleUpperCase('es-MX');return '<button type="button" class="pff-pt" data-pff-sheet title="Abrir hoja de datos"><span class="pff-ht" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4ZM14 6l4 4"/></svg></span><span class="pff-tx"><b>'+esc(nm)+'</b><small>'+pffSub(f)+'</small></span></button>';})())+'<button type="button" data-pff-close class="pff-ht" title="Cerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'+(g?groupContent(g):'<div class="pff-grid pff-primary">'+[['notas','Notas médicas'],['indicaciones','Indicaciones'],['repCx','Reporte Qx'],['alta','Nota de alta']].map(([k,t],i)=>formatButton(k,t,i)).join('')+'</div>'+'<div class="pff-resrow" data-pff-fila>'+((()=>{try{return typeof canPerm!=='function'||canPerm('ver_archivo');}catch(_){return false;}})()?'<button type="button" class="pff-resfile" data-pff-file="'+esc(patientId)+'" title="Archivo clínico" aria-label="Archivo clínico del paciente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v1M3 7v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2H3z"/></svg><span class="pff-lb">Archivo</span></button>':'')+((()=>{try{return typeof canPerm!=='function'||canPerm('ver_resumen');}catch(_){return false;}})()?'<button type="button" class="pff-res" data-pff-res="'+esc(patientId)+'">'+(()=>{try{return window.__resIco?window.__resIco():'';}catch(_){return '';}})()+'<span>Resumen</span></button>':'')+((()=>{try{const p=window.__hjmPuedeAdd();return p.res||p.arch;}catch(_){return false;}})()?'<button type="button" class="pff-resadd" data-pff-resadd="'+esc(patientId)+'" title="Agregar archivos a este paciente (PDF, fotos o link)" aria-label="Agregar archivos a este paciente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="pff-lb">Agregar</span></button>':'')+'</div>'+'<div class="pff-grid pff-groups">'+groups().map((g,i)=>'<button type="button" '+(g.id==='1'?'data-pff-key="informe"':'data-pff-group="'+g.id+'"')+' class="pff-tone-'+(Number(g.id)%4)+' pff-group-'+g.id+'">'+ppFrequentIcon(g.icon)+'<span>'+esc(g.label)+'</span><span class="pff-arrow" aria-hidden="true">›</span></button>').join('')+formatButton('chemoSearch','Quimioterapias',0)+'</div>'+(()=>{try{return window.__hjmIngBtn?window.__hjmIngBtn(patientId,trigger):'';}catch(_){return '';}})());
+  pop.innerHTML='<div class="pff-title">'+(g?'<button type="button" data-pff-back class="pff-ht" title="Volver" aria-label="Volver a documentos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>':'')+(g?'<b>'+esc(g.label)+'</b>':(()=>{const f=(DRIVE_FILES||[]).find(x=>x&&x.id===patientId),m=(f&&f.meta)||{},nm=String(m.nombre||'Paciente').toLocaleUpperCase('es-MX');return '<button type="button" class="pff-pt" data-pff-sheet title="Abrir hoja de datos"><span class="pff-ht" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4ZM14 6l4 4"/></svg></span><span class="pff-tx"><b>'+esc(nm)+'</b><small>'+pffSub(f)+'</small></span></button>';})())+'<button type="button" data-pff-close class="pff-ht" title="Cerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'+(g?groupContent(g):'<div class="pff-grid pff-primary">'+[['notas','Notas médicas'],['indicaciones','Indicaciones'],['repCx','Reporte Qx'],['alta','Nota de alta']].map(([k,t],i)=>formatButton(k,t,i)).join('')+'</div>'+'<div class="pff-resrow" data-pff-fila>'+((()=>{try{return typeof canPerm!=='function'||canPerm('ver_archivo');}catch(_){return false;}})()?'<button type="button" class="pff-resfile" data-pff-file="'+esc(patientId)+'" title="Archivo clínico" aria-label="Archivo clínico del paciente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v1M3 7v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2H3z"/></svg><span class="pff-lb">Archivo</span></button>':'')+((()=>{try{return typeof canPerm!=='function'||canPerm('ver_resumen');}catch(_){return false;}})()?'<button type="button" class="pff-res" data-pff-res="'+esc(patientId)+'">'+(()=>{try{return window.__resIco?window.__resIco():'';}catch(_){return '';}})()+'<span>Resumen</span></button>':'')+((()=>{try{const p=window.__hjmPuedeAdd();return p.res||p.arch;}catch(_){return false;}})()?'<button type="button" class="pff-resadd" data-pff-resadd="'+esc(patientId)+'" title="Agregar archivos a este paciente (PDF, fotos o link)" aria-label="Agregar archivos a este paciente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="pff-lb">Agregar</span></button>':'')+'</div>'+'<div class="pff-grid pff-groups">'+groups().map(g=>'<button type="button" data-pff-group="'+g.id+'" class="pff-v gx-'+g.id+'">'+fmtViewIco(g.id)+'<span>'+esc(g.label)+'</span><span class="pff-arrow" aria-hidden="true">›</span></button>').join('')+'<button type="button" data-pff-key="chemoSearch" class="pff-v gx-qt">'+fmtViewIco('qt')+'<span>Quimioterapias</span><span class="pff-arrow" aria-hidden="true">›</span></button></div>'+(()=>{try{return window.__hjmIngBtn?window.__hjmIngBtn(patientId,trigger):'';}catch(_){return '';}})());
   pffFit();position();if(focus)pop.querySelector('button')?.focus({preventScroll:true});
  }
  function open(button){if(!ppFrequentAllowed())return;if(trigger===button){close(true);return;}close();const card=button.closest('[data-id]');let pid=card?card.dataset.id:'';if(!pid&&button.closest('#cenWrap')){const f=cenDriveFileOf(button);pid=f?f.id:'';}if(!pid)return;patientId=pid;trigger=button;button.setAttribute('aria-expanded','true');pop=document.createElement('div');pop.id='ppFrequentPop';pop.setAttribute('role','dialog');pop.setAttribute('aria-label','Documentos y formatos');velo().after(pop);draw(false);
@@ -35993,6 +36012,41 @@ html[data-theme="dark"] body dialog#dlgAbx{border-color:#4D535B}
 #dlgAbx .abx-act li{margin:6px 0;padding:10px 12px;border:1px solid #B9D3F5;border-radius:12px;background:#EFF6FF}html[data-theme="dark"] #dlgAbx .abx-act li{background:#2A3A50;border-color:#4C6283}
 #dlgAbx h3{margin:14px 0 0;font:700 16px/1.3 system-ui,sans-serif}#dlgAbx ul+h3,#dlgAbx p+h3{margin-top:20px}#dlgAbx .abx-no{margin:8px 0}#dlgAbx .abx-pie{margin:10px 0 0;font-size:12.5px;line-height:1.45;opacity:.75}
 @media (prefers-color-scheme:dark){html:not([data-theme="light"]) #dlgAbx .abx-act li{background:#2A3A50;border-color:#4C6283}html:not([data-theme="light"]) body dialog#dlgAbx{border-color:#4D535B}}
+</style>
+<style id="hjm1669">/* 16.69 · Formatos oficiales por tipo: un color por grupo, igual en el índice de la Hoja de datos y en el acceso rápido */
+.gx-lab{--vc:#3E6FA8;--vt:#E4ECF7;--vi:#BFD2EC}.gx-cons{--vc:#A65570;--vt:#F8E9EE;--vi:#EFCAD6}.gx-img{--vc:#5E6BB5;--vt:#E6E9F7;--vi:#C6CDEE}.gx-cx{--vc:#4F6B85;--vt:#E3EBF1;--vi:#BFD0DD}.gx-sol{--vc:#3B8391;--vt:#DEF0F2;--vi:#B7DCE2}.gx-hoja{--vc:#5B6F88;--vt:#EDF1F6;--vi:#D0DAE6}.gx-egr{--vc:#3F8A70;--vt:#DFF1EA;--vi:#B9DFD0}.gx-imp{--vc:#8F6B1E;--vt:#FAF1DD;--vi:#EEDBAE}.gx-qt{--vc:#5B6F88;--vt:#EDF1F6;--vi:#D0DAE6}
+html[data-theme="dark"] :is(.gx,.gx-chip,.pff-v){--vt:color-mix(in srgb,var(--vi) 17%,#262B32);--vb:color-mix(in srgb,var(--vi) 32%,#262B32);--vm:color-mix(in srgb,var(--vi) 34%,#262B32);--vx:#E9ECF0}
+:is(.gx,.gx-chip,.pff-v){--vb:var(--vi);--vm:var(--vi);--vx:#14294A}
+html:root body #view-data #formatos #index .gx:not(#_):not(#_){--c:var(--vc);--t:var(--vt);border-radius:15px}
+html:root body #view-data #formatos #index .gx:not(#_):not(#_) h3{gap:8px;padding:6px 9px;min-height:38px;background:var(--vt);font-size:12.8px;line-height:1.15;color:var(--vx)}
+html:root body #view-data #formatos #index .gx:not(#_):not(#_) h3::before{content:none!important;display:none!important}
+html:root body #view-data #formatos #index .gx .gx-i{display:inline-grid;place-items:center;flex:none;width:26px;height:26px;border-radius:8px;background:var(--vm);color:var(--vx)}
+html:root body #view-data #formatos #index .gx .gx-i svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+html:root body #view-data #formatos #index .gx:not(#_):not(#_) .list{padding:4px 4px 5px;gap:0}
+html:root body #view-data #formatos #index .gx:not(#_):not(#_) .fmt{min-height:31px;padding:5px 7px 5px 10px;line-height:1.2}
+html:root body #view-data #formatos #index .gx:not(#_):not(#_) .fmt-frequent{font-weight:700}
+html:root body #view-data #formatos #index .gx-qt:not(#_):not(#_) .fmt{display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;min-height:38px;padding:6px 9px;background:var(--vt);font-weight:700;color:var(--vx);border-radius:0}
+html:root body #view-data #formatos #index .gx-also{display:flex;flex-wrap:wrap;gap:5px;margin:4px 4px 0;padding:7px 2px 4px;border-top:1px solid var(--hj-line,#DCE5F1)}
+html:root body #view-data #formatos #index .gx-also small{flex:1 0 100%;font:600 11px/1.3 var(--rd-sans);color:var(--rd-mute,#5B6F88)}
+html:root body #view-data #formatos #index .gx-chip{min-height:28px;padding:3px 9px;border:1px solid var(--vb);border-radius:99px;background:var(--vt);color:var(--vx);font:600 11.5px/1.2 var(--rd-sans);cursor:pointer}
+html:root body #view-data #formatos #index .gx-chip:hover{border-color:var(--vc)}
+html:root body #view-data #formatos #index .gx-chip:focus-visible{outline:2px solid var(--hj-blue,#245FA6);outline-offset:2px}
+html:root body #view-data #formatos #index .gx-chip[aria-disabled="true"]{opacity:.62;cursor:not-allowed}
+@media (pointer:coarse){html:root body #view-data #formatos #index .gx:not(#_):not(#_) .fmt{min-height:38px}html:root body #view-data #formatos #index .gx-chip{min-height:34px;padding:5px 11px}}
+html:root body div#ppFrequentPop:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) .pff-groups button.pff-v svg{background:var(--vm)!important;stroke:var(--vx)!important;color:var(--vx)!important}
+html:root body div#ppFrequentPop:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) .pff-groups button.pff-v:hover{background:var(--vt)!important}
+html:root body div#ppFrequentPop:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) .pff-formats button.pff-v{position:relative;background:var(--vt)!important;border:1px solid var(--vb)!important;color:var(--vx)!important}
+html:root body div#ppFrequentPop:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) .pff-formats button.pff-v:hover{border-color:var(--vc)!important}
+html:root body div#ppFrequentPop:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) .pff-formats button.pff-v svg{stroke:var(--vx)!important;color:var(--vx)!important}
+html:root body div#ppFrequentPop:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) .pff-formats button.pff-v span{color:var(--vx)!important}
+html:root body div#ppFrequentPop .pff-formats button.pff-fr::before{content:"★";position:absolute;top:3px;right:5px;font:11px/1 sans-serif;color:var(--vc)}
+html[data-theme="dark"]:root body div#ppFrequentPop .pff-formats button.pff-fr::before{color:#A3C7F0}
+html:root body div#ppFrequentPop .pff-section.pff-also{margin-top:10px}
+html:root body #view-data #formatos #index:not(#_):not(#_){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start!important}
+html:root body #view-data #formatos #index .gx:not(#_):not(#_) :is(.list,.index-sub-items:not([hidden])){display:flex!important;flex-direction:column!important;align-items:stretch!important}
+html:root body #view-data #formatos #index .gx:not(#_):not(#_) .index-toggle{margin:0;border-top:0;color:var(--vc)}
+html[data-theme="dark"]:root body #view-data #formatos #index .gx:not(#_):not(#_) :is(.fmt-frequent-mark,.index-toggle){color:#A3C7F0}
+html:root body div#ppFrequentPop:not(#_):not(#_):not(#_):not(#_):not(#_):not(#_) .pff-section.pff-also{margin-top:10px!important;line-height:1.4!important;overflow:visible!important}
 </style>
 <script>
 /* 16.55 · regla del servicio: «Antibióticos» junto a Medicamentos en Indicaciones (con permiso de IA). La lista se calcula aquí mismo con las indicaciones guardadas, sin canceladas: no llama al servidor ni a Gemini.
